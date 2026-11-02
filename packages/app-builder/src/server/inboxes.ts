@@ -68,3 +68,8 @@ export async function updateInboxUser(
   const { inbox_user } = await api.updateInboxUser(inboxUserId, adaptInboxUserUpdateBody(data));
   return adaptInboxUser(inbox_user);
 }
+
+export async function listAllInboxUsers(api: MarbleCoreApi): Promise<InboxUser[]> {
+  const { inbox_users } = await api.listAllInboxUsers();
+  return inbox_users.map(adaptInboxUser);
+}
