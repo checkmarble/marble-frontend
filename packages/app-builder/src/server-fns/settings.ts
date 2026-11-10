@@ -15,6 +15,7 @@ import {
   type PersonalSettings,
   transformUnavailability,
 } from '@app-builder/models/personal-settings';
+import { normalizeRoleBindings } from '@app-builder/models/user';
 import {
   adaptWebhookRegisterBodyDto,
   adaptWebhookUpdateBodyDto,
@@ -38,6 +39,7 @@ import {
   editInboxUserAutoAssignPayloadSchema,
   exportedFieldSchema,
   grantOrganizationAccessPayloadSchema,
+  organizationGrantRoleSchema,
   revokeOrganizationAccessPayloadSchema,
   revokeWebhookSecretPayloadSchema,
   updateAllowedNetworksPayloadSchema,
@@ -69,6 +71,7 @@ import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-st
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
+import { type RoleBinding } from 'marble-api';
 import { pick } from 'radash';
 import * as R from 'remeda';
 import { Temporal } from 'temporal-polyfill';
@@ -538,10 +541,24 @@ export const updateOrganizationUserFn = createServerFn({ method: 'POST' })
     const { api, user } = context;
     if (data.roles) {
       assertNotOwnAccess(user, data.userId);
-      const users = await listUsers(api, user.organizationId);
+      const [users, customRoles] = await Promise.all([
+        listUsers(api, user.organizationId),
+        context.api.listCustomRoles(),
+      ]);
       const target = users.find((candidate) => candidate.userId.toLowerCase() === data.userId.toLowerCase());
-      if (!target || target.roles.length !== 1) {
-        throw new Error('Cannot replace multiple or missing role bindings');
+      if (!target || target.roles.length === 0) {
+        throw new Error('Cannot replace missing role bindings');
+      }
+      // Bindings on a role the organization cannot grant (e.g. TENANT_ADMIN, a deleted custom role)
+      // must come back exactly as they are: they can be neither changed, removed nor added.
+      const grantable = new Set<string>([
+        ...organizationGrantRoleSchema.options,
+        ...customRoles.map(({ slug }) => slug),
+      ]);
+      const protectedBindings = (roles: RoleBinding[]) =>
+        normalizeRoleBindings(roles).filter(({ role }) => !grantable.has(role));
+      if (!R.isDeepEqual(protectedBindings(target.roles), protectedBindings(data.roles))) {
+        throw new Error('Cannot change role bindings the organization cannot grant');
       }
     }
 
