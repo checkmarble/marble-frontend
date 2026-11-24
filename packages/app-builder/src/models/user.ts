@@ -63,6 +63,7 @@ function NewPermissionsList() {
     canDeleteAnnotation: 'ANNOTATION_DELETE',
     canWriteRiskTagAnnotation: 'ANNOTATION_RISK_TAG_WRITE',
     canManageRoles: 'MANAGE_ROLES',
+    canUpdateTenantOidc: 'TENANT_OIDC_CONFIG_UPDATE',
   } as const;
 }
 

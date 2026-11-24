@@ -1,4 +1,5 @@
 import { type CurrentUser, isAdmin, isMarbleAdmin } from '@app-builder/models';
+import { type AppConfig } from '@app-builder/models/app-config';
 import { type Inbox } from '@app-builder/models/inbox';
 
 // The backend checks the ADMIN or MARBLE_ADMIN role name, not a permission, to list every inbox user
@@ -149,6 +150,10 @@ export const canCreateApiKey = ({ permissions }: CurrentUser) => permissions.can
 
 // The backend has no API key delete permission: deleting one checks APIKEY_CREATE.
 export const canDeleteApiKey = ({ permissions }: CurrentUser) => permissions.canCreateApiKey;
+
+// The backend serves the tenant OIDC routes only when it lists the `oidc` provider: without it they 404.
+export const canConfigureSso = ({ permissions }: CurrentUser, appConfig: AppConfig) =>
+  permissions.canUpdateTenantOidc && appConfig.auth.providers.includes('oidc');
 
 export const canEditInbox = (user: CurrentUser, inbox: Inbox) => canAccessAllInboxes(user) || isInboxAdmin(user, inbox);
 
