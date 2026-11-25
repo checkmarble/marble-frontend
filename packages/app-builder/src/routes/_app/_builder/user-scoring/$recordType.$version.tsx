@@ -5,7 +5,8 @@ import { type ScenarioPublicationStatus } from '@app-builder/models/scenario/pub
 import { type ScoringRulesetWithRules } from '@app-builder/models/scoring';
 import { listCustomLists } from '@app-builder/server/custom-lists';
 import { getRulesetPreparationStatus, getRulesetWithRules, getScoringDryRun } from '@app-builder/server/user-scoring';
-import { hasAnyEntitlement } from '@app-builder/services/feature-access';
+import { hasAnyEntitlement } from '@app-builder/services/entitlements';
+import { canReadLists } from '@app-builder/services/permissions';
 import { normalizeTimestampForInstant } from '@app-builder/utils/datetime';
 import { tryCatch } from '@app-builder/utils/tryCatch';
 import { createFileRoute, redirect, useLoaderData } from '@tanstack/react-router';
@@ -35,7 +36,7 @@ const scoringRulesetLoader = createServerFn()
   .middleware([authMiddleware])
   .validator((input: { params?: Record<string, string> } | undefined) => input)
   .handler(async function scoringRulesetLoader({ data, context }) {
-    const { api, entitlements } = context;
+    const { api, entitlements, user } = context;
 
     const recordType = data?.params?.['recordType'] ?? '';
     const version = data?.params?.['version'] ?? '';
@@ -50,11 +51,11 @@ const scoringRulesetLoader = createServerFn()
       throw err;
     }
 
-    const customLists = await listCustomLists(api);
+    const customLists = canReadLists(user) ? await listCustomLists(api) : [];
     const dryRunResult = await getScoringDryRun(api, recordType);
 
     let preparationStatus: ScenarioPublicationStatus | null = null;
-    if (ruleset.status === 'draft') {
+    if (ruleset.status === 'draft' && user.permissions.canUpdateScoringRulesets) {
       preparationStatus = await getRulesetPreparationStatus(api, recordType);
     }
 

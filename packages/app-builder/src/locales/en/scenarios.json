@@ -338,6 +338,7 @@
   "home.workflow_type.tooltip_aria_label": "More information about this workflow type",
   "home.workflow.create": "New workflow",
   "home.workflow.edit": "Edit workflow",
+  "home.workflow.view": "View workflow",
   "ip_flag.abuse": "Abuse",
   "ip_flag.cloud_provider": "Cloud provider",
   "ip_flag.tor_exit_node": "Tor exit node",

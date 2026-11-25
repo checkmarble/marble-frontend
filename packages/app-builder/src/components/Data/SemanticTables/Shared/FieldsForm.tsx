@@ -1,5 +1,5 @@
 import { DataTypeKey } from '@app-builder/models';
-import { useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModelPermissions } from '@app-builder/services/data/data-model';
 import { DragDropContext, Draggable, Droppable, type DropResult } from '@hello-pangea/dnd';
 import { useCallbackRef } from '@marble/shared';
 import { TFunction } from 'i18next';
@@ -28,7 +28,7 @@ export function FieldsForm({
   errorFieldIds?: ReadonlySet<string>;
   hasError?: boolean;
 }) {
-  const { isCreateDataModelFieldAvailable } = useDataModelFeatureAccess();
+  const { canCreateDataModelField } = useDataModelPermissions();
   const { fields, reorderFields, addField } = FieldsEditorContext.useValue();
   const { t } = useTranslation(['data']);
   const buttonRefs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -80,7 +80,7 @@ export function FieldsForm({
           <Typo variant="subtitle2">{title ?? t('data:upload_data.fields_title')}</Typo>
           <p className="text-s text-grey-secondary">{description ?? t('data:upload_data.fields_description')}</p>
         </div>
-        {isCreateDataModelFieldAvailable && (
+        {canCreateDataModelField && (
           <Button variant="primary" appearance="stroked" onClick={handleAddField} className="shrink-0">
             <Icon icon="plus" className="size-4" />
             {t('data:upload_data.field_add')}

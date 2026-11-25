@@ -24,12 +24,12 @@ import { type UserRoleOption, UserRoleSelector } from './UserRoleSelector';
 interface EditOrganizationUserProps {
   user: User;
   userRoles: readonly UserRoleOption[];
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
   roleLabels?: ReadonlyMap<string, string>;
 }
 
 // Edits the name of a user of the organization and the role they hold on it.
-export function EditOrganizationUser({ user, userRoles, access, roleLabels }: EditOrganizationUserProps) {
+export function EditOrganizationUser({ user, userRoles, entitlement, roleLabels }: EditOrganizationUserProps) {
   const { t } = useTranslation(['settings']);
   const [open, setOpen] = useState(false);
 
@@ -42,7 +42,7 @@ export function EditOrganizationUser({ user, userRoles, access, roleLabels }: Ed
         <EditOrganizationUserContent
           user={user}
           userRoles={userRoles}
-          access={access}
+          entitlement={entitlement}
           roleLabels={roleLabels}
           onSuccess={() => setOpen(false)}
         />
@@ -54,7 +54,7 @@ export function EditOrganizationUser({ user, userRoles, access, roleLabels }: Ed
 function EditOrganizationUserContent({
   user,
   userRoles,
-  access,
+  entitlement,
   roleLabels,
   onSuccess,
 }: EditOrganizationUserProps & { onSuccess: () => void }) {
@@ -186,7 +186,7 @@ function EditOrganizationUserContent({
                   roles={field.state.value}
                   onChange={field.handleChange}
                   options={userRoles}
-                  access={access}
+                  entitlement={entitlement}
                   roleLabels={roleLabels}
                 />
                 <FormErrorOrDescription errors={getFieldErrors(field.state.meta.errors)} />

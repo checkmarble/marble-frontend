@@ -1,5 +1,5 @@
 import { type DataModel } from '@app-builder/models';
-import { type Rule, type WorkflowFeatureAccess } from '@app-builder/models/scenario/workflow';
+import { type Rule, type WorkflowPermissions } from '@app-builder/models/scenario/workflow';
 import {
   useCreateRuleMutation,
   useDeleteRuleMutation,
@@ -14,7 +14,7 @@ interface WorkflowContextValue {
   // Data
   rules: Rule[];
   dataModel?: DataModel;
-  workflowDataFeatureAccess: WorkflowFeatureAccess;
+  workflowPermissions: WorkflowPermissions;
   triggerObjectType?: string;
   isLoading: boolean;
   isError: boolean;
@@ -52,15 +52,10 @@ interface WorkflowProviderProps {
   children: ReactNode;
   scenarioId: string;
   dataModel?: DataModel;
-  workflowDataFeatureAccess: WorkflowFeatureAccess;
+  workflowPermissions: WorkflowPermissions;
 }
 
-export function WorkflowProvider({
-  children,
-  scenarioId,
-  dataModel,
-  workflowDataFeatureAccess,
-}: WorkflowProviderProps) {
+export function WorkflowProvider({ children, scenarioId, dataModel, workflowPermissions }: WorkflowProviderProps) {
   const { t } = useTranslation(['workflows']);
 
   // Queries and mutations
@@ -157,7 +152,7 @@ export function WorkflowProvider({
     // Data
     rules: rulesQuery.data?.workflow || [],
     dataModel,
-    workflowDataFeatureAccess,
+    workflowPermissions,
     triggerObjectType: rulesQuery.data?.triggerObjectType,
     isLoading: rulesQuery.isLoading,
     isError: rulesQuery.isError,
@@ -200,10 +195,10 @@ export function useWorkflow() {
   return context;
 }
 
-export function useWorkflowDataFeatureAccess() {
+export function useWorkflowPermissions() {
   const context = useContext(WorkflowContext);
   if (!context) {
-    throw new Error('useWorkflowDataFeatureAccess must be used within a WorkflowProvider');
+    throw new Error('useWorkflowPermissions must be used within a WorkflowProvider');
   }
-  return context.workflowDataFeatureAccess;
+  return context.workflowPermissions;
 }

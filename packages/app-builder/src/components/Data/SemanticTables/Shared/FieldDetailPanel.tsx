@@ -11,7 +11,7 @@ import {
   currencyCodeFormatSchema,
   type EnumEntry,
 } from '@app-builder/models/enum';
-import { useDataModel, useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModel, useDataModelPermissions } from '@app-builder/services/data/data-model';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -59,7 +59,7 @@ export function FieldDetailPanel({
   const { fields, updateField, removeField, mainTimestampFieldName, setMainTimestampFieldName } =
     FieldsEditorContext.useValue();
   const dataModel = useDataModel();
-  const { isEditDataModelInfoAvailable, isDeleteDataModelFieldAvailable } = useDataModelFeatureAccess();
+  const { canEditDataModelInfo, canDeleteDataModelField } = useDataModelPermissions();
   const [hasBeenChangedManually, setHasBeenChangedManually] = useState(false);
 
   const { t } = useTranslation(['data', 'common']);
@@ -138,10 +138,10 @@ export function FieldDetailPanel({
 
   const isLocked = field.locked ?? false;
   const hasLinks = linkedLinks.length > 0;
-  const canDeleteField = (field.isNew || isDeleteDataModelFieldAvailable) && !field.locked && !hasLinks;
+  const canDeleteField = (field.isNew || canDeleteDataModelField) && !field.locked && !hasLinks;
 
   function update(values: Partial<TableField>) {
-    if (isEditDataModelInfoAvailable) updateField(fieldId, values);
+    if (canEditDataModelInfo) updateField(fieldId, values);
   }
 
   function handleDeleteClick() {

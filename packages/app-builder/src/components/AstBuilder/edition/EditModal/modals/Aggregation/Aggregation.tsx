@@ -127,7 +127,7 @@ export function AggregationEditContent({
                 nodeSharp.actions.validate();
                 onChange?.();
               }}
-              featureAccess={hasValidLicense ? undefined : 'restricted'}
+              entitlement={hasValidLicense ? undefined : 'restricted'}
               isOperatorRestricted={isRestrictedAggregator}
             />
           </div>

@@ -1,46 +1,25 @@
 import { type DataModel } from '@app-builder/models';
+import { type DataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import { createSimpleContext } from '@app-builder/utils/create-context';
 
 const DataModelContext = createSimpleContext<DataModel>('DataModelContext');
-
-interface DataModelFeatureAccess {
-  isCreateDataModelTableAvailable: boolean;
-  isEditDataModelInfoAvailable: boolean;
-  isCreateDataModelFieldAvailable: boolean;
-  isEditDataModelFieldAvailable: boolean;
-  isCreateDataModelLinkAvailable: boolean;
-  isCreateDataModelPivotAvailable: boolean;
-  isIngestDataAvailable: boolean;
-  isExportOrgAvailable: boolean;
-  isImportOrgAvailable: boolean;
-  isApplyArchetypeAvailable: boolean;
-  isDeleteDataModelTableAvailable: boolean;
-  isDeleteDataModelFieldAvailable: boolean;
-  isDeleteDataModelLinkAvailable: boolean;
-  isDeleteDataModelPivotAvailable: boolean;
-  isIpGpsAvailable: boolean;
-  isGraphExplorationAvailable: boolean;
-}
-
-const DataModelFeatureAccessContext = createSimpleContext<DataModelFeatureAccess>('DataModelFeatureAccessContext');
+const DataModelPermissionsContext = createSimpleContext<DataModelPermissions>('DataModelPermissionsContext');
 
 export function DataModelContextProvider({
   dataModel,
-  dataModelFeatureAccess,
+  permissions,
   children,
 }: {
   dataModel: DataModel;
-  dataModelFeatureAccess: DataModelFeatureAccess;
+  permissions: DataModelPermissions;
   children: React.ReactNode;
 }) {
   return (
     <DataModelContext.Provider value={dataModel}>
-      <DataModelFeatureAccessContext.Provider value={dataModelFeatureAccess}>
-        {children}
-      </DataModelFeatureAccessContext.Provider>
+      <DataModelPermissionsContext.Provider value={permissions}>{children}</DataModelPermissionsContext.Provider>
     </DataModelContext.Provider>
   );
 }
 
 export const useDataModel = DataModelContext.useValue;
-export const useDataModelFeatureAccess = DataModelFeatureAccessContext.useValue;
+export const useDataModelPermissions = DataModelPermissionsContext.useValue;

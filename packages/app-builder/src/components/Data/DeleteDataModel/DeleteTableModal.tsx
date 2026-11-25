@@ -6,7 +6,7 @@ import {
   type TableModel,
 } from '@app-builder/models/data-model';
 import { useDeleteTableMutation } from '@app-builder/queries/data/delete-table';
-import { useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModelPermissions } from '@app-builder/services/data/data-model';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { Link, useRouter } from '@tanstack/react-router';
 import { TFunction } from 'i18next';
@@ -28,7 +28,7 @@ type DeleteDataModelEntityType = 'table' | 'field' | 'link' | 'pivot';
 
 export function DeleteTableModal({ table, onDeleted, children, open, onOpenChange }: DeleteTableModalProps) {
   const { t } = useTranslation(dataI18n);
-  const { isDeleteDataModelTableAvailable } = useDataModelFeatureAccess();
+  const { canDeleteDataModelTable } = useDataModelPermissions();
   const [report, setReport] = useState<DestroyDataModelReport | null>(null);
   const deleteTableMutation = useDeleteTableMutation();
   const router = useRouter();
@@ -37,7 +37,7 @@ export function DeleteTableModal({ table, onDeleted, children, open, onOpenChang
   const [hasArchivedIterations, setHasArchivedIterations] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
 
-  if (!isDeleteDataModelTableAvailable) {
+  if (!canDeleteDataModelTable) {
     return null;
   }
 

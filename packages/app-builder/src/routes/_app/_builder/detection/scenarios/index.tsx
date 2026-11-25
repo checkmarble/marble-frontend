@@ -10,7 +10,7 @@ import { useMediaQuery } from '@app-builder/hooks/useMediaQuery';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type Scenario } from '@app-builder/models/scenario';
 import { listScenarios } from '@app-builder/server/scenarios';
-import { isEditScenarioAvailable } from '@app-builder/services/feature-access';
+import { canEditScenario } from '@app-builder/services/permissions';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import * as Sentry from '@sentry/react';
@@ -30,7 +30,7 @@ const scenariosLoader = createServerFn()
     const scenarios = await listScenarios(context.api);
 
     return {
-      isEditScenarioAvailable: isEditScenarioAvailable(context.user),
+      canEditScenario: canEditScenario(context.user),
       scenarios,
     };
   });
@@ -48,7 +48,7 @@ export const Route = createFileRoute('/_app/_builder/detection/scenarios/')({
 
 function DetectionScenariosPage() {
   const { t } = useTranslation(['scenarios', 'navigation']);
-  const { scenarios, isEditScenarioAvailable } = Route.useLoaderData();
+  const { scenarios, canEditScenario } = Route.useLoaderData();
   const hydrated = useHydrated();
   const formatDateTime = useFormatDateTime();
   const isLargeScreen = useMediaQuery('xl');
@@ -127,7 +127,7 @@ function DetectionScenariosPage() {
         header: '',
         size: 144,
         cell: ({ row }) => {
-          if (!isEditScenarioAvailable) return null;
+          if (!canEditScenario) return null;
 
           if (row.original.archived) {
             return (
@@ -165,7 +165,7 @@ function DetectionScenariosPage() {
         },
       }),
     ],
-    [t, formatDateTime, hydrated, isEditScenarioAvailable],
+    [t, formatDateTime, hydrated, canEditScenario],
   );
 
   const { table, getBodyProps, rows, getContainerProps } = useTable({
@@ -189,7 +189,7 @@ function DetectionScenariosPage() {
       <Page.Content width="table">
         <DetectionNavigationTabs
           actions={
-            isEditScenarioAvailable ? (
+            canEditScenario ? (
               <CreateScenario>
                 <Button size="medium">
                   <Icon icon="plus" className="size-6" aria-hidden />

@@ -115,10 +115,8 @@ export const AddConfigurationModal = ({
       </Modal.Trigger>
       <Modal.Content size="medium">
         <Modal.Title>{t('client360:client_detail.add_configuration_modal.title')}</Modal.Title>
-        <Modal.Description>
-          <p className="text-grey-secondary text-small text-center pt-sm">
-            {t('client360:client_detail.add_configuration_modal.description')}
-          </p>
+        <Modal.Description className="text-grey-secondary text-small text-center pt-sm">
+          {t('client360:client_detail.add_configuration_modal.description')}
         </Modal.Description>
         <div className="p-md">
           <form

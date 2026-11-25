@@ -5,6 +5,8 @@ import {
   type Screening,
   ScreeningSuccess,
 } from '@app-builder/models/screening';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canReviewScreeningMatch } from '@app-builder/services/permissions';
 import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +30,8 @@ export function ScreeningReviewSection({ screening, onRefineSuccess }: Screening
   const [isRefining, setIsRefining] = useState(false);
   const matchesToReviewCount = filter(screening.matches, (m) => m.status === 'pending').length;
   const hasError = isScreeningError(screening);
-  const isRefinable = !isScreeningReviewCompleted(screening);
+  const { currentUser } = useOrganizationDetails();
+  const isRefinable = !isScreeningReviewCompleted(screening) && canReviewScreeningMatch(currentUser);
 
   return (
     <div className="flex h-fit flex-2 flex-col gap-lg">

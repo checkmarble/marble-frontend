@@ -16,7 +16,7 @@ import { Button, MenuCommand } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { CaseNameEditor } from './CaseNameEditor';
 import { InboxSelector } from './InboxSelector';
-import { useWorkflowDataFeatureAccess } from './WorkflowProvider';
+import { useWorkflowPermissions } from './WorkflowProvider';
 
 interface ActionSelectorProps {
   action?: WorkflowAction;
@@ -26,8 +26,8 @@ interface ActionSelectorProps {
 
 export function ActionSelector({ action, onChange, scenario }: ActionSelectorProps) {
   const { t } = useTranslation(['workflows']);
-  const workflowFeatureAccess = useWorkflowDataFeatureAccess();
-  const isCreateInboxAvailable = workflowFeatureAccess.isCreateInboxAvailable;
+  const workflowPermissions = useWorkflowPermissions();
+  const canCreateInbox = workflowPermissions.canCreateInbox;
 
   const inboxesQuery = useListInboxesQuery();
   const [open, setOpen] = useState(false);
@@ -247,7 +247,7 @@ export function ActionSelector({ action, onChange, scenario }: ActionSelectorPro
                 selectedInboxId={action && 'params' in action ? action.params?.inboxId : undefined}
                 onSelectedInboxIdChange={handleInboxSelect}
                 inboxes={inboxesQuery.data || []}
-                isCreateInboxAvailable={isCreateInboxAvailable}
+                canCreateInbox={canCreateInbox}
                 withAnyInboxAvailable={false}
                 isAnyInboxSelected={action && 'params' in action ? action.params?.anyInbox : false}
               />

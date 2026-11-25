@@ -22,11 +22,11 @@ import { Input, Modal } from 'ui-design-system';
 export function UpdateWebhook({
   defaultValue,
   children,
-  webhookStatus,
+  webhooksEntitlement,
 }: {
   defaultValue: UpdateWebhookPayload;
   children: React.ReactElement;
-  webhookStatus: FeatureAccessLevelDto;
+  webhooksEntitlement: FeatureAccessLevelDto;
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -34,7 +34,7 @@ export function UpdateWebhook({
     <Modal.Root open={open} onOpenChange={setOpen}>
       <Modal.Trigger asChild>{children}</Modal.Trigger>
       <Modal.Content>
-        <UpdateWebhookContent defaultValue={defaultValue} webhookStatus={webhookStatus} setOpen={setOpen} />
+        <UpdateWebhookContent defaultValue={defaultValue} webhooksEntitlement={webhooksEntitlement} setOpen={setOpen} />
       </Modal.Content>
     </Modal.Root>
   );
@@ -43,11 +43,11 @@ export function UpdateWebhook({
 function UpdateWebhookContent({
   defaultValue,
   setOpen,
-  webhookStatus,
+  webhooksEntitlement,
 }: {
   defaultValue: UpdateWebhookPayload;
   setOpen: (open: boolean) => void;
-  webhookStatus: FeatureAccessLevelDto;
+  webhooksEntitlement: FeatureAccessLevelDto;
 }) {
   const { t } = useTranslation(['common', 'settings']);
   const updateWebhookMutation = useUpdateWebhookMutation();
@@ -89,7 +89,7 @@ function UpdateWebhookContent({
             <div className="flex flex-col items-start gap-sm">
               <label htmlFor={field.name} className="flex items-center gap-sm">
                 {t('settings:webhooks.event_types')}
-                {match(webhookStatus)
+                {match(webhooksEntitlement)
                   .with('allowed', () => null)
                   .otherwise((status) => (
                     <Nudge kind={status} content={t('settings:webhooks.nudge')} className="size-6" />
@@ -101,7 +101,7 @@ function UpdateWebhookContent({
                 name={field.name}
                 onBlur={field.handleBlur}
                 onChange={(types) => field.handleChange(types as EventType[])}
-                webhookStatus={webhookStatus}
+                webhooksEntitlement={webhooksEntitlement}
               />
               <FormErrorOrDescription
                 errors={getFieldErrors(field.state.meta.errors)}

@@ -14,15 +14,15 @@ import { tKeyForUserRole } from '@app-builder/models/user';
 import { useTenantUsersWithoutAccessQuery } from '@app-builder/queries/settings/users/get-tenant-users-without-access';
 import { useOrganizationUsersTfaQuery } from '@app-builder/queries/settings/users/get-users-tfa';
 import { listAllInboxUsers } from '@app-builder/server/inboxes';
-import {
-  getUserRoles,
-  isAccessible,
-  isCreateUserAvailable,
-  isDeleteUserAvailable,
-  isEditUserAvailable,
-  isReadUserAvailable,
-} from '@app-builder/services/feature-access';
+import { getEntitledUserRoles, isEntitled } from '@app-builder/services/entitlements';
 import { useOrganizationUsers } from '@app-builder/services/organization/organization-users';
+import {
+  canCreateUser,
+  canEditUser,
+  canGrantUserAccess,
+  canReadUser,
+  canRevokeUserAccess,
+} from '@app-builder/services/permissions';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -38,7 +38,7 @@ const usersLoader = createServerFn()
   .handler(async function usersLoader({ context }) {
     const { user, entitlements } = context;
 
-    if (!isReadUserAvailable(user)) throw redirect({ to: '/' });
+    if (!canReadUser(user)) throw redirect({ to: '/' });
 
     const [inboxUsers, customRolesResult] = await Promise.all([
       listAllInboxUsers(context.api),
@@ -65,12 +65,13 @@ const usersLoader = createServerFn()
       inboxUsersByUserId,
       user,
       entitlements,
-      userRoles: getUserRoles(entitlements),
+      userRoles: getEntitledUserRoles(entitlements),
       customRoles: customRolesResult.roles,
       customRolesError: customRolesResult.error,
-      isCreateUserAvailable: isCreateUserAvailable(user),
-      isEditUserAvailable: isEditUserAvailable(user),
-      isDeleteUserAvailable: isDeleteUserAvailable(user),
+      canCreateUser: canCreateUser(user),
+      canEditUser: canEditUser(user),
+      canRevokeUserAccess: canRevokeUserAccess(user),
+      canGrantUserAccess: canGrantUserAccess(user),
     };
   });
 
@@ -90,9 +91,10 @@ function Users() {
     userRoles: builtInRoles,
     customRoles,
     customRolesError,
-    isCreateUserAvailable,
-    isEditUserAvailable,
-    isDeleteUserAvailable,
+    canCreateUser,
+    canEditUser,
+    canRevokeUserAccess,
+    canGrantUserAccess,
   } = Route.useLoaderData();
   const { orgUsers } = useOrganizationUsers();
 
@@ -100,7 +102,7 @@ function Users() {
   const userRoles = useMemo<UserRoleOption[]>(
     () => [
       ...builtInRoles.map((role) => ({ value: role, label: t(tKeyForUserRole(role)) })),
-      ...(isAccessible(entitlements.userRoles)
+      ...(isEntitled(entitlements.userRoles)
         ? customRoles.map(({ slug, name }) => ({ value: slug, label: name }))
         : []),
     ],
@@ -174,7 +176,7 @@ function Users() {
           );
         },
       }),
-      ...(isDeleteUserAvailable || isEditUserAvailable
+      ...(canRevokeUserAccess || canEditUser
         ? [
             columnHelper.display({
               id: 'actions',
@@ -186,17 +188,17 @@ function Users() {
 
                 return (
                   <div className="flex gap-sm">
-                    {isEditUserAvailable ? (
+                    {canEditUser ? (
                       <div className="group-hover:text-grey-primary focus-within:text-grey-primary text-transparent">
                         <EditOrganizationUser
                           user={orgUser}
                           userRoles={userRoles}
-                          access={entitlements.userRoles}
+                          entitlement={entitlements.userRoles}
                           roleLabels={customRoleNames}
                         />
                       </div>
                     ) : null}
-                    {isDeleteUserAvailable ? (
+                    {canRevokeUserAccess ? (
                       <div className="group-hover:text-grey-primary focus-within:text-grey-primary text-transparent">
                         <RevokeAccess userId={orgUser.userId} />
                       </div>
@@ -211,8 +213,8 @@ function Users() {
   }, [
     inboxUsersByUserId,
     customRoleNames,
-    isDeleteUserAvailable,
-    isEditUserAvailable,
+    canRevokeUserAccess,
+    canEditUser,
     t,
     user.actorIdentity.userId,
     userRoles,
@@ -235,12 +237,14 @@ function Users() {
       <SettingCard
         table={table}
         addButton={
-          isCreateUserAvailable ? (
-            <CreateUser orgId={user.organizationId} access={entitlements.userRoles} userRoles={userRoles} />
+          canCreateUser ? (
+            <CreateUser orgId={user.organizationId} entitlement={entitlements.userRoles} userRoles={userRoles} />
           ) : null
         }
       />
-      {isEditUserAvailable ? <TenantUsersWithoutAccess userRoles={userRoles} access={entitlements.userRoles} /> : null}
+      {canGrantUserAccess ? (
+        <TenantUsersWithoutAccess userRoles={userRoles} entitlement={entitlements.userRoles} />
+      ) : null}
     </Page.Content>
   );
 }
@@ -250,10 +254,10 @@ const tenantUserColumnHelper = createColumnHelper<MarbleTableFeatures, TenantUse
 // Users of the organization's tenant who have no access to this organization yet.
 function TenantUsersWithoutAccess({
   userRoles,
-  access,
+  entitlement,
 }: {
   userRoles: readonly UserRoleOption[];
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
 }) {
   const { t } = useTranslation(['settings', 'common']);
   const usersQuery = useTenantUsersWithoutAccessQuery();
@@ -274,10 +278,12 @@ function TenantUsersWithoutAccess({
       tenantUserColumnHelper.display({
         id: 'actions',
         size: 120,
-        cell: ({ cell }) => <GrantAccess userId={cell.row.original.userId} userRoles={userRoles} access={access} />,
+        cell: ({ cell }) => (
+          <GrantAccess userId={cell.row.original.userId} userRoles={userRoles} entitlement={entitlement} />
+        ),
       }),
     ],
-    [t, userRoles, access],
+    [t, userRoles, entitlement],
   );
 
   const table = useTable({

@@ -1,9 +1,9 @@
 import { BreadCrumbLink, type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { ObservabilityPage } from '@app-builder/components/ContinuousScreening/observability/ObservabilityPage';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { type ContinuousScreeningClientDataIndexingResponse } from '@app-builder/models/continuous-screening';
 import { listClientDataIndexing, listDatasetUpdates, listUpdateJobs } from '@app-builder/server/continuous-screening';
+import { canReadContinuousScreeningObject } from '@app-builder/services/permissions';
 import { tryCatch } from '@app-builder/utils/tryCatch';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -28,7 +28,7 @@ const observabilityLoader = createServerFn()
   .handler(async function continuousScreeningObservabilityLoader({ context }) {
     const { api, user } = context;
 
-    if (!isAdmin(user)) {
+    if (!canReadContinuousScreeningObject(user)) {
       throw redirect({ to: '/app-router' });
     }
 

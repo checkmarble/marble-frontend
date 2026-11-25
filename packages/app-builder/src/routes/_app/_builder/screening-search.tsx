@@ -1,6 +1,6 @@
 import { BreadCrumbLink, type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isScreeningSearchAvailable } from '@app-builder/services/feature-access';
+import { canOpenScreeningSearch } from '@app-builder/services/navigation-access';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
@@ -9,9 +9,9 @@ import { Icon } from 'ui-icons';
 const screeningSearchLayoutLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function screeningSearchLayout({ context }) {
-    const { entitlements } = context;
+    const { user, entitlements } = context;
 
-    if (!isScreeningSearchAvailable(entitlements)) {
+    if (!canOpenScreeningSearch(user, entitlements)) {
       throw redirect({ to: '/app-router' });
     }
 

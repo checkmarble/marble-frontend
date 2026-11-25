@@ -4,7 +4,7 @@ import { InboxMembers } from '@app-builder/components/Settings/Inboxes/InboxMemb
 import { type InboxMetadata, type InboxWithCasesCount } from '@app-builder/models/inbox';
 import { useCreateInboxMutation } from '@app-builder/queries/settings/inboxes/create-inbox';
 import { useUpdateInboxMutation } from '@app-builder/queries/settings/inboxes/update-inbox';
-import { type getInboxUserRoles } from '@app-builder/services/feature-access';
+import { type getEntitledInboxUserRoles } from '@app-builder/services/entitlements';
 import { handleSubmit } from '@app-builder/utils/form';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -19,10 +19,10 @@ export type InboxPanelTarget = { mode: 'create' } | { mode: 'edit'; inboxId: str
 type InboxPanelProps = {
   inboxes: InboxWithCasesCount[];
   escalationInboxes: InboxMetadata[];
-  isAutoAssignmentAvailable: boolean;
-  isDeleteInboxAvailable: boolean;
-  inboxUserRoles: ReturnType<typeof getInboxUserRoles>;
-  userRolesAccess: FeatureAccessLevelDto;
+  hasAutoAssignmentEntitlement: boolean;
+  canDeleteInbox: boolean;
+  inboxUserRoles: ReturnType<typeof getEntitledInboxUserRoles>;
+  userRolesEntitlement: FeatureAccessLevelDto;
 };
 
 export function InboxPanel({
@@ -65,10 +65,10 @@ export function InboxPanel({
 function InboxPanelContent({
   inbox,
   escalationInboxes,
-  isAutoAssignmentAvailable,
-  isDeleteInboxAvailable,
+  hasAutoAssignmentEntitlement,
+  canDeleteInbox,
   inboxUserRoles,
-  userRolesAccess,
+  userRolesEntitlement,
   onUpdated,
   onDeleted,
   onCreated,
@@ -120,7 +120,7 @@ function InboxPanelContent({
               </Tag>
             ) : null}
           </div>
-          {inbox && isDeleteInboxAvailable ? <DeleteInboxButton inbox={inbox} onDeleted={onDeleted} /> : null}
+          {inbox && canDeleteInbox ? <DeleteInboxButton inbox={inbox} onDeleted={onDeleted} /> : null}
         </div>
       </Panel.Header>
       <div className="flex flex-col gap-2xl">
@@ -129,15 +129,15 @@ function InboxPanelContent({
             form={form}
             inboxId={inbox?.id}
             escalationInboxes={escalationInboxes}
-            isAutoAssignmentAvailable={isAutoAssignmentAvailable}
+            hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement}
           />
         </form>
         {inbox ? (
           <InboxMembers
             inbox={inbox}
             inboxUserRoles={inboxUserRoles}
-            userRolesAccess={userRolesAccess}
-            isAutoAssignmentAvailable={isAutoAssignmentAvailable}
+            userRolesEntitlement={userRolesEntitlement}
+            hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement}
           />
         ) : null}
       </div>

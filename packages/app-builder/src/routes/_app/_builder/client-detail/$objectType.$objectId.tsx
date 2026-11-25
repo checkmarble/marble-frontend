@@ -1,14 +1,15 @@
 import { ClientDetailPage as ClientDetailPageComponent } from '@app-builder/components/ClientDetail/ClientDetailPage';
 import { ErrorComponent } from '@app-builder/components/ErrorComponent';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin, isForbiddenHttpError, isNotFoundHttpError, isUnauthorizedHttpError } from '@app-builder/models';
+import { isForbiddenHttpError, isNotFoundHttpError, isUnauthorizedHttpError } from '@app-builder/models';
 import { getClient360Tables } from '@app-builder/server/client-360';
 import { loadClientDetailObject } from '@app-builder/server/client-detail-object';
 import { getDataModel } from '@app-builder/server/data-model';
 import { getScoreLatestWithEvaluation, getSettings } from '@app-builder/server/user-scoring';
 import { DataModelContextProvider } from '@app-builder/services/data/data-model';
-import { dataModelFeatureAccessLoader } from '@app-builder/services/data/data-model-feature-access';
+import { getDataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import { getFixedT } from '@app-builder/services/i18n/i18next.server';
+import { canEditObjectMonitoring } from '@app-builder/services/permissions';
 import { setToast } from '@app-builder/services/toast.server';
 import { decodeClientDetailObjectIdParam } from '@app-builder/utils/routes/client-detail-url';
 import { createFileRoute, isRedirect, redirect } from '@tanstack/react-router';
@@ -60,7 +61,7 @@ const getDataFn = createServerFn()
         throw redirect({ to: '/client-detail' });
       }
 
-      const dataModelFeatureAccess = dataModelFeatureAccessLoader(user, entitlements);
+      const dataModelPermissions = getDataModelPermissions(user);
 
       return {
         objectType,
@@ -69,11 +70,11 @@ const getDataFn = createServerFn()
         metadata: tableMetadata,
         allMetadata: tables,
         dataModel,
-        dataModelFeatureAccess,
+        dataModelPermissions,
         scoringSettings,
         activeScore,
-        userScoringAccess: entitlements.userScoring,
-        isAdmin: isAdmin(user),
+        userScoringEntitlement: entitlements.userScoring,
+        canEditMonitoring: canEditObjectMonitoring(user),
       };
     } catch (error) {
       if (isRedirect(error) || error instanceof Response) throw error;
@@ -98,11 +99,11 @@ function ClientDetailPage() {
     metadata,
     allMetadata,
     dataModel,
-    dataModelFeatureAccess,
+    dataModelPermissions,
     scoringSettings,
     activeScore,
-    userScoringAccess,
-    isAdmin,
+    userScoringEntitlement,
+    canEditMonitoring,
   } = loaderData;
 
   // Guard against the concurrent-render window where the router transitions
@@ -110,7 +111,7 @@ function ClientDetailPage() {
   if (!metadata) return null;
 
   return (
-    <DataModelContextProvider dataModel={dataModel} dataModelFeatureAccess={dataModelFeatureAccess}>
+    <DataModelContextProvider dataModel={dataModel} permissions={dataModelPermissions}>
       <ClientDetailPageComponent
         key={`${objectType}_${objectId}`}
         objectType={objectType}
@@ -120,8 +121,8 @@ function ClientDetailPage() {
         allMetadata={allMetadata}
         scoringSettings={scoringSettings}
         activeScore={activeScore}
-        userScoringAccess={userScoringAccess}
-        isAdmin={isAdmin}
+        userScoringEntitlement={userScoringEntitlement}
+        canEditMonitoring={canEditMonitoring}
       />
     </DataModelContextProvider>
   );

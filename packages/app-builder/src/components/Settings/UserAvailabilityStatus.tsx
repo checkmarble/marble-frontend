@@ -2,10 +2,10 @@ import { useUnavailabilitySettings } from '@app-builder/queries/settings/persona
 import { SetMyselfAvailable } from './SetMyselfAvailable';
 import { SetMyselfUnavailable } from './SetMyselfUnavailable';
 
-export function UserAvailabilityStatus({ isAutoAssignmentAvailable }: { isAutoAssignmentAvailable: boolean }) {
+export function UserAvailabilityStatus({ hasAutoAssignmentEntitlement }: { hasAutoAssignmentEntitlement: boolean }) {
   const { query: unavailabilityQuery } = useUnavailabilitySettings();
 
-  if (!isAutoAssignmentAvailable) {
+  if (!hasAutoAssignmentEntitlement) {
     return null;
   }
 

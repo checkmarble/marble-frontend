@@ -36,7 +36,12 @@ export function WorkflowRule({ scenario, rule, provided, snapshot }: RuleProps) 
     hasValidationErrors,
   } = useRule();
 
-  const { deleteRule, dataModel, triggerObjectType } = useWorkflow();
+  const {
+    deleteRule,
+    dataModel,
+    triggerObjectType,
+    workflowPermissions: { canEditWorkflows: canEdit },
+  } = useWorkflow();
 
   const isRuleModified = isModified;
   const hasValidationErrorsForRule = hasValidationErrors();
@@ -99,6 +104,8 @@ export function WorkflowRule({ scenario, rule, provided, snapshot }: RuleProps) 
                     autoFocus
                     className="bg-surface-card font-semibold text-base w-2/3 min-w-0 px-xs py-2xs rounded-sm border-2 border-purple-hover outline-hidden focus:ring-2 focus:ring-purple-border transition-all"
                   />
+                ) : !canEdit ? (
+                  <span className="px-2xs py-0.5">{displayRule.name}</span>
                 ) : (
                   <div className="group inline-flex items-center gap-xs">
                     <span
@@ -119,80 +126,89 @@ export function WorkflowRule({ scenario, rule, provided, snapshot }: RuleProps) 
                     </Button>
                   </div>
                 )}
-                <div className="flex items-center gap-sm">
-                  <Button
-                    variant="secondary"
-                    size="small"
-                    onClick={() => deleteRule(displayRule.id, displayRule.name)}
-                    className="flex items-center hover:bg-red-background-light dark:hover:bg-red-disabled/30 text-red-primary hover:text-red-hover transition-colors duration-200"
-                  >
-                    <Icon icon="delete" className="size-5" />
-                    {t('common:delete')}
-                  </Button>
-                </div>
+                {canEdit ? (
+                  <div className="flex items-center gap-sm">
+                    <Button
+                      variant="secondary"
+                      size="small"
+                      onClick={() => deleteRule(displayRule.id, displayRule.name)}
+                      className="flex items-center hover:bg-red-background-light dark:hover:bg-red-disabled/30 text-red-primary hover:text-red-hover transition-colors duration-200"
+                    >
+                      <Icon icon="delete" className="size-5" />
+                      {t('common:delete')}
+                    </Button>
+                  </div>
+                ) : null}
               </div>
               <div className="bg-surface-card p-md transition-all duration-200 relative">
                 {/* Drag Handle */}
                 <div
                   className={`absolute start-0 top-1/2 -translate-y-1/2 -translate-x-1/2 w-6 h-12 rounded-full cursor-grab active:cursor-grabbing transition-all duration-200 flex items-center justify-center ${
                     snapshot.isDragging ? 'bg-purple-hover shadow-lg' : 'bg-grey-disabled hover:bg-grey-placeholder'
-                  }`}
+                  } ${canEdit ? '' : 'invisible'}`}
                   {...provided.dragHandleProps}
                 >
                   <Icon icon="drag" className="size-3 text-white" />
                 </div>
-                <div className="bg-grey-background-light rounded-md p-xs overflow-x-auto w-full">
-                  {displayRule.conditions?.length > 0 ? (
-                    <div className="flex flex-col gap-sm relative whitespace-nowrap">
-                      {displayRule.conditions.map((condition, conditionIndex: number) => {
-                        return (
-                          <div
-                            key={condition.id || conditionIndex}
-                            className="group flex items-center relative transition-all duration-200"
-                          >
-                            {/* Vertical line connecting conditions */}
-                            {conditionIndex > 0 && (
-                              <div className="absolute start-xl top-0 w-0.5 h-8 bg-grey-border -translate-y-4"></div>
-                            )}
-                            <div className="flex items-center gap-sm flex-1">
-                              <div>
-                                <ConditionSelector
-                                  scenario={scenario}
-                                  condition={condition}
-                                  isFirst={conditionIndex === 0}
-                                  triggerObjectType={triggerObjectType}
-                                  dataModel={dataModel}
-                                  onChange={(updatedCondition) => {
-                                    updateCondition(condition.id, updatedCondition);
-                                  }}
-                                />
+                {/* Disables every picker inside: the backend needs SCENARIO_PUBLISH for any workflow write */}
+                <fieldset disabled={!canEdit} className="contents">
+                  <div className="bg-grey-background-light rounded-md p-xs overflow-x-auto w-full">
+                    {displayRule.conditions?.length > 0 ? (
+                      <div className="flex flex-col gap-sm relative whitespace-nowrap">
+                        {displayRule.conditions.map((condition, conditionIndex: number) => {
+                          return (
+                            <div
+                              key={condition.id || conditionIndex}
+                              className="group flex items-center relative transition-all duration-200"
+                            >
+                              {/* Vertical line connecting conditions */}
+                              {conditionIndex > 0 && (
+                                <div className="absolute start-xl top-0 w-0.5 h-8 bg-grey-border -translate-y-4"></div>
+                              )}
+                              <div className="flex items-center gap-sm flex-1">
+                                <div>
+                                  <ConditionSelector
+                                    scenario={scenario}
+                                    condition={condition}
+                                    isFirst={conditionIndex === 0}
+                                    triggerObjectType={triggerObjectType}
+                                    dataModel={dataModel}
+                                    onChange={(updatedCondition) => {
+                                      updateCondition(condition.id, updatedCondition);
+                                    }}
+                                  />
+                                </div>
+                                {canEdit ? (
+                                  <Button
+                                    variant="secondary"
+                                    appearance="link"
+                                    type="button"
+                                    onClick={() => deleteCondition(condition.id)}
+                                    className="opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-200 hover:bg-red-background-light dark:hover:bg-red-disabled/30 text-red-primary hover:text-red-hover"
+                                  >
+                                    <Icon icon="delete" className="size-5 shrink-0" />
+                                  </Button>
+                                ) : null}
                               </div>
-                              <Button
-                                variant="secondary"
-                                appearance="link"
-                                type="button"
-                                onClick={() => deleteCondition(condition.id)}
-                                className="opacity-0 group-hover:opacity-100 flex items-center justify-center transition-all duration-200 hover:bg-red-background-light dark:hover:bg-red-disabled/30 text-red-primary hover:text-red-hover"
-                              >
-                                <Icon icon="delete" className="size-5 shrink-0" />
-                              </Button>
                             </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  ) : (
-                    <Callout variant="outlined">{t('workflows:rule.no_conditions.description')}</Callout>
-                  )}
-                  <div className="mt-md flex items-center justify-between">
-                    <ConditionSelector
-                      scenario={scenario}
-                      triggerObjectType={triggerObjectType}
-                      dataModel={dataModel}
-                      onChange={(newCondition) => addCondition(newCondition)}
-                    />
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <Callout variant="outlined">{t('workflows:rule.no_conditions.description')}</Callout>
+                    )}
+                    {canEdit ? (
+                      <div className="mt-md flex items-center justify-between">
+                        <ConditionSelector
+                          scenario={scenario}
+                          triggerObjectType={triggerObjectType}
+                          dataModel={dataModel}
+                          onChange={(newCondition) => addCondition(newCondition)}
+                        />
+                      </div>
+                    ) : null}
                   </div>
-                </div>
+                </fieldset>
               </div>
             </div>
           </div>
@@ -217,13 +233,15 @@ export function WorkflowRule({ scenario, rule, provided, snapshot }: RuleProps) 
                   : 'border-grey-border'
             }`}
           >
-            <div className="bg-grey-background-light rounded-md">
-              <ActionSelector
-                scenario={scenario}
-                action={displayRule.actions?.[0]}
-                onChange={(action) => updateAction(action)}
-              />
-            </div>
+            <fieldset disabled={!canEdit} className="contents">
+              <div className="bg-grey-background-light rounded-md">
+                <ActionSelector
+                  scenario={scenario}
+                  action={displayRule.actions?.[0]}
+                  onChange={(action) => updateAction(action)}
+                />
+              </div>
+            </fieldset>
           </div>
         </div>
         {isRuleModified && (

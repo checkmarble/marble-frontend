@@ -26,10 +26,9 @@ type ConfigurationsPageProps = {
   canEdit: boolean;
   configurations: ContinuousScreeningConfiguration[];
   datasets: ScreeningAvailableFiltersAdapted;
-  isAdmin: boolean;
 };
 
-export const ConfigurationsPage = ({ canEdit, configurations, datasets, isAdmin }: ConfigurationsPageProps) => {
+export const ConfigurationsPage = ({ canEdit, configurations, datasets }: ConfigurationsPageProps) => {
   const { t } = useTranslation(['common', 'continuousScreening', 'navigation']);
   const { formatItemName } = useDatasetTitle();
   const [creationModalOpen, setCreationModalOpen] = useState(false);
@@ -87,17 +86,15 @@ export const ConfigurationsPage = ({ canEdit, configurations, datasets, isAdmin 
     <Page.Main>
       <Page.Content width="table">
         <div className="flex flex-col gap-md">
-          {isAdmin ? (
-            <ScreeningNavigationTabs
-              actions={
-                canEdit ? (
-                  <Button variant="primary" onClick={() => setCreationModalOpen(true)}>
-                    {t('continuousScreening:configurations.add_configuration')}
-                  </Button>
-                ) : undefined
-              }
-            />
-          ) : null}
+          <ScreeningNavigationTabs
+            actions={
+              canEdit ? (
+                <Button variant="primary" onClick={() => setCreationModalOpen(true)}>
+                  {t('continuousScreening:configurations.add_configuration')}
+                </Button>
+              ) : undefined
+            }
+          />
         </div>
         {match(configurations)
           .with(P.nullish, () => null)

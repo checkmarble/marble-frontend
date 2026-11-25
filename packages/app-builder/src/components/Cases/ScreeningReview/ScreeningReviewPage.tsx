@@ -77,12 +77,11 @@ interface ScreeningReviewPageProps {
   canValidate: boolean;
   /** Ending a screening without loading its other matches needs the dismiss permission. */
   canDismissScreenings: boolean;
-  /** Offers the inbox settings link when an inbox has no escalation inbox. */
-  canEditInboxSettings: boolean;
   inboxes: ScreeningReviewInbox[];
 }
 
 export interface ScreeningReviewInbox extends InboxMetadata {
+  canEditSettings?: boolean;
   escalationInboxId?: string;
   escalationInboxName?: string;
 }
@@ -211,7 +210,6 @@ function ReviewStream({
   canViewRiskLevel,
   canValidate,
   canDismissScreenings,
-  canEditInboxSettings,
   inboxes,
 }: ScreeningReviewPageProps) {
   const { t } = useTranslation(['cases', 'common']);
@@ -253,6 +251,7 @@ function ReviewStream({
   const escalations = useMemo(() => pages?.flatMap((page) => page?.escalations ?? []), [pages]);
   const escalationTarget = (inboxId: string): ScreeningReviewEscalationTarget => {
     const inbox = inboxes.find((candidate) => candidate.id === inboxId);
+    const canEditInboxSettings = inbox?.canEditSettings ?? false;
     if (!inbox?.escalationInboxId) return { inboxId, canEditInboxSettings };
     return {
       inboxId,
@@ -738,7 +737,7 @@ function ReviewStream({
                     onDraftChange={changeDraft}
                     onSubmit={submit}
                     onRequestConfirmation={requestConfirmation}
-                    escalationTarget={activeEscalationTarget ?? { inboxId: active.inboxId, canEditInboxSettings }}
+                    escalationTarget={escalationTarget(active.inboxId)}
                     onCancel={() => changeDraft({ decision: undefined, comment: '' })}
                     skippedCount={screeningReviewHitsSkippedBy(reviewItems, active).length}
                     commentRef={commentRef}

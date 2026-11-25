@@ -11,6 +11,8 @@ import {
   isIndirectContinuousScreeningMatch,
 } from '@app-builder/models/continuous-screening';
 import { type ContinuousScreeningMatchComment } from '@app-builder/models/screening';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canReviewContinuousScreeningHit } from '@app-builder/services/permissions';
 import * as Collapsible from '@radix-ui/react-collapsible';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -43,6 +45,7 @@ export function MatchCard({ caseDetail, screening, screeningMatch }: MatchCardPr
         },
       ].sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     : screeningMatch.comments;
+  const canReviewMatch = canReviewContinuousScreeningHit(useOrganizationDetails().currentUser);
 
   return (
     <Card id={matchCardElementId(screeningMatch.id)} className="scroll-mt-lg">
@@ -87,14 +90,18 @@ export function MatchCard({ caseDetail, screening, screeningMatch }: MatchCardPr
             {match(screeningMatch.status)
               .with('confirmed_hit', () => <Tag color="red">{t('screenings:match.status.confirmed_hit')}</Tag>)
               .with('no_hit', () => <Tag color="green">{t('screenings:match.status.no_hit')}</Tag>)
-              .with('pending', () => (
-                <ReviewScreeningMatch
-                  screeningMatch={screeningMatch}
-                  automaticallyConfirmScreening={isDirectContinuousScreening(screening)}
-                  open={popoverOpen}
-                  onOpenChange={setPopoverOpen}
-                />
-              ))
+              .with('pending', () =>
+                canReviewMatch ? (
+                  <ReviewScreeningMatch
+                    screeningMatch={screeningMatch}
+                    automaticallyConfirmScreening={isDirectContinuousScreening(screening)}
+                    open={popoverOpen}
+                    onOpenChange={setPopoverOpen}
+                  />
+                ) : (
+                  <Tag color="grey">{t('screenings:match.status.pending')}</Tag>
+                ),
+              )
               .with('skipped', () => <Tag color="grey">{t('screenings:match.status.skipped')}</Tag>)
               .exhaustive()}
           </div>

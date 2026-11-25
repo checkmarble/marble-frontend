@@ -10,6 +10,7 @@ import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { tKeyForUserRole } from '@app-builder/models/user';
 import { logoutFn } from '@app-builder/server-fns/auth';
 import { toggleProboPreferences, useProboBannerReady } from '@app-builder/services/consent/ProboCookieBanner';
+import { hasAutoAssignmentEntitlement } from '@app-builder/services/entitlements';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { segment } from '@app-builder/services/segment';
 import { getFullName } from '@app-builder/services/user';
@@ -45,8 +46,7 @@ function AccountPage() {
   const appConfig = AppConfigContext.useValue();
   const { versions } = appConfig;
   const isFirebaseAuth = appConfig.auth.providers.includes('firebase');
-  const layoutData = useBuilderLayoutData();
-  const isAutoAssignmentAvailable = layoutData?.featuresAccess.isAutoAssignmentAvailable ?? false;
+  const isAutoAssignmentEntitled = hasAutoAssignmentEntitlement(useBuilderLayoutData().entitlements);
   const isProboBannerReady = useProboBannerReady();
 
   const { firstName, lastName, email } = currentUser.actorIdentity;
@@ -110,7 +110,7 @@ function AccountPage() {
                     </Radio.Item>
                   </Radio.Root>
                 </div>
-                <UserAvailabilityStatus isAutoAssignmentAvailable={isAutoAssignmentAvailable} />
+                <UserAvailabilityStatus hasAutoAssignmentEntitlement={isAutoAssignmentEntitled} />
               </div>
 
               {isFirebaseAuth ? (

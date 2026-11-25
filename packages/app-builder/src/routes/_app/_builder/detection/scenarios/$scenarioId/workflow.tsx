@@ -6,7 +6,8 @@ import { WorkflowScrollHandler } from '@app-builder/components/Workflows/Workflo
 import { useDetectionScenarioData } from '@app-builder/hooks/routes-layout-data';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { getDataModel } from '@app-builder/server/data-model';
-import { isCreateInboxAvailable, isWorkflowsAvailable } from '@app-builder/services/feature-access';
+import { hasWorkflowsEntitlement } from '@app-builder/services/entitlements';
+import { canCreateInbox, canEditWorkflows } from '@app-builder/services/permissions';
 import { fromParams, fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import * as Sentry from '@sentry/react';
 import { ClientOnly, createFileRoute, redirect } from '@tanstack/react-router';
@@ -23,7 +24,7 @@ const workflowLoader = createServerFn()
   .handler(async function workflowLoader({ data, context }) {
     const { api, entitlements, user } = context;
 
-    if (!isWorkflowsAvailable(entitlements)) {
+    if (!hasWorkflowsEntitlement(entitlements)) {
       throw redirect({
         to: '/detection/scenarios/$scenarioId/home',
         params: { scenarioId: fromUUIDtoSUUID(fromParams(data?.params ?? {}, 'scenarioId')) },
@@ -35,8 +36,9 @@ const workflowLoader = createServerFn()
     return {
       scenarioId: fromParams(data?.params ?? {}, 'scenarioId'),
       dataModel,
-      workflowFeatureAccess: {
-        isCreateInboxAvailable: isCreateInboxAvailable(user),
+      workflowPermissions: {
+        canCreateInbox: canCreateInbox(user),
+        canEditWorkflows: canEditWorkflows(user),
       },
     };
   });
@@ -154,10 +156,10 @@ function WorkflowClientContent() {
 }
 
 function WorkflowPage() {
-  const { scenarioId, dataModel, workflowFeatureAccess } = Route.useLoaderData();
+  const { scenarioId, dataModel, workflowPermissions } = Route.useLoaderData();
 
   return (
-    <WorkflowProvider scenarioId={scenarioId} dataModel={dataModel} workflowDataFeatureAccess={workflowFeatureAccess}>
+    <WorkflowProvider scenarioId={scenarioId} dataModel={dataModel} workflowPermissions={workflowPermissions}>
       <WorkflowContent />
     </WorkflowProvider>
   );

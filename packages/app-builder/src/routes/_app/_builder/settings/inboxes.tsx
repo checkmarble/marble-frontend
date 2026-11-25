@@ -7,23 +7,22 @@ import { DeleteTag } from '@app-builder/components/Settings/Tags/DeleteTag';
 import { UpdateTag } from '@app-builder/components/Settings/Tags/UpdateTag';
 import { ColorPreview } from '@app-builder/components/Tags/ColorPreview';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { type InboxWithCasesCount, tKeyForInboxUserRole } from '@app-builder/models/inbox';
 import { type TagColor } from '@app-builder/models/tags';
 import { listInboxesMetadata, listInboxesWithCaseCount } from '@app-builder/server/inboxes';
 import { getCurrentOrganization, listTags } from '@app-builder/server/organization';
+import { getEntitledInboxUserRoles, hasAutoAssignmentEntitlement } from '@app-builder/services/entitlements';
 import {
-  getInboxUserRoles,
-  isAutoAssignmentAvailable,
-  isCreateInboxAvailable,
-  isCreateTagAvailable,
-  isDeleteInboxAvailable,
-  isDeleteTagAvailable,
-  isEditInboxAvailable,
-  isEditTagAvailable,
-  isInboxAdmin,
-  isReadTagAvailable,
-} from '@app-builder/services/feature-access';
+  canAccessInboxesSettings,
+  canCreateInbox,
+  canCreateTag,
+  canDeleteInbox,
+  canDeleteTag,
+  canEditInbox,
+  canEditTag,
+  canManageTags,
+  canUpdateOrganization,
+} from '@app-builder/services/permissions';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -48,14 +47,15 @@ const inboxesLoader = createServerFn()
       getCurrentOrganization(api, user.organizationId),
     ]);
 
-    const inboxes = allInboxes.filter((inbox) => isAdmin(user) || isInboxAdmin(user, inbox));
-    if (inboxes.length === 0 && !isAdmin(user)) {
+    const inboxes = allInboxes.filter((inbox) => canEditInbox(user, inbox));
+    const showTags = canManageTags(user);
+    if (!canAccessInboxesSettings(user, allInboxes) && !showTags) {
       throw redirect({ to: '/app-router' });
     }
 
-    const canReadTags = isReadTagAvailable(user);
     let tags: (Tag & { target: 'case' | 'object' })[] = [];
-    if (canReadTags) {
+    // Tags are listed here only for the users who can manage them.
+    if (showTags) {
       const [caseTags, objectTags] = await Promise.all([
         listTags(api, { withCaseCount: true }).then((tags) => tags.map((t) => ({ ...t, target: 'case' as const }))),
         listTags(api, { target: 'object' }).then((tags) => tags.map((t) => ({ ...t, target: 'object' as const }))),
@@ -65,21 +65,21 @@ const inboxesLoader = createServerFn()
 
     return {
       inboxes,
-      editableInboxIds: inboxes.filter((inbox) => isEditInboxAvailable(user, inbox)).map((inbox) => inbox.id),
+      editableInboxIds: inboxes.filter((inbox) => canEditInbox(user, inbox)).map((inbox) => inbox.id),
       escalationInboxes,
-      isAutoAssignmentAvailable: isAutoAssignmentAvailable(entitlements),
-      isDeleteInboxAvailable: isDeleteInboxAvailable(user),
-      inboxUserRoles: getInboxUserRoles(entitlements),
-      userRolesAccess: entitlements.userRoles,
-      isCreateInboxAvailable: isCreateInboxAvailable(user),
-      canUpdateOrganization: user.permissions.canUpdateOrganization,
+      hasAutoAssignmentEntitlement: hasAutoAssignmentEntitlement(entitlements),
+      canDeleteInbox: canDeleteInbox(user),
+      inboxUserRoles: getEntitledInboxUserRoles(entitlements),
+      userRolesEntitlement: entitlements.userRoles,
+      canCreateInbox: canCreateInbox(user),
+      canUpdateOrganization: canUpdateOrganization(user),
       organizationId: currentOrganization.id,
       autoAssignQueueLimit: currentOrganization.autoAssignQueueLimit ?? 0,
-      canReadTags,
+      canManageTags: showTags,
       tags,
-      isCreateTagAvailable: canReadTags && isCreateTagAvailable(user),
-      isEditTagAvailable: canReadTags && isEditTagAvailable(user),
-      isDeleteTagAvailable: canReadTags && isDeleteTagAvailable(user),
+      canCreateTag: canCreateTag(user),
+      canEditTag: canEditTag(user),
+      canDeleteTag: canDeleteTag(user),
     };
   });
 
@@ -101,19 +101,19 @@ function CaseManagerSettings() {
     inboxes,
     editableInboxIds,
     escalationInboxes,
-    isAutoAssignmentAvailable,
-    isDeleteInboxAvailable,
+    hasAutoAssignmentEntitlement,
+    canDeleteInbox,
     inboxUserRoles,
-    userRolesAccess,
-    isCreateInboxAvailable,
+    userRolesEntitlement,
+    canCreateInbox,
     canUpdateOrganization,
     organizationId,
     autoAssignQueueLimit,
-    canReadTags,
+    canManageTags,
     tags,
-    isCreateTagAvailable,
-    isEditTagAvailable,
-    isDeleteTagAvailable,
+    canCreateTag,
+    canEditTag,
+    canDeleteTag,
   } = Route.useLoaderData();
   const { inboxId: shortInboxId } = Route.useSearch();
   const navigate = Route.useNavigate();
@@ -197,14 +197,14 @@ function CaseManagerSettings() {
         additionalButtons={
           canUpdateOrganization ? (
             <UpdateOrganizationSettings
-              isAutoAssignmentAvailable={isAutoAssignmentAvailable}
+              hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement}
               organizationId={organizationId}
               autoAssignQueueLimit={autoAssignQueueLimit}
             />
           ) : null
         }
         addButton={
-          isCreateInboxAvailable ? (
+          canCreateInbox ? (
             <Button
               className="whitespace-nowrap"
               variant="primary"
@@ -223,18 +223,13 @@ function CaseManagerSettings() {
         onInboxCreated={openEditPanel}
         inboxes={inboxes}
         escalationInboxes={escalationInboxes}
-        isAutoAssignmentAvailable={isAutoAssignmentAvailable}
-        isDeleteInboxAvailable={isDeleteInboxAvailable}
+        hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement}
+        canDeleteInbox={canDeleteInbox}
         inboxUserRoles={inboxUserRoles}
-        userRolesAccess={userRolesAccess}
+        userRolesEntitlement={userRolesEntitlement}
       />
-      {canReadTags ? (
-        <TagsSection
-          tags={tags}
-          isCreateTagAvailable={isCreateTagAvailable}
-          isEditTagAvailable={isEditTagAvailable}
-          isDeleteTagAvailable={isDeleteTagAvailable}
-        />
+      {canManageTags ? (
+        <TagsSection tags={tags} canCreateTag={canCreateTag} canEditTag={canEditTag} canDeleteTag={canDeleteTag} />
       ) : null}
     </Page.Content>
   );
@@ -242,14 +237,14 @@ function CaseManagerSettings() {
 
 function TagsSection({
   tags,
-  isCreateTagAvailable,
-  isEditTagAvailable,
-  isDeleteTagAvailable,
+  canCreateTag,
+  canEditTag,
+  canDeleteTag,
 }: {
   tags: (Tag & { target: 'case' | 'object' })[];
-  isCreateTagAvailable: boolean;
-  isEditTagAvailable: boolean;
-  isDeleteTagAvailable: boolean;
+  canCreateTag: boolean;
+  canEditTag: boolean;
+  canDeleteTag: boolean;
 }) {
   const { t } = useTranslation(['settings']);
 
@@ -279,7 +274,7 @@ function TagsSection({
         },
         size: 100,
       }),
-      ...(isEditTagAvailable || isDeleteTagAvailable
+      ...(canEditTag || canDeleteTag
         ? [
             tagColumnHelper.display({
               id: 'actions',
@@ -287,12 +282,12 @@ function TagsSection({
               cell: ({ cell }) => {
                 return (
                   <div className="flex gap-sm">
-                    {isEditTagAvailable ? (
+                    {canEditTag ? (
                       <div className="group-hover:text-grey-primary focus-within:text-grey-primary text-transparent">
                         <UpdateTag tag={cell.row.original} />
                       </div>
                     ) : null}
-                    {isDeleteTagAvailable ? (
+                    {canDeleteTag ? (
                       <div className="group-hover:text-grey-primary focus-within:text-grey-primary text-transparent">
                         <DeleteTag tag={cell.row.original} />
                       </div>
@@ -304,7 +299,7 @@ function TagsSection({
           ]
         : []),
     ];
-  }, [isDeleteTagAvailable, isEditTagAvailable, t]);
+  }, [canDeleteTag, canEditTag, t]);
 
   const table = useTable({
     data: tags,
@@ -314,7 +309,5 @@ function TagsSection({
     enableSorting: false,
   });
 
-  return (
-    <SettingCard title={t('settings:tags')} table={table} addButton={isCreateTagAvailable ? <CreateTag /> : null} />
-  );
+  return <SettingCard title={t('settings:tags')} table={table} addButton={canCreateTag ? <CreateTag /> : null} />;
 }

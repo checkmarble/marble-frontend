@@ -10,10 +10,11 @@ import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { getPublicationPreparationStatus } from '@app-builder/server/scenarios';
 import { useEditorMode } from '@app-builder/services/editor/editor-mode';
 import {
-  isCreateDraftAvailable,
-  isDeploymentActionsAvailable,
-  isEditScenarioAvailable,
-} from '@app-builder/services/feature-access';
+  canCommitIteration,
+  canCreateDraft,
+  canEditScenario,
+  canPublishScenario,
+} from '@app-builder/services/permissions';
 import {
   hasDecisionErrors,
   hasRulesErrors,
@@ -38,20 +39,22 @@ const editViewLoader = createServerFn()
 
     const iterationId = fromParams(data?.params ?? {}, 'iterationId');
 
-    if (!isDeploymentActionsAvailable(user)) {
+    if (!canPublishScenario(user)) {
       return {
-        isEditScenarioAvailable: isEditScenarioAvailable(user),
-        isDeploymentActionsAvailable: false as const,
-        isCreateDraftAvailable: isCreateDraftAvailable(user),
+        canEditScenario: canEditScenario(user),
+        canCommitIteration: canCommitIteration(user),
+        canPublishScenario: false as const,
+        canCreateDraft: canCreateDraft(user),
       };
     }
 
     const publicationPreparationStatus = await getPublicationPreparationStatus(api, { iterationId });
 
     return {
-      isEditScenarioAvailable: isEditScenarioAvailable(user),
-      isDeploymentActionsAvailable: true as const,
-      isCreateDraftAvailable: isCreateDraftAvailable(user),
+      canEditScenario: canEditScenario(user),
+      canCommitIteration: canCommitIteration(user),
+      canPublishScenario: true as const,
+      canCreateDraft: canCreateDraft(user),
       publicationPreparationStatus,
     };
   });
@@ -67,7 +70,7 @@ function ScenarioEditLayout() {
 
   const { scenarioIterations, currentScenario } = useDetectionScenarioData();
   const { scenarioValidation, scenarioIteration, rulesMetadata } = useDetectionScenarioIterationData();
-  const { isEditScenarioAvailable, isCreateDraftAvailable, ...loaderData } = Route.useLoaderData();
+  const { canEditScenario, canCreateDraft, ...loaderData } = Route.useLoaderData();
 
   const { currentIteration, draftIteration } = React.useMemo(() => {
     const currentIteration = scenarioIterations.find(({ id }) => id === iterationId);
@@ -79,14 +82,13 @@ function ScenarioEditLayout() {
   const editorMode = useEditorMode();
 
   const withEditTag = editorMode === 'edit';
-  const withCreateDraftIteration =
-    isCreateDraftAvailable && currentIteration.type !== 'draft' && !scenarioIteration.archived;
+  const withCreateDraftIteration = canCreateDraft && currentIteration.type !== 'draft' && !scenarioIteration.archived;
 
   return (
     <Page.Main>
       <Page.Header className="justify-between gap-md">
         <div className="flex flex-row items-center gap-md">
-          <ScenarioHeader isEditScenarioAvailable={isEditScenarioAvailable} scenario={currentScenario} />
+          <ScenarioHeader canEditScenario={canEditScenario} scenario={currentScenario} />
           <VersionSelect currentIteration={currentIteration} scenarioIterations={scenarioIterations} />
           {withEditTag ? <Tag size="big">{t('common:edit')}</Tag> : null}
         </div>
@@ -112,7 +114,7 @@ function ScenarioEditLayout() {
                   draftId={draftIteration?.id}
                 />
               ) : null}
-              {loaderData.isDeploymentActionsAvailable ? (
+              {loaderData.canPublishScenario ? (
                 <DeploymentActions
                   scenario={{
                     id: currentScenario.id,
@@ -129,6 +131,7 @@ function ScenarioEditLayout() {
                     status: loaderData.publicationPreparationStatus.status,
                   }}
                   isPreparationServiceOccupied={loaderData.publicationPreparationStatus.serviceStatus === 'occupied'}
+                  canCommitIteration={loaderData.canCommitIteration}
                 />
               ) : null}
             </div>
@@ -205,6 +208,7 @@ function DeploymentActions({
   scenario,
   iteration,
   isPreparationServiceOccupied,
+  canCommitIteration,
 }: {
   scenario: {
     id: string;
@@ -217,11 +221,13 @@ function DeploymentActions({
     status: 'required' | 'ready_to_activate';
   };
   isPreparationServiceOccupied: boolean;
+  canCommitIteration: boolean;
 }) {
   const { rulesMetadata } = useDetectionScenarioIterationData();
 
   if (iteration.type === 'live version')
     return <DeactivateScenarioVersion scenarioId={scenario.id} iterationId={iteration.id} />;
+  if (iteration.type === 'draft' && !canCommitIteration) return null;
 
   return (
     <ScenarioDeploymentModal

@@ -12,11 +12,11 @@ import { type UserRoleOption, UserRoleSelector } from './UserRoleSelector';
 interface GrantAccessProps {
   userId: string;
   userRoles: readonly UserRoleOption[];
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
 }
 
 // Gives a user of the tenant access to the organization, with a role.
-export function GrantAccess({ userId, userRoles, access }: GrantAccessProps) {
+export function GrantAccess({ userId, userRoles, entitlement }: GrantAccessProps) {
   const { t } = useTranslation(['settings']);
   const [open, setOpen] = useState(false);
 
@@ -29,13 +29,23 @@ export function GrantAccess({ userId, userRoles, access }: GrantAccessProps) {
         </Button>
       </Panel.Trigger>
       <Panel.Container size="medium">
-        <GrantAccessContent userId={userId} userRoles={userRoles} access={access} onSuccess={() => setOpen(false)} />
+        <GrantAccessContent
+          userId={userId}
+          userRoles={userRoles}
+          entitlement={entitlement}
+          onSuccess={() => setOpen(false)}
+        />
       </Panel.Container>
     </Panel.Root>
   );
 }
 
-function GrantAccessContent({ userId, userRoles, access, onSuccess }: GrantAccessProps & { onSuccess: () => void }) {
+function GrantAccessContent({
+  userId,
+  userRoles,
+  entitlement,
+  onSuccess,
+}: GrantAccessProps & { onSuccess: () => void }) {
   const { t } = useTranslation(['common', 'settings']);
   const grantAccessMutation = useGrantOrganizationAccessMutation();
   const revalidate = useLoaderRevalidator();
@@ -61,7 +71,7 @@ function GrantAccessContent({ userId, userRoles, access, onSuccess }: GrantAcces
     <Panel.Content>
       <Panel.Header>{t('settings:users.grant_access.title')}</Panel.Header>
       <div className="py-lg">
-        <UserRoleSelector roles={roles} onChange={setRoles} options={userRoles} access={access} />
+        <UserRoleSelector roles={roles} onChange={setRoles} options={userRoles} entitlement={entitlement} />
       </div>
       <Panel.Footer>
         <Panel.FooterButton isCloseButton label={t('common:cancel')} />

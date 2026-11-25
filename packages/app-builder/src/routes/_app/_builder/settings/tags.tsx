@@ -7,12 +7,7 @@ import { ColorPreview } from '@app-builder/components/Tags/ColorPreview';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type TagColor } from '@app-builder/models/tags';
 import { listTags } from '@app-builder/server/organization';
-import {
-  isCreateTagAvailable,
-  isDeleteTagAvailable,
-  isEditTagAvailable,
-  isReadTagAvailable,
-} from '@app-builder/services/feature-access';
+import { canCreateTag, canDeleteTag, canEditTag, canManageTags } from '@app-builder/services/permissions';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { createColumnHelper } from '@tanstack/react-table';
@@ -27,7 +22,7 @@ const tagsLoader = createServerFn()
   .handler(async function tagsLoader({ context }) {
     const { api, user } = context;
 
-    if (!isReadTagAvailable(user)) throw redirect({ to: '/app-router' });
+    if (!canManageTags(user)) throw redirect({ to: '/app-router' });
 
     const [caseTags, objectTags] = await Promise.all([
       listTags(api, { withCaseCount: true }).then((tags) => tags.map((t) => ({ ...t, target: 'case' as const }))),
@@ -36,9 +31,9 @@ const tagsLoader = createServerFn()
 
     return {
       tags: [...caseTags, ...objectTags],
-      isCreateTagAvailable: isCreateTagAvailable(user),
-      isEditTagAvailable: isEditTagAvailable(user),
-      isDeleteTagAvailable: isDeleteTagAvailable(user),
+      canCreateTag: canCreateTag(user),
+      canEditTag: canEditTag(user),
+      canDeleteTag: canDeleteTag(user),
     };
   });
 
@@ -54,7 +49,7 @@ const columnHelper = createColumnHelper<
 
 function Tags() {
   const { t } = useTranslation(['settings']);
-  const { tags, isCreateTagAvailable, isEditTagAvailable, isDeleteTagAvailable } = Route.useLoaderData();
+  const { tags, canCreateTag, canEditTag, canDeleteTag } = Route.useLoaderData();
 
   const columns = useMemo(() => {
     return [
@@ -82,7 +77,7 @@ function Tags() {
         },
         size: 100,
       }),
-      ...(isEditTagAvailable || isDeleteTagAvailable
+      ...(canEditTag || canDeleteTag
         ? [
             columnHelper.display({
               id: 'actions',
@@ -90,12 +85,12 @@ function Tags() {
               cell: ({ cell }) => {
                 return (
                   <div className="flex gap-sm">
-                    {isEditTagAvailable ? (
+                    {canEditTag ? (
                       <div className="group-hover:text-grey-primary focus-within:text-grey-primary text-transparent">
                         <UpdateTag tag={cell.row.original} />
                       </div>
                     ) : null}
-                    {isDeleteTagAvailable ? (
+                    {canDeleteTag ? (
                       <div className="group-hover:text-grey-primary focus-within:text-grey-primary text-transparent">
                         <DeleteTag tag={cell.row.original} />
                       </div>
@@ -107,7 +102,7 @@ function Tags() {
           ]
         : []),
     ];
-  }, [isDeleteTagAvailable, isEditTagAvailable, t]);
+  }, [canDeleteTag, canEditTag, t]);
 
   const table = useTable({
     data: tags,
@@ -119,7 +114,7 @@ function Tags() {
 
   return (
     <Page.Content width="readable">
-      <SettingCard title={t('settings:tags')} table={table} addButton={isCreateTagAvailable ? <CreateTag /> : null} />
+      <SettingCard title={t('settings:tags')} table={table} addButton={canCreateTag ? <CreateTag /> : null} />
     </Page.Content>
   );
 }

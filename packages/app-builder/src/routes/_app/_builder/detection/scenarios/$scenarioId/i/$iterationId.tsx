@@ -12,7 +12,7 @@ import { adaptScenarioIterationRuleMetadata } from '@app-builder/models/scenario
 import { adaptScenarioValidation } from '@app-builder/models/scenario/validation';
 import { getScenarioIterationWithoutRules } from '@app-builder/server/scenarios';
 import { EditorMode, EditorModeContextProvider } from '@app-builder/services/editor/editor-mode';
-import { isEditScenarioAvailable } from '@app-builder/services/feature-access';
+import { canEditScenario } from '@app-builder/services/permissions';
 import { formatDateRelative, useFormatLanguage } from '@app-builder/utils/format';
 import { fromParams, fromUUIDtoSUUID, useParam } from '@app-builder/utils/short-uuid';
 import { createFileRoute, Outlet, useLocation } from '@tanstack/react-router';
@@ -42,9 +42,7 @@ const iterationLayoutLoader = createServerFn()
     ]);
 
     const editorMode: EditorMode =
-      isEditScenarioAvailable(user) && isNullish(scenarioIteration.version) && !scenarioIteration.archived
-        ? 'edit'
-        : 'view';
+      canEditScenario(user) && isNullish(scenarioIteration.version) && !scenarioIteration.archived ? 'edit' : 'view';
 
     const rulesList = [
       ...rulesMetadata.map((r) => ({ ...r, type: 'rule' as const })),

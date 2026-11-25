@@ -6,6 +6,7 @@ import { isDatabaseAccess } from '@app-builder/models/astNode/data-accessor';
 import { Scenario } from '@app-builder/models/scenario';
 import { useMemo, useRef } from 'react';
 import { v7 as uuidv7 } from 'uuid';
+import { useWorkflow } from './WorkflowProvider';
 
 interface PayloadEvaluationConditionProps {
   scenario: Scenario;
@@ -31,6 +32,7 @@ function createDefaultSimpleExpression(): AstNode {
 }
 
 export function PayloadEvaluationCondition({ condition, onChange, scenario }: PayloadEvaluationConditionProps) {
+  const canEdit = useWorkflow().workflowPermissions.canEditWorkflows;
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const currentExpression = useMemo(() => {
@@ -49,7 +51,7 @@ export function PayloadEvaluationCondition({ condition, onChange, scenario }: Pa
 
   return (
     <div className="flex items-center gap-sm">
-      <AstBuilder.Provider scenarioId={scenario.id} mode="edit" showValues={false}>
+      <AstBuilder.Provider scenarioId={scenario.id} mode={canEdit ? 'edit' : 'view'} showValues={false}>
         <AstBuilder.Root
           node={currentExpression}
           optionsDataType={(option) =>

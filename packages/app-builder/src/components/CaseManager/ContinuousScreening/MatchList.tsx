@@ -13,9 +13,10 @@ import { MatchCard } from './MatchCard';
 type ScreeningMatchListProps = {
   screening: ContinuousScreening;
   caseDetail: Case;
+  canMarkAllNoHit: boolean;
 };
 
-export function ScreeningMatchList({ screening, caseDetail }: ScreeningMatchListProps) {
+export function ScreeningMatchList({ screening, caseDetail, canMarkAllNoHit }: ScreeningMatchListProps) {
   const { t } = useTranslation(['continuousScreening', 'cases']);
   const loadMoreMutation = useLoadMoreContinuousScreeningMatchesMutation(screening.id);
   const router = useRouter();
@@ -33,7 +34,7 @@ export function ScreeningMatchList({ screening, caseDetail }: ScreeningMatchList
     <div className="flex flex-col gap-sm order-3">
       <div className="flex items-center justify-between gap-sm">
         <div className="text-default font-medium">{t('continuousScreening:review.matches.title')}</div>
-        <MarkAllNoHitButton caseId={caseDetail.id} screening={screening} />
+        {canMarkAllNoHit ? <MarkAllNoHitButton caseId={caseDetail.id} screening={screening} /> : null}
       </div>
       <div className="flex flex-col gap-sm">
         {[...screening.matches].sort(sortScreeningMatchesByTopics).map((screeningMatch) => (

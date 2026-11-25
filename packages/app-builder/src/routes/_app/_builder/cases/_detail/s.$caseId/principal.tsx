@@ -6,7 +6,7 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/pri
 });
 
 function RouteComponent() {
-  const { caseDetail, dataModel, pivotObjects, inboxes, client360Tables, userScoringAccess, entitlements } =
+  const { caseDetail, dataModel, pivotObjects, inboxes, client360Tables, userScoringEntitlement, entitlements } =
     Route.useRouteContext();
 
   return (
@@ -16,7 +16,7 @@ function RouteComponent() {
       pivotObjects={pivotObjects}
       inboxes={inboxes}
       client360Tables={client360Tables}
-      userScoringAccess={userScoringAccess}
+      userScoringEntitlement={userScoringEntitlement}
       entitlements={entitlements}
     />
   );

@@ -1,7 +1,6 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import {
   type CurrentUser,
-  isAdmin,
   isForbiddenHttpError,
   isHttpError,
   isMarbleError,
@@ -65,7 +64,7 @@ import {
   updateOrganization,
 } from '@app-builder/server/organization';
 import { useAuthSession } from '@app-builder/services/auth/auth-session.server';
-import { isReadUserAvailable } from '@app-builder/services/feature-access';
+import { canReadAuditLogs, canReadUser } from '@app-builder/services/permissions';
 
 import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
 import { redirect } from '@tanstack/react-router';
@@ -114,7 +113,7 @@ export const getAuditEventsFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data }) => {
     const { user } = context;
 
-    if (!isAdmin(user)) {
+    if (!canReadAuditLogs(user)) {
       throw redirect({ to: '/' });
     }
 
@@ -153,7 +152,7 @@ export const getOrganizationUsersWithTfaFn = createServerFn({ method: 'GET' })
   .handler(async ({ context }) => {
     const { user } = context;
 
-    if (!isReadUserAvailable(user)) {
+    if (!canReadUser(user)) {
       throw redirect({ to: '/' });
     }
 
@@ -512,7 +511,7 @@ export const getTenantUsersWithoutAccessFn = createServerFn({ method: 'GET' })
   .handler(async ({ context }) => {
     const { user } = context;
 
-    if (!isReadUserAvailable(user)) {
+    if (!canReadUser(user)) {
       throw redirect({ to: '/' });
     }
 

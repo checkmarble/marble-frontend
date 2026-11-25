@@ -73,8 +73,9 @@ import {
 } from '@app-builder/server/scenarios';
 import { launchTestRun } from '@app-builder/server/test-runs';
 import { getSettings, listRulesets } from '@app-builder/server/user-scoring';
-import { hasAnyEntitlement, isContinuousScreeningAvailable } from '@app-builder/services/feature-access';
+import { hasAnyEntitlement, hasContinuousScreeningEntitlement } from '@app-builder/services/entitlements';
 import { getFixedT } from '@app-builder/services/i18n/i18next.server';
+import { canReadContinuousScreeningConfig, canReadLists } from '@app-builder/services/permissions';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import * as Sentry from '@sentry/tanstackstart-react';
 import { redirect } from '@tanstack/react-router';
@@ -355,14 +356,16 @@ export const getBuilderOptionsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .validator(z.object({ scenarioId: z.string() }))
   .handler(async ({ context, data }): Promise<BuilderOptionsResource> => {
-    const { api, entitlements } = context;
+    const { api, entitlements, user } = context;
 
     const [currentScenario, customLists, dataModel, screeningConfigs, scoringRulesets, scoringSettings] =
       await Promise.all([
         getScenario(api, { scenarioId: data.scenarioId }),
-        listCustomLists(api),
+        canReadLists(user) ? listCustomLists(api) : Promise.resolve([]),
         getDataModel(api),
-        isContinuousScreeningAvailable(entitlements) ? listConfigurations(api) : Promise.resolve([]),
+        hasContinuousScreeningEntitlement(entitlements) && canReadContinuousScreeningConfig(user)
+          ? listConfigurations(api)
+          : Promise.resolve([]),
         listRulesets(api),
         getSettings(api),
       ]);
@@ -374,7 +377,7 @@ export const getBuilderOptionsFn = createServerFn({ method: 'GET' })
       databaseAccessors: buildDatabaseAccessorsFromDataModel(dataModel, currentScenario.triggerObjectType),
       payloadAccessors: buildPayloadAccessorsFromDataModel(dataModel, currentScenario.triggerObjectType),
       hasValidLicense: hasAnyEntitlement(entitlements),
-      hasContinuousScreening: isContinuousScreeningAvailable(entitlements),
+      hasContinuousScreening: hasContinuousScreeningEntitlement(entitlements),
       screeningConfigs,
       hasScoringRuleset: scoringRulesets.length > 0,
       scoringSettings,

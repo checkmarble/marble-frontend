@@ -3,9 +3,9 @@ import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CasesNavigationTabs } from './Tabs';
 
-const access = vi.hoisted(() => ({ continuousScreening: 'allowed' }));
+const navigation = vi.hoisted(() => ({ screeningReview: true }));
 vi.mock('@tanstack/react-router', () => ({
-  useLoaderData: () => ({ featuresAccess: access }),
+  useLoaderData: () => ({ navigation }),
   Link: ({
     to,
     children,
@@ -26,7 +26,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 afterEach(() => {
   cleanup();
-  access.continuousScreening = 'allowed';
+  navigation.screeningReview = true;
 });
 
 describe('Case Manager screening review discovery', () => {
@@ -48,8 +48,8 @@ describe('Case Manager screening review discovery', () => {
     ]);
   });
 
-  it.each(['restricted', 'missing_configuration'])('hides review when continuous screening is %s', (level) => {
-    access.continuousScreening = level;
+  it('hides review when the user cannot open it', () => {
+    navigation.screeningReview = false;
     render(<CasesNavigationTabs />);
     expect(screen.queryByRole('link', { name: 'cases:screening_review.title' })).toBeNull();
     expect(screen.getAllByRole('link')).toHaveLength(3);

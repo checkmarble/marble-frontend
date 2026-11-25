@@ -4,11 +4,11 @@ import { DocumentsList } from '@app-builder/components/ClientDetail/DocumentsLis
 import { CustomerKpis } from '@app-builder/components/CustomerKpis/CustomerKpis';
 import { DataFields } from '@app-builder/components/Data/DataVisualisation/DataFields';
 import { DataExplorerPanel } from '@app-builder/components/DataModelExplorer/DataExplorerPanel';
+import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { DataModel } from '@app-builder/models';
 import { CaseClient, CaseDetail } from '@app-builder/models/cases';
 import { useGetAnnotationsQuery } from '@app-builder/queries/data/get-annotations';
-import { useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
-import { getGraphExplorationDisplay } from '@app-builder/services/feature-access';
+import { hasGraphExplorationEntitlement } from '@app-builder/services/entitlements';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { clientDetailLinkParams } from '@app-builder/utils/routes/client-detail-url';
 import { useQueryClient } from '@tanstack/react-query';
@@ -39,7 +39,7 @@ export type CaseManagerClientsPageProps = {
   dataModel: DataModel;
   client: CaseClient;
   client360Tables: Client360Table[];
-  userScoringAccess: FeatureAccessLevelDto;
+  userScoringEntitlement: FeatureAccessLevelDto;
 };
 
 export function CaseManagerClientsPage({
@@ -47,13 +47,12 @@ export function CaseManagerClientsPage({
   dataModel,
   client,
   client360Tables,
-  userScoringAccess,
+  userScoringEntitlement,
 }: CaseManagerClientsPageProps) {
   const { t } = useTranslation(['common', 'cases', 'client360']);
   const queryClient = useQueryClient();
   const { currentUser } = useOrganizationDetails();
-  const dmfa = useDataModelFeatureAccess();
-  const graphDisplay = getGraphExplorationDisplay(dmfa);
+  const showGraph = hasGraphExplorationEntitlement(useBuilderLayoutData().entitlements);
   const { set } = CommentContext.useValue();
   const annotationsQuery = useGetAnnotationsQuery(client.tableName, client.objectId!, true);
   const [isEditingDocuments, setIsEditingDocuments] = useState(false);
@@ -73,7 +72,7 @@ export function CaseManagerClientsPage({
         <div className="flex justify-between items-center">
           <span className="font-medium">{clientName}</span>
           <div className="flex items-center gap-sm">
-            {ingestedInfo ? <UserScoreBadge userScoringAccess={userScoringAccess} {...ingestedInfo} /> : null}
+            {ingestedInfo ? <UserScoreBadge userScoringEntitlement={userScoringEntitlement} {...ingestedInfo} /> : null}
             {client360Table && ingestedInfo ? (
               <Link
                 to="/client-detail/$objectType/$objectId"
@@ -128,7 +127,7 @@ export function CaseManagerClientsPage({
           <div className={cn('flex flex-1 flex-col gap-sm', mainLinksGraphMinHeight)}>
             <div className="flex shrink-0 justify-between items-center">
               <Typo variant="title2">{t('cases:manager.clients.main_links_title')}</Typo>
-              {graphDisplay === 'graph' ? (
+              {showGraph ? (
                 <Link
                   from="/cases/s/$caseId/clients/$pivotValue"
                   to="/cases/s/$caseId/links/$pivotValue"
@@ -140,7 +139,7 @@ export function CaseManagerClientsPage({
                 </Link>
               ) : null}
             </div>
-            {graphDisplay === 'graph' ? (
+            {showGraph ? (
               <MainLinksGraph
                 objectType={ingestedInfo.objectType}
                 objectId={ingestedInfo.objectId}

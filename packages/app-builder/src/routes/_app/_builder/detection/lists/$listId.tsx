@@ -8,12 +8,7 @@ import { LoadingIcon } from '@app-builder/components/Spinner';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { adaptCustomListWithValues } from '@app-builder/models/custom-list';
 import { useUploadListDataFile } from '@app-builder/queries/lists/upload-list-data';
-import {
-  isCreateListValueAvailable,
-  isDeleteListAvailable,
-  isDeleteListValueAvailable,
-  isEditListAvailable,
-} from '@app-builder/services/feature-access';
+import { canCreateListValue, canDeleteList, canDeleteListValue, canEditList } from '@app-builder/services/permissions';
 import useAsync from '@app-builder/utils/hooks/use-async';
 import { REQUEST_TIMEOUT } from '@app-builder/utils/http/http-status-codes';
 import { parseIdParamSafe } from '@app-builder/utils/input-validation';
@@ -46,11 +41,11 @@ const listLoader = createServerFn()
 
     return {
       customList: customList,
-      listFeatureAccess: {
-        isCreateListValueAvailable: isCreateListValueAvailable(user),
-        isDeleteListValueAvailable: isDeleteListValueAvailable(user),
-        isEditListAvailable: isEditListAvailable(user),
-        isDeleteListAvailable: isDeleteListAvailable(user),
+      listPermissions: {
+        canCreateListValue: canCreateListValue(user),
+        canDeleteListValue: canDeleteListValue(user),
+        canEditList: canEditList(user),
+        canDeleteList: canDeleteList(user),
       },
     };
   });
@@ -89,7 +84,7 @@ export const Route = createFileRoute('/_app/_builder/detection/lists/$listId')({
 });
 
 function Lists() {
-  const { customList, listFeatureAccess } = Route.useLoaderData();
+  const { customList, listPermissions } = Route.useLoaderData();
   const listValues = customList.values ?? [];
   const { t } = useTranslation(['lists', 'common']);
   const [searchValue, setSearchValue] = useState('');
@@ -107,7 +102,7 @@ function Lists() {
           return (
             <div className="group flex items-center justify-between">
               <p className="text-grey-primary text-s font-medium">{value}</p>
-              {listFeatureAccess.isDeleteListValueAvailable ? (
+              {listPermissions.canDeleteListValue ? (
                 <DeleteListValueModal listId={customList.id} listValueId={row.original.id} value={value}>
                   <button
                     data-test="delete-list-value-trigger"
@@ -125,7 +120,7 @@ function Lists() {
         },
       }),
     ],
-    [t, listFeatureAccess.isDeleteListValueAvailable, customList.id],
+    [t, listPermissions.canDeleteListValue, customList.id],
   );
 
   const virtualTable = useVirtualTable({
@@ -140,7 +135,7 @@ function Lists() {
     <Page.Main>
       <Page.Header className="justify-between">
         <BreadCrumbs />
-        {listFeatureAccess.isEditListAvailable ? (
+        {listPermissions.canEditList ? (
           <EditListModal listId={customList.id} name={customList.name} description={customList.description} />
         ) : null}
       </Page.Header>
@@ -165,7 +160,7 @@ function Lists() {
                   }}
                 />
               </form>
-              {listFeatureAccess.isCreateListValueAvailable ? (
+              {listPermissions.canCreateListValue ? (
                 <AddListValueModal listId={customList.id} kind={customList.kind} />
               ) : null}
             </div>
@@ -181,7 +176,7 @@ function Lists() {
               <Table.Default {...virtualTable}></Table.Default>
             )}
           </div>
-          {listFeatureAccess.isDeleteListAvailable ? <DeleteListModal listId={customList.id} /> : null}
+          {listPermissions.canDeleteList ? <DeleteListModal listId={customList.id} /> : null}
         </Page.Content>
       </Page.Container>
     </Page.Main>

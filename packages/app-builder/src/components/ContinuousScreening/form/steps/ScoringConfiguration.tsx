@@ -2,6 +2,8 @@ import { Callout } from '@app-builder/components/Callout';
 import { ScreeningThreshold } from '@app-builder/components/ScreeningThreshold';
 import { Spinner } from '@app-builder/components/Spinner';
 import { useGetInboxesQuery } from '@app-builder/queries/cases/get-inboxes';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canCreateInbox } from '@app-builder/services/permissions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
@@ -65,6 +67,7 @@ const InboxSelector = () => {
   const inboxId = ContinuousScreeningConfigurationStepper.select((state) => state.data.$inboxId);
   const inboxName = ContinuousScreeningConfigurationStepper.select((state) => state.data.$inboxName);
   const mode = ContinuousScreeningConfigurationStepper.select((state) => state.__internals.mode);
+  const { currentUser } = useOrganizationDetails();
 
   const handleInboxSelect = (inboxId: string) => {
     creationStepper.update((state) => {
@@ -116,7 +119,7 @@ const InboxSelector = () => {
               </MenuCommand.List>
             </MenuCommand.Content>
           </MenuCommand.Menu>
-          {mode === 'create' ? (
+          {mode === 'create' && canCreateInbox(currentUser) ? (
             <>
               <span>{t('continuousScreening:creation.scoringConfiguration.alertAutomation.create_new_inbox')}</span>
               <Input

@@ -1,6 +1,10 @@
 import { createCsrfMiddleware, createStart } from '@tanstack/react-start';
 import { envCheckMiddleware } from './middlewares/env-check';
-import { convertRedirectErrorToExceptionMiddleware, serverFnLoggingMiddleware } from './middlewares/globals';
+import {
+  convertForbiddenHttpErrorMiddleware,
+  convertRedirectErrorToExceptionMiddleware,
+  serverFnLoggingMiddleware,
+} from './middlewares/globals';
 import { requestLoggingMiddleware } from './middlewares/request-logging';
 import { securityHeadersMiddleware } from './middlewares/security-headers';
 import { shortUUIDRedirectMiddleware } from './middlewares/short-uuid-redirect';
@@ -18,6 +22,10 @@ export const startInstance = createStart(() => {
       shortUUIDRedirectMiddleware,
       securityHeadersMiddleware,
     ],
-    functionMiddleware: [convertRedirectErrorToExceptionMiddleware, serverFnLoggingMiddleware],
+    functionMiddleware: [
+      convertRedirectErrorToExceptionMiddleware,
+      convertForbiddenHttpErrorMiddleware,
+      serverFnLoggingMiddleware,
+    ],
   };
 });

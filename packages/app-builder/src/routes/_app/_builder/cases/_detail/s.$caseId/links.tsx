@@ -9,7 +9,7 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/lin
 });
 
 function RouteComponent() {
-  const { caseClients, dataModel, caseDetail, userScoringAccess } = Route.useRouteContext();
+  const { caseClients, dataModel, caseDetail, userScoringEntitlement } = Route.useRouteContext();
   const { set } = CommentContext.useValue();
   const eligibleClients = getGraphEligibleClients(caseClients, dataModel);
   useEffect(() => {
@@ -23,7 +23,7 @@ function RouteComponent() {
         numberedFrom={caseClients}
         to="./links/$pivotValue"
         caseStatus={caseDetail?.status}
-        userScoringAccess={userScoringAccess}
+        userScoringEntitlement={userScoringEntitlement}
       />
       <div className="flex min-h-0 flex-1 flex-col">
         <Outlet />

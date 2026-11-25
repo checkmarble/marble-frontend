@@ -1,4 +1,6 @@
-import { FORBIDDEN, NOT_FOUND } from '@app-builder/utils/http/http-status-codes';
+import { ForbiddenPage } from '@app-builder/components/ForbiddenPage';
+import { isForbiddenError } from '@app-builder/models/http-errors';
+import { NOT_FOUND } from '@app-builder/utils/http/http-status-codes';
 import { useCanGoBack, useRouter } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Button, Typo } from 'ui-design-system';
@@ -10,11 +12,10 @@ export const ErrorComponent = ({ error }: { error: unknown }) => {
 
   const isDevMode = process.env.NODE_ENV === 'development';
 
+  if (isForbiddenError(error)) return <ForbiddenPage />;
+
   let title: string, subtitle: string | null;
-  if (error instanceof Response && error.status === FORBIDDEN) {
-    title = t('common:errors.forbidden.title');
-    subtitle = t('common:errors.forbidden.subtitle');
-  } else if (error instanceof Response && error.status === NOT_FOUND) {
+  if (error instanceof Response && error.status === NOT_FOUND) {
     title = t('common:errors.not_found');
     subtitle = null;
   } else {

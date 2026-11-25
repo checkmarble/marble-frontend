@@ -10,6 +10,7 @@ import { useOpenCaseMutation } from '@app-builder/queries/cases/open-case';
 import { getNextUnassignedCaseFn } from '@app-builder/server-fns/cases';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { useOrganizationTags } from '@app-builder/services/organization/organization-tags';
+import { canMarkPendingMatchesAsNoHit } from '@app-builder/services/permissions';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { useForm } from '@tanstack/react-form';
 import { useRouter } from '@tanstack/react-router';
@@ -38,6 +39,7 @@ export function ContinuousScreeningPage({ caseDetail, inboxes, screening }: Cont
   const { t } = useTranslation(['common', 'cases']);
   const { currentUser } = useOrganizationDetails();
   const { orgTags } = useOrganizationTags();
+  const canMarkAllNoHit = canMarkPendingMatchesAsNoHit(currentUser);
   const rootRef = useRef<HTMLDivElement>(null);
 
   const hasRemainingMatchesToExamine = screening.matches.some((match) => match.status === 'pending');
@@ -165,7 +167,7 @@ export function ContinuousScreeningPage({ caseDetail, inboxes, screening }: Cont
                 />
               </Card>
             </div>
-            <ScreeningMatchList screening={screening} caseDetail={caseDetail} />
+            <ScreeningMatchList screening={screening} canMarkAllNoHit={canMarkAllNoHit} caseDetail={caseDetail} />
             <CaseInvestigation
               root={rootRef}
               caseId={caseDetail.id}

@@ -4,7 +4,8 @@ import { CreateListModal } from '@app-builder/components/Lists/CreateListModal';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type CustomList } from '@app-builder/models/custom-list';
 import { listCustomLists } from '@app-builder/server/custom-lists';
-import { hasAnyEntitlement, isCreateListAvailable } from '@app-builder/services/feature-access';
+import { hasAnyEntitlement } from '@app-builder/services/entitlements';
+import { canCreateList } from '@app-builder/services/permissions';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import * as Sentry from '@sentry/react';
 import { createFileRoute, Link } from '@tanstack/react-router';
@@ -24,8 +25,8 @@ const listsLoader = createServerFn()
 
     return {
       customLists,
-      isCreateListAvailable: isCreateListAvailable(user),
-      isIpGpsAvailable: hasAnyEntitlement(entitlements),
+      canCreateList: canCreateList(user),
+      hasAnyEntitlement: hasAnyEntitlement(entitlements),
     };
   });
 
@@ -42,7 +43,7 @@ export const Route = createFileRoute('/_app/_builder/detection/lists/')({
 
 function DetectionListsPage() {
   const { t } = useTranslation(['lists', 'navigation']);
-  const { customLists, isCreateListAvailable, isIpGpsAvailable } = Route.useLoaderData();
+  const { customLists, canCreateList, hasAnyEntitlement } = Route.useLoaderData();
 
   const columns = useMemo(
     () => [
@@ -98,7 +99,7 @@ function DetectionListsPage() {
     <Page.Main>
       <Page.Content width="table">
         <DetectionNavigationTabs
-          actions={isCreateListAvailable ? <CreateListModal isIpGpsAvailable={isIpGpsAvailable} /> : undefined}
+          actions={canCreateList ? <CreateListModal hasAnyEntitlement={hasAnyEntitlement} /> : undefined}
         />
         <div className="flex flex-col gap-md">
           {isEmpty ? (

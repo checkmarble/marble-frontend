@@ -1,5 +1,4 @@
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
-import { isAccessible } from '@app-builder/services/feature-access';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { Link, useLoaderData } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +14,7 @@ export function CasesNavigationTabs({
   inboxId?: string;
 }) {
   const { t } = useTranslation(['navigation', 'cases']);
-  const { featuresAccess } = useLoaderData({ from: '/_app/_builder' });
+  const { navigation } = useLoaderData({ from: '/_app/_builder' });
 
   return (
     <div className="flex flex-col gap-sm">
@@ -44,7 +43,7 @@ export function CasesNavigationTabs({
               <Link to="/cases/inboxes">{t('cases:overview.navigation.cases')}</Link>
             )}
           </Tabs.Link>
-          {isAccessible(featuresAccess.continuousScreening) ? (
+          {navigation.screeningReview ? (
             <Tabs.Link asChild>
               <Link
                 to="/cases/screening-review"

@@ -1,8 +1,11 @@
 import { OverviewPage } from '@app-builder/components/Cases/Overview/OverviewPage';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { listInboxes, listInboxesMetadata } from '@app-builder/server/inboxes';
-import { isInboxAdmin } from '@app-builder/services/feature-access';
+import {
+  canAccessAllInboxes,
+  canAccessInboxesSettings,
+  canUpdateOrganization,
+} from '@app-builder/services/permissions';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
@@ -12,11 +15,12 @@ const casesOverviewLoader = createServerFn()
     const { api, user, entitlements } = context;
 
     const [inboxes, allInboxesMetadata] = await Promise.all([listInboxes(api), listInboxesMetadata(api)]);
-    const canViewAdminSections = isAdmin(user) || inboxes.some((inbox) => isInboxAdmin(user, inbox));
+    const canViewAdminSections = canAccessInboxesSettings(user, inboxes);
 
     return {
       currentUserId: user.actorIdentity.userId,
-      isGlobalAdmin: isAdmin(user),
+      isGlobalAdmin: canAccessAllInboxes(user),
+      canEditAiSettings: canUpdateOrganization(user),
       canViewAdminSections,
       allInboxesMetadata,
       entitlements: {

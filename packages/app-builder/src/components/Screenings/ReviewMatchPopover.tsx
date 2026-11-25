@@ -5,6 +5,8 @@ import {
   reviewScreeningMatchPayloadSchema,
   useReviewScreeningMatchMutation,
 } from '@app-builder/queries/screening/review-screening-match';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canWhitelistCounterparty } from '@app-builder/services/permissions';
 import { handleSubmit } from '@app-builder/utils/form';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { type ReactElement, useId } from 'react';
@@ -32,6 +34,7 @@ export function ReviewMatchPopover({
   onReviewSuccess: () => void;
 }) {
   const { t } = useTranslation(['common', ...screeningsI18n]);
+  const canWhitelist = canWhitelistCounterparty(useOrganizationDetails().currentUser);
   const reviewScreeningMatchMutation = useReviewScreeningMatchMutation();
   const bulkReviewMutation = useBulkReviewMatchesMutation();
   const formId = useId();
@@ -42,7 +45,7 @@ export function ReviewMatchPopover({
       matchId: matchIds[0] ?? '',
       status: 'no_hit',
       comment: '',
-      whitelist: true,
+      whitelist: canWhitelist,
     } as ReviewScreeningMatchPayload,
     onSubmit: async ({ value }) => {
       try {
@@ -135,7 +138,7 @@ export function ReviewMatchPopover({
             )}
           </form.Field>
 
-          {currentStatus === 'no_hit' && screening.uniqueCounterpartyIdentifier ? (
+          {currentStatus === 'no_hit' && canWhitelist && screening.uniqueCounterpartyIdentifier ? (
             <form.Field name="whitelist">
               {(field) => {
                 return (

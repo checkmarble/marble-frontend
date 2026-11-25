@@ -21,10 +21,10 @@ import { Input, Modal } from 'ui-design-system';
 
 export function CreateWebhook({
   children,
-  webhookStatus,
+  webhooksEntitlement,
 }: {
   children: React.ReactElement;
-  webhookStatus: FeatureAccessLevelDto;
+  webhooksEntitlement: FeatureAccessLevelDto;
 }) {
   const [open, setOpen] = React.useState(false);
 
@@ -32,17 +32,17 @@ export function CreateWebhook({
     <Modal.Root open={open} onOpenChange={setOpen}>
       <Modal.Trigger asChild>{children}</Modal.Trigger>
       <Modal.Content>
-        <CreateWebhookContent webhookStatus={webhookStatus} onSuccess={() => setOpen(false)} />
+        <CreateWebhookContent webhooksEntitlement={webhooksEntitlement} onSuccess={() => setOpen(false)} />
       </Modal.Content>
     </Modal.Root>
   );
 }
 
 function CreateWebhookContent({
-  webhookStatus,
+  webhooksEntitlement,
   onSuccess,
 }: {
-  webhookStatus: FeatureAccessLevelDto;
+  webhooksEntitlement: FeatureAccessLevelDto;
   onSuccess: () => void;
 }) {
   const { t } = useTranslation(['common', 'settings']);
@@ -113,7 +113,7 @@ function CreateWebhookContent({
             <div className="flex flex-col items-start gap-sm">
               <label htmlFor={field.name} className="flex items-center gap-sm">
                 {t('settings:webhooks.event_types')}
-                {match(webhookStatus)
+                {match(webhooksEntitlement)
                   .with('allowed', () => null)
                   .otherwise((status) => (
                     <Nudge kind={status} content={t('settings:webhooks.nudge')} className="size-6" />
@@ -125,7 +125,7 @@ function CreateWebhookContent({
                 name={field.name}
                 onBlur={field.handleBlur}
                 onChange={(types) => field.handleChange(types as EventType[])}
-                webhookStatus={webhookStatus}
+                webhooksEntitlement={webhooksEntitlement}
               />
               <FormErrorOrDescription
                 errors={getFieldErrors(field.state.meta.errors)}

@@ -9,7 +9,7 @@ import { Button, Input, Modal, SelectV2 } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { Nudge } from '../Nudge';
 
-export function CreateListModal({ isIpGpsAvailable }: { isIpGpsAvailable: boolean }) {
+export function CreateListModal({ hasAnyEntitlement }: { hasAnyEntitlement: boolean }) {
   const { t } = useTranslation(['lists', 'navigation', 'common']);
   const createListMutation = useCreateListMutation();
 
@@ -112,12 +112,12 @@ export function CreateListModal({ isIpGpsAvailable }: { isIpGpsAvailable: boolea
                           label: (
                             <span className="flex w-full items-center gap-sm">
                               <span>{t('lists:kind.cidrs')}</span>
-                              {!isIpGpsAvailable ? <Nudge kind="restricted" content={t('common:premium')} /> : null}
+                              {!hasAnyEntitlement ? <Nudge kind="restricted" content={t('common:premium')} /> : null}
                             </span>
                           ),
                           value: 'cidrs' as const,
                         },
-                      ].filter((option) => isIpGpsAvailable || option.value !== 'cidrs')}
+                      ].filter((option) => hasAnyEntitlement || option.value !== 'cidrs')}
                     />
                     <FormErrorOrDescription errors={getFieldErrors(field.state.meta.errors)} />
                   </div>

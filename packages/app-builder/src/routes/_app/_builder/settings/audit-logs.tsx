@@ -1,7 +1,7 @@
 import { ActivityFollowUpPage } from '@app-builder/components/Settings/AuditEvents/AuditLogsPage';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { listApiKeys } from '@app-builder/server/api-keys';
+import { canReadApiKey, canReadAuditLogs } from '@app-builder/services/permissions';
 import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod/v4';
@@ -23,11 +23,11 @@ const activityFollowUpLoader = createServerFn()
   .handler(async function activityFollowUpLoader({ context, data: { query } }) {
     const { user } = context;
 
-    if (!isAdmin(user)) {
+    if (!canReadAuditLogs(user)) {
       throw redirect({ to: '/app-router' });
     }
 
-    const apiKeys = await listApiKeys(context.api);
+    const apiKeys = canReadApiKey(user) ? await listApiKeys(context.api) : [];
 
     return {
       query: query.q,

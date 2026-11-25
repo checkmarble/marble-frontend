@@ -43,12 +43,12 @@ export function InboxFormFields({
   form,
   inboxId,
   escalationInboxes,
-  isAutoAssignmentAvailable,
+  hasAutoAssignmentEntitlement,
 }: {
   form: ReturnType<typeof useInboxForm>;
   inboxId?: string;
   escalationInboxes: InboxMetadata[];
-  isAutoAssignmentAvailable: boolean;
+  hasAutoAssignmentEntitlement: boolean;
 }) {
   const { t } = useTranslation(['settings']);
   const [isEscalationInboxOpen, setEscalationOpen] = useState(false);
@@ -125,12 +125,12 @@ export function InboxFormFields({
           <div className="group flex items-center gap-sm">
             <Switch
               id={field.name}
-              checked={isAutoAssignmentAvailable ? field.state.value : false}
+              checked={hasAutoAssignmentEntitlement ? field.state.value : false}
               onCheckedChange={field.handleChange}
-              disabled={!isAutoAssignmentAvailable}
+              disabled={!hasAutoAssignmentEntitlement}
             />
             <label htmlFor={field.name}>{t('settings:inboxes.inbox_details.auto_assign_enabled.label')}</label>
-            {isAutoAssignmentAvailable ? (
+            {hasAutoAssignmentEntitlement ? (
               <Tooltip.Default content={t('settings:inboxes.auto_assign_queue_limit.nudge')}>
                 <Icon icon="tip" className="text-purple-primary size-5" />
               </Tooltip.Default>

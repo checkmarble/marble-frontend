@@ -54,7 +54,7 @@ export function OperatorSelect<Op extends string>({
   validationStatus,
   isFilter = false,
   hideArrow = false,
-  featureAccess,
+  entitlement,
   isDisabled = false,
   isOperatorRestricted,
 }: {
@@ -63,7 +63,7 @@ export function OperatorSelect<Op extends string>({
   onOperatorChange: (v: Op) => void;
   isFilter?: boolean;
   hideArrow?: boolean;
-  featureAccess?: FeatureAccessLevelDto;
+  entitlement?: FeatureAccessLevelDto;
   isDisabled?: boolean;
   isOperatorRestricted?: (op: Op) => boolean;
 } & VariantProps<typeof operatorContainerClassnames>) {
@@ -72,9 +72,9 @@ export function OperatorSelect<Op extends string>({
   const mappedOptions = mapOptions(options);
 
   const _value = operator !== undefinedAstNodeName && operator !== null ? operator : null;
-  const isRestricted = featureAccess && featureAccess !== 'allowed';
+  const isNotAllowed = entitlement && entitlement !== 'allowed';
   const isCurrentRestricted = _value ? (isOperatorRestricted?.(_value) ?? false) : false;
-  const showTriggerNudge = isCurrentRestricted && isRestricted && featureAccess;
+  const showTriggerNudge = isCurrentRestricted && isNotAllowed && entitlement;
 
   const currentTooltipKey = _value ? mappedOptions.find((op) => op.value === _value)?.tooltipKey : undefined;
 
@@ -91,7 +91,7 @@ export function OperatorSelect<Op extends string>({
             {_value ? getOperatorName(t, _value, isFilter) : '...'}
           </span>
           {currentTooltipKey ? <OperatorTooltip tooltipKey={currentTooltipKey} /> : null}
-          {showTriggerNudge ? <Nudge kind={featureAccess} content={t('common:premium')} className="size-5" /> : null}
+          {showTriggerNudge ? <Nudge kind={entitlement} content={t('common:premium')} className="size-5" /> : null}
           {!showTriggerNudge && !hideArrow ? <MenuCommand.Arrow /> : null}
         </button>
       </MenuCommand.Trigger>
@@ -100,7 +100,7 @@ export function OperatorSelect<Op extends string>({
         <MenuCommand.List>
           {mappedOptions.map((op) => {
             const isOpRestricted = isOperatorRestricted?.(op.value) ?? false;
-            const showNudge = isOpRestricted && isRestricted && featureAccess;
+            const showNudge = isOpRestricted && isNotAllowed && entitlement;
 
             return (
               <MenuCommand.Item
@@ -113,7 +113,7 @@ export function OperatorSelect<Op extends string>({
                     <span className="font-semibold">{getOperatorName(t, op.value, isFilter)}</span>
                     {op.tooltipKey ? <OperatorTooltip tooltipKey={op.tooltipKey} /> : null}
                   </div>
-                  {showNudge ? <Nudge kind={featureAccess} content={t('common:premium')} className="size-5" /> : null}
+                  {showNudge ? <Nudge kind={entitlement} content={t('common:premium')} className="size-5" /> : null}
                 </div>
               </MenuCommand.Item>
             );

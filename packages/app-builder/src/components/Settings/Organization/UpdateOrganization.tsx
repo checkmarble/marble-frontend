@@ -17,16 +17,16 @@ import { z } from 'zod/v4';
 export function UpdateOrganizationSettings({
   organizationId,
   autoAssignQueueLimit,
-  isAutoAssignmentAvailable = false,
+  hasAutoAssignmentEntitlement = false,
 }: {
   organizationId: string;
   autoAssignQueueLimit: number;
-  isAutoAssignmentAvailable: boolean;
+  hasAutoAssignmentEntitlement: boolean;
 }) {
   const { t } = useTranslation(['common', 'settings']);
   const [open, setOpen] = useState(false);
 
-  if (!isAutoAssignmentAvailable) {
+  if (!hasAutoAssignmentEntitlement) {
     return (
       <div className="relative">
         <Button variant="secondary" appearance="stroked" className="w-fit whitespace-nowrap" disabled>

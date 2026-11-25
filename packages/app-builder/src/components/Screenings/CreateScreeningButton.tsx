@@ -1,5 +1,5 @@
 import { useCreateScreeningRuleMutation } from '@app-builder/queries/scenarios/create-screening-rule';
-import { isAccessible } from '@app-builder/services/feature-access';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -10,17 +10,17 @@ import { Nudge } from '../Nudge';
 export function CreateScreeningButton({
   scenarioId,
   iterationId,
-  isSanctionAvailable,
+  sanctionsEntitlement,
   onSuccess,
 }: {
   scenarioId: string;
   iterationId: string;
-  isSanctionAvailable: FeatureAccessLevelDto;
+  sanctionsEntitlement: FeatureAccessLevelDto;
   onSuccess: (ruleId: string) => void;
 }) {
   const { t } = useTranslation(['scenarios']);
   const createScreeningRuleMutation = useCreateScreeningRuleMutation(scenarioId, iterationId);
-  const disabled = useMemo(() => !isAccessible(isSanctionAvailable), [isSanctionAvailable]);
+  const disabled = useMemo(() => !isEntitled(sanctionsEntitlement), [sanctionsEntitlement]);
 
   const handleCreateScreeningRule = () => {
     createScreeningRuleMutation.mutateAsync().then((screeningConfig) => {
@@ -41,8 +41,8 @@ export function CreateScreeningButton({
         <Icon icon="plus" className="size-5" />
         <span className="font-normal">{t('scenarios:create_sanction.title')}</span>
       </div>
-      {isSanctionAvailable !== 'allowed' ? (
-        <Nudge kind={isSanctionAvailable} content={t('scenarios:sanction.nudge')} className="p-xs" />
+      {sanctionsEntitlement !== 'allowed' ? (
+        <Nudge kind={sanctionsEntitlement} content={t('scenarios:sanction.nudge')} className="p-xs" />
       ) : null}
     </Button>
   );

@@ -41,8 +41,9 @@ type InboxPageProps = {
   inboxId: string;
   inboxes: InboxWithCasesCount[];
   inboxUsersIds: string[];
+  inboxEditorRoles: string[];
   canViewNavigationTabs: boolean;
-  screeningReviewAvailable: boolean;
+  canOpenScreeningReview: boolean;
   query: string;
   limit: number;
   order: 'ASC' | 'DESC';
@@ -55,8 +56,9 @@ export const InboxPage = ({
   inboxId,
   inboxes,
   inboxUsersIds,
+  inboxEditorRoles,
   canViewNavigationTabs,
-  screeningReviewAvailable,
+  canOpenScreeningReview,
   query,
   limit,
   order,
@@ -73,9 +75,10 @@ export const InboxPage = ({
 
   const assignableUsers = useMemo(() => {
     return orgUsers.filter(
-      ({ userId, roles }) => inboxUsersIds.includes(userId) || roles.some(({ role }) => role === 'ADMIN'),
+      ({ userId, roles }) =>
+        inboxUsersIds.includes(userId) || roles.some(({ role }) => inboxEditorRoles.includes(role)),
     );
-  }, [orgUsers, inboxUsersIds]);
+  }, [orgUsers, inboxUsersIds, inboxEditorRoles]);
 
   const allowedFilters = useMemo(() => {
     if (inboxId === MY_INBOX_ID) {
@@ -141,7 +144,7 @@ export const InboxPage = ({
     return (
       <Page.Main className="flex flex-col">
         <Page.Content>
-          {canViewNavigationTabs || screeningReviewAvailable ? (
+          {canViewNavigationTabs || canOpenScreeningReview ? (
             <CasesNavigationTabs showAdminSections={canViewNavigationTabs} inboxId={inboxId} />
           ) : null}
           <InboxEmptyState canManageInboxes={canViewNavigationTabs} />
@@ -161,7 +164,7 @@ export const InboxPage = ({
         )}
       />
       <Page.Content width="table">
-        {canViewNavigationTabs || screeningReviewAvailable ? (
+        {canViewNavigationTabs || canOpenScreeningReview ? (
           <CasesNavigationTabs showAdminSections={canViewNavigationTabs} inboxId={inboxId} />
         ) : null}
         <div className="flex flex-col gap-md relative">

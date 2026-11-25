@@ -6,12 +6,7 @@ import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type Webhook } from '@app-builder/models/webhook';
 import { listWebhooks } from '@app-builder/server/webhooks';
 import { webhooksSetupDocHref } from '@app-builder/services/documentation-href';
-import {
-  isCreateWebhookAvailable,
-  isDeleteWebhookAvailable,
-  isEditWebhookAvailable,
-  isReadWebhookAvailable,
-} from '@app-builder/services/feature-access';
+import { canCreateWebhook, canDeleteWebhook, canEditWebhook, canReadWebhooks } from '@app-builder/services/permissions';
 import * as Sentry from '@sentry/react';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -27,16 +22,16 @@ const webhooksLoader = createServerFn()
   .handler(async function webhooksLoader({ context }) {
     const { user, entitlements } = context;
 
-    if (!isReadWebhookAvailable(user)) throw redirect({ to: '/app-router' });
+    if (!canReadWebhooks(user)) throw redirect({ to: '/app-router' });
 
     const webhooks = await listWebhooks(context.api);
 
     return {
       webhooks,
-      isCreateWebhookAvailable: isCreateWebhookAvailable(user),
-      isEditWebhookAvailable: isEditWebhookAvailable(user),
-      isDeleteWebhookAvailable: isDeleteWebhookAvailable(user),
-      webhooksStatus: entitlements.webhooks,
+      canCreateWebhook: canCreateWebhook(user),
+      canEditWebhook: canEditWebhook(user),
+      canDeleteWebhook: canDeleteWebhook(user),
+      webhooksEntitlement: entitlements.webhooks,
     };
   });
 
@@ -50,7 +45,7 @@ const columnHelper = createColumnHelper<MarbleTableFeatures, Webhook>();
 
 function Webhooks() {
   const { t } = useTranslation(['settings']);
-  const { webhooks, isCreateWebhookAvailable, webhooksStatus } = Route.useLoaderData();
+  const { webhooks, canCreateWebhook, webhooksEntitlement } = Route.useLoaderData();
 
   const columns = useMemo(() => {
     return [
@@ -88,9 +83,9 @@ function Webhooks() {
       <CollapsiblePaper.Container>
         <CollapsiblePaper.Title>
           <span className="flex-1">{t('settings:webhooks')}</span>
-          {isCreateWebhookAvailable ? (
+          {canCreateWebhook ? (
             <span onClick={(e) => e.stopPropagation()}>
-              <CreateWebhook webhookStatus={webhooksStatus}>
+              <CreateWebhook webhooksEntitlement={webhooksEntitlement}>
                 <Button variant="primary">
                   <Icon icon="plus" className="size-5" />
                   {t('settings:webhooks.new_webhook')}

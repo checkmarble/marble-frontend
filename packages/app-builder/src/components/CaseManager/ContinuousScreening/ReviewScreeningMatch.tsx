@@ -5,6 +5,8 @@ import {
   useReviewContinuousScreeningMatchMutation,
 } from '@app-builder/queries/continuous-screening/review-match';
 import { type ReviewMatchPayload, reviewMatchPayloadSchema } from '@app-builder/schemas/continuous-screenings';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canWhitelistCounterparty } from '@app-builder/services/permissions';
 import { handleSubmit } from '@app-builder/utils/form';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { useRouter } from '@tanstack/react-router';
@@ -82,11 +84,12 @@ function ReviewScreeningMatchContent({
   const reviewScreeningMatchMutation = useReviewContinuousScreeningMatchMutation(screeningMatch.id);
   // This content unmounts on close, so a request started before closing still has to keep Save disabled.
   const isReviewing = useIsReviewingContinuousScreeningMatch(screeningMatch.id);
+  const canMarkNoHit = canWhitelistCounterparty(useOrganizationDetails().currentUser);
 
   const defaultValues: ReviewMatchDraft = {
     matchId: screeningMatch.id,
     // A prefilled decision would read as agreeing with the tentative review, so the reviewer picks one.
-    status: screeningMatch.tentativeReview ? null : 'no_hit',
+    status: screeningMatch.tentativeReview || !canMarkNoHit ? null : 'no_hit',
     comment: '',
   };
 
@@ -137,6 +140,7 @@ function ReviewScreeningMatchContent({
                 </Radio.Item>
                 <Radio.Item
                   value="no_hit"
+                  disabled={!canMarkNoHit}
                   className="text-grey-secondary data-[state=checked]:text-purple-primary rounded-sm transition-colors"
                 >
                   <span className="text-xs">{t('screenings:match.status.no_hit')}</span>

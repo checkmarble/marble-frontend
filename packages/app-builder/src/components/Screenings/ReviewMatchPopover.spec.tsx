@@ -12,6 +12,12 @@ vi.mock('@app-builder/server-fns/cases', () => ({
 }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+const whitelistPermission = vi.hoisted(() => ({ granted: true }));
+vi.mock('@app-builder/services/organization/organization-detail', () => ({
+  useOrganizationDetails: () => ({
+    currentUser: { permissions: { canWriteScreeningWhitelist: whitelistPermission.granted } },
+  }),
+}));
 
 mockResizeObserver();
 
@@ -31,6 +37,7 @@ const screening: Screening = {
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  whitelistPermission.granted = true;
 });
 
 function renderReview(identifier: string | undefined = 'customer-123', bulk = true) {
@@ -107,6 +114,22 @@ describe('single match review', () => {
       }),
     );
     expect(setAllMatchesToNoHitFn).not.toHaveBeenCalled();
+  });
+});
+
+describe('without SCREENING_WHITELIST_WRITE', () => {
+  it.each([true, false])('never whitelists the counterparty (bulk=%s)', async (bulk) => {
+    whitelistPermission.granted = false;
+    renderReview('customer-123', bulk);
+    expect(screen.queryByRole('switch')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
+    await waitFor(() =>
+      expect(bulk ? setAllMatchesToNoHitFn : reviewScreeningMatchFn).toHaveBeenCalledWith({
+        data: bulk
+          ? { matchIds: ['match-1', 'match-2'], whitelist: false, comment: '' }
+          : { matchId: 'match-1', status: 'no_hit', comment: '', whitelist: false },
+      }),
+    );
   });
 });
 

@@ -1,5 +1,6 @@
-import { CurrentUser, DataModel, isAdmin, NavigationOption, TableModel } from '@app-builder/models';
+import { CurrentUser, DataModel, NavigationOption, TableModel } from '@app-builder/models';
 import { CaseClient } from '@app-builder/models/cases';
+import { canCreateNavigationOption } from '@app-builder/services/permissions';
 import { Fragment, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
@@ -81,7 +82,7 @@ export function NavigationOptions({ currentUser, client, table, dataModel, onExp
                 )}
               </Button>
             ))}
-            {isAdmin(currentUser) && !hasTimestampOrderingNavigationOption ? (
+            {canCreateNavigationOption(currentUser) && !hasTimestampOrderingNavigationOption ? (
               <CreateNavigationOptionModal dataModel={dataModel} link={linkToTable}>
                 <Button
                   aria-label={t('cases:case_detail.pivot_panel.create_navigation_option')}
@@ -94,7 +95,7 @@ export function NavigationOptions({ currentUser, client, table, dataModel, onExp
               </CreateNavigationOptionModal>
             ) : null}
           </Fragment>
-        ) : isAdmin(currentUser) ? (
+        ) : canCreateNavigationOption(currentUser) ? (
           <CreateNavigationOptionModal key={linkToTable.childTableName} dataModel={dataModel} link={linkToTable}>
             <Button variant="primary" appearance="link" className="shrink-0">
               <span>{linkToTable.childTableName}</span>

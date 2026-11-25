@@ -8,7 +8,8 @@ import {
   useDeleteFilterMutation,
 } from '@app-builder/queries/settings/scenarios/delete-filter';
 import { getDataModel, getDataModelTableExportedFields, listPivots } from '@app-builder/server/data-model';
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { canEditAnalyticsFilters } from '@app-builder/services/permissions';
+import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
@@ -129,7 +130,11 @@ const getLinkedFieldItems = (pivots: Pivot[], allowedTables: string[], dataModel
 const filtersLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function filtersLoader({ context }) {
-    const { api } = context;
+    const { api, user } = context;
+
+    if (!canEditAnalyticsFilters(user)) {
+      throw redirect({ to: '/app-router' });
+    }
 
     const dataModel = await getDataModel(api);
 

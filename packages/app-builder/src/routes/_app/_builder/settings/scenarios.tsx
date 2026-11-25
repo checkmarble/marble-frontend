@@ -4,13 +4,13 @@ import { ScreeningThreshold } from '@app-builder/components/ScreeningThreshold';
 import { FormSelectTimezone } from '@app-builder/components/Settings/FormSelectTimezone';
 import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import {
   type UpdateOrganizationScenariosPayload,
   updateOrganizationScenariosPayloadSchema,
 } from '@app-builder/schemas/settings';
 import { getCurrentOrganization } from '@app-builder/server/organization';
 import { updateOrganizationScenariosFn } from '@app-builder/server-fns/settings';
+import { canUpdateOrganization } from '@app-builder/services/permissions';
 import { getFieldErrors } from '@app-builder/utils/form';
 import { UTC, validTimezones } from '@app-builder/utils/validTimezones';
 import { useForm } from '@tanstack/react-form';
@@ -26,7 +26,7 @@ const scenariosLoader = createServerFn()
   .handler(async function scenariosLoader({ context }) {
     const { api, user, entitlements } = context;
 
-    if (!isAdmin(user)) {
+    if (!canUpdateOrganization(user)) {
       throw redirect({ to: '/app-router' });
     }
 
@@ -101,7 +101,7 @@ function Scenarios() {
                   <label htmlFor={field.name}>{t('settings:scenario_default_timezone.label')}</label>
                   <FormSelectTimezone
                     name={field.name}
-                    disabled={!isAdmin(user)}
+                    disabled={!canUpdateOrganization(user)}
                     selectedTimezone={field.state.value}
                     validTimezones={validTimezones}
                     onBlur={field.handleBlur}

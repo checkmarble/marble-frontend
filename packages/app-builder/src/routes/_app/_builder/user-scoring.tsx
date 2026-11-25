@@ -1,8 +1,7 @@
 import { ScoringSectionLayout } from '@app-builder/components/UserScoring/ScoringSectionLayout';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyst } from '@app-builder/models';
 import { getSettings } from '@app-builder/server/user-scoring';
-import { isUserScoringAvailable } from '@app-builder/services/feature-access';
+import { hasUserScoringEntitlement } from '@app-builder/services/entitlements';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
@@ -11,7 +10,7 @@ const userScoringLayoutLoader = createServerFn()
   .handler(async function userScoringLayout({ context }) {
     const { api, user, entitlements } = context;
 
-    if (isAnalyst(user) || !isUserScoringAvailable(entitlements)) {
+    if (!hasUserScoringEntitlement(entitlements)) {
       throw redirect({ to: '/app-router' });
     }
 

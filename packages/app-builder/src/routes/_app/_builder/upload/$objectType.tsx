@@ -7,7 +7,7 @@ import { useUploadIngestionData } from '@app-builder/queries/data/upload-ingesti
 import { useUploadTableQuery } from '@app-builder/queries/data/upload-table';
 import { getDataModel } from '@app-builder/server/data-model';
 import { ingestingDataByCsvDocHref } from '@app-builder/services/documentation-href';
-import { isIngestDataAvailable } from '@app-builder/services/feature-access';
+import { canIngestData } from '@app-builder/services/permissions';
 import { formatNumber, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
 import { REQUEST_TIMEOUT } from '@app-builder/utils/http/http-status-codes';
 import { useQueryClient } from '@tanstack/react-query';
@@ -34,7 +34,7 @@ const uploadLoader = createServerFn()
   .handler(async function uploadLoader({ data, context }) {
     const { api, user } = context;
 
-    if (!isIngestDataAvailable(user)) {
+    if (!canIngestData(user)) {
       throw redirect({ to: '/data' });
     }
 
