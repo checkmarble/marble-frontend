@@ -1,7 +1,7 @@
 import { Nudge } from '@app-builder/components/Nudge';
 import { normalizeRoleBinding } from '@app-builder/models/user';
 import { roleConditionsSchema } from '@app-builder/schemas/settings';
-import { isAccessible } from '@app-builder/services/feature-access';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { type RoleBinding } from 'marble-api';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
@@ -21,13 +21,13 @@ export interface UserRoleOption {
 export function UserRoleSelector({
   roles,
   options,
-  access,
+  entitlement,
   onChange,
   roleLabels,
 }: {
   roles: RoleBinding[];
   options: readonly UserRoleOption[];
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
   onChange: (roles: RoleBinding[]) => void;
   roleLabels?: ReadonlyMap<string, string>;
 }) {
@@ -49,11 +49,11 @@ export function UserRoleSelector({
   return (
     <div className="flex flex-col gap-xs">
       <div className="text-s text-grey-secondary flex items-center gap-sm">
-        <span id={`${id}-label`} className={cn(access === 'restricted' && 'text-grey-disabled')}>
+        <span id={`${id}-label`} className={cn(entitlement === 'restricted' && 'text-grey-disabled')}>
           {t('settings:users.role')}
         </span>
-        {access === 'allowed' ? null : (
-          <Nudge content={t('settings:users.role.nudge')} className="size-6" kind={access} />
+        {entitlement === 'allowed' ? null : (
+          <Nudge content={t('settings:users.role.nudge')} className="size-6" kind={entitlement} />
         )}
       </div>
       <div role="group" aria-labelledby={`${id}-label`} className="flex flex-col gap-md">
@@ -62,7 +62,7 @@ export function UserRoleSelector({
             key={getKey(binding)}
             binding={binding}
             options={options}
-            access={access}
+            entitlement={entitlement}
             timeZone={org.defaultScenarioTimezone ?? 'UTC'}
             selectedLabel={roleLabels?.get(binding.role)}
             locked={!!binding.role && !options.some(({ value }) => value === binding.role)}
@@ -85,7 +85,7 @@ export function UserRoleSelector({
 function RoleBindingRow({
   binding,
   options,
-  access,
+  entitlement,
   timeZone,
   selectedLabel,
   locked,
@@ -95,7 +95,7 @@ function RoleBindingRow({
 }: {
   binding: RoleBinding;
   options: readonly UserRoleOption[];
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
   timeZone: string;
   selectedLabel?: string;
   // The actor cannot grant this role, so they may neither change nor remove the binding.
@@ -106,7 +106,7 @@ function RoleBindingRow({
 }) {
   const { t } = useTranslation(['settings']);
   const [open, setOpen] = useState(false);
-  const disabled = locked || !isAccessible(access);
+  const disabled = locked || !isEntitled(entitlement);
   const count = activeConditionKinds(binding.conditions).length;
   const roleOptions = locked
     ? [...options, { value: binding.role, label: selectedLabel ?? roleLabel(binding.role, t) }]

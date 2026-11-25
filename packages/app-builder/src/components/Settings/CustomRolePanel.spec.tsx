@@ -1,4 +1,4 @@
-import { CreateRolePanel, CustomRolesPage, Route } from '@app-builder/routes/_app/_builder/settings/roles';
+import { CreateRolePanel, Route } from '@app-builder/routes/_app/_builder/settings/roles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
@@ -6,6 +6,9 @@ import { mockIntersectionObserver, mockResizeObserver } from 'jsdom-testing-mock
 import { type ReactNode, useState } from 'react';
 import { Panel, Tooltip } from 'ui-design-system';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const CustomRolesPage = Route.options.component;
+if (!CustomRolesPage) throw new Error('The settings/roles route has no component');
 
 function Providers({ children }: { children: ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({ defaultOptions: { mutations: { retry: false } } }));

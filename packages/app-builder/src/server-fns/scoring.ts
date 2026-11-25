@@ -1,5 +1,5 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyst, isForbiddenHttpError, isNotFoundHttpError, isUnauthorizedHttpError } from '@app-builder/models';
+import { isForbiddenHttpError, isNotFoundHttpError, isUnauthorizedHttpError } from '@app-builder/models';
 import { adaptScoringRuleset } from '@app-builder/models/scoring';
 import {
   updateScoringRulesetPayloadSchema,
@@ -159,8 +159,6 @@ export const getRiskLevelLatestFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .validator(z.object({ objectType: z.string(), objectId: z.string() }))
   .handler(async ({ context, data }) => {
-    // Analysts can't see risk levels, whatever the organization's entitlement.
-    if (isAnalyst(context.user)) return { riskLevel: null };
     try {
       const score = await getScoreLatest(context.api, data.objectType, data.objectId);
       return { riskLevel: score?.risk_level ?? null };

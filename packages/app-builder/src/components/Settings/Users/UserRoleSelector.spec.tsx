@@ -31,7 +31,7 @@ function TestForm({ initial, onChange }: { initial: RoleBinding[]; onChange: (ro
         { value: 'ADMIN', label: 'Admin' },
         { value: 'ANALYST', label: 'Analyst' },
       ]}
-      access="allowed"
+      entitlement="allowed"
       onChange={(next) => {
         onChange(next);
         setRoles(next);
@@ -73,7 +73,7 @@ describe('role conditions panel', () => {
           { value: 'ADMIN', label: 'Admin' },
           { value: 'VIEWER', label: 'Viewer' },
         ]}
-        access="allowed"
+        entitlement="allowed"
         onChange={onChange}
       />,
     );

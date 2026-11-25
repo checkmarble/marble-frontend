@@ -23,6 +23,7 @@ export function WorkflowList({ scenario }: WorkflowListProps) {
     editingRuleId,
     setEditingRuleId,
     scenarioId,
+    workflowPermissions: { canEditWorkflows: canEdit },
   } = useWorkflow();
 
   // Check if any rule is currently being modified - this will be handled by individual RuleProviders
@@ -65,7 +66,7 @@ export function WorkflowList({ scenario }: WorkflowListProps) {
                 const isOtherRuleEditing = editingRuleId !== null && editingRuleId !== rule.id;
 
                 return (
-                  <Draggable key={rule.id} draggableId={rule.id} index={index} isDragDisabled={false}>
+                  <Draggable key={rule.id} draggableId={rule.id} index={index} isDragDisabled={!canEdit}>
                     {(provided, snapshot) => (
                       <div
                         ref={provided.innerRef}
@@ -107,16 +108,18 @@ export function WorkflowList({ scenario }: WorkflowListProps) {
         </Droppable>
       </DragDropContext>
 
-      <div
-        className={`flex flex-col items-center w-[min(800px,60vw)] ms-xl pb-xl transition-all duration-300 ${
-          hasModifiedRules ? 'opacity-40 pointer-events-none blur-xs' : ''
-        }`}
-      >
-        <Button variant="primary" onClick={createRule}>
-          <Icon icon="plus" className="size-4" />
-          {t('workflows:create_rule.label')}
-        </Button>
-      </div>
+      {canEdit ? (
+        <div
+          className={`flex flex-col items-center w-[min(800px,60vw)] ms-xl pb-xl transition-all duration-300 ${
+            hasModifiedRules ? 'opacity-40 pointer-events-none blur-xs' : ''
+          }`}
+        >
+          <Button variant="primary" onClick={createRule}>
+            <Icon icon="plus" className="size-4" />
+            {t('workflows:create_rule.label')}
+          </Button>
+        </div>
+      ) : null}
     </>
   );
 }

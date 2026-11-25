@@ -1,24 +1,22 @@
 import { Page } from '@app-builder/components';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyst } from '@app-builder/models';
 import { getDataModel } from '@app-builder/server/data-model';
 import { DataModelContextProvider } from '@app-builder/services/data/data-model';
-import { dataModelFeatureAccessLoader } from '@app-builder/services/data/data-model-feature-access';
-import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
+import { getDataModelPermissions } from '@app-builder/services/data/data-model-permissions';
+import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
 const dataLayoutLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function dataLayout({ context }) {
-    const { api, user, entitlements } = context;
-
-    if (isAnalyst(user)) {
-      throw redirect({ to: '/cases' });
-    }
+    const { api, user } = context;
 
     const dataModel = await getDataModel(api);
 
-    return { dataModel, dataModelFeatureAccess: dataModelFeatureAccessLoader(user, entitlements) };
+    return {
+      dataModel,
+      dataModelPermissions: getDataModelPermissions(user),
+    };
   });
 
 export const Route = createFileRoute('/_app/_builder/data')({
@@ -27,11 +25,11 @@ export const Route = createFileRoute('/_app/_builder/data')({
 });
 
 function DataLayout() {
-  const { dataModel, dataModelFeatureAccess } = Route.useLoaderData();
+  const { dataModel, dataModelPermissions } = Route.useLoaderData();
 
   return (
     <Page.Main className="min-h-0 overflow-hidden">
-      <DataModelContextProvider dataModel={dataModel} dataModelFeatureAccess={dataModelFeatureAccess}>
+      <DataModelContextProvider dataModel={dataModel} permissions={dataModelPermissions}>
         <Outlet />
       </DataModelContextProvider>
     </Page.Main>

@@ -338,6 +338,7 @@
   "home.workflow_type.tooltip_aria_label": "مزيد من المعلومات حول نوع سير العمل هذا",
   "home.workflow.create": "سير عمل جديد",
   "home.workflow.edit": "تحرير سير العمل",
+  "home.workflow.view": "عرض سير العمل",
   "ip_flag.abuse": "إساءة استخدام",
   "ip_flag.cloud_provider": "مزود سحابي",
   "ip_flag.tor_exit_node": "عقدة خروج Tor",

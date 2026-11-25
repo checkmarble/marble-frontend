@@ -1,6 +1,6 @@
 import { Spinner } from '@app-builder/components/Spinner';
 import { useGetAiSettingsQuery } from '@app-builder/queries/cases/get-ai-settings';
-import { isAccessible, isRestricted } from '@app-builder/services/feature-access';
+import { isEntitled, isRestricted } from '@app-builder/services/entitlements';
 import { useRouter } from '@tanstack/react-router';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useState } from 'react';
@@ -11,19 +11,19 @@ import { AIConfigPanelContent } from '../Panel/AIConfigPanelContent';
 import { ConfigRow } from './ConfigRow';
 
 interface AIConfigSectionProps {
-  isGlobalAdmin: boolean;
-  access: FeatureAccessLevelDto;
+  canEditAiSettings: boolean;
+  entitlement: FeatureAccessLevelDto;
 }
 
-export function AIConfigSection({ isGlobalAdmin, access }: AIConfigSectionProps) {
+export function AIConfigSection({ canEditAiSettings, entitlement }: AIConfigSectionProps) {
   const { t } = useTranslation(['cases']);
   const [aiConfigPanelOpen, setAiConfigPanelOpen] = useState(false);
   const aiSettingsQuery = useGetAiSettingsQuery();
   const router = useRouter();
 
-  const restricted = isRestricted(access);
-  const hasAccess = isAccessible(access);
-  const canEdit = hasAccess && isGlobalAdmin;
+  const restricted = isRestricted(entitlement);
+  const hasEntitlement = isEntitled(entitlement);
+  const canEdit = hasEntitlement && canEditAiSettings;
 
   const handleOpenPanel = () => {
     if (!aiSettingsQuery.data) return;

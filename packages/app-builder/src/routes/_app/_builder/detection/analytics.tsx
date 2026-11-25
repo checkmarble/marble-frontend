@@ -1,6 +1,6 @@
 import { BreadCrumbLink, type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyticsAvailable } from '@app-builder/services/feature-access';
+import { canOpenAnalytics } from '@app-builder/services/navigation-access';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
@@ -10,7 +10,7 @@ const analyticsLayoutLoader = createServerFn()
   .handler(async function analyticsLayout({ context }) {
     const { user, entitlements } = context;
 
-    if (!isAnalyticsAvailable(user, entitlements)) {
+    if (!canOpenAnalytics(user, entitlements)) {
       throw redirect({ to: '/detection' });
     }
 

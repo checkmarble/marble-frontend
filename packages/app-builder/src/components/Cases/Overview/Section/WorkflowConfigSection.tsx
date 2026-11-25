@@ -2,7 +2,7 @@ import { SlaConfigPanelContent } from '@app-builder/components/Cases/Overview/Pa
 import { Spinner } from '@app-builder/components/Spinner';
 import { type InboxMetadata } from '@app-builder/models/inbox';
 import { useGetInboxesQuery } from '@app-builder/queries/cases/get-inboxes';
-import { isAccessible } from '@app-builder/services/feature-access';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -14,13 +14,13 @@ import { ConfigRow } from './ConfigRow';
 
 interface WorkflowConfigSectionProps {
   isGlobalAdmin: boolean;
-  aiAssistAccess: FeatureAccessLevelDto;
+  aiAssistEntitlement: FeatureAccessLevelDto;
   allInboxesMetadata: InboxMetadata[];
 }
 
 export const WorkflowConfigSection = ({
   isGlobalAdmin,
-  aiAssistAccess,
+  aiAssistEntitlement,
   allInboxesMetadata,
 }: WorkflowConfigSectionProps) => {
   const { t } = useTranslation(['cases']);
@@ -29,13 +29,13 @@ export const WorkflowConfigSection = ({
   const [slaPanelOpen, setSlaPanelOpen] = useState(false);
   const inboxesQuery = useGetInboxesQuery();
 
-  const aiAssistHasAccess = isAccessible(aiAssistAccess);
+  const hasAiAssistEntitlement = isEntitled(aiAssistEntitlement);
 
   const handleOpenEscalationPanel = () => {
     setEscalationPanelOpen(true);
   };
 
-  const canEditAiReview = aiAssistHasAccess && isGlobalAdmin;
+  const canEditAiReview = hasAiAssistEntitlement && isGlobalAdmin;
 
   const handleOpenWorkflowPanel = () => {
     setWorkflowPanelOpen(true);
@@ -102,7 +102,7 @@ export const WorkflowConfigSection = ({
               />
               {isGlobalAdmin ? (
                 <ConfigRow
-                  isRestricted={!aiAssistHasAccess}
+                  isRestricted={!hasAiAssistEntitlement}
                   canEdit={canEditAiReview}
                   label={t('cases:overview.config.ai_review_trigger')}
                   statusTag={

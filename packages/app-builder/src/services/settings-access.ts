@@ -1,12 +1,16 @@
 import { type AppConfig } from '@app-builder/models/app-config';
 import { type Inbox } from '@app-builder/models/inbox';
-import { type CurrentUser, isAdmin } from '@app-builder/models/user';
+import { type CurrentUser } from '@app-builder/models/user';
 import {
   canAccessInboxesSettings,
-  isReadApiKeyAvailable,
-  isReadTagAvailable,
-  isReadUserAvailable,
-} from '@app-builder/services/feature-access';
+  canEditAnalyticsFilters,
+  canManageTags,
+  canReadApiKey,
+  canReadAuditLogs,
+  canReadUser,
+  canReadWebhooks,
+  canUpdateOrganization,
+} from '@app-builder/services/permissions';
 import { type IconName } from 'ui-icons';
 
 export type SettingEntry = {
@@ -36,13 +40,13 @@ export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inbox
     api: {
       icon: 'world',
       settings: [
-        ...(isReadApiKeyAvailable(user) ? [{ title: 'api', to: '/settings/api-keys' }] : []),
-        ...(user.permissions.canManageWebhooks ? [{ title: 'webhooks', to: '/settings/webhooks' }] : []),
+        ...(canReadApiKey(user) ? [{ title: 'api', to: '/settings/api-keys' }] : []),
+        ...(canReadWebhooks(user) ? [{ title: 'webhooks', to: '/settings/webhooks' }] : []),
       ],
     },
     users: {
       icon: 'users',
-      settings: [...(isReadUserAvailable(user) ? [{ title: 'users', to: '/settings/users' }] : [])],
+      settings: [...(canReadUser(user) ? [{ title: 'users', to: '/settings/users' }] : [])],
     },
     custom_roles: {
       icon: 'users',
@@ -51,33 +55,39 @@ export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inbox
     scenarios: {
       icon: 'world',
       settings: [
-        ...(isAdmin(user) ? [{ title: 'scenarios', to: '/settings/scenarios' }] : []),
-        ...(isAdmin(user) ? [{ title: 'filters-settings', to: '/settings/analytics/filters' }] : []),
+        ...(canUpdateOrganization(user) ? [{ title: 'scenarios', to: '/settings/scenarios' }] : []),
+        ...(canEditAnalyticsFilters(user) ? [{ title: 'filters-settings', to: '/settings/analytics/filters' }] : []),
       ],
     },
     case_manager: {
       icon: 'case-manager',
       settings: [
-        ...(canAccessInboxesSettings(user, inboxes) || isReadTagAvailable(user) || isAdmin(user)
+        ...(canAccessInboxesSettings(user, inboxes) || canManageTags(user)
           ? [{ title: 'case_manager', to: '/settings/inboxes' }]
           : []),
       ],
     },
     audit: {
       icon: 'history',
-      settings: [...(isAdmin(user) ? [{ title: 'audit.audit_logs_section', to: '/settings/audit-logs' }] : [])],
+      settings: [
+        ...(canReadAuditLogs(user) ? [{ title: 'audit.audit_logs_section', to: '/settings/audit-logs' }] : []),
+      ],
     },
     ip_whitelisting: {
       icon: 'world',
       settings: [
-        ...(isAdmin(user) && appConfig.isManagedMarble
+        ...(canUpdateOrganization(user) && appConfig.isManagedMarble
           ? [{ title: 'ip_whitelisting', to: '/settings/ip-whitelisting' }]
           : []),
       ],
     },
     screening_providers: {
       icon: 'search',
-      settings: [...(isAdmin(user) ? [{ title: 'screening_providers', to: '/settings/screening-providers' }] : [])],
+      settings: [
+        ...(canUpdateOrganization(user) && !appConfig.isManagedMarble
+          ? [{ title: 'screening_providers', to: '/settings/screening-providers' }]
+          : []),
+      ],
     },
   };
 

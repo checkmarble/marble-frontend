@@ -1,5 +1,6 @@
-import { CurrentUser, isAdmin } from '@app-builder/models';
+import { CurrentUser } from '@app-builder/models';
 import { useCustomerAggregatesQuery } from '@app-builder/queries/customer-aggregates/get-customer-aggregates';
+import { canEditCustomerKpi } from '@app-builder/services/permissions';
 import { useFormatLanguage } from '@app-builder/utils/format';
 import { type CustomerAggregateDto, type CustomerAggregateResultDto } from 'marble-api';
 import { useState } from 'react';
@@ -58,11 +59,13 @@ export function CustomerKpis({ currentUser, objectId, objectType }: CustomerKpis
         }}
       >
         {match(data)
-          .with([], () => (
-            <Popover.Anchor>
-              <CustomerKpisConfigurationCard variant="empty" onOpen={() => setEditingAggregate(null)} />
-            </Popover.Anchor>
-          ))
+          .with([], () =>
+            canEditCustomerKpi(currentUser) ? (
+              <Popover.Anchor>
+                <CustomerKpisConfigurationCard variant="empty" onOpen={() => setEditingAggregate(null)} />
+              </Popover.Anchor>
+            ) : null,
+          )
           .otherwise((aggregates) => (
             <Popover.Anchor>
               <div className="grid grid-cols-1 gap-sm sm:grid-cols-2 xl:grid-cols-3">
@@ -78,7 +81,7 @@ export function CustomerKpis({ currentUser, objectId, objectType }: CustomerKpis
                     }}
                   />
                 ))}
-                {isAdmin(currentUser) &&
+                {canEditCustomerKpi(currentUser) &&
                   match(aggregates.length)
                     .when(
                       (count) => count < 3,
@@ -116,7 +119,7 @@ function CustomerKpiCard({ currentUser, aggregate, language, onEdit }: CustomerK
     <Card className="flex min-h-36 flex-col gap-xs rounded-lg p-md">
       <div className="flex items-start gap-sm">
         <span className="min-w-0 flex-1 text-small text-grey-secondary">{aggregate.name}</span>
-        {isAdmin(currentUser) && (
+        {canEditCustomerKpi(currentUser) && (
           <MenuCommand.Menu>
             <MenuCommand.Trigger>
               <Button aria-label={t('common:actions')} variant="secondary" appearance="link" mode="icon" size="small">

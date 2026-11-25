@@ -1,7 +1,7 @@
 import { Callout } from '@app-builder/components/Callout';
 import { LinksEditorContext } from '@app-builder/components/Data/shared/LinksEditorContext';
 import { linkRelationTypes } from '@app-builder/models';
-import { useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModelPermissions } from '@app-builder/services/data/data-model';
 import { useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Collapsible, cn, Input, SelectV2, Typo } from 'ui-design-system';
@@ -19,7 +19,7 @@ export function LinkForm({
 }) {
   const { links, sourceTableName, addLink, destinationTableOptions } = LinksEditorContext.useValue();
   const { t } = useTranslation(['data']);
-  const { isCreateDataModelLinkAvailable } = useDataModelFeatureAccess();
+  const { canCreateDataModelLink } = useDataModelPermissions();
 
   const tableLabel = sourceTableName.trim() || t('data:upload_data.table_name_fallback');
 
@@ -61,7 +61,7 @@ export function LinkForm({
               hasError={errorLinkIds?.has(link.linkId)}
             />
           ))}
-          {isCreateDataModelLinkAvailable && (
+          {canCreateDataModelLink && (
             <div className="flex items-center gap-sm">
               <Button
                 variant="primary"
@@ -86,7 +86,7 @@ export function LinkForm({
 function LinkRow({ linkId, compact, hasError }: { linkId: string; compact?: boolean; hasError?: boolean }) {
   const { links, sourceTableFields, destinationTableOptions, updateLink, removeLink } = LinksEditorContext.useValue();
   const { t } = useTranslation(['data']);
-  const { isDeleteDataModelLinkAvailable } = useDataModelFeatureAccess();
+  const { canDeleteDataModelLink } = useDataModelPermissions();
 
   const link = links.find((l) => l.linkId === linkId)!;
 
@@ -172,7 +172,7 @@ function LinkRow({ linkId, compact, hasError }: { linkId: string; compact?: bool
         className="flex-1 min-w-fit"
         disabled={link.isNew === false}
       />
-      {isDeleteDataModelLinkAvailable && (
+      {canDeleteDataModelLink && (
         <button
           type="button"
           onClick={() => removeLink(linkId)}

@@ -10,11 +10,11 @@ import { DataModel } from '@app-builder/models';
 import { type CaseClient, CaseDetail, getCaseClients, PivotObject } from '@app-builder/models/cases';
 import { FeatureAccesses } from '@app-builder/models/feature-access';
 import { Inbox } from '@app-builder/models/inbox';
-import { isAdmin } from '@app-builder/models/user';
 import { editTagsPayloadSchema, useEditTagsMutation } from '@app-builder/queries/cases/edit-tags';
 import { useCaseDecisionsQuery } from '@app-builder/queries/cases/list-decisions';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { useOrganizationTags } from '@app-builder/services/organization/organization-tags';
+import { canCreateDataModelPivot, canReadRuleSnoozes } from '@app-builder/services/permissions';
 import { clientDetailLinkParams } from '@app-builder/utils/routes/client-detail-url';
 import { useForm } from '@tanstack/react-form';
 import { Link } from '@tanstack/react-router';
@@ -42,7 +42,7 @@ export type CaseManagerPrincipalPageProps = {
   pivotObjects: PivotObject[] | null;
   inboxes: Inbox[];
   client360Tables: Client360Table[];
-  userScoringAccess: FeatureAccessLevelDto;
+  userScoringEntitlement: FeatureAccessLevelDto;
   entitlements: FeatureAccesses;
 };
 
@@ -52,7 +52,7 @@ export function CaseManagerPrincipalPage({
   pivotObjects,
   inboxes,
   client360Tables,
-  userScoringAccess,
+  userScoringEntitlement,
   entitlements,
 }: CaseManagerPrincipalPageProps) {
   const { t } = useTranslation(['common', 'cases']);
@@ -84,7 +84,7 @@ export function CaseManagerPrincipalPage({
         client={client}
         dataModel={dataModel}
         client360Tables={client360Tables}
-        userScoringAccess={userScoringAccess}
+        userScoringEntitlement={userScoringEntitlement}
       />
       {client.objectId ? (
         <CustomerKpis currentUser={currentUser} objectId={client.objectId} objectType={client.tableName} />
@@ -151,7 +151,7 @@ export function CaseManagerPrincipalPage({
           <div className="flex flex-col justify-start gap-sm">
             <div className="flex items-center justify-between px-2xs font-medium">
               <Typo variant="subtitle1">{t('cases:alerts')}</Typo>
-              {hasRuleHits ? (
+              {hasRuleHits && canReadRuleSnoozes(currentUser) ? (
                 <Button variant="secondary" onClick={() => handleDisplaySnoozePanel()}>
                   <Icon icon="snooze" className="size-3.5" />
                   {t('cases:decisions.snooze_rules')}
@@ -189,11 +189,11 @@ export function CaseManagerPrincipalPage({
           ) : entityClients.length === 0 ? (
             <Card className="flex flex-col items-center justify-center gap-sm text-small text-center">
               <span className="text-grey-secondary">
-                {isAdmin(currentUser)
+                {canCreateDataModelPivot(currentUser)
                   ? t('cases:case_detail.pivot_panel.missing_pivot.admin')
                   : t('cases:case_detail.pivot_panel.missing_pivot')}
               </span>
-              {isAdmin(currentUser) ? (
+              {canCreateDataModelPivot(currentUser) ? (
                 <Link to="/data" className={CtaV2ClassName({ variant: 'primary', appearance: 'stroked' })}>
                   {t('cases:case_detail.pivot_panel.missing_pivot_cta')}
                 </Link>
@@ -202,7 +202,7 @@ export function CaseManagerPrincipalPage({
                 clients={caseClients}
                 caseId={caseDetail.id}
                 caseStatus={caseDetail.status}
-                userScoringAccess={userScoringAccess}
+                userScoringEntitlement={userScoringEntitlement}
               >
                 <Button variant="primary" appearance="stroked">
                   <Icon icon="plus" className="size-4" />
@@ -269,10 +269,10 @@ type ClientCardProps = {
   client: CaseClient;
   dataModel: DataModel;
   client360Tables: Client360Table[];
-  userScoringAccess: FeatureAccessLevelDto;
+  userScoringEntitlement: FeatureAccessLevelDto;
 };
 
-function ClientCard({ caseId, client, dataModel, client360Tables, userScoringAccess }: ClientCardProps) {
+function ClientCard({ caseId, client, dataModel, client360Tables, userScoringEntitlement }: ClientCardProps) {
   const { t } = useTranslation(['common']);
   const { currentUser } = useOrganizationDetails();
   const currentTable = dataModel.find((t) => t.name === client.tableName);
@@ -290,7 +290,7 @@ function ClientCard({ caseId, client, dataModel, client360Tables, userScoringAcc
             <UserScoreBadge
               objectType={client.tableName}
               objectId={client.objectId}
-              userScoringAccess={userScoringAccess}
+              userScoringEntitlement={userScoringEntitlement}
             />
           ) : null}
           {client360Table && client.isIngested && client.objectId ? (

@@ -18,7 +18,7 @@ import { useSarReportsQuery } from '@app-builder/queries/cases/sar-report';
 import { useGetAnnotationsQuery } from '@app-builder/queries/data/get-annotations';
 import { getNextUnassignedCaseFn } from '@app-builder/server-fns/cases';
 import { DataModelContextProvider } from '@app-builder/services/data/data-model';
-import type { dataModelFeatureAccessLoader } from '@app-builder/services/data/data-model-feature-access';
+import { type DataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { useForm, useSelector } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
@@ -44,7 +44,7 @@ type CaseManagerPageLayoutProps = {
   pivotObjects: PivotObject[];
   caseClients: CaseClient[];
   dataModel: DataModel;
-  dataModelFeatureAccess: ReturnType<typeof dataModelFeatureAccessLoader>;
+  dataModelPermissions: DataModelPermissions;
   children: ReactNode;
 };
 
@@ -54,7 +54,7 @@ export function CaseManagerPageLayout({
   pivotObjects,
   caseClients,
   dataModel,
-  dataModelFeatureAccess,
+  dataModelPermissions,
 }: CaseManagerPageLayoutProps) {
   const { t } = useTranslation(['cases']);
   const [sarReportModalOpen, setSarReportModalOpen] = useState(false);
@@ -188,7 +188,7 @@ export function CaseManagerPageLayout({
               />
             </ActionBar>
           </div>
-          <DataModelContextProvider dataModel={dataModel} dataModelFeatureAccess={dataModelFeatureAccess}>
+          <DataModelContextProvider dataModel={dataModel} permissions={dataModelPermissions}>
             <div className={cn(isLinksTab && 'flex min-h-0 flex-1 flex-col')}>{children}</div>
           </DataModelContextProvider>
           <SarReportModal

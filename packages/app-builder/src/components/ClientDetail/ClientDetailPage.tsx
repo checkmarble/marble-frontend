@@ -6,7 +6,8 @@ import { DataExplorerPanel } from '@app-builder/components/DataModelExplorer/Dat
 import { DataModelExplorerProvider } from '@app-builder/components/DataModelExplorer/Provider';
 import { Page } from '@app-builder/components/Page';
 import { Spinner } from '@app-builder/components/Spinner';
-import { DataModelObject, isAnalyst } from '@app-builder/models';
+import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
+import { DataModelObject } from '@app-builder/models';
 import {
   getScoringLevelLabel,
   type MaxRiskLevel,
@@ -18,8 +19,8 @@ import { useActiveConfigsForObjectQuery } from '@app-builder/queries/continuous-
 import { useGetAnnotationsQuery } from '@app-builder/queries/data/get-annotations';
 import { useGetObjectCasesQuery } from '@app-builder/queries/data/get-object-cases';
 import { useScoreLatestQuery } from '@app-builder/queries/scoring/get-score-latest';
-import { useDataModel, useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
-import { getGraphExplorationDisplay, isAccessible } from '@app-builder/services/feature-access';
+import { useDataModel } from '@app-builder/services/data/data-model';
+import { hasGraphExplorationEntitlement, isEntitled } from '@app-builder/services/entitlements';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
@@ -54,8 +55,8 @@ type ClientDetailPageProps = {
   allMetadata: Client360Table[];
   scoringSettings: ScoringSettings | null;
   activeScore: ScoringScore | null;
-  userScoringAccess: FeatureAccessLevelDto;
-  isAdmin: boolean;
+  userScoringEntitlement: FeatureAccessLevelDto;
+  canEditMonitoring: boolean;
 };
 
 export const ClientDetailPage = ({
@@ -66,14 +67,15 @@ export const ClientDetailPage = ({
   allMetadata,
   scoringSettings,
   activeScore,
-  userScoringAccess,
-  isAdmin,
+  userScoringEntitlement,
+  canEditMonitoring,
 }: ClientDetailPageProps) => {
   const { t } = useTranslation(['common', 'client360', 'user-scoring', 'cases']);
   const { currentUser } = useOrganizationDetails();
-  const canConfigureUserScoring = isAccessible(userScoringAccess) && !isAnalyst(currentUser);
+  const canConfigureUserScoring =
+    isEntitled(userScoringEntitlement) && currentUser.permissions.canUpdateScoringRulesets;
   const dataModel = useDataModel();
-  const graphDisplay = getGraphExplorationDisplay(useDataModelFeatureAccess());
+  const showGraph = hasGraphExplorationEntitlement(useBuilderLayoutData().entitlements);
   const annotationsQuery = useGetAnnotationsQuery(objectType, objectId, true);
   const [showExplorer, setShowExplorer] = useState(false);
   const [isEditingDocuments, setIsEditingDocuments] = useState(false);
@@ -96,7 +98,7 @@ export const ClientDetailPage = ({
     objectType,
     objectId,
     label: getObjectName(dataModel, objectType, objectDetails.data, objectId),
-    riskLevel: isAccessible(userScoringAccess) ? scoreForPanel?.risk_level : undefined,
+    riskLevel: isEntitled(userScoringEntitlement) ? scoreForPanel?.risk_level : undefined,
   };
 
   let [scoreColor, scoreLabel] = ['', ''];
@@ -138,7 +140,7 @@ export const ClientDetailPage = ({
             <div className={cn('grid grid-cols-1 lg:grid-cols-[7fr_5fr]', pageLayoutGutter.gap)}>
               <div className="flex gap-md self-stretch">
                 {/* Score card */}
-                {isAccessible(userScoringAccess) ? (
+                {isEntitled(userScoringEntitlement) ? (
                   scoringSettings && activeScore ? (
                     <button
                       type="button"
@@ -194,7 +196,7 @@ export const ClientDetailPage = ({
               </div>
               <div className="flex flex-col gap-md">
                 <CustomerKpis currentUser={currentUser} objectType={objectType} objectId={objectId} />
-                {graphDisplay === 'graph' ? (
+                {showGraph ? (
                   <div className={cn('flex flex-1 flex-col gap-sm', mainLinksGraphMinHeight)}>
                     <div className="flex shrink-0 justify-between items-center">
                       <Typo variant="title2">{t('cases:manager.clients.main_links_title')}</Typo>
@@ -265,7 +267,7 @@ export const ClientDetailPage = ({
                                   {config.name}
                                 </Tag>
                               ))}
-                              {isAdmin ? (
+                              {canEditMonitoring ? (
                                 <ConfigureMonitoringForObjectId
                                   objectType={objectType}
                                   objectId={objectId}
@@ -419,7 +421,7 @@ export const ClientDetailPage = ({
         onOpenChange={setShowExplorer}
         dataModel={dataModel}
       />
-      {scoringSettings && scoreForPanel && isAccessible(userScoringAccess) ? (
+      {scoringSettings && scoreForPanel && isEntitled(userScoringEntitlement) ? (
         <ScoreDetailPanel
           open={showScorePanel}
           onOpenChange={setShowScorePanel}

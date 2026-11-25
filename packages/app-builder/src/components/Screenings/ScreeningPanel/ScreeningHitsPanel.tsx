@@ -13,6 +13,8 @@ import {
 } from '@app-builder/queries/screening/get-screening-detail';
 import { useRefineScreeningMutation } from '@app-builder/queries/screening/refine-screening';
 import { type RefineSearchInput } from '@app-builder/server-fns/screenings';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canReviewScreeningMatch } from '@app-builder/services/permissions';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { filter } from 'remeda';
@@ -141,8 +143,9 @@ export function ScreeningHitsPanel({
     [pendingMatches, aiSuggestionsByMatchId],
   );
 
-  const showDismissButton = !isInPreview && probableFalsePositiveMatchIds.length >= 1;
-  const showBulkButton = !isInPreview && selectedMatchIds.length >= 2;
+  const canReview = canReviewScreeningMatch(useOrganizationDetails().currentUser);
+  const showDismissButton = canReview && !isInPreview && probableFalsePositiveMatchIds.length >= 1;
+  const showBulkButton = canReview && !isInPreview && selectedMatchIds.length >= 2;
 
   return (
     <Panel.Root open={open} onOpenChange={handleOpenChange}>
@@ -222,6 +225,7 @@ export function ScreeningHitsPanel({
                     selectedMatchIds={selectedMatchIds}
                     setSelectedMatchIds={setSelectedMatchIds}
                     isInPreview={isInPreview}
+                    canReview={canReview}
                     onReviewSuccess={revalidate}
                   />
 
@@ -252,6 +256,7 @@ function PanelMatchList({
   selectedMatchIds,
   setSelectedMatchIds,
   isInPreview,
+  canReview,
   onReviewSuccess,
 }: {
   screening: Screening;
@@ -262,6 +267,7 @@ function PanelMatchList({
   selectedMatchIds: string[];
   setSelectedMatchIds: React.Dispatch<React.SetStateAction<string[]>>;
   isInPreview: boolean;
+  canReview: boolean;
   onReviewSuccess: () => void;
 }) {
   const { t } = useTranslation(screeningsI18n);
@@ -300,7 +306,7 @@ function PanelMatchList({
     });
   }, [pendingMatchIds, setSelectedMatchIds]);
 
-  const showSelectControls = !isInPreview && pendingMatches.length >= 1;
+  const showSelectControls = canReview && !isInPreview && pendingMatches.length >= 1;
   const allSelected = pendingMatchIds.length > 0 && pendingMatchIds.every((id) => selectedMatchIdsSet.has(id));
 
   const previewMatches = useMemo<ScreeningMatch[] | null>(() => {

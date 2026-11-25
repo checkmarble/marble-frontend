@@ -1,7 +1,7 @@
 import { Spinner } from '@app-builder/components/Spinner';
 import { type InboxWithCasesCount } from '@app-builder/models/inbox';
 import { useGetInboxesQuery } from '@app-builder/queries/cases/get-inboxes';
-import { isAccessible, isRestricted } from '@app-builder/services/feature-access';
+import { isEntitled, isRestricted } from '@app-builder/services/entitlements';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,18 +17,18 @@ const MAX_DISPLAYED_INBOXES = 3;
 interface AutoAssignmentSectionProps {
   currentUserId?: string;
   isGlobalAdmin: boolean;
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
 }
 
-export const AutoAssignmentSection = ({ currentUserId, isGlobalAdmin, access }: AutoAssignmentSectionProps) => {
+export const AutoAssignmentSection = ({ currentUserId, isGlobalAdmin, entitlement }: AutoAssignmentSectionProps) => {
   const { t } = useTranslation(['cases']);
   const inboxesQuery = useGetInboxesQuery();
   const [autoAssignPanelOpen, setAutoAssignPanelOpen] = useState(false);
   const [expandedInboxIds, setExpandedInboxIds] = useState<string[]>([]);
 
-  const restricted = isRestricted(access);
-  const hasAccess = isAccessible(access);
-  const canEdit = hasAccess && isGlobalAdmin;
+  const restricted = isRestricted(entitlement);
+  const hasEntitlement = isEntitled(entitlement);
+  const canEdit = hasEntitlement && isGlobalAdmin;
 
   // Check if user is a member of the inbox (any role)
   const isInboxMember = (inbox: InboxWithCasesCount) => inbox.users.some((u) => u.userId === currentUserId);
@@ -141,7 +141,7 @@ export const AutoAssignmentSection = ({ currentUserId, isGlobalAdmin, access }: 
         <AutoAssignmentPanelContent
           currentUserId={currentUserId}
           isGlobalAdmin={isGlobalAdmin}
-          hasEntitlement={hasAccess}
+          hasEntitlement={hasEntitlement}
         />
       </Panel.Root>
     </div>

@@ -1,6 +1,8 @@
+import { ForbiddenPage } from '@app-builder/components/ForbiddenPage';
 import * as TanstackQuery from '@app-builder/integrations/tanstack-query/root-provider';
+import { isForbiddenError } from '@app-builder/models/http-errors';
 import { getRequestNonce } from '@app-builder/utils/security-headers.server';
-import { createRouter } from '@tanstack/react-router';
+import { createRouter, ErrorComponent as DefaultErrorComponent } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
 import { createIsomorphicFn } from '@tanstack/react-start';
 import i18next from 'i18next';
@@ -46,6 +48,8 @@ export function getRouter() {
     // Start route loaders on hover/focus so data is usually ready by click time,
     // hiding loader RPC latency behind the intent-to-click gap.
     defaultPreload: 'intent',
+    defaultErrorComponent: ({ error }) =>
+      isForbiddenError(error) ? <ForbiddenPage /> : <DefaultErrorComponent error={error} />,
     ssr: { nonce: getNonce() },
     Wrap: (props: { children: ReactNode }) => {
       return (

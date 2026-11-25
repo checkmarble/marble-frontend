@@ -8,6 +8,7 @@ import { BackendUsageTrackingSettings } from './BackendUsageTrackingSettings';
 const mocks = vi.hoisted(() => ({
   isManagedMarble: false,
   roles: ['ADMIN'],
+  canUpdateOrganization: true,
   getUsageTracking: vi.fn<() => Promise<{ enabled: boolean }>>(),
   updateUsageTracking: vi.fn<(args: { data: { enabled: boolean } }) => Promise<{ enabled: boolean }>>(),
 }));
@@ -16,7 +17,9 @@ vi.mock('@app-builder/contexts/AppConfigContext', () => ({
   AppConfigContext: { useValue: () => ({ isManagedMarble: mocks.isManagedMarble }) },
 }));
 vi.mock('@app-builder/services/organization/organization-detail', () => ({
-  useOrganizationDetails: () => ({ currentUser: { roles: mocks.roles } }),
+  useOrganizationDetails: () => ({
+    currentUser: { roles: mocks.roles, permissions: { canUpdateOrganization: mocks.canUpdateOrganization } },
+  }),
 }));
 vi.mock('@app-builder/server-fns/usage-tracking', () => ({
   getUsageTrackingFn: mocks.getUsageTracking,
@@ -30,6 +33,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.isManagedMarble = false;
   mocks.roles = ['ADMIN'];
+  mocks.canUpdateOrganization = true;
   mocks.getUsageTracking.mockResolvedValue({ enabled: true });
   mocks.updateUsageTracking.mockResolvedValue({ enabled: false });
 });
@@ -58,10 +62,11 @@ describe('backend usage tracking settings', () => {
     expect(mocks.getUsageTracking).not.toHaveBeenCalled();
   });
 
-  it.each(['VIEWER', 'ANALYST', 'BUILDER', 'PUBLISHER', 'TENANT_ADMIN'])(
-    'is hidden for a self-hosted %s without fetching the setting',
+  it.each(['VIEWER', 'ANALYST', 'BUILDER', 'PUBLISHER', 'TENANT_ADMIN', 'ADMIN'])(
+    'is hidden for a self-hosted %s without ORGANIZATIONS_UPDATE, without fetching the setting',
     (role) => {
       mocks.roles = [role];
+      mocks.canUpdateOrganization = false;
       renderSettings();
 
       expect(screen.queryByRole('button')).toBeNull();
@@ -69,15 +74,18 @@ describe('backend usage tracking settings', () => {
     },
   );
 
-  it.each(['ADMIN', 'MARBLE_ADMIN'])('shows the backend setting to a self-hosted %s', async (role) => {
-    mocks.roles = [role];
-    renderSettings();
+  it.each(['ADMIN', 'MARBLE_ADMIN', 'custom-role'])(
+    'shows the backend setting to a self-hosted %s holding ORGANIZATIONS_UPDATE',
+    async (role) => {
+      mocks.roles = [role];
+      renderSettings();
 
-    const toggle = await openSettings();
+      const toggle = await openSettings();
 
-    expect(toggle.getAttribute('aria-checked')).toBe('true');
-    expect(screen.getByText('account:usage_tracking.description')).toBeDefined();
-  });
+      expect(toggle.getAttribute('aria-checked')).toBe('true');
+      expect(screen.getByText('account:usage_tracking.description')).toBeDefined();
+    },
+  );
 
   it('opts out only after the backend confirms and prevents duplicate updates', async () => {
     let resolveUpdate!: (value: { enabled: boolean }) => void;

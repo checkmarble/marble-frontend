@@ -7,7 +7,7 @@ import {
   createInboxUserPayloadSchema,
   useCreateInboxUserMutation,
 } from '@app-builder/queries/settings/inboxes/create-inbox-user';
-import { getInboxUserRoles, isAccessible } from '@app-builder/services/feature-access';
+import { getEntitledInboxUserRoles, isEntitled } from '@app-builder/services/entitlements';
 import { getFieldErrors } from '@app-builder/utils/form';
 import { useForm } from '@tanstack/react-form';
 import { useRouter } from '@tanstack/react-router';
@@ -23,15 +23,15 @@ export function CreateInboxUserContent({
   currentInboxId,
   users,
   inboxUserRoles,
-  access,
-  isAutoAssignmentAvailable = false,
+  entitlement,
+  hasAutoAssignmentEntitlement = false,
   onSuccess,
 }: {
   currentInboxId: string;
   users: User[];
-  inboxUserRoles: ReturnType<typeof getInboxUserRoles>;
-  access: FeatureAccessLevelDto;
-  isAutoAssignmentAvailable: boolean;
+  inboxUserRoles: ReturnType<typeof getEntitledInboxUserRoles>;
+  entitlement: FeatureAccessLevelDto;
+  hasAutoAssignmentEntitlement: boolean;
   onSuccess: () => void;
 }) {
   const { t } = useTranslation(['common', 'settings'] satisfies Namespace);
@@ -134,11 +134,11 @@ export function CreateInboxUserContent({
           {(field) => (
             <div className="group flex flex-col gap-sm">
               <label htmlFor={field.name} className="flex gap-sm">
-                <span className={cn({ 'text-grey-disabled': access === 'restricted' })}>
+                <span className={cn({ 'text-grey-disabled': entitlement === 'restricted' })}>
                   {t('settings:inboxes.inbox_details.role')}
                 </span>
-                {access === 'allowed' ? null : (
-                  <Nudge content={t('settings:users.role.nudge')} className="size-6" kind={access} />
+                {entitlement === 'allowed' ? null : (
+                  <Nudge content={t('settings:users.role.nudge')} className="size-6" kind={entitlement} />
                 )}
               </label>
               <MenuCommand.Menu open={roleMenuOpen} onOpenChange={setRoleMenuOpen}>
@@ -146,7 +146,7 @@ export function CreateInboxUserContent({
                   <MenuCommand.SelectButton
                     hasError={field.state.meta.errors.length > 0}
                     className="w-full"
-                    disabled={!isAccessible(access)}
+                    disabled={!isEntitled(entitlement)}
                   >
                     {field.state.value ? t(tKeyForInboxUserRole(field.state.value)) : ''}
                   </MenuCommand.SelectButton>
@@ -184,7 +184,7 @@ export function CreateInboxUserContent({
                 <label htmlFor={field.name} className="flex items-center gap-sm">
                   {t('settings:inboxes.inbox_details.auto_assign_enabled.label')}
                 </label>
-                {!isAutoAssignmentAvailable ? (
+                {!hasAutoAssignmentEntitlement ? (
                   <Nudge
                     className="size-5"
                     kind="restricted"
@@ -196,9 +196,9 @@ export function CreateInboxUserContent({
               </div>
 
               <Switch
-                checked={isAutoAssignmentAvailable ? field.state.value : false}
+                checked={hasAutoAssignmentEntitlement ? field.state.value : false}
                 onCheckedChange={field.handleChange}
-                disabled={!isAutoAssignmentAvailable}
+                disabled={!hasAutoAssignmentEntitlement}
               />
             </div>
           )}

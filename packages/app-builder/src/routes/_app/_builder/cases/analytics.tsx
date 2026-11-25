@@ -1,9 +1,9 @@
 import { AnalyticsPage } from '@app-builder/components/Cases/Analytics/AnalyticsPage';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { listUsers } from '@app-builder/server/organization';
-import { isAccessible, isInboxAdmin } from '@app-builder/services/feature-access';
+import { hasAnalyticsEntitlement } from '@app-builder/services/entitlements';
+import { canAccessInboxesSettings, canListUsers } from '@app-builder/services/permissions';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
@@ -11,9 +11,12 @@ const casesAnalyticsLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function casesAnalyticsLoader({ context }) {
     const { api, user, entitlements } = context;
-    const [inboxes, users] = await Promise.all([listInboxes(api), listUsers(api, user.organizationId)]);
+    const [inboxes, users] = await Promise.all([
+      listInboxes(api),
+      canListUsers(user) ? listUsers(api, user.organizationId) : [],
+    ]);
 
-    const canViewAdminSections = isAdmin(user) || inboxes.some((inbox) => isInboxAdmin(user, inbox));
+    const canViewAdminSections = canAccessInboxesSettings(user, inboxes);
     if (!canViewAdminSections) {
       throw new Response(null, { status: 403 });
     }
@@ -21,7 +24,7 @@ const casesAnalyticsLoader = createServerFn()
     return {
       inboxes,
       users,
-      isAnalyticsAvailable: isAccessible(entitlements.analytics),
+      hasAnalyticsEntitlement: hasAnalyticsEntitlement(entitlements),
     };
   });
 
@@ -31,6 +34,6 @@ export const Route = createFileRoute('/_app/_builder/cases/analytics')({
 });
 
 function CasesAnalytics() {
-  const { inboxes, users, isAnalyticsAvailable } = Route.useLoaderData();
-  return <AnalyticsPage inboxes={inboxes} users={users} isAnalyticsAvailable={isAnalyticsAvailable} />;
+  const { inboxes, users, hasAnalyticsEntitlement } = Route.useLoaderData();
+  return <AnalyticsPage inboxes={inboxes} users={users} hasAnalyticsEntitlement={hasAnalyticsEntitlement} />;
 }

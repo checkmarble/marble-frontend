@@ -338,6 +338,7 @@
   "home.workflow_type.tooltip_aria_label": "Plus d'informations sur ce type d'automatisation",
   "home.workflow.create": "Créer une automatisation",
   "home.workflow.edit": "Éditer l'automatisation",
+  "home.workflow.view": "Voir l'automatisation",
   "ip_flag.abuse": "Abus",
   "ip_flag.cloud_provider": "Fournisseur cloud",
   "ip_flag.tor_exit_node": "Nœud de sortie Tor",

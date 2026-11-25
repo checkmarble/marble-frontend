@@ -47,9 +47,9 @@ type RulesPageProps = {
   editorMode: NonNullable<EditorMode>;
   list: RuleOrScreening[];
   ruleGroups: string[];
-  isSanctionAvailable: FeatureAccessLevelDto;
+  sanctionsEntitlement: FeatureAccessLevelDto;
   isAiRuleDescriptionEnabled: boolean;
-  isNameRecognitionAvailable: boolean;
+  hasNameRecognitionEntitlement: boolean;
   onRuleEditSuccess: () => Promise<void>;
 };
 
@@ -81,9 +81,9 @@ export function RulesPage({
   editorMode,
   list,
   ruleGroups,
-  isSanctionAvailable,
+  sanctionsEntitlement,
   isAiRuleDescriptionEnabled,
-  isNameRecognitionAvailable,
+  hasNameRecognitionEntitlement,
   onRuleEditSuccess,
 }: RulesPageProps) {
   const { t } = useTranslation(['common', 'scenarios']);
@@ -127,7 +127,7 @@ export function RulesPage({
             <AddRuleOrScreening
               scenarioId={scenario.id}
               iterationId={iterationId}
-              isSanctionAvailable={isSanctionAvailable}
+              sanctionsEntitlement={sanctionsEntitlement}
               onSuccess={async (value) => {
                 await onRuleEditSuccess();
                 setCurrentEditing(value);
@@ -184,7 +184,7 @@ export function RulesPage({
                   configs={screeningConfigs}
                   ruleGroups={ruleGroups}
                   scenarioValidation={scenarioValidation}
-                  isNameRecognitionAvailable={isNameRecognitionAvailable}
+                  hasNameRecognitionEntitlement={hasNameRecognitionEntitlement}
                   onSuccess={handleScreeningRuleEditSuccess}
                   onDelete={handleRuleDelete}
                 />
@@ -385,12 +385,12 @@ const RuleView = ({ scenarioId, ruleId }: { scenarioId: string; ruleId: string }
 const AddRuleOrScreening = ({
   scenarioId,
   iterationId,
-  isSanctionAvailable,
+  sanctionsEntitlement,
   onSuccess,
 }: {
   scenarioId: string;
   iterationId: string;
-  isSanctionAvailable: FeatureAccessLevelDto;
+  sanctionsEntitlement: FeatureAccessLevelDto;
   onSuccess: (value: { id: string; type: 'rule' | 'sanction' }) => void;
 }) => {
   const { t } = useTranslation(['common', 'scenarios', 'decisions', 'filters']);
@@ -419,7 +419,7 @@ const AddRuleOrScreening = ({
         <CreateScreeningButton
           scenarioId={scenarioId}
           iterationId={iterationId}
-          isSanctionAvailable={isSanctionAvailable}
+          sanctionsEntitlement={sanctionsEntitlement}
           onSuccess={(screeningId) => handleSuccess({ id: screeningId, type: 'sanction' })}
         />
       </DropdownMenu.Content>

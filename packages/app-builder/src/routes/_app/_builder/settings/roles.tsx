@@ -47,7 +47,7 @@ export const Route = createFileRoute('/_app/_builder/settings/roles')({
 
 const columns = createColumnHelper<MarbleTableFeatures, CustomRoleDto>();
 
-export function CustomRolesPage() {
+function CustomRolesPage() {
   const { t } = useTranslation(['settings']);
   const { roles, error } = Route.useLoaderData();
   const router = useRouter();

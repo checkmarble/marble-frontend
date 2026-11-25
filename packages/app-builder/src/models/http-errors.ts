@@ -66,6 +66,13 @@ export function isTooManyRequestsError(error: unknown): boolean {
   return error instanceof Error && error.message === TOO_MANY_REQUESTS_ERROR_MESSAGE;
 }
 
+export const FORBIDDEN_ERROR_MESSAGE = 'forbidden';
+
+export function isForbiddenError(error: unknown): boolean {
+  if (error instanceof Response) return error.status === FORBIDDEN;
+  return error instanceof Error && error.message === FORBIDDEN_ERROR_MESSAGE;
+}
+
 const marbleErrorSchema = z.object({
   error_code: z.string().optional(),
   message: z.string(),

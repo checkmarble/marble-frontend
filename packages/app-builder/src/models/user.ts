@@ -1,3 +1,4 @@
+import { type SectionsVisibility, sectionsVisibility } from '@app-builder/models/custom-role-sections';
 import { type ParseKeys } from 'i18next';
 import { type CredentialsDto, type RoleBinding, type UserDto } from 'marble-api';
 import * as R from 'remeda';
@@ -12,10 +13,31 @@ export interface CurrentUser {
     lastName?: string;
   };
   permissions: UserPermissions;
+  sections: SectionsVisibility;
 }
 
 function NewPermissionsList() {
   return {
+    canReadDecisions: 'DECISION_READ',
+    canReadScenarios: 'SCENARIO_READ',
+    canReadDataModel: 'DATA_MODEL_READ',
+    canReadLists: 'CUSTOM_LISTS_READ',
+    canReadWriteCases: 'CASE_READ_WRITE',
+    canListUsers: 'MARBLE_USER_LIST',
+    canReadUsers: 'MARBLE_USER_READ',
+    canUpdateUsers: 'MARBLE_USER_UPDATE',
+    canReadTags: 'TAG_READ',
+    canCreateTag: 'TAG_CREATE',
+    canUpdateTag: 'TAG_UPDATE',
+    canDeleteTag: 'TAG_DELETE',
+    canWriteScreeningWhitelist: 'SCREENING_WHITELIST_WRITE',
+    canFreeformSearchScreening: 'SCREENING_FREEFORM_SEARCH',
+    canReadContinuousScreeningConfig: 'CONTINUOUS_SCREENING_CONFIG_READ',
+    canWriteContinuousScreeningConfig: 'CONTINUOUS_SCREENING_CONFIG_WRITE',
+    canWriteContinuousScreeningHit: 'CONTINUOUS_SCREENING_HIT_WRITE',
+    canDismissContinuousScreeningHit: 'CONTINUOUS_SCREENING_HIT_DISMISS',
+    canReadContinuousScreeningObject: 'CONTINUOUS_SCREENING_OBJECT_READ',
+    canWriteContinuousScreeningObject: 'CONTINUOUS_SCREENING_OBJECT_WRITE',
     canManageList: 'CUSTOM_LISTS_EDIT',
     canManageListItem: 'CUSTOM_LISTS_EDIT',
     canManageScenario: 'SCENARIO_CREATE',
@@ -27,7 +49,6 @@ function NewPermissionsList() {
     canReadAnalytics: 'ANALYTICS_READ',
     canManageWebhooks: 'WEBHOOK',
     canCreateUser: 'MARBLE_USER_CREATE',
-    canDeleteUser: 'MARBLE_USER_DELETE',
     canReadApiKey: 'APIKEY_READ',
     canCreateApiKey: 'APIKEY_CREATE',
     canReadSnoozes: 'READ_SNOOZES',
@@ -51,7 +72,7 @@ export function NewPermissions(): UserPermissions {
   return R.mapValues(NewPermissionsList(), () => false);
 }
 
-export function adaptCurrentUser(credentials: CredentialsDto['credentials']): CurrentUser {
+export function adaptCurrentUser({ credentials, sections }: CredentialsDto): CurrentUser {
   return {
     organizationId: credentials.organization_id,
     roles: credentials.roles ?? [],
@@ -65,6 +86,7 @@ export function adaptCurrentUser(credentials: CredentialsDto['credentials']): Cu
       NewPermissionsList(),
       R.mapValues((permissionList) => credentials.permissions.includes(permissionList)),
     ),
+    sections: sectionsVisibility(sections),
   };
 }
 
@@ -114,7 +136,17 @@ export const isAdmin = (user: CurrentUser) => user.roles.includes('ADMIN');
 
 export const isMarbleAdmin = (user: CurrentUser) => user.roles.includes('MARBLE_ADMIN');
 
-export const isAnalyst = (user: CurrentUser) => user.roles.includes('ANALYST');
+// MARBLE_ADMIN also holds INBOX_EDITOR, but Marble staff are not case assignees.
+const NATIVE_INBOX_EDITOR_ROLES = ['ADMIN'];
+
+export function getInboxEditorRoles(customRoles: { slug: string; permissions: string[] }[]): string[] {
+  return [
+    ...NATIVE_INBOX_EDITOR_ROLES,
+    ...customRoles
+      .filter((role) => role.permissions.includes(NewPermissionsList().canEditInboxes))
+      .map((role) => role.slug),
+  ];
+}
 
 export const isMarbleCoreUser = (user: CurrentUser) =>
   user.roles.some((role) => ['VIEWER', 'BUILDER', 'PUBLISHER', 'ADMIN', 'ANALYST'].includes(role));

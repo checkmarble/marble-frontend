@@ -8,7 +8,7 @@ import {
   useListScheduleExecutions,
 } from '@app-builder/queries/decisions/list-scheduled-executions';
 import { listScheduledExecutions } from '@app-builder/server/decisions';
-import { isManualTriggerScenarioAvailable } from '@app-builder/services/feature-access';
+import { canManualTriggerScenario } from '@app-builder/services/permissions';
 import { fromParams, fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import * as Sentry from '@sentry/react';
 import { createFileRoute } from '@tanstack/react-router';
@@ -27,7 +27,7 @@ const scheduledExecutionsLoader = createServerFn()
     return {
       scenarioId,
       scheduledExecutions,
-      canCancel: isManualTriggerScenarioAvailable(context.user),
+      canCancel: canManualTriggerScenario(context.user),
     };
   });
 

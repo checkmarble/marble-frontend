@@ -31,7 +31,7 @@ import { TimeBucketToggle } from './TimeBucketToggle';
 interface AnalyticsPageProps {
   inboxes: Inbox[];
   users: User[];
-  isAnalyticsAvailable: boolean;
+  hasAnalyticsEntitlement: boolean;
 }
 
 /**
@@ -68,7 +68,7 @@ function resolveDateRange(range: DateRangeFilterType): { startDate: string; endD
   return { startDate: start.toISOString().slice(0, 10), endDate: today };
 }
 
-export function AnalyticsPage({ inboxes, users, isAnalyticsAvailable }: AnalyticsPageProps) {
+export function AnalyticsPage({ inboxes, users, hasAnalyticsEntitlement }: AnalyticsPageProps) {
   const { t } = useTranslation(['cases', 'common']);
 
   const [dateRange, setDateRange] = useState<DateRangeFilterType>({
@@ -152,14 +152,14 @@ export function AnalyticsPage({ inboxes, users, isAnalyticsAvailable }: Analytic
 
             return (
               <div className="flex flex-col gap-md">
-                {isAnalyticsAvailable && showSlaChart ? (
+                {hasAnalyticsEntitlement && showSlaChart ? (
                   <SlaChart caseSlaStatusByDate={aggregated.caseSlaStatusByDate} />
                 ) : null}
 
                 <div className="grid grid-cols-1 gap-md xl:grid-cols-3">
                   <SarReportsGauge total={aggregated.sarTotalCompleted} />
                   <div className="xl:col-span-2">
-                    {isAnalyticsAvailable ? (
+                    {hasAnalyticsEntitlement ? (
                       <SarDelayChart
                         delayByPeriod={aggregated.sarDelayByPeriod}
                         delayDistribution={aggregated.sarDelayDistribution}
@@ -179,7 +179,7 @@ export function AnalyticsPage({ inboxes, users, isAnalyticsAvailable }: Analytic
                   </div>
                 </div>
 
-                {isAnalyticsAvailable ? (
+                {hasAnalyticsEntitlement ? (
                   <>
                     <AlertMetricsChart
                       alertCountByPeriod={aggregated.alertCountByPeriod}

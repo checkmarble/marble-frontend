@@ -8,7 +8,10 @@ import { CaseDetail, type PivotObject } from '@app-builder/models/cases';
 import { isRuleExecutionHit } from '@app-builder/models/decision';
 import { FeatureAccesses } from '@app-builder/models/feature-access';
 import { useRulesByPivotQuery } from '@app-builder/queries/cases/rules-by-pivot';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { getDateFnsLocale } from '@app-builder/services/i18n/i18n-config';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canCreateRuleSnooze } from '@app-builder/services/permissions';
 import { useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
 import { Dict } from '@swan-io/boxed';
 import { formatRelative } from 'date-fns';
@@ -35,6 +38,8 @@ export function CaseSnoozePanel({ onClose, caseDetail, dataModel, pivotObjects, 
   const language = useFormatLanguage();
   const formatDateTime = useFormatDateTime();
   const rulesByPivotQuery = useRulesByPivotQuery(caseDetail.id);
+  const { currentUser } = useOrganizationDetails();
+  const canCreateSnooze = canCreateRuleSnooze(currentUser);
 
   const pivotKeys = rulesByPivotQuery.data ? Object.keys(rulesByPivotQuery.data.rulesByPivot) : [];
   const [activeTab, setActiveTab] = useState<string | null>(null);
@@ -131,10 +136,7 @@ export function CaseSnoozePanel({ onClose, caseDetail, dataModel, pivotObjects, 
                                 variant="secondary"
                                 size="small"
                                 className={cn({ 'bg-purple-background': r.isSnoozed })}
-                                disabled={
-                                  r.isSnoozed ||
-                                  (entitlements.ruleSnoozes !== 'allowed' && entitlements.ruleSnoozes !== 'test')
-                                }
+                                disabled={r.isSnoozed || !canCreateSnooze || !isEntitled(entitlements.ruleSnoozes)}
                               >
                                 <Icon icon={r.isSnoozed ? 'snooze-on' : 'snooze'} className="size-4" aria-hidden />
                                 <span className="text-xs font-medium">{t('cases:decisions.rule.snooze')}</span>

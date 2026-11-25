@@ -4,7 +4,7 @@ import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { type Inbox, type InboxUser, tKeyForInboxUserRole } from '@app-builder/models/inbox';
 import { useEditInboxUserAutoAssignMutation } from '@app-builder/queries/settings/inboxes/edit-inbox-user-auto-assign';
 import { useUpdateInboxUserMutation } from '@app-builder/queries/settings/inboxes/update-inbox-user';
-import { type getInboxUserRoles, isAccessible } from '@app-builder/services/feature-access';
+import { type getEntitledInboxUserRoles, isEntitled } from '@app-builder/services/entitlements';
 import { useOrganizationUsers } from '@app-builder/services/organization/organization-users';
 import { getFullName } from '@app-builder/services/user';
 import { useRouter } from '@tanstack/react-router';
@@ -21,13 +21,13 @@ const columnHelper = createColumnHelper<MarbleTableFeatures, InboxUser>();
 export function InboxMembers({
   inbox,
   inboxUserRoles,
-  userRolesAccess,
-  isAutoAssignmentAvailable,
+  userRolesEntitlement,
+  hasAutoAssignmentEntitlement,
 }: {
   inbox: Inbox;
-  inboxUserRoles: ReturnType<typeof getInboxUserRoles>;
-  userRolesAccess: FeatureAccessLevelDto;
-  isAutoAssignmentAvailable: boolean;
+  inboxUserRoles: ReturnType<typeof getEntitledInboxUserRoles>;
+  userRolesEntitlement: FeatureAccessLevelDto;
+  hasAutoAssignmentEntitlement: boolean;
 }) {
   const { t } = useTranslation(['settings']);
   const { getOrgUserById } = useOrganizationUsers();
@@ -53,13 +53,13 @@ export function InboxMembers({
         header: t('settings:inboxes.inbox_details.role'),
         size: 150,
         cell: ({ row }) =>
-          isAccessible(userRolesAccess) ? (
+          isEntitled(userRolesEntitlement) ? (
             <InboxUserRoleSelect inboxUser={row.original} inboxUserRoles={inboxUserRoles} />
           ) : (
             t(tKeyForInboxUserRole(row.original.role))
           ),
       }),
-      ...(isAutoAssignmentAvailable
+      ...(hasAutoAssignmentEntitlement
         ? [
             columnHelper.accessor((row) => row.autoAssignable, {
               id: 'autoAssignable',
@@ -79,7 +79,7 @@ export function InboxMembers({
         ),
       }),
     ];
-  }, [getOrgUserById, inboxUserRoles, isAutoAssignmentAvailable, t, userRolesAccess]);
+  }, [getOrgUserById, inboxUserRoles, hasAutoAssignmentEntitlement, t, userRolesEntitlement]);
 
   const table = useTable({
     data: inbox.users,
@@ -95,8 +95,8 @@ export function InboxMembers({
         <AddInboxUserButton
           inbox={inbox}
           inboxUserRoles={inboxUserRoles}
-          userRolesAccess={userRolesAccess}
-          isAutoAssignmentAvailable={isAutoAssignmentAvailable}
+          userRolesEntitlement={userRolesEntitlement}
+          hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement}
         />
       }
     />
@@ -106,13 +106,13 @@ export function InboxMembers({
 function AddInboxUserButton({
   inbox,
   inboxUserRoles,
-  userRolesAccess,
-  isAutoAssignmentAvailable,
+  userRolesEntitlement,
+  hasAutoAssignmentEntitlement,
 }: {
   inbox: Inbox;
-  inboxUserRoles: ReturnType<typeof getInboxUserRoles>;
-  userRolesAccess: FeatureAccessLevelDto;
-  isAutoAssignmentAvailable: boolean;
+  inboxUserRoles: ReturnType<typeof getEntitledInboxUserRoles>;
+  userRolesEntitlement: FeatureAccessLevelDto;
+  hasAutoAssignmentEntitlement: boolean;
 }) {
   const { t } = useTranslation(['settings']);
   const { orgUsers } = useOrganizationUsers();
@@ -132,8 +132,8 @@ function AddInboxUserButton({
           currentInboxId={inbox.id}
           users={nonInboxUsers}
           inboxUserRoles={inboxUserRoles}
-          access={userRolesAccess}
-          isAutoAssignmentAvailable={isAutoAssignmentAvailable}
+          entitlement={userRolesEntitlement}
+          hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement}
           onSuccess={() => setOpen(false)}
         />
       </Modal.Content>
@@ -146,7 +146,7 @@ function InboxUserRoleSelect({
   inboxUserRoles,
 }: {
   inboxUser: InboxUser;
-  inboxUserRoles: ReturnType<typeof getInboxUserRoles>;
+  inboxUserRoles: ReturnType<typeof getEntitledInboxUserRoles>;
 }) {
   const { t } = useTranslation(['common', 'settings']);
   const [open, setOpen] = useState(false);
@@ -154,7 +154,7 @@ function InboxUserRoleSelect({
   const updateInboxUserMutation = useUpdateInboxUserMutation();
   const router = useRouter();
 
-  const handleSelect = (newRole: ReturnType<typeof getInboxUserRoles>[number]) => {
+  const handleSelect = (newRole: ReturnType<typeof getEntitledInboxUserRoles>[number]) => {
     setOpen(false);
     if (newRole === role) return;
 

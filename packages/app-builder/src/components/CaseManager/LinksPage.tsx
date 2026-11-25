@@ -1,8 +1,8 @@
 import { GraphSessionProvider, useGraphSession } from '@app-builder/components/Graph/contexts/GraphSessionContext';
 import { GraphAccessPlaceholder } from '@app-builder/components/Graph/GraphAccessPlaceholder';
 import { SessionGraphCanvas } from '@app-builder/components/Graph/SessionGraphCanvas';
-import { useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
-import { getGraphExplorationDisplay } from '@app-builder/services/feature-access';
+import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
+import { hasGraphExplorationEntitlement } from '@app-builder/services/entitlements';
 import { Card, cn } from 'ui-design-system';
 
 interface CaseManagerLinksPageProps {
@@ -11,9 +11,9 @@ interface CaseManagerLinksPageProps {
 }
 
 export function CaseManagerLinksPage({ objectType, objectId }: CaseManagerLinksPageProps) {
-  const graphDisplay = getGraphExplorationDisplay(useDataModelFeatureAccess());
+  const showGraph = hasGraphExplorationEntitlement(useBuilderLayoutData().entitlements);
 
-  if (graphDisplay !== 'graph') {
+  if (!showGraph) {
     return (
       <div className="flex min-h-0 flex-1 flex-col">
         <GraphAccessPlaceholder />

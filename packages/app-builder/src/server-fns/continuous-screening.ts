@@ -2,7 +2,7 @@ import { createContinuousScreeningConfigSchema } from '@app-builder/components/C
 import { sanitizeTruthyDatasets } from '@app-builder/components/ListAndTopicConfiguration';
 import { type MarbleCoreApi } from '@app-builder/infra/marblecore-api';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin, marbleApiErrorMessage } from '@app-builder/models';
+import { marbleApiErrorMessage } from '@app-builder/models';
 import { adaptContinuousScreeningConfig } from '@app-builder/models/continuous-screening';
 import {
   markPendingMatchesAsNoHitPayloadSchema,
@@ -21,7 +21,8 @@ import {
   updateMatchStatus,
 } from '@app-builder/server/continuous-screening';
 import { createInbox, listInboxes } from '@app-builder/server/inboxes';
-import { isContinuousScreeningAvailable } from '@app-builder/services/feature-access';
+import { hasContinuousScreeningEntitlement } from '@app-builder/services/entitlements';
+import { canReadContinuousScreeningConfig, canReadContinuousScreeningObject } from '@app-builder/services/permissions';
 import { markPendingMatchesAsNoHit } from '@app-builder/services/screening-review-decision';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -40,7 +41,7 @@ export const listContinuousScreeningConfigurationsFn = createServerFn({ method: 
   .handler(async ({ context }) => {
     const { api, entitlements } = context;
 
-    const configurations = isContinuousScreeningAvailable(entitlements) ? await listConfigurations(api) : [];
+    const configurations = hasContinuousScreeningEntitlement(entitlements) ? await listConfigurations(api) : [];
     const inboxes = await listInboxes(api);
 
     const configurationsWithInbox = configurations.map((config) => {
@@ -107,9 +108,13 @@ export const listActiveConfigsForObjectFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .validator(z.object({ objectType: z.string(), objectId: z.string() }))
   .handler(async ({ context, data }) => {
-    const { api, entitlements } = context;
+    const { api, entitlements, user } = context;
 
-    if (!isContinuousScreeningAvailable(entitlements)) {
+    if (
+      !hasContinuousScreeningEntitlement(entitlements) ||
+      !canReadContinuousScreeningConfig(user) ||
+      !canReadContinuousScreeningObject(user)
+    ) {
       return { configurations: [] };
     }
 
@@ -129,14 +134,10 @@ export const updateObjectMonitoringFn = createServerFn({ method: 'POST' })
     }),
   )
   .handler(async ({ context, data }) => {
-    const { api, entitlements, user } = context;
+    const { api, entitlements } = context;
 
-    if (!isContinuousScreeningAvailable(entitlements)) {
+    if (!hasContinuousScreeningEntitlement(entitlements)) {
       return { configurations: [] };
-    }
-
-    if (!isAdmin(user)) {
-      throw new Response(null, { status: 403, statusText: 'Forbidden' });
     }
 
     const currentObjects = await listObjects(api, {
@@ -217,7 +218,8 @@ export const markPendingMatchesAsNoHitFn = createServerFn({ method: 'POST' })
   .validator(markPendingMatchesAsNoHitPayloadSchema)
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     return markPendingMatchesAsNoHit(api, user.actorIdentity.userId, data);
   });
 

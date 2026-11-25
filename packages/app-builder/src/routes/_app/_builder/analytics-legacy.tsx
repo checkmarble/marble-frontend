@@ -2,7 +2,7 @@ import { ErrorComponent, Page } from '@app-builder/components';
 import { BreadCrumbLink, type BreadCrumbProps, BreadCrumbs } from '@app-builder/components/Breadcrumbs';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { legacyAnalytics } from '@app-builder/models/analytics';
-import { isAnalyticsAvailable } from '@app-builder/services/feature-access';
+import { canOpenAnalytics } from '@app-builder/services/navigation-access';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ const analyticsLegacyLoader = createServerFn()
   .handler(async function analyticsLegacyLoader({ context }) {
     const { user, entitlements } = context;
 
-    if (!isAnalyticsAvailable(user, entitlements)) {
+    if (!canOpenAnalytics(user, entitlements)) {
       throw redirect({ to: '/app-router' });
     }
 

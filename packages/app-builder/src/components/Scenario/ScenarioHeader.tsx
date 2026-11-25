@@ -17,11 +17,11 @@ import { Icon } from 'ui-icons';
 import { TriggerObjectTag } from './TriggerObjectTag';
 
 type ScenarioHeaderProps = {
-  isEditScenarioAvailable: boolean;
+  canEditScenario: boolean;
   scenario: Scenario;
 };
 
-export function ScenarioHeader({ isEditScenarioAvailable, scenario }: ScenarioHeaderProps) {
+export function ScenarioHeader({ canEditScenario, scenario }: ScenarioHeaderProps) {
   const hydrated = useHydrated();
   const { t } = useTranslation(['common', 'scenarios']);
 
@@ -35,7 +35,7 @@ export function ScenarioHeader({ isEditScenarioAvailable, scenario }: ScenarioHe
         fieldName="name"
         placeholder={t('scenarios:create_scenario.name')}
         editLabel={t('scenarios:update_scenario.title')}
-        disabled={!isEditScenarioAvailable || !hydrated}
+        disabled={!canEditScenario || !hydrated}
         displayValueClassName="text-h2 truncate"
         inputClassName="text-h2 min-w-0 flex-1 border-none bg-transparent font-normal outline-hidden"
       />
@@ -45,10 +45,10 @@ export function ScenarioHeader({ isEditScenarioAvailable, scenario }: ScenarioHe
 }
 
 export function ScenarioDescriptionEditable({
-  isEditScenarioAvailable,
+  canEditScenario,
   scenario,
 }: {
-  isEditScenarioAvailable: boolean;
+  canEditScenario: boolean;
   scenario: Scenario;
 }) {
   const hydrated = useHydrated();
@@ -62,7 +62,7 @@ export function ScenarioDescriptionEditable({
       fieldName="description"
       placeholder={t('scenarios:create_scenario.description_placeholder')}
       editLabel={t('scenarios:update_scenario.title')}
-      disabled={!isEditScenarioAvailable || !hydrated}
+      disabled={!canEditScenario || !hydrated}
       formClassName="w-full"
       containerClassName="w-full items-center gap-md"
       displayValueClassName="min-w-0"

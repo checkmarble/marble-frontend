@@ -1,6 +1,8 @@
 import { EnrichMatchButton } from '@app-builder/components/Screenings/EnrichMatchButton';
 import { Screening, type ScreeningMatch } from '@app-builder/models/screening';
 import { type ScreeningAiSuggestion } from '@app-builder/models/screening-ai-suggestion';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canReviewScreeningMatch } from '@app-builder/services/permissions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Collapsible, Tag } from 'ui-design-system';
@@ -42,7 +44,8 @@ export const MatchCard = ({
 
   const entity = match.payload;
   const entitySchema = entity.schema.toLowerCase() as Lowercase<typeof entity.schema>;
-  const canReview = match.status === 'pending' && !readonly && !unreviewable;
+  const hasReviewPermission = canReviewScreeningMatch(useOrganizationDetails().currentUser);
+  const canReview = match.status === 'pending' && !readonly && !unreviewable && hasReviewPermission;
   const hasAiSuggestion = aiSuggestion && match.status === 'pending';
 
   return (
@@ -65,7 +68,7 @@ export const MatchCard = ({
               </Tag>
             </div>
             <div className="flex items-center gap-sm" onClick={(e) => e.stopPropagation()}>
-              {!hideEnrich && !match.enriched ? <EnrichMatchButton matchId={match.id} /> : null}
+              {!hideEnrich && !match.enriched && hasReviewPermission ? <EnrichMatchButton matchId={match.id} /> : null}
               {!hideReview ? (
                 <div className="inline-flex h-8 shrink-0 text-nowrap">
                   {unreviewable ? (

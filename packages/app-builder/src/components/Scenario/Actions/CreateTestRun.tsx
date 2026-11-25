@@ -6,6 +6,8 @@ import { type Scenario } from '@app-builder/models/scenario';
 import { type ScenarioIterationSummaryWithType } from '@app-builder/models/scenario/iteration';
 import { createTestRunPayloadSchema, useCreateTestRunMutation } from '@app-builder/queries/scenarios/create-testrun';
 import { scenarioObjectDocHref } from '@app-builder/services/documentation-href';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canEditScenario } from '@app-builder/services/permissions';
 import { getFieldErrors } from '@app-builder/utils/form';
 import { useForm } from '@tanstack/react-form';
 import { useRouter } from '@tanstack/react-router';
@@ -28,6 +30,7 @@ export function CreateTestRun({
 }) {
   const { t } = useTranslation(['common', 'scenarios']);
   const [open, setOpen] = useState(false);
+  const { currentUser } = useOrganizationDetails();
 
   const hasLiveVersion = useMemo(() => scenarioIterations.some((i) => i.type === 'live version'), [scenarioIterations]);
 
@@ -35,6 +38,8 @@ export function CreateTestRun({
     () => scenarioIterations.some(({ type, archived }) => type !== 'live version' && type !== 'draft' && !archived),
     [scenarioIterations],
   );
+
+  if (!canEditScenario(currentUser)) return null;
 
   const shouldAllowCreate = hasLiveVersion && hasTestableVersions && !atLeastOneActiveTestRun;
 

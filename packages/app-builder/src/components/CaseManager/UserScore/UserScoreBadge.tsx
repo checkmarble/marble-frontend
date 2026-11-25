@@ -1,7 +1,7 @@
 import { getScoringLevelLabel, type MaxRiskLevel, SCORING_LEVELS_COLORS } from '@app-builder/models/scoring';
 import { useScoreLatestQuery } from '@app-builder/queries/scoring/get-score-latest';
 import { useGetScoringSettingsQuery } from '@app-builder/queries/scoring/get-scoring-settings';
-import { isAccessible } from '@app-builder/services/feature-access';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -11,16 +11,16 @@ import { ScoreDetailPanel } from '../../ClientDetail/ScoreDetailPanel';
 type UserScoreBadgeProps = {
   objectType: string;
   objectId: string;
-  userScoringAccess: FeatureAccessLevelDto;
+  userScoringEntitlement: FeatureAccessLevelDto;
 };
 
-export function UserScoreBadge({ objectType, objectId, userScoringAccess }: UserScoreBadgeProps) {
+export function UserScoreBadge({ objectType, objectId, userScoringEntitlement }: UserScoreBadgeProps) {
   const { t } = useTranslation(['cases', 'user-scoring']);
   const [panelOpen, setPanelOpen] = useState(false);
   const settingsQuery = useGetScoringSettingsQuery();
   const scoreQuery = useScoreLatestQuery(objectType, objectId);
 
-  if (!isAccessible(userScoringAccess)) return null;
+  if (!isEntitled(userScoringEntitlement)) return null;
 
   const settings = settingsQuery.data?.settings;
   const score = scoreQuery.data?.score;

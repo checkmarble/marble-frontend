@@ -5,12 +5,11 @@ import {
 import { CommentContext } from '@app-builder/components/CaseManager/hooks/comment-context';
 import { CaseManagerPageLayout } from '@app-builder/components/CaseManager/PageLayout';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyst } from '@app-builder/models';
 import { adaptPivotObject, getCaseClients } from '@app-builder/models/cases';
 import { getCase } from '@app-builder/server/cases';
 import { getClient360Tables } from '@app-builder/server/client-360';
 import { getDataModel } from '@app-builder/server/data-model';
-import { dataModelFeatureAccessLoader } from '@app-builder/services/data/data-model-feature-access';
+import { getDataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import { fromSUUIDtoUUID } from '@app-builder/utils/short-uuid';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -30,16 +29,16 @@ const beforeLoadFn = createServerFn({ method: 'GET' })
       getClient360Tables(context.api),
     ]);
 
-    const dataModelFeatureAccess = dataModelFeatureAccessLoader(context.user, context.entitlements);
-    const userScoringAccess = isAnalyst(context.user) ? ('restricted' as const) : context.entitlements.userScoring;
+    const dataModelPermissions = getDataModelPermissions(context.user);
+    const userScoringEntitlement = context.entitlements.userScoring;
 
     return {
       caseDetail,
       dataModel,
-      dataModelFeatureAccess,
+      dataModelPermissions,
       pivotObjects: pivotObjects ?? [],
       client360Tables,
-      userScoringAccess,
+      userScoringEntitlement,
       entitlements: context.entitlements,
     };
   });

@@ -1,8 +1,7 @@
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { listInboxes } from '@app-builder/server/inboxes';
-import { isInboxAdmin } from '@app-builder/services/feature-access';
+import { canAccessInboxesSettings } from '@app-builder/services/permissions';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
@@ -12,7 +11,7 @@ const casesIndexLoader = createServerFn()
     const { user } = context;
 
     const inboxes = await listInboxes(context.api);
-    if (isAdmin(user) || inboxes.some((inbox) => isInboxAdmin(user, inbox))) {
+    if (canAccessInboxesSettings(user, inboxes)) {
       throw redirect({ to: '/cases/overview' });
     }
 

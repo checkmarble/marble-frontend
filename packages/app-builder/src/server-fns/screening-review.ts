@@ -5,7 +5,7 @@ import {
   SCREENING_REVIEW_FILTERS,
   SCREENING_REVIEW_SEARCH_MAX,
 } from '@app-builder/models/screening-review';
-import { isContinuousScreeningAvailable } from '@app-builder/services/feature-access';
+import { hasContinuousScreeningEntitlement } from '@app-builder/services/entitlements';
 import {
   closeScreeningReviewCase,
   escalateScreeningReviewCase,
@@ -31,7 +31,8 @@ export const listScreeningReviewPageFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     const { limit, cursor, ...options } = data;
     return readScreeningReviewPage(api, user.actorIdentity.userId, limit, cursor, options);
   });
@@ -49,7 +50,8 @@ export const reviewScreeningReviewMatchFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     return reviewScreeningReviewMatch(api, user.actorIdentity.userId, data);
   });
 
@@ -74,7 +76,8 @@ export const reviewScreeningReviewMatchesFn = createServerFn({ method: 'POST' })
   )
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     return reviewScreeningReviewMatches(api, user.actorIdentity.userId, data);
   });
 
@@ -83,7 +86,8 @@ export const closeScreeningReviewCaseFn = createServerFn({ method: 'POST' })
   .validator(z.object({ caseId: z.uuid(), screeningId: z.uuid() }))
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     return closeScreeningReviewCase(api, user.actorIdentity.userId, data);
   });
 
@@ -100,7 +104,8 @@ export const submitScreeningReviewTentativeReviewFn = createServerFn({ method: '
   )
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     return submitScreeningReviewTentativeReview(api, user.actorIdentity.userId, data);
   });
 
@@ -109,6 +114,7 @@ export const escalateScreeningReviewCaseFn = createServerFn({ method: 'POST' })
   .validator(z.object({ caseId: z.uuid() }))
   .handler(async ({ context, data }) => {
     const { api, user, entitlements } = context;
-    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    if (!hasContinuousScreeningEntitlement(entitlements) || !user.actorIdentity.userId)
+      throw redirect({ to: '/cases' });
     return escalateScreeningReviewCase(api, user.actorIdentity.userId, data);
   });

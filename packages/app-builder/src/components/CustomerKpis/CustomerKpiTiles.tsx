@@ -1,5 +1,6 @@
-import { CurrentUser, isAdmin } from '@app-builder/models';
+import { CurrentUser } from '@app-builder/models';
 import { useCustomerAggregatesQuery } from '@app-builder/queries/customer-aggregates/get-customer-aggregates';
+import { canEditCustomerKpi } from '@app-builder/services/permissions';
 import { useFormatLanguage } from '@app-builder/utils/format';
 import { type CustomerAggregateDto } from 'marble-api';
 import { useState } from 'react';
@@ -70,9 +71,9 @@ export function CustomerKpiTiles({ currentUser, objectId, objectType }: Customer
                 }}
               />
             ))}
-            {data.length === 0 ? (
+            {!canEditCustomerKpi(currentUser) ? null : data.length === 0 ? (
               <CustomerKpisConfigurationTile variant="empty" onOpen={() => setEditingAggregate(null)} />
-            ) : isAdmin(currentUser) && data.length < 3 ? (
+            ) : data.length < 3 ? (
               <CustomerKpisConfigurationTile variant="add" onOpen={() => setEditingAggregate(null)} />
             ) : null}
           </div>
@@ -112,7 +113,7 @@ function CustomerKpiTile({ currentUser, aggregate, language, onEdit }: CustomerK
     <div className={tileClassName}>
       <div className="flex items-start gap-sm">
         <span className="min-w-0 flex-1 break-words text-small text-grey-placeholder">{aggregate.name}</span>
-        {isAdmin(currentUser) && (
+        {canEditCustomerKpi(currentUser) && (
           <Button aria-label={t('common:edit')} variant="secondary" mode="icon" size="small" onClick={onEdit}>
             <Icon aria-hidden="true" icon="edit" className="size-4" />
           </Button>

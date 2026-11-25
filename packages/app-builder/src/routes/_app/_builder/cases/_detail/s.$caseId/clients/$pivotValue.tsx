@@ -16,7 +16,7 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/cli
 });
 
 function RouteComponent() {
-  const { caseDetail, dataModel, client, client360Tables, userScoringAccess } = Route.useRouteContext();
+  const { caseDetail, dataModel, client, client360Tables, userScoringEntitlement } = Route.useRouteContext();
 
   return (
     <CaseManagerClientsPage
@@ -24,7 +24,7 @@ function RouteComponent() {
       dataModel={dataModel}
       client={client}
       client360Tables={client360Tables}
-      userScoringAccess={userScoringAccess}
+      userScoringEntitlement={userScoringEntitlement}
     />
   );
 }

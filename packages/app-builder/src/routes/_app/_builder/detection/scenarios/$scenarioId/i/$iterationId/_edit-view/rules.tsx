@@ -5,7 +5,7 @@ import {
   useDetectionScenarioIterationData,
 } from '@app-builder/hooks/routes-layout-data';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAccessible, isAiRuleBuildingAvailable } from '@app-builder/services/feature-access';
+import { hasAiRuleBuildingEntitlement, hasNameRecognitionEntitlement } from '@app-builder/services/entitlements';
 import { useParam } from '@app-builder/utils/short-uuid';
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -16,9 +16,9 @@ const rulesLoader = createServerFn()
     const { entitlements } = context;
 
     return {
-      isSanctionAvailable: entitlements.sanctions,
-      isAiRuleDescriptionEnabled: isAiRuleBuildingAvailable(entitlements),
-      isNameRecognitionAvailable: isAccessible(entitlements.nameRecognition),
+      sanctionsEntitlement: entitlements.sanctions,
+      hasAiRuleBuildingEntitlement: hasAiRuleBuildingEntitlement(entitlements),
+      hasNameRecognitionEntitlement: hasNameRecognitionEntitlement(entitlements),
     };
   });
 
@@ -32,7 +32,7 @@ function PageComponent() {
   const iterationId = useParam('iterationId');
   const { editorMode, rulesList, screeningsConfigs, scenarioValidation } = useDetectionScenarioIterationData();
   const { currentScenario } = useDetectionScenarioData();
-  const { isAiRuleDescriptionEnabled, isSanctionAvailable, isNameRecognitionAvailable } = Route.useLoaderData();
+  const { hasAiRuleBuildingEntitlement, sanctionsEntitlement, hasNameRecognitionEntitlement } = Route.useLoaderData();
   const ruleGroups = useDerivedIterationRuleGroupsData();
 
   const handleRuleEditSuccess = async () => {
@@ -48,9 +48,9 @@ function PageComponent() {
       editorMode={editorMode}
       list={rulesList}
       ruleGroups={ruleGroups}
-      isSanctionAvailable={isSanctionAvailable}
-      isAiRuleDescriptionEnabled={isAiRuleDescriptionEnabled}
-      isNameRecognitionAvailable={isNameRecognitionAvailable}
+      sanctionsEntitlement={sanctionsEntitlement}
+      isAiRuleDescriptionEnabled={hasAiRuleBuildingEntitlement}
+      hasNameRecognitionEntitlement={hasNameRecognitionEntitlement}
       onRuleEditSuccess={handleRuleEditSuccess}
     />
   );

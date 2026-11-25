@@ -6,11 +6,16 @@ Cross-cutting conventions in `packages/app-builder/src`.
 
 Use ts-pattern: `match(query).with({ isPending: true }, …).with({ isError: true }, …).with({ isSuccess: true }, ({ data }) => …).exhaustive()`. See `components/CustomerKpis/CustomerKpis.tsx`.
 
-## Feature access
+## Permissions and entitlements
 
-Every gate is a predicate in `services/feature-access.ts`, covering both role permissions (`isEditListAvailable(user)`) and entitlements (`isAccessible(entitlements.workflows)`). Add new gates there, not inline. Call them in the loader and return the results as flags (`routes/_app/_builder/detection/lists/$listId.tsx`).
+Two kinds of gate, kept apart:
 
-Entitlement levels are `FeatureAccessLevelDto` (`'allowed' | 'test' | 'restricted' | 'missing_configuration'`, from `marble-api/generated/feature-access-api`), and `isAccessible` means `allowed` or `test`. When the level is not `allowed`, show `<Nudge kind={access} content={t(…)} />` (`components/Settings/Users/CreateUser.tsx`).
+- **Permissions** (what the user's role allows): `can<Action>(user)` predicates in `services/permissions.ts`, e.g. `canEditList(user)`.
+- **Entitlements** (what the organization's licence allows): `has<Feature>Entitlement(entitlements)` predicates in `services/entitlements.ts`, e.g. `hasWorkflowsEntitlement(entitlements)`.
+
+Add new gates to the matching file, not inline, and never write a `can…` or `has…Entitlement` predicate that checks both. A page gated by both gets one `canOpen<Page>(user, entitlements)` in `services/navigation-access.ts`, used by its navigation entry and its loader redirect (`canOpenAnalytics`); `services/settings-access.ts` composes the settings pages the same way. Call the predicates in the loader and return the results under the predicate's name (`canEditList: canEditList(user)`), flat or grouped under `permissions` / `entitlements`, never one object holding both. The `_builder` layout returns the organization's `entitlements` as is: read it with `useBuilderLayoutData()` and a `has…Entitlement` predicate.
+
+Entitlement levels are `FeatureAccessLevelDto` (`'allowed' | 'test' | 'restricted' | 'missing_configuration'`, from `marble-api/generated/feature-access-api`), and `isEntitled(level)` means `allowed` or `test`. Pass a level around as `<feature>Entitlement` (or `entitlement`). When the level is not `allowed`, show `<Nudge kind={entitlement} content={t(…)} />` (`components/Settings/Users/CreateUser.tsx`).
 
 ## Utilities
 

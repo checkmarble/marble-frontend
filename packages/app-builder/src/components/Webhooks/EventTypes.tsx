@@ -11,7 +11,7 @@ import { Icon } from 'ui-icons';
 export function SelectEvents({
   selectedEventTypes,
   className,
-  webhookStatus,
+  webhooksEntitlement,
   name,
   onChange,
   onBlur,
@@ -19,7 +19,7 @@ export function SelectEvents({
 }: {
   selectedEventTypes: string[];
   className?: string;
-  webhookStatus: FeatureAccessLevelDto;
+  webhooksEntitlement: FeatureAccessLevelDto;
   disabled?: boolean;
   name?: string;
   onChange?: (value: string[]) => void;
@@ -64,7 +64,7 @@ export function SelectEvents({
               <MenuCommand.Item
                 key={event}
                 value={event}
-                disabled={webhookStatus === 'restricted' && !event.includes('decision.')}
+                disabled={webhooksEntitlement === 'restricted' && !event.includes('decision.')}
                 onSelect={() => onChange?.(toggle(selectedEventTypes, event))}
               >
                 <EventType>

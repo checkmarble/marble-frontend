@@ -13,6 +13,7 @@ import { WorkflowConfigSection } from './Section/WorkflowConfigSection';
 interface OverviewPageProps {
   currentUserId?: string;
   isGlobalAdmin: boolean;
+  canEditAiSettings: boolean;
   canViewAdminSections: boolean;
   allInboxesMetadata: InboxMetadata[];
   entitlements: {
@@ -24,6 +25,7 @@ interface OverviewPageProps {
 export const OverviewPage = ({
   currentUserId,
   isGlobalAdmin,
+  canEditAiSettings,
   canViewAdminSections,
   allInboxesMetadata,
   entitlements,
@@ -47,16 +49,16 @@ export const OverviewPage = ({
               <AutoAssignmentSection
                 currentUserId={currentUserId}
                 isGlobalAdmin={isGlobalAdmin}
-                access={entitlements.autoAssignment}
+                entitlement={entitlements.autoAssignment}
               />
             ) : null}
             {canViewAdminSections ? (
-              <AIConfigSection isGlobalAdmin={isGlobalAdmin} access={entitlements.aiAssist} />
+              <AIConfigSection canEditAiSettings={canEditAiSettings} entitlement={entitlements.aiAssist} />
             ) : null}
             {canViewAdminSections ? (
               <WorkflowConfigSection
                 isGlobalAdmin={isGlobalAdmin}
-                aiAssistAccess={entitlements.aiAssist}
+                aiAssistEntitlement={entitlements.aiAssist}
                 allInboxesMetadata={allInboxesMetadata}
               />
             ) : null}

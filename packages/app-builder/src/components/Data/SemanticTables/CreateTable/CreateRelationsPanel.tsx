@@ -14,7 +14,7 @@ import { useDeleteGraphRelationMutation } from '@app-builder/queries/graph/delet
 import { useDeleteGraphRelationsMutation } from '@app-builder/queries/graph/delete-relations';
 import { useListGraphRelationsQuery } from '@app-builder/queries/graph/list-relations';
 import { createGraphRelationPayloadSchema } from '@app-builder/schemas/graph';
-import { useDataModel, useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModel, useDataModelPermissions } from '@app-builder/services/data/data-model';
 import { getFieldErrors, handleSubmit } from '@app-builder/utils/form';
 import { useForm } from '@tanstack/react-form';
 import { ReactFlowProvider } from '@xyflow/react';
@@ -36,7 +36,7 @@ const COMPATIBLE_SEMANTIC_TYPES: ReadonlyArray<ReadonlySet<SemanticTypeField>> =
 
 export function CreateRelationsPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { t } = useTranslation(['data', 'common']);
-  const { isCreateDataModelTableAvailable: canEdit } = useDataModelFeatureAccess();
+  const { canCreateDataModelTable: canEdit } = useDataModelPermissions();
   const relationsQuery = useListGraphRelationsQuery();
   const groups = useMemo(
     () => (relationsQuery.data ? groupRelationsByGroupId(relationsQuery.data) : []),

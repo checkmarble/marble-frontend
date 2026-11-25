@@ -15,10 +15,10 @@ type PivotTabsProps = {
   numberedFrom?: CaseClient[];
   to: './clients/$pivotValue' | './links/$pivotValue';
   caseStatus: CaseStatus;
-  userScoringAccess: FeatureAccessLevelDto;
+  userScoringEntitlement: FeatureAccessLevelDto;
 };
 
-export function PivotTabs({ clients, numberedFrom = clients, to, caseStatus, userScoringAccess }: PivotTabsProps) {
+export function PivotTabs({ clients, numberedFrom = clients, to, caseStatus, userScoringEntitlement }: PivotTabsProps) {
   const { t } = useTranslation(['cases', 'common']);
   const { caseId: caseSuuid } = useMatch({ from: '/_app/_builder/cases/_detail/s/$caseId' }).params;
   const caseId = fromSUUIDtoUUID(caseSuuid);
@@ -47,7 +47,7 @@ export function PivotTabs({ clients, numberedFrom = clients, to, caseStatus, use
         clients={clients}
         caseId={caseId}
         caseStatus={caseStatus}
-        userScoringAccess={userScoringAccess}
+        userScoringEntitlement={userScoringEntitlement}
       >
         <Button variant="secondary" appearance="link">
           <Icon icon="plus" className="size-4" />

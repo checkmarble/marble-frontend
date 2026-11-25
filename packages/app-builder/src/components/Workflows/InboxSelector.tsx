@@ -10,14 +10,14 @@ export function InboxSelector({
   selectedInboxId,
   onSelectedInboxIdChange,
   inboxes,
-  isCreateInboxAvailable,
+  canCreateInbox,
   withAnyInboxAvailable,
   isAnyInboxSelected,
 }: {
   selectedInboxId?: string;
   onSelectedInboxIdChange: (outcomes: string) => void;
   inboxes: InboxMetadata[];
-  isCreateInboxAvailable: boolean;
+  canCreateInbox: boolean;
   withAnyInboxAvailable: boolean;
   isAnyInboxSelected?: boolean;
 }) {
@@ -37,7 +37,7 @@ export function InboxSelector({
   );
 
   const getCreateInbox = () => {
-    if (isCreateInboxAvailable) {
+    if (canCreateInbox) {
       return (
         <CreateInbox
           className="w-full justify-center"

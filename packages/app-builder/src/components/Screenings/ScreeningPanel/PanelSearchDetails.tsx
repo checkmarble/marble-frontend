@@ -7,6 +7,8 @@ import {
   type ScreeningQuery,
 } from '@app-builder/models/screening';
 import { type RefineSearchInput } from '@app-builder/server-fns/screenings';
+import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canReviewScreeningMatch } from '@app-builder/services/permissions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Tag } from 'ui-design-system';
@@ -24,7 +26,8 @@ export function PanelSearchDetails({
 }) {
   const { t } = useTranslation(screeningsI18n);
   const [isRefining, setIsRefining] = useState(false);
-  const isRefinable = !isScreeningReviewCompleted(screening);
+  const { currentUser } = useOrganizationDetails();
+  const isRefinable = !isScreeningReviewCompleted(screening) && canReviewScreeningMatch(currentUser);
 
   const request = screening.request;
   const queries = request ? Object.values(request.queries) : [];

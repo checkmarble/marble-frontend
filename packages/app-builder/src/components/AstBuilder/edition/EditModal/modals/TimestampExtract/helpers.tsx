@@ -1,12 +1,13 @@
-import { type CurrentUser, isAdmin } from '@app-builder/models';
+import { type CurrentUser } from '@app-builder/models';
 import { type ValidTimestampExtractParts } from '@app-builder/models/astNode/time';
+import { canUpdateOrganization } from '@app-builder/services/permissions';
 import { Link } from '@tanstack/react-router';
 import { type TFunction } from 'i18next';
 import { Trans } from 'react-i18next';
 import { assertNever } from 'typescript-utils';
 
 export function getNoTimezoneSetupWarning(currentUser: CurrentUser, t: TFunction<['scenarios']>): React.ReactNode {
-  return isAdmin(currentUser) ? (
+  return canUpdateOrganization(currentUser) ? (
     <span className="text-red-primary">
       <Trans
         t={t}

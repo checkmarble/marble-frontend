@@ -8,8 +8,10 @@ import { adaptCreateTableValue } from '@app-builder/components/Data/SemanticTabl
 import { dataModelFlowStyles, TableFlow } from '@app-builder/components/Data/SemanticTables/Flow/TableFlow';
 import { DataPageHeader } from '@app-builder/components/Data/SemanticTables/Shared/DataPageHeader';
 import { Spinner } from '@app-builder/components/Spinner';
+import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { useCreateTableMutation } from '@app-builder/queries/data/create-table';
-import { useDataModel, useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModel, useDataModelPermissions } from '@app-builder/services/data/data-model';
+import { hasGraphExplorationEntitlement } from '@app-builder/services/entitlements';
 import { ClientOnly, createFileRoute, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +28,7 @@ export const Route = createFileRoute('/_app/_builder/data/list')({
 function DataList() {
   const { t } = useTranslation(dataI18n);
   const dataModel = useDataModel();
-  const { isGraphExplorationAvailable } = useDataModelFeatureAccess();
+  const showGraph = hasGraphExplorationEntitlement(useBuilderLayoutData().entitlements);
   const router = useRouter();
   const createTableMutation = useCreateTableMutation();
   const [isCreateDrawerOpen, setIsCreateDrawerOpen] = useState(false);
@@ -80,7 +82,7 @@ function DataList() {
           }
         }}
       />
-      {isGraphExplorationAvailable ? (
+      {showGraph ? (
         <CreateRelationsPanel open={isCreateRelationsOpen} onClose={() => setIsCreateRelationsOpen(false)} />
       ) : null}
     </div>
@@ -89,7 +91,7 @@ function DataList() {
 
 function EmptyHeader({ onCreateTable }: { onCreateTable: () => void }) {
   const { t } = useTranslation(['navigation', 'data']);
-  const { isCreateDataModelTableAvailable, isImportOrgAvailable } = useDataModelFeatureAccess();
+  const { canCreateDataModelTable, canImportOrg } = useDataModelPermissions();
 
   return (
     <>
@@ -97,7 +99,7 @@ function EmptyHeader({ onCreateTable }: { onCreateTable: () => void }) {
         <Typo variant="title1" className="flex-1">
           {t('data:data-model')}
         </Typo>
-        {isImportOrgAvailable || isCreateDataModelTableAvailable ? (
+        {canImportOrg || canCreateDataModelTable ? (
           <MenuCommand.Menu>
             <MenuCommand.Trigger>
               <Button type="button" size="medium">
@@ -107,7 +109,7 @@ function EmptyHeader({ onCreateTable }: { onCreateTable: () => void }) {
             </MenuCommand.Trigger>
             <MenuCommand.Content>
               <MenuCommand.List>
-                {isImportOrgAvailable ? (
+                {canImportOrg ? (
                   <MenuCommand.Item>
                     <ImportOrg>
                       <div className="flex items-center gap-sm cursor-pointer">
@@ -117,7 +119,7 @@ function EmptyHeader({ onCreateTable }: { onCreateTable: () => void }) {
                     </ImportOrg>
                   </MenuCommand.Item>
                 ) : null}
-                {isCreateDataModelTableAvailable ? (
+                {canCreateDataModelTable ? (
                   <MenuCommand.Item>
                     <button className="flex items-center gap-sm" onClick={onCreateTable}>
                       <Icon icon="edit" className="size-4" />
@@ -136,9 +138,8 @@ function EmptyHeader({ onCreateTable }: { onCreateTable: () => void }) {
 
 function DataListEmptyState({ onCreateTable }: { onCreateTable: () => void }) {
   const { t } = useTranslation(dataI18n);
-  const { isApplyArchetypeAvailable, isImportOrgAvailable, isCreateDataModelTableAvailable } =
-    useDataModelFeatureAccess();
-  const hasAnyAction = isApplyArchetypeAvailable || isImportOrgAvailable || isCreateDataModelTableAvailable;
+  const { canApplyArchetype, canImportOrg, canCreateDataModelTable } = useDataModelPermissions();
+  const hasAnyAction = canApplyArchetype || canImportOrg || canCreateDataModelTable;
 
   return (
     <section className="px-lg py-2xl grid gap-md">
@@ -151,7 +152,7 @@ function DataListEmptyState({ onCreateTable }: { onCreateTable: () => void }) {
         </header>
         {hasAnyAction ? (
           <div className="grid grid-cols-3 gap-sm">
-            {isApplyArchetypeAvailable ? (
+            {canApplyArchetype ? (
               <SelectArchetype>
                 <Button type="button" appearance="stroked" size="medium" className="w-full justify-center">
                   <span>{t('data:empty_state.select_archetype.title')}</span>
@@ -159,7 +160,7 @@ function DataListEmptyState({ onCreateTable }: { onCreateTable: () => void }) {
                 </Button>
               </SelectArchetype>
             ) : null}
-            {isImportOrgAvailable ? (
+            {canImportOrg ? (
               <ImportOrg>
                 <Button type="button" appearance="stroked" size="medium" className="w-full justify-center">
                   <span>{t('data:empty_state.import_org.title')}</span>
@@ -167,7 +168,7 @@ function DataListEmptyState({ onCreateTable }: { onCreateTable: () => void }) {
                 </Button>
               </ImportOrg>
             ) : null}
-            {isCreateDataModelTableAvailable ? (
+            {canCreateDataModelTable ? (
               <Button
                 type="button"
                 appearance="stroked"

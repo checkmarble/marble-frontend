@@ -1,19 +1,14 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyst } from '@app-builder/models';
-import { isContinuousScreeningAvailable } from '@app-builder/services/feature-access';
+import { hasContinuousScreeningEntitlement } from '@app-builder/services/entitlements';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
 const continuousScreeningLayoutLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function continuousScreeningLayout({ context }) {
-    const { user, entitlements } = context;
+    const { entitlements } = context;
 
-    if (isAnalyst(user)) {
-      throw redirect({ to: '/cases' });
-    }
-
-    if (!isContinuousScreeningAvailable(entitlements)) {
+    if (!hasContinuousScreeningEntitlement(entitlements)) {
       throw redirect({ to: '/app-router' });
     }
 

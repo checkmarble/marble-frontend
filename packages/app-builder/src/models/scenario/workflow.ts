@@ -178,6 +178,7 @@ export function adaptScenarioRulesLatestVersion(dto: ScenarioRuleLatestVersionDt
   };
 }
 
-export type WorkflowFeatureAccess = {
-  isCreateInboxAvailable: boolean;
+export type WorkflowPermissions = {
+  canCreateInbox: boolean;
+  canEditWorkflows: boolean;
 };

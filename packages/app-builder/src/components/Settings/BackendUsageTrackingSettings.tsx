@@ -1,7 +1,7 @@
 import { AppConfigContext } from '@app-builder/contexts/AppConfigContext';
-import { isAdmin, isMarbleAdmin } from '@app-builder/models/user';
 import { useUpdateUsageTrackingMutation, useUsageTrackingQuery } from '@app-builder/queries/settings/usage-tracking';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { canUpdateOrganization } from '@app-builder/services/permissions';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Popover, Switch } from 'ui-design-system';
@@ -12,7 +12,7 @@ export function BackendUsageTrackingSettings() {
   const { currentUser } = useOrganizationDetails();
   const { t } = useTranslation(['account']);
 
-  if (appConfig.isManagedMarble || (!isAdmin(currentUser) && !isMarbleAdmin(currentUser))) {
+  if (appConfig.isManagedMarble || !canUpdateOrganization(currentUser)) {
     return null;
   }
 

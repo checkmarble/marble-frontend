@@ -9,11 +9,7 @@ import { EventTypes } from '@app-builder/components/Webhooks/EventTypes';
 import { AppConfigContext } from '@app-builder/contexts/AppConfigContext';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { adaptWebhookWithSecret, type WebhookSecret } from '@app-builder/models/webhook';
-import {
-  isDeleteWebhookAvailable,
-  isEditWebhookAvailable,
-  isReadWebhookAvailable,
-} from '@app-builder/services/feature-access';
+import { canDeleteWebhook, canEditWebhook, canReadWebhooks } from '@app-builder/services/permissions';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -31,7 +27,7 @@ const webhookDetailLoader = createServerFn()
   .handler(async function webhookDetailLoader({ context, data }) {
     const { user, entitlements } = context;
 
-    if (!isReadWebhookAvailable(user)) throw redirect({ to: '/app-router' });
+    if (!canReadWebhooks(user)) throw redirect({ to: '/app-router' });
 
     const webhookId = data?.params?.['webhookId'];
     invariant(webhookId, 'webhookId is required');
@@ -41,9 +37,9 @@ const webhookDetailLoader = createServerFn()
 
     return {
       webhook,
-      isEditWebhookAvailable: isEditWebhookAvailable(user),
-      isDeleteWebhookAvailable: isDeleteWebhookAvailable(user),
-      webhookStatus: entitlements.webhooks,
+      canEditWebhook: canEditWebhook(user),
+      canDeleteWebhook: canDeleteWebhook(user),
+      webhooksEntitlement: entitlements.webhooks,
     };
   });
 
@@ -63,9 +59,9 @@ export const Route = createFileRoute('/_app/_builder/settings/webhooks_/$webhook
 
 function WebhookDetail() {
   const { t } = useTranslation(['settings']);
-  const { webhook, isEditWebhookAvailable, isDeleteWebhookAvailable, webhookStatus } = Route.useLoaderData();
+  const { webhook, canEditWebhook, canDeleteWebhook, webhooksEntitlement } = Route.useLoaderData();
   const { features } = AppConfigContext.useValue();
-  const isWebhookSecretRotationAvailable = features.webhookSecretRotation && isEditWebhookAvailable;
+  const isWebhookSecretRotationAvailable = features.webhookSecretRotation && canEditWebhook;
   return (
     <>
       <Page.Header>{/* BreadCrumbs rendered by parent layout */}</Page.Header>
@@ -73,9 +69,9 @@ function WebhookDetail() {
         <CollapsiblePaper.Container>
           <CollapsiblePaper.Title>
             <span className="flex-1">{t('settings:webhook_details')}</span>
-            {isEditWebhookAvailable ? (
+            {canEditWebhook ? (
               <span onClick={(e) => e.stopPropagation()}>
-                <UpdateWebhook defaultValue={webhook} webhookStatus={webhookStatus}>
+                <UpdateWebhook defaultValue={webhook} webhooksEntitlement={webhooksEntitlement}>
                   <Button variant="primary">
                     <Icon icon="plus" className="size-5" />
                     {t('settings:webhooks.update_webhook')}
@@ -129,7 +125,7 @@ function WebhookDetail() {
             />
           </CollapsiblePaper.Content>
         </CollapsiblePaper.Container>
-        {isDeleteWebhookAvailable ? (
+        {canDeleteWebhook ? (
           <DeleteWebhook webhookId={webhook.id}>
             <Button variant="destructive" className="w-fit">
               <Icon icon="delete" className="size-5" />

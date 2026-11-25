@@ -13,15 +13,16 @@ import { listApiKeys } from '@app-builder/server/api-keys';
 import { listWebhooks } from '@app-builder/server/webhooks';
 import { useAuthSession } from '@app-builder/services/auth/auth-session.server';
 import { webhooksSetupDocHref } from '@app-builder/services/documentation-href';
-import {
-  isAccessible,
-  isCreateApiKeyAvailable,
-  isCreateWebhookAvailable,
-  isDeleteApiKeyAvailable,
-  isReadApiKeyAvailable,
-  isReadWebhookAvailable,
-} from '@app-builder/services/feature-access';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { tKeyForApiKeyRole } from '@app-builder/services/i18n/translation-keys/api-key';
+import {
+  canCreateApiKey,
+  canCreateWebhook,
+  canDeleteApiKey,
+  canReadApiKey,
+  canReadDataModel,
+  canReadWebhooks,
+} from '@app-builder/services/permissions';
 import { downloadFile } from '@app-builder/utils/download-file';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -40,9 +41,12 @@ const apiKeysLoader = createServerFn()
   .handler(async function apiKeysLoader({ context }) {
     const { api, user, entitlements } = context;
 
-    if (!isReadApiKeyAvailable(user)) throw redirect({ to: '/' });
+    if (!canReadApiKey(user)) throw redirect({ to: '/' });
 
-    const [apiKeys, openapiV1] = await Promise.all([listApiKeys(api), api.getDataModelOpenApiOfVersion('v1')]);
+    const [apiKeys, openapiV1] = await Promise.all([
+      listApiKeys(api),
+      canReadDataModel(user) ? api.getDataModelOpenApiOfVersion('v1') : null,
+    ]);
 
     const authSession = await useAuthSession();
     const createdApiKey = authSession.data.createdApiKey;
@@ -50,10 +54,10 @@ const apiKeysLoader = createServerFn()
       await authSession.update({ createdApiKey: undefined });
     }
 
-    const canReadWebhooks = isReadWebhookAvailable(user);
+    const showWebhooks = canReadWebhooks(user);
     let webhooks: Webhook[] = [];
     let webhooksError = false;
-    if (canReadWebhooks) {
+    if (showWebhooks) {
       try {
         webhooks = await listWebhooks(api);
       } catch {
@@ -65,13 +69,13 @@ const apiKeysLoader = createServerFn()
       apiKeys,
       openapiV1,
       createdApiKey,
-      isCreateApiKeyAvailable: isCreateApiKeyAvailable(user),
-      isDeleteApiKeyAvailable: isDeleteApiKeyAvailable(user),
+      canCreateApiKey: canCreateApiKey(user),
+      canDeleteApiKey: canDeleteApiKey(user),
       webhooks,
-      canReadWebhooks,
+      canReadWebhooks: showWebhooks,
       webhooksError,
-      isCreateWebhookAvailable: canReadWebhooks && !webhooksError && isCreateWebhookAvailable(user),
-      webhooksStatus: entitlements.webhooks,
+      canCreateWebhook: showWebhooks && !webhooksError && canCreateWebhook(user),
+      webhooksEntitlement: entitlements.webhooks,
     };
   });
 
@@ -89,13 +93,13 @@ function ApiKeys() {
     apiKeys,
     openapiV1,
     createdApiKey,
-    isCreateApiKeyAvailable,
-    isDeleteApiKeyAvailable,
+    canCreateApiKey,
+    canDeleteApiKey,
     webhooks,
     canReadWebhooks,
     webhooksError,
-    isCreateWebhookAvailable,
-    webhooksStatus,
+    canCreateWebhook,
+    webhooksEntitlement,
   } = Route.useLoaderData();
 
   const apiKeyColumns = useMemo(() => {
@@ -126,7 +130,7 @@ function ApiKeys() {
         id: 'actions',
         size: 300,
         cell: ({ cell }) => {
-          if (!isDeleteApiKeyAvailable) return null;
+          if (!canDeleteApiKey) return null;
           return (
             <div className="flex justify-end opacity-0 group-hover:opacity-100 focus-within:opacity-100">
               <DeleteApiKey apiKey={cell.row.original} />
@@ -135,7 +139,7 @@ function ApiKeys() {
         },
       }),
     ];
-  }, [isDeleteApiKeyAvailable, t]);
+  }, [canDeleteApiKey, t]);
 
   const apiKeyTable = useTable({
     data: apiKeys,
@@ -150,16 +154,16 @@ function ApiKeys() {
       <SettingCard
         title={t('settings:api_keys')}
         table={apiKeyTable}
-        addButton={isCreateApiKeyAvailable ? <CreateApiKey /> : null}
-        additionalButtons={<DownloadOpenApiSpecButton openapiV1={openapiV1} />}
+        addButton={canCreateApiKey ? <CreateApiKey /> : null}
+        additionalButtons={openapiV1 ? <DownloadOpenApiSpecButton openapiV1={openapiV1} /> : null}
       />
 
       {canReadWebhooks ? (
         <WebhooksSection
           webhooks={webhooks}
           webhooksError={webhooksError}
-          isCreateWebhookAvailable={isCreateWebhookAvailable}
-          webhooksStatus={webhooksStatus}
+          canCreateWebhook={canCreateWebhook}
+          webhooksEntitlement={webhooksEntitlement}
         />
       ) : null}
     </Page.Content>
@@ -209,13 +213,13 @@ function CreatedAPIKey({ createdApiKey }: { createdApiKey: CreatedApiKey }) {
 function WebhooksSection({
   webhooks,
   webhooksError,
-  isCreateWebhookAvailable,
-  webhooksStatus,
+  canCreateWebhook,
+  webhooksEntitlement,
 }: {
   webhooks: Webhook[];
   webhooksError: boolean;
-  isCreateWebhookAvailable: boolean;
-  webhooksStatus: FeatureAccessLevelDto;
+  canCreateWebhook: boolean;
+  webhooksEntitlement: FeatureAccessLevelDto;
 }) {
   const { t } = useTranslation(['settings']);
 
@@ -253,13 +257,13 @@ function WebhooksSection({
   const webhooksTitleContent = (
     <Typo variant="title2" className="flex flex-1 items-center gap-sm">
       {t('settings:webhooks')}
-      {webhooksStatus !== 'allowed' && !isAccessible(webhooksStatus) ? (
-        <Nudge content="" kind={webhooksStatus} className="size-5" />
+      {webhooksEntitlement !== 'allowed' && !isEntitled(webhooksEntitlement) ? (
+        <Nudge content="" kind={webhooksEntitlement} className="size-5" />
       ) : null}
     </Typo>
   );
 
-  if (webhooksError || !isAccessible(webhooksStatus)) {
+  if (webhooksError || !isEntitled(webhooksEntitlement)) {
     return (
       <SettingCard
         title={webhooksTitleContent}
@@ -296,8 +300,8 @@ function WebhooksSection({
       title={webhooksTitleContent}
       table={table}
       addButton={
-        isCreateWebhookAvailable ? (
-          <CreateWebhook webhookStatus={webhooksStatus}>
+        canCreateWebhook ? (
+          <CreateWebhook webhooksEntitlement={webhooksEntitlement}>
             <Button variant="primary" appearance="stroked">
               <Icon icon="plus" className="size-5" />
               {t('settings:webhooks.new_webhook')}

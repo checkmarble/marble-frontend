@@ -18,7 +18,7 @@ import { adaptScenarioIteration } from '@app-builder/models/scenario/iteration';
 import { useGetAvailableFilters } from '@app-builder/queries/analytics/get-available-filters';
 import { useAnalyticsDataQuery } from '@app-builder/queries/analytics/get-data';
 import { listScenarios } from '@app-builder/server/scenarios';
-import { isAnalyticsAvailable } from '@app-builder/services/feature-access';
+import { hasAnalyticsEntitlement } from '@app-builder/services/entitlements';
 import { formatDateTimeWithoutPresets, formatDuration } from '@app-builder/utils/format';
 import { fromSUUIDtoUUID, fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import * as Sentry from '@sentry/react';
@@ -39,7 +39,7 @@ interface LoaderData {
     version: number;
     createdAt: string;
   }>;
-  isAnalyticsAvailable: boolean;
+  hasAnalyticsEntitlement: boolean;
 }
 
 const paramsSchema = z.object({
@@ -54,7 +54,7 @@ const analyticsLoader = createServerFn()
   .middleware([authMiddleware])
   .validator(paramsSchema)
   .handler(async function analyticsLoader({ data, context }) {
-    const { api, user, entitlements } = context;
+    const { api, entitlements } = context;
 
     const [scenarios, scenarioIterations] = await Promise.all([
       listScenarios(api),
@@ -70,7 +70,7 @@ const analyticsLoader = createServerFn()
           version,
           createdAt,
         })),
-      isAnalyticsAvailable: isAnalyticsAvailable(user, entitlements),
+      hasAnalyticsEntitlement: hasAnalyticsEntitlement(entitlements),
     };
   });
 
@@ -86,12 +86,7 @@ export const Route = createFileRoute('/_app/_builder/detection/analytics/$scenar
 });
 
 function Analytics() {
-  const {
-    scenarioId,
-    scenarios,
-    scenarioVersions,
-    isAnalyticsAvailable: hasAnalyticsLicense,
-  } = Route.useLoaderData() as LoaderData;
+  const { scenarioId, scenarios, scenarioVersions, hasAnalyticsEntitlement } = Route.useLoaderData() as LoaderData;
 
   const { t, i18n } = useTranslation(['filters', 'analytics']);
   const navigate = useNavigate();
@@ -412,21 +407,21 @@ function Analytics() {
               />
             </div>
             <div className="flex flex-col lg-analytics:flex-row gap-md w-full items-stretch h-auto">
-              <div className={hasAnalyticsLicense ? 'lg-analytics:basis-2/3 min-w-0' : 'min-w-0 w-full'}>
+              <div className={hasAnalyticsEntitlement ? 'lg-analytics:basis-2/3 min-w-0' : 'min-w-0 w-full'}>
                 <Decisions
                   data={decisionsOutcomesPerDayQuery.data ?? null}
                   scenarioVersions={scenarioVersions}
                   isLoading={decisionsOutcomesPerDayQuery.isFetching}
                 />
               </div>
-              {hasAnalyticsLicense ? (
+              {hasAnalyticsEntitlement ? (
                 <div className="lg-analytics:basis-1/3 min-w-0">
                   <DecisionsScoreDistribution query={decisionsScoreDistributionQuery} />
                 </div>
               ) : null}
             </div>
 
-            {hasAnalyticsLicense ? (
+            {hasAnalyticsEntitlement ? (
               <>
                 <RulesHit
                   isComparingRanges={effectiveRanges.length > 1}

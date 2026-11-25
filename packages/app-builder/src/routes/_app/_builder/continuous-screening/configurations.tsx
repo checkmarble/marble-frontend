@@ -1,11 +1,11 @@
 import { BreadCrumbLink, type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { ConfigurationsPage } from '@app-builder/components/ContinuousScreening/ConfigurationsPage';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAdmin } from '@app-builder/models';
 import { listConfigurations } from '@app-builder/server/continuous-screening';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { getAvailableFilters } from '@app-builder/server/screenings';
-import { isContinuousScreeningAvailable } from '@app-builder/services/feature-access';
+import { hasContinuousScreeningEntitlement } from '@app-builder/services/entitlements';
+import { canEditContinuousScreeningConfig } from '@app-builder/services/permissions';
 import { createFileRoute } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +15,7 @@ const configurationsLoader = createServerFn()
   .handler(async function continuousScreeningConfigurationsLoader({ context }) {
     const { api, entitlements, user } = context;
 
-    const configurationsPromise = isContinuousScreeningAvailable(entitlements)
+    const configurationsPromise = hasContinuousScreeningEntitlement(entitlements)
       ? listConfigurations(api)
       : Promise.resolve([]);
 
@@ -31,8 +31,7 @@ const configurationsLoader = createServerFn()
     });
 
     return {
-      canEdit: user.roles.some((role) => ['ADMIN', 'PUBLISHER'].includes(role)),
-      isAdmin: isAdmin(user),
+      canEdit: canEditContinuousScreeningConfig(user),
       configurations,
       datasets,
     };
@@ -56,7 +55,7 @@ export const Route = createFileRoute('/_app/_builder/continuous-screening/config
 });
 
 function ContinuousScreeningConfigurations() {
-  const { canEdit, configurations, datasets, isAdmin } = Route.useLoaderData();
+  const { canEdit, configurations, datasets } = Route.useLoaderData();
 
-  return <ConfigurationsPage canEdit={canEdit} configurations={configurations} datasets={datasets} isAdmin={isAdmin} />;
+  return <ConfigurationsPage canEdit={canEdit} configurations={configurations} datasets={datasets} />;
 }

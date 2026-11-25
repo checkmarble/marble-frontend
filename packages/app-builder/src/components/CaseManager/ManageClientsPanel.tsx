@@ -7,7 +7,7 @@ import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-deta
 import { useScoreLatestQuery } from '@app-builder/queries/scoring/get-score-latest';
 import { useGetScoringSettingsQuery } from '@app-builder/queries/scoring/get-scoring-settings';
 import { useDataModel } from '@app-builder/services/data/data-model';
-import { isAccessible } from '@app-builder/services/feature-access';
+import { isEntitled } from '@app-builder/services/entitlements';
 import { useDebouncedCallbackRef } from '@marble/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
@@ -24,7 +24,7 @@ type ManageClientsPanelProps = {
   clients: CaseClient[];
   caseId: string;
   caseStatus: CaseStatus;
-  userScoringAccess: FeatureAccessLevelDto;
+  userScoringEntitlement: FeatureAccessLevelDto;
   children: ReactNode;
 };
 
@@ -33,7 +33,7 @@ export function ManageClientsPanel({
   clients,
   caseId,
   caseStatus,
-  userScoringAccess,
+  userScoringEntitlement,
   children,
 }: ManageClientsPanelProps) {
   const { t } = useTranslation(['cases', 'common']);
@@ -47,7 +47,7 @@ export function ManageClientsPanel({
   const [deletedObjects, setDeletedObjects] = useState<CaseObjectReference[]>([]);
 
   const isNotClosed = caseStatus !== 'closed';
-  const showRiskLevel = isAccessible(userScoringAccess);
+  const showRiskLevel = isEntitled(userScoringEntitlement);
   const deletedObjectKeys = new Set(deletedObjects.map((object) => objectKey(object.objectType, object.objectId)));
   const hasPendingChanges = addedObjects.length > 0 || deletedObjects.length > 0;
 

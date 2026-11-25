@@ -20,10 +20,10 @@ import { Icon } from 'ui-icons';
 export function CreateUser({
   orgId,
   userRoles,
-  access,
+  entitlement,
 }: {
   orgId: string;
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
   userRoles: readonly UserRoleOption[];
 }) {
   const { t } = useTranslation(['common', 'settings']);
@@ -45,7 +45,12 @@ export function CreateUser({
         </Button>
       </Panel.Trigger>
       <Panel.Container size="medium">
-        <CreateUserContent orgId={orgId} access={access} userRoles={userRoles} onSuccess={() => setOpen(false)} />
+        <CreateUserContent
+          orgId={orgId}
+          entitlement={entitlement}
+          userRoles={userRoles}
+          onSuccess={() => setOpen(false)}
+        />
       </Panel.Container>
     </Panel.Root>
   );
@@ -54,12 +59,12 @@ export function CreateUser({
 function CreateUserContent({
   orgId,
   userRoles,
-  access,
+  entitlement,
   onSuccess,
 }: {
   orgId: string;
   userRoles: readonly UserRoleOption[];
-  access: FeatureAccessLevelDto;
+  entitlement: FeatureAccessLevelDto;
   onSuccess: () => void;
 }) {
   const { t } = useTranslation(['common', 'settings'] satisfies Namespace);
@@ -181,7 +186,7 @@ function CreateUserContent({
                   <UserRoleSelector
                     roles={field.state.value}
                     onChange={field.handleChange}
-                    access={access}
+                    entitlement={entitlement}
                     options={userRoles}
                   />
                   <FormErrorOrDescription errors={getFieldErrors(field.state.meta.errors)} />

@@ -403,7 +403,7 @@ export async function isAuthenticated(request: Request): Promise<AuthContext | n
   let user: CurrentUser;
   let entitlements: FeatureAccesses;
   try {
-    user = adaptCurrentUser((await api.getCredentials()).credentials);
+    user = adaptCurrentUser(await api.getCredentials());
     entitlements = user.organizationId
       ? adaptFeatureAccesses((await featureAccessApi.getEntitlements()).feature_access)
       : emptyFeatureAccesses();

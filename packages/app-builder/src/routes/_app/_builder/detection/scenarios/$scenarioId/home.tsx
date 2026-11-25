@@ -22,7 +22,12 @@ import { getScenario, getScenarioIterationWithoutRules } from '@app-builder/serv
 import { listTestRuns } from '@app-builder/server/test-runs';
 import { triggerManualExecutionFn } from '@app-builder/server-fns/scenarios';
 import { createDecisionDocHref } from '@app-builder/services/documentation-href';
-import { isEditScenarioAvailable, isManualTriggerScenarioAvailable } from '@app-builder/services/feature-access';
+import {
+  canEditScenario,
+  canEditWorkflows,
+  canManualTriggerScenario,
+  canReadDecisions,
+} from '@app-builder/services/permissions';
 import { formatSchedule } from '@app-builder/utils/format';
 import { fromParams, fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { useForm } from '@tanstack/react-form';
@@ -49,7 +54,7 @@ const homeLoader = createServerFn()
     const currentScenario = await getScenario(api, { scenarioId });
 
     const [scheduledExecutions, testRuns, liveIteration] = await Promise.all([
-      listScheduledExecutions(api, { scenarioId }),
+      canReadDecisions(user) ? listScheduledExecutions(api, { scenarioId }) : Promise.resolve([]),
       listTestRuns(api, { scenarioId }),
       currentScenario.liveVersionId
         ? getScenarioIterationWithoutRules(api, { iterationId: currentScenario.liveVersionId })
@@ -57,11 +62,15 @@ const homeLoader = createServerFn()
     ]);
 
     return {
-      featureAccess: {
-        isEditScenarioAvailable: isEditScenarioAvailable(user),
-        isManualTriggerScenarioAvailable: isManualTriggerScenarioAvailable(user),
-        isWorkflowsAvailable: entitlements.workflows,
-        isTestRunAvailable: entitlements.testRun,
+      permissions: {
+        canEditScenario: canEditScenario(user),
+        canManualTriggerScenario: canManualTriggerScenario(user),
+        canReadDecisions: canReadDecisions(user),
+        canEditWorkflows: canEditWorkflows(user),
+      },
+      entitlements: {
+        workflows: entitlements.workflows,
+        testRun: entitlements.testRun,
       },
       scheduledExecutions,
       testRuns,
@@ -76,7 +85,7 @@ export const Route = createFileRoute('/_app/_builder/detection/scenarios/$scenar
 
 function ScenarioHome() {
   const { t } = useTranslation(['common', 'scenarios']);
-  const { featureAccess, scheduledExecutions, liveIterationSchedule } = Route.useLoaderData();
+  const { permissions, entitlements, scheduledExecutions, liveIterationSchedule } = Route.useLoaderData();
 
   const { scenarioIterations, currentScenario } = useDetectionScenarioData();
 
@@ -97,13 +106,12 @@ function ScenarioHome() {
 
   const scenarioToWatch = liveScenarioIteration ?? lastScenarioIteration;
   const scenarioToEdit = liveScenarioIteration ?? lastScenarioIteration;
-  const canEditScenario = featureAccess.isEditScenarioAvailable;
 
   return (
     <Page.Main>
       <Page.Header className="justify-between">
         <div className="flex flex-row items-center gap-xs">
-          <ScenarioHeader isEditScenarioAvailable={canEditScenario} scenario={currentScenario} />
+          <ScenarioHeader canEditScenario={permissions.canEditScenario} scenario={currentScenario} />
         </div>
       </Page.Header>
       <Page.Content width="readable">
@@ -113,9 +121,9 @@ function ScenarioHome() {
           </Callout>
         ) : null}
         <section className="flex flex-row gap-lg items-center">
-          {currentScenario.description || canEditScenario ? (
+          {currentScenario.description || permissions.canEditScenario ? (
             <Page.Description withIcon={false} className="flex-1">
-              <ScenarioDescriptionEditable isEditScenarioAvailable={canEditScenario} scenario={currentScenario} />
+              <ScenarioDescriptionEditable canEditScenario={permissions.canEditScenario} scenario={currentScenario} />
             </Page.Description>
           ) : null}
           <div className="flex flex-row gap-md">
@@ -132,7 +140,7 @@ function ScenarioHome() {
                 {liveScenarioIteration ? t('scenarios:home.live_version') : t('scenarios:home.last_version')}
               </Link>
             ) : null}
-            {canEditScenario && draftScenario ? (
+            {permissions.canEditScenario && draftScenario ? (
               <Link
                 to="/detection/scenarios/$scenarioId/i/$iterationId"
                 params={{
@@ -145,7 +153,7 @@ function ScenarioHome() {
                 {t('scenarios:update_scenario.title')}
               </Link>
             ) : null}
-            {canEditScenario && !draftScenario && scenarioToEdit ? (
+            {permissions.canEditScenario && !draftScenario && scenarioToEdit ? (
               <CreateDraftIteration
                 iterationId={scenarioToEdit.id}
                 scenarioId={currentScenario.id}
@@ -163,22 +171,28 @@ function ScenarioHome() {
             <BatchSection
               currentScenario={currentScenario}
               scenarioId={currentScenario.id}
-              isManualTriggerScenarioAvailable={featureAccess.isManualTriggerScenarioAvailable}
+              canManualTriggerScenario={permissions.canManualTriggerScenario}
+              canReadScheduledExecutions={permissions.canReadDecisions}
+              canEditScenario={permissions.canEditScenario}
               scheduledExecutions={scheduledExecutions}
               liveIterationSchedule={liveIterationSchedule}
               liveIterationId={liveScenarioIteration?.id}
             />
-            {match(featureAccess.isTestRunAvailable)
+            {match(entitlements.testRun)
               .with('missing_configuration', (status) => <TestRunNudge kind={status} />)
               .with('restricted', (status) => <TestRunNudge kind={status} />)
               .otherwise(() => (
-                <TestRunSection scenarioId={currentScenario.id} access={featureAccess.isTestRunAvailable} />
+                <TestRunSection scenarioId={currentScenario.id} entitlement={entitlements.testRun} />
               ))}
-            {match(featureAccess.isWorkflowsAvailable)
+            {match(entitlements.workflows)
               .with('missing_configuration', (status) => <WorkflowNudge kind={status} />)
               .with('restricted', (status) => <WorkflowNudge kind={status} />)
               .otherwise(() => (
-                <WorkflowSection scenario={currentScenario} access={featureAccess.isWorkflowsAvailable} />
+                <WorkflowSection
+                  scenario={currentScenario}
+                  entitlement={entitlements.workflows}
+                  canEdit={permissions.canEditWorkflows}
+                />
               ))}
           </div>
         </section>
@@ -188,7 +202,7 @@ function ScenarioHome() {
   );
 }
 
-function TestRunSection({ scenarioId, access }: { scenarioId: string; access: FeatureAccessLevelDto }) {
+function TestRunSection({ scenarioId, entitlement }: { scenarioId: string; entitlement: FeatureAccessLevelDto }) {
   const { t } = useTranslation(['scenarios']);
   const { currentScenario, scenarioIterations } = useDetectionScenarioData();
   const { testRuns } = Route.useLoaderData();
@@ -206,7 +220,7 @@ function TestRunSection({ scenarioId, access }: { scenarioId: string; access: Fe
           isExecutionOngoing && 'border-purple-primary',
         )}
       >
-        {access === 'test' ? (
+        {entitlement === 'test' ? (
           <Nudge
             className="absolute -end-[12px] -top-[12px] size-6"
             content={t('scenarios:testrun.nudge')}
@@ -323,14 +337,18 @@ function BatchSection({
   scheduledExecutions,
   liveIterationSchedule,
   liveIterationId,
-  isManualTriggerScenarioAvailable,
+  canManualTriggerScenario,
+  canReadScheduledExecutions,
+  canEditScenario,
 }: {
   currentScenario: Scenario;
   scenarioId: string;
   scheduledExecutions: ScheduledExecution[];
   liveIterationSchedule?: string;
   liveIterationId?: string;
-  isManualTriggerScenarioAvailable: boolean;
+  canManualTriggerScenario: boolean;
+  canReadScheduledExecutions: boolean;
+  canEditScenario: boolean;
 }) {
   const {
     t,
@@ -391,7 +409,7 @@ function BatchSection({
                 id="deduplicate-toggle"
                 checked={currentScenario.deduplicateBatchObjects}
                 onCheckedChange={handleToggleDeduplicate}
-                disabled={toggleDeduplicationMutation.isPending}
+                disabled={!canEditScenario || toggleDeduplicationMutation.isPending}
               />
               <span className="text-sm font-medium">
                 {t('scenarios:home.execution.batch.deduplicate_batch_objects')}
@@ -421,7 +439,7 @@ function BatchSection({
         </p>
 
         <div className="flex flex-col gap-md">
-          {isManualTriggerScenarioAvailable && isLive && liveIterationId ? (
+          {canManualTriggerScenario && isLive && liveIterationId ? (
             <ManualTriggerScenarioExecutionForm
               iterationId={liveIterationId}
               scenario={currentScenario}
@@ -430,17 +448,21 @@ function BatchSection({
           ) : null}
         </div>
 
-        <Separator className="bg-grey-border" />
+        {canReadScheduledExecutions ? (
+          <>
+            <Separator className="bg-grey-border" />
 
-        <Link
-          className={CtaV2ClassName({ variant: 'secondary' })}
-          to="/detection/scenarios/$scenarioId/scheduled-executions"
-          params={{ scenarioId: fromUUIDtoSUUID(scenarioId) }}
-        >
-          {t('scenarios:home.execution.batch.scheduled_execution', {
-            count: scheduledExecutions.length,
-          })}
-        </Link>
+            <Link
+              className={CtaV2ClassName({ variant: 'secondary' })}
+              to="/detection/scenarios/$scenarioId/scheduled-executions"
+              params={{ scenarioId: fromUUIDtoSUUID(scenarioId) }}
+            >
+              {t('scenarios:home.execution.batch.scheduled_execution', {
+                count: scheduledExecutions.length,
+              })}
+            </Link>
+          </>
+        ) : null}
       </div>
     </article>
   );
@@ -519,7 +541,15 @@ function ManualTriggerScenarioExecutionForm({
   );
 }
 
-function WorkflowSection({ scenario, access }: { scenario: Scenario; access: FeatureAccessLevelDto }) {
+function WorkflowSection({
+  scenario,
+  entitlement,
+  canEdit,
+}: {
+  scenario: Scenario;
+  entitlement: FeatureAccessLevelDto;
+  canEdit: boolean;
+}) {
   const { t } = useTranslation(['common', 'scenarios', 'workflows']);
 
   const rulesQuery = useListRulesQuery(scenario.id);
@@ -532,7 +562,7 @@ function WorkflowSection({ scenario, access }: { scenario: Scenario; access: Fea
     <article className="flex flex-col">
       <TabHeader title={t('scenarios:home.workflow')} spinner={false} />
       <section className="bg-surface-card border-grey-border relative flex flex-col gap-md rounded-lg border p-md rounded-tl-none flex-1">
-        {access === 'test' ? (
+        {entitlement === 'test' ? (
           <Nudge
             className="absolute -end-[12px] -top-[12px] size-6"
             content={t('workflows:nudge')}
@@ -573,16 +603,24 @@ function WorkflowSection({ scenario, access }: { scenario: Scenario; access: Fea
               <div className="bg-grey-disabled size-3.5 animate-pulse rounded-sm" />
               <div className="bg-grey-disabled h-4 w-16 animate-pulse rounded-sm" />
             </div>
-          ) : (
+          ) : canEdit || isEdit ? (
             <Link
               className={CtaV2ClassName({ variant: isEdit ? 'secondary' : 'primary', appearance: 'stroked' })}
               to="/detection/scenarios/$scenarioId/workflow"
               params={{ scenarioId: fromUUIDtoSUUID(scenario.id) }}
             >
-              <Icon icon={isEdit ? 'edit-square' : 'plus'} className="size-4" />
-              <p>{t(isEdit ? 'scenarios:home.workflow.edit' : 'scenarios:home.workflow.create')}</p>
+              <Icon icon={!canEdit ? 'eye' : isEdit ? 'edit-square' : 'plus'} className="size-4" />
+              <p>
+                {t(
+                  !canEdit
+                    ? 'scenarios:home.workflow.view'
+                    : isEdit
+                      ? 'scenarios:home.workflow.edit'
+                      : 'scenarios:home.workflow.create',
+                )}
+              </p>
             </Link>
-          )}
+          ) : null}
         </div>
       </section>
     </article>

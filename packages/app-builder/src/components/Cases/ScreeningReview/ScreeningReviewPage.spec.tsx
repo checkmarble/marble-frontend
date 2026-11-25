@@ -167,7 +167,6 @@ function renderPage(
           canViewRiskLevel={canViewRiskLevel}
           canValidate={canValidate}
           canDismissScreenings={canDismissScreenings}
-          canEditInboxSettings={false}
           inboxes={pageInboxes}
           search={search}
           onSearchChange={(next) => {

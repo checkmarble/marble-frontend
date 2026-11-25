@@ -8,18 +8,15 @@ import { VersionUpdateModalContainer } from '@app-builder/components/VersionUpda
 import { useRefreshToken } from '@app-builder/hooks/useRefreshToken';
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { isAnalyst } from '@app-builder/models';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { getCurrentOrganization, listMyOrganizations, listTags, listUsers } from '@app-builder/server/organization';
-import {
-  isAnalyticsAvailable,
-  isAutoAssignmentAvailable,
-  isScreeningSearchAvailable,
-} from '@app-builder/services/feature-access';
+import { hasAutoAssignmentEntitlement } from '@app-builder/services/entitlements';
+import { getNavigationAccess } from '@app-builder/services/navigation-access';
 import { OrganizationDetailsContextProvider } from '@app-builder/services/organization/organization-detail';
 import { OrganizationObjectTagsContextProvider } from '@app-builder/services/organization/organization-object-tags';
 import { OrganizationTagsContextProvider } from '@app-builder/services/organization/organization-tags';
 import { OrganizationUsersContextProvider } from '@app-builder/services/organization/organization-users';
+import { canListUsers, canReadTags } from '@app-builder/services/permissions';
 import { useSegmentIdentification } from '@app-builder/services/segment';
 import { useSentryIdentification, useSentryReplay } from '@app-builder/services/sentry';
 import { getSettingsAccess } from '@app-builder/services/settings-access';
@@ -39,9 +36,9 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
     const [organizationDetail, organizations, orgUsers, orgTags, orgObjectTags, inboxes] = await Promise.all([
       getCurrentOrganization(api, user.organizationId),
       listMyOrganizations(api),
-      listUsers(api, user.organizationId),
-      listTags(api),
-      listTags(api, { target: 'object' }),
+      canListUsers(user) ? listUsers(api, user.organizationId) : [],
+      canReadTags(user) ? listTags(api) : [],
+      canReadTags(user) ? listTags(api, { target: 'object' }) : [],
       listInboxes(api),
     ]);
 
@@ -54,18 +51,14 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
       organizations,
       orgTags,
       orgObjectTags,
-      featuresAccess: {
-        isAnalyticsAvailable: isAnalyticsAvailable(user, entitlements),
-        analytics: entitlements.analytics,
+      navigation: {
+        ...getNavigationAccess(user, entitlements),
         settings:
-          !isAnalyst(user) && firstSetting !== undefined
+          user.sections.settings && firstSetting !== undefined
             ? { isAvailable: true as const, to: firstSetting.to }
             : { isAvailable: false as const },
-        isAutoAssignmentAvailable: isAutoAssignmentAvailable(entitlements),
-        continuousScreening: entitlements.continuousScreening,
-        isScreeningSearchAvailable: isScreeningSearchAvailable(entitlements),
-        userScoring: isAnalyst(user) ? ('restricted' as const) : entitlements.userScoring,
       },
+      entitlements,
       authProviders: context.appConfig.auth.providers,
       authProvider: provider,
       sentryReplayEnabled: organizationDetail.sentryReplayEnabled,
@@ -104,7 +97,8 @@ function Builder() {
     organizations,
     orgTags,
     orgObjectTags,
-    featuresAccess,
+    entitlements,
+    navigation,
     authProvider,
     sentryReplayEnabled,
   } = Route.useLoaderData();
@@ -145,7 +139,7 @@ function Builder() {
                             </li>
                           )}
                           {/* Detection - flat link (tabs are inside the page) */}
-                          {!isAnalyst(user) && (
+                          {navigation.detection && (
                             <li>
                               <SidebarLink
                                 labelTKey="navigation:detection"
@@ -155,9 +149,9 @@ function Builder() {
                             </li>
                           )}
                           {/* User Scoring */}
-                          {!isAnalyst(user) && (
+                          {navigation.userScoring && (
                             <li>
-                              {match(featuresAccess.userScoring)
+                              {match(entitlements.userScoring)
                                 .with(P.union('allowed', 'test'), () => {
                                   return (
                                     <SidebarLink
@@ -181,9 +175,9 @@ function Builder() {
                             </li>
                           )}
                           {/* Monitoring (Continuous Screening) */}
-                          {!isAnalyst(user) && (
+                          {navigation.continuousScreening && (
                             <li>
-                              {match(featuresAccess.continuousScreening)
+                              {match(entitlements.continuousScreening)
                                 .with(P.union('allowed', 'test'), () => {
                                   return (
                                     <SidebarLink
@@ -207,15 +201,17 @@ function Builder() {
                             </li>
                           )}
                           {/* Investigations (Cases) */}
-                          <li>
-                            <SidebarLink
-                              labelTKey="navigation:case_manager"
-                              to="/cases"
-                              Icon={(props) => <Icon icon="case-manager" {...props} />}
-                            />
-                          </li>
+                          {navigation.cases && (
+                            <li>
+                              <SidebarLink
+                                labelTKey="navigation:case_manager"
+                                to="/cases"
+                                Icon={(props) => <Icon icon="case-manager" {...props} />}
+                              />
+                            </li>
+                          )}
                           {/* Global Search (Screening Search) */}
-                          {featuresAccess.isScreeningSearchAvailable ? (
+                          {navigation.screeningSearch ? (
                             <li>
                               <SidebarLink
                                 labelTKey="navigation:screening_search"
@@ -225,20 +221,22 @@ function Builder() {
                             </li>
                           ) : null}
                           {/* Client detail */}
-                          <li>
-                            <SidebarLink
-                              labelTKey="navigation:client_detail"
-                              to="/client-detail"
-                              Icon={(props) => <Icon icon="users" {...props} />}
-                            />
-                          </li>
+                          {navigation.clientDetail && (
+                            <li>
+                              <SidebarLink
+                                labelTKey="navigation:client_detail"
+                                to="/client-detail"
+                                Icon={(props) => <Icon icon="users" {...props} />}
+                              />
+                            </li>
+                          )}
                         </ul>
                       </nav>
                       {/* Secondary Navigation - Bottom */}
                       <nav className="p-sm pb-md">
                         <ul className="flex w-full min-w-0 flex-col gap-sm">
                           {/* Your Data */}
-                          {!isAnalyst(user) && (
+                          {navigation.data && (
                             <li>
                               <SidebarLink
                                 labelTKey="navigation:data"
@@ -248,11 +246,11 @@ function Builder() {
                             </li>
                           )}
                           {/* Settings */}
-                          {featuresAccess.settings.isAvailable ? (
+                          {navigation.settings.isAvailable ? (
                             <li>
                               <SidebarLink
                                 labelTKey="navigation:settings"
-                                to={featuresAccess.settings.to}
+                                to={navigation.settings.to}
                                 Icon={(props) => <Icon icon="settings" {...props} />}
                               />
                             </li>
@@ -270,7 +268,7 @@ function Builder() {
                     </LeftSidebar>
 
                     <Outlet />
-                    {featuresAccess.isAutoAssignmentAvailable ? <UnavailableBanner /> : null}
+                    {hasAutoAssignmentEntitlement(entitlements) ? <UnavailableBanner /> : null}
                   </div>
                 </div>
               </OrganizationObjectTagsContextProvider>

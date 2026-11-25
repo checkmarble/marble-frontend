@@ -1,6 +1,6 @@
 import { DataModelField, LinkRelationType, PrimitiveTypes, type TableModel } from '@app-builder/models/data-model';
 import { useEditSemanticTableMutation } from '@app-builder/queries/data/edit-semantic-table';
-import { useDataModel, useDataModelFeatureAccess } from '@app-builder/services/data/data-model';
+import { useDataModel, useDataModelPermissions } from '@app-builder/services/data/data-model';
 import { useRouter } from '@tanstack/react-router';
 import { Handle, type Node, type NodeProps, Position } from '@xyflow/react';
 import { useState } from 'react';
@@ -75,8 +75,7 @@ export function TableDetails({ data }: NodeProps<TableDetailsFlowNode>) {
   const [isUploadOpen, setIsUploadOpen] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const dataModel = useDataModel();
-  const { isIngestDataAvailable, isEditDataModelInfoAvailable, isDeleteDataModelTableAvailable } =
-    useDataModelFeatureAccess();
+  const { canIngestData, canEditDataModelInfo, canDeleteDataModelTable } = useDataModelPermissions();
   const [isNumberOfFieldsOpen, setIsNumberOfFieldsOpen] = useState(false);
 
   const relationFields = data.tableModel.fields.filter((field) => data.relationFieldNames.includes(field.name));
@@ -228,7 +227,7 @@ export function TableDetails({ data }: NodeProps<TableDetailsFlowNode>) {
             </MenuCommand.Trigger>
             <MenuCommand.Content align="end" sideOffset={4} size="small">
               <MenuCommand.List>
-                {isEditDataModelInfoAvailable ? (
+                {canEditDataModelInfo ? (
                   <MenuCommand.Item onSelect={() => setIsEditOpen(true)}>
                     <div className="flex items-center gap-xs">
                       <Icon icon="edit-square" className="size-4" />
@@ -236,7 +235,7 @@ export function TableDetails({ data }: NodeProps<TableDetailsFlowNode>) {
                     </div>
                   </MenuCommand.Item>
                 ) : null}
-                {isDeleteDataModelTableAvailable ? (
+                {canDeleteDataModelTable ? (
                   <MenuCommand.Item onSelect={() => setIsDeleteOpen(true)}>
                     <div className="flex items-center gap-xs">
                       <Icon icon="delete" className="size-4" />
@@ -244,8 +243,8 @@ export function TableDetails({ data }: NodeProps<TableDetailsFlowNode>) {
                     </div>
                   </MenuCommand.Item>
                 ) : null}
-                {isEditDataModelInfoAvailable || isDeleteDataModelTableAvailable ? <MenuCommand.Separator /> : null}
-                <MenuCommand.Item disabled={!isIngestDataAvailable} onSelect={() => setIsUploadOpen(true)}>
+                {canEditDataModelInfo || canDeleteDataModelTable ? <MenuCommand.Separator /> : null}
+                <MenuCommand.Item disabled={!canIngestData} onSelect={() => setIsUploadOpen(true)}>
                   <div className="flex items-center gap-xs">
                     <Icon icon="upload" className="size-4" />
                     {t('data:upload_data.title')}

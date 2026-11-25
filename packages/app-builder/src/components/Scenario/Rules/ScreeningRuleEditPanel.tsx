@@ -127,7 +127,7 @@ type ScreeningRuleEditPanelProps = {
   iterationId: string;
   ruleGroups: string[];
   scenarioValidation: ScenarioValidation;
-  isNameRecognitionAvailable: boolean;
+  hasNameRecognitionEntitlement: boolean;
   onSuccess: (ruleId?: string) => Promise<void>;
   onDelete: () => Promise<void>;
 };
@@ -139,7 +139,7 @@ export function ScreeningRuleEditPanel({
   iterationId,
   ruleGroups,
   scenarioValidation,
-  isNameRecognitionAvailable,
+  hasNameRecognitionEntitlement,
   onSuccess,
   onDelete,
 }: ScreeningRuleEditPanelProps) {
@@ -603,7 +603,7 @@ export function ScreeningRuleEditPanel({
                                 checked={field.state.value}
                                 onCheckedChange={(checked) => field.handleChange(checked)}
                                 onBlur={field.handleBlur}
-                                disabled={!isNameRecognitionAvailable}
+                                disabled={!hasNameRecognitionEntitlement}
                                 id="enable-entity-recognition"
                               />
                               <label htmlFor="enable-entity-recognition" className="text-s">
