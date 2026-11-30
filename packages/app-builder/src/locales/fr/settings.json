@@ -204,7 +204,7 @@
   "sessions": "Sessions",
   "sessions.idle_timeout.description": "Les utilisateurs sont déconnectés après cette durée sans activité.",
   "sessions.idle_timeout.label": "Délai d'inactivité (minutes)",
-  "sessions.instance_default": "Laissez un champ vide pour utiliser la valeur par défaut de l'instance, affichée en exemple. Les limites de l'instance s'appliquent toujours, et les changements atteignent les utilisateurs connectés en moins d'une heure.",
+  "sessions.instance_default": "Laissez un champ vide pour utiliser la valeur par défaut de l'instance, affichée en exemple. Les limites de l'instance s'appliquent toujours. Les utilisateurs connectés reçoivent les nouvelles valeurs au prochain renouvellement de leur accès, en général en moins d'une heure.",
   "sessions.max_age.description": "Les utilisateurs doivent se reconnecter après cette durée, même s'ils restent actifs.",
   "sessions.max_age.label": "Durée maximale de session (heures)",
   "sessions.out_of_range": "Saisissez une valeur entre {{min}} et {{max}}.",

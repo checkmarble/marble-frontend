@@ -204,7 +204,7 @@
   "sessions": "Sessions",
   "sessions.idle_timeout.description": "Users are signed out after this much time without activity.",
   "sessions.idle_timeout.label": "Idle timeout (minutes)",
-  "sessions.instance_default": "Leave a field empty to use the instance default, shown as a placeholder. The instance limits always apply, and changes reach signed-in users within an hour.",
+  "sessions.instance_default": "Leave a field empty to use the instance default, shown as a placeholder. The instance limits always apply. Signed-in users get the new values when their access is next renewed, usually within an hour.",
   "sessions.max_age.description": "Users must sign in again after this time, even if they stay active.",
   "sessions.max_age.label": "Maximum session duration (hours)",
   "sessions.out_of_range": "Enter a value between {{min}} and {{max}}.",
