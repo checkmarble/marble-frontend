@@ -13,6 +13,8 @@ export type AuthSessionData = {
   refreshToken?: string;
   /** Epoch ms of the last authenticated request, used to enforce the sliding idle timeout. */
   lastActivityAt?: number;
+  /** Epoch ms of the last sign-in, used to enforce the organization session max age. */
+  authenticatedAt?: number;
   authError?: { message: AuthErrors };
   createdApiKey?: CreatedApiKey;
 };
@@ -20,12 +22,23 @@ export type AuthSessionData = {
 // Absolute session lifetime (cookie maxAge). The idle timeout is enforced
 // in-app via `lastActivityAt`; see `isAuthenticated`.
 export const DEFAULT_SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+// Sliding idle timeout: a session is logged out after this much inactivity,
+// independently of the absolute lifetime enforced by the session cookie maxAge.
+const DEFAULT_SESSION_IDLE_TIMEOUT = 60 * 60 * 24; // 24h
+
+/** Instance session limits in seconds. Organizations can only shorten them. */
+export function getInstanceSessionLimits() {
+  return {
+    maxAge: Number(getServerEnv('SESSION_MAX_AGE')) || DEFAULT_SESSION_MAX_AGE,
+    idleTimeout: Number(getServerEnv('SESSION_IDLE_TIMEOUT')) || DEFAULT_SESSION_IDLE_TIMEOUT,
+  };
+}
 
 export function useAuthSession() {
   return useSession<AuthSessionData>({
     name: 'user_session',
     password: getServerEnv('SESSION_SECRET'),
-    maxAge: Number(getServerEnv('SESSION_MAX_AGE')) || DEFAULT_SESSION_MAX_AGE,
+    maxAge: getInstanceSessionLimits().maxAge,
     cookie: {
       sameSite: 'lax',
       httpOnly: true,

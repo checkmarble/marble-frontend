@@ -102,6 +102,11 @@ export const updateOrganizationScenariosPayloadSchema = z.object({
 });
 export type UpdateOrganizationScenariosPayload = z.infer<typeof updateOrganizationScenariosPayloadSchema>;
 
+export const updateOrganizationSessionsPayloadSchema = z.object({
+  sessionMaxAgeSeconds: z.number().int().min(3600).max(2_592_000).nullable(),
+  sessionIdleTimeoutSeconds: z.number().int().min(300).max(2_592_000).nullable(),
+});
+
 // ---- Tags ----
 
 export const createTagPayloadSchema = z.object({

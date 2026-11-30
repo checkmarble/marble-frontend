@@ -12,24 +12,44 @@ const DISCOVERY = {
   scopes: ['openid'],
 };
 
-const { discoverTenantOidc, postToken, refreshTenantOidcToken, setOauth2Cookie, setToast, session, updateSession } =
-  vi.hoisted(() => {
-    const session: { data: { refreshToken?: string; authError?: unknown; [key: string]: unknown } } = { data: {} };
-    return {
-      session,
-      updateSession: vi.fn(async (update: Record<string, unknown>) => {
-        Object.assign(session.data, update);
-      }),
-      discoverTenantOidc: vi.fn(),
-      postToken: vi.fn(),
-      refreshTenantOidcToken: vi.fn(),
-      setOauth2Cookie: vi.fn(),
-      setToast: vi.fn(),
+const {
+  clearSession,
+  discoverTenantOidc,
+  postToken,
+  refreshTenantOidcToken,
+  setOauth2Cookie,
+  setToast,
+  session,
+  updateSession,
+} = vi.hoisted(() => {
+  const session: {
+    data: {
+      refreshToken?: string;
+      authError?: unknown;
+      authenticatedAt?: number;
+      lastActivityAt?: number;
+      [key: string]: unknown;
     };
-  });
+  } = { data: {} };
+  return {
+    session,
+    updateSession: vi.fn(async (update: Record<string, unknown>) => {
+      Object.assign(session.data, update);
+    }),
+    clearSession: vi.fn(async () => {
+      session.data = {};
+    }),
+    discoverTenantOidc: vi.fn(),
+    postToken: vi.fn(),
+    refreshTenantOidcToken: vi.fn(),
+    setOauth2Cookie: vi.fn(),
+    setToast: vi.fn(),
+  };
+});
 
 vi.mock('@app-builder/services/auth/auth-session.server', () => ({
-  useAuthSession: async () => ({ data: session.data, update: updateSession }),
+  useAuthSession: async () => ({ data: session.data, update: updateSession, clear: clearSession }),
+  getInstanceSessionLimits: () => ({ maxAge: 604800, idleTimeout: 86400 }),
 }));
 vi.mock('@app-builder/services/toast.server', () => ({ setToast }));
 vi.mock('@app-builder/utils/csrf.server', () => ({ CsrfError: class extends Error {}, validateCsrf: vi.fn() }));
@@ -265,5 +285,98 @@ describe('changeOrganization', () => {
 
       expect(setOauth2Cookie).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('isAuthenticated session limits', () => {
+  const now = Date.now();
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it.each([
+    {
+      name: 'the organization idle timeout',
+      token: { session_idle_timeout_seconds: 300 },
+      data: { lastActivityAt: now - 301_000 },
+    },
+    {
+      name: 'the organization max age',
+      token: { session_max_age_seconds: 3600 },
+      data: { lastActivityAt: now, authenticatedAt: now - 3601_000 },
+    },
+    {
+      name: 'the instance idle timeout over a longer organization one',
+      token: { session_idle_timeout_seconds: 1_000_000 },
+      data: { lastActivityAt: now - 86401_000 },
+    },
+    {
+      name: 'the instance max age over a longer organization one',
+      token: { session_max_age_seconds: 1_000_000 },
+      data: { lastActivityAt: now, authenticatedAt: now - 604801_000 },
+    },
+  ])('logs out after $name', async ({ token, data }) => {
+    session.data = { provider: 'firebase', authToken: { ...marbleToken('ada@example.com'), ...token }, ...data };
+
+    await expect((await authService()).isAuthenticated(request)).resolves.toBeNull();
+
+    expect(clearSession).toHaveBeenCalled();
+    expect(postToken).not.toHaveBeenCalled();
+  });
+
+  it('keeps a session within the organization limits', async () => {
+    // Stop at the user lookup that follows the limit checks.
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockRejectedValue(new Error('offline'));
+    session.data = {
+      provider: 'firebase',
+      authToken: {
+        ...marbleToken('ada@example.com'),
+        session_idle_timeout_seconds: 300,
+        session_max_age_seconds: 3600,
+      },
+      lastActivityAt: now - 60_000,
+      authenticatedAt: now - 60_000,
+    };
+
+    await (await authService()).isAuthenticated(request).catch(() => null);
+    fetchSpy.mockRestore();
+
+    expect(clearSession).not.toHaveBeenCalled();
+    expect(session.data.authenticatedAt).toBe(now - 60_000);
+  });
+});
+
+describe('refresh', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    postToken.mockResolvedValue(marbleToken('ada@example.com'));
+  });
+
+  it('does not rebuild a cleared session from a provider token', async () => {
+    session.data = { provider: 'firebase' };
+
+    const redirect = await (await authService())
+      .refresh(request, { idToken: 'id', csrf: 'csrf' }, { failureRedirect: '/sign-in' })
+      .catch((response: Response) => response);
+
+    expect((redirect as Response).headers.get('Location')).toBe('/sign-in');
+    expect(clearSession).toHaveBeenCalled();
+    expect(postToken).not.toHaveBeenCalled();
+  });
+
+  it('starts the session limits at sign-in and keeps the organization limits from the token', async () => {
+    session.data = { lastActivityAt: 1 };
+    postToken.mockResolvedValue({ ...marbleToken('ada@example.com'), session_idle_timeout_seconds: 600 });
+
+    await (await authService()).authenticate(
+      request,
+      { idToken: 'id', csrf: 'csrf' },
+      { successRedirect: '/app', failureRedirect: '/sign-in' },
+    );
+
+    expect(session.data.authenticatedAt).toBeGreaterThan(1);
+    expect(session.data.lastActivityAt).toBe(session.data.authenticatedAt);
+    expect(session.data['authToken']).toMatchObject({ session_idle_timeout_seconds: 600 });
   });
 });

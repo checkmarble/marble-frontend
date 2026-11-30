@@ -33,6 +33,7 @@ export type Sections = {
   audit: Section;
   ip_whitelisting: Section;
   screening_providers: Section;
+  sessions: Section;
 };
 
 export function getSettingsAccess(
@@ -97,6 +98,10 @@ export function getSettingsAccess(
           ? [{ title: 'screening_providers', to: '/settings/screening-providers' }]
           : []),
       ],
+    },
+    sessions: {
+      icon: 'lock',
+      settings: [...(canUpdateOrganization(user) ? [{ title: 'sessions', to: '/settings/sessions' }] : [])],
     },
   };
 

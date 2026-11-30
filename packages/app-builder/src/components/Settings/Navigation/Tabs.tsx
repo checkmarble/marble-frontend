@@ -13,6 +13,7 @@ const sectionTKeys: Record<keyof Sections, ParseKeys<['settings']>> = {
   audit: 'settings:audit',
   ip_whitelisting: 'settings:ip_whitelisting',
   screening_providers: 'settings:screening_providers',
+  sessions: 'settings:sessions',
 };
 
 export function SettingsNavigationTabs({ sections }: { sections: Sections }) {

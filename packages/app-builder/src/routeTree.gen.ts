@@ -67,6 +67,7 @@ import { Route as AppBuilderSettingsIpWhitelistingRouteImport } from './routes/_
 import { Route as AppBuilderSettingsRolesRouteImport } from './routes/_app/_builder/settings/roles'
 import { Route as AppBuilderSettingsScenariosRouteImport } from './routes/_app/_builder/settings/scenarios'
 import { Route as AppBuilderSettingsScreeningProvidersRouteImport } from './routes/_app/_builder/settings/screening-providers'
+import { Route as AppBuilderSettingsSessionsRouteImport } from './routes/_app/_builder/settings/sessions'
 import { Route as AppBuilderSettingsTagsRouteImport } from './routes/_app/_builder/settings/tags'
 import { Route as AppBuilderSettingsUsersRouteImport } from './routes/_app/_builder/settings/users'
 import { Route as AppBuilderSettingsWebhooksRouteImport } from './routes/_app/_builder/settings/webhooks'
@@ -435,6 +436,12 @@ const AppBuilderSettingsScreeningProvidersRoute =
   AppBuilderSettingsScreeningProvidersRouteImport.update({
     id: '/screening-providers',
     path: '/screening-providers',
+    getParentRoute: () => AppBuilderSettingsRoute,
+  } as any)
+const AppBuilderSettingsSessionsRoute =
+  AppBuilderSettingsSessionsRouteImport.update({
+    id: '/sessions',
+    path: '/sessions',
     getParentRoute: () => AppBuilderSettingsRoute,
   } as any)
 const AppBuilderSettingsTagsRoute = AppBuilderSettingsTagsRouteImport.update({
@@ -860,6 +867,7 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppBuilderSettingsRolesRoute
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
+  '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
   '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -962,6 +970,7 @@ export interface FileRoutesByTo {
   '/settings/roles': typeof AppBuilderSettingsRolesRoute
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
+  '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
   '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -1074,6 +1083,7 @@ export interface FileRoutesById {
   '/_app/_builder/settings/roles': typeof AppBuilderSettingsRolesRoute
   '/_app/_builder/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/_app/_builder/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
+  '/_app/_builder/settings/sessions': typeof AppBuilderSettingsSessionsRoute
   '/_app/_builder/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/_app/_builder/settings/users': typeof AppBuilderSettingsUsersRoute
   '/_app/_builder/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -1192,6 +1202,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/settings/scenarios'
     | '/settings/screening-providers'
+    | '/settings/sessions'
     | '/settings/tags'
     | '/settings/users'
     | '/settings/webhooks'
@@ -1294,6 +1305,7 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/settings/scenarios'
     | '/settings/screening-providers'
+    | '/settings/sessions'
     | '/settings/tags'
     | '/settings/users'
     | '/settings/webhooks'
@@ -1405,6 +1417,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/settings/roles'
     | '/_app/_builder/settings/scenarios'
     | '/_app/_builder/settings/screening-providers'
+    | '/_app/_builder/settings/sessions'
     | '/_app/_builder/settings/tags'
     | '/_app/_builder/settings/users'
     | '/_app/_builder/settings/webhooks'
@@ -1900,6 +1913,13 @@ declare module '@tanstack/react-router' {
       path: '/screening-providers'
       fullPath: '/settings/screening-providers'
       preLoaderRoute: typeof AppBuilderSettingsScreeningProvidersRouteImport
+      parentRoute: typeof AppBuilderSettingsRoute
+    }
+    '/_app/_builder/settings/sessions': {
+      id: '/_app/_builder/settings/sessions'
+      path: '/sessions'
+      fullPath: '/settings/sessions'
+      preLoaderRoute: typeof AppBuilderSettingsSessionsRouteImport
       parentRoute: typeof AppBuilderSettingsRoute
     }
     '/_app/_builder/settings/tags': {
@@ -2799,6 +2819,7 @@ interface AppBuilderSettingsRouteChildren {
   AppBuilderSettingsRolesRoute: typeof AppBuilderSettingsRolesRoute
   AppBuilderSettingsScenariosRoute: typeof AppBuilderSettingsScenariosRoute
   AppBuilderSettingsScreeningProvidersRoute: typeof AppBuilderSettingsScreeningProvidersRoute
+  AppBuilderSettingsSessionsRoute: typeof AppBuilderSettingsSessionsRoute
   AppBuilderSettingsTagsRoute: typeof AppBuilderSettingsTagsRoute
   AppBuilderSettingsUsersRoute: typeof AppBuilderSettingsUsersRoute
   AppBuilderSettingsWebhooksRoute: typeof AppBuilderSettingsWebhooksRoute
@@ -2817,6 +2838,7 @@ const AppBuilderSettingsRouteChildren: AppBuilderSettingsRouteChildren = {
   AppBuilderSettingsScenariosRoute: AppBuilderSettingsScenariosRoute,
   AppBuilderSettingsScreeningProvidersRoute:
     AppBuilderSettingsScreeningProvidersRoute,
+  AppBuilderSettingsSessionsRoute: AppBuilderSettingsSessionsRoute,
   AppBuilderSettingsTagsRoute: AppBuilderSettingsTagsRoute,
   AppBuilderSettingsUsersRoute: AppBuilderSettingsUsersRoute,
   AppBuilderSettingsWebhooksRoute: AppBuilderSettingsWebhooksRoute,

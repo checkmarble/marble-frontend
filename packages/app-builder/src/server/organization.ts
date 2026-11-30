@@ -93,6 +93,13 @@ export async function updateOrganization(
         continuous_monitoring: changes.screeningProviders.continuousMonitoring,
       },
     }),
+    // null is sent: it resets the value to the instance default.
+    ...(changes.sessionMaxAgeSeconds !== undefined && {
+      session_max_age_seconds: changes.sessionMaxAgeSeconds,
+    }),
+    ...(changes.sessionIdleTimeoutSeconds !== undefined && {
+      session_idle_timeout_seconds: changes.sessionIdleTimeoutSeconds,
+    }),
   });
 
   return adaptOrganizationDto(organization);
