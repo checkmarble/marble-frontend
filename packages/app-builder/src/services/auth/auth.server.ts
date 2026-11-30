@@ -290,8 +290,7 @@ export function makeAuthenticationServerService({
     },
   ): Promise<{ redirectTo: string }> {
     const authSession = await useAuthSession();
-    const preferredOrganizationId =
-      organizationIdFromMarbleToken(authSession.data) ?? (await useLastOrganizationSession()).data.organizationId;
+    const preferredOrganizationId = await getPreferredOrganizationId(authSession.data);
     let redirectUrl = options.failureRedirect;
 
     try {
@@ -341,8 +340,7 @@ export function makeAuthenticationServerService({
     },
   ): Promise<never> {
     const authSession = await useAuthSession();
-    const preferredOrganizationId =
-      organizationIdFromMarbleToken(authSession.data) ?? (await useLastOrganizationSession()).data.organizationId;
+    const preferredOrganizationId = await getPreferredOrganizationId(authSession.data);
     let redirectUrl = options.failureRedirect;
 
     try {
@@ -574,9 +572,9 @@ export function makeAuthenticationServerService({
 
     // Remember the organization for the next sign-in in this browser; it covers every sign-in and switch path.
     const organizationId = organizationIdFromMarbleToken({ authToken: marbleToken });
-    if (organizationId) {
-      const lastOrganization = await useLastOrganizationSession();
-      if (lastOrganization.data.organizationId !== organizationId) await lastOrganization.update({ organizationId });
+    if (organizationId && authSession.data.rememberedOrganizationId !== organizationId) {
+      await (await useLastOrganizationSession()).update({ organizationId });
+      await authSession.update({ rememberedOrganizationId: organizationId });
     }
 
     const tokenService = getTokenService(marbleToken.access_token, request);
@@ -725,6 +723,11 @@ function emailFromMarbleToken(authSessionData: AuthSessionData) {
 
   const claims = marbleTokenEmailClaimsSchema.parse(JSON.parse(Buffer.from(payload, 'base64url').toString()));
   return claims.credentials?.actor_identity?.email;
+}
+
+// The current session's organization, else the one last used in this browser.
+async function getPreferredOrganizationId(authSessionData: AuthSessionData): Promise<string | undefined> {
+  return organizationIdFromMarbleToken(authSessionData) ?? (await useLastOrganizationSession()).data.organizationId;
 }
 
 function organizationIdFromMarbleToken(authSessionData?: AuthSessionData): string | undefined {

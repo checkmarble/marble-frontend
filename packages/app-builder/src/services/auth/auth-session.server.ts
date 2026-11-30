@@ -13,6 +13,8 @@ export type AuthSessionData = {
   refreshToken?: string;
   /** Epoch ms of the last authenticated request, used to enforce the sliding idle timeout. */
   lastActivityAt?: number;
+  /** Organization last written to the `last_organization` cookie, so requests skip re-reading that cookie. */
+  rememberedOrganizationId?: string;
   authError?: { message: AuthErrors };
   createdApiKey?: CreatedApiKey;
 };
