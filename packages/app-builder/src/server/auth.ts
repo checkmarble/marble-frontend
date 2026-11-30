@@ -414,9 +414,8 @@ export async function isAuthenticated(request: Request): Promise<AuthContext | n
   // Sliding idle timeout and absolute max age since sign-in. The organization
   // values come with the Marble token and can only shorten the instance limits.
   const instance = getInstanceSessionLimits();
-  const idleTimeoutMs =
-    Math.min(marbleToken?.session_idle_timeout_seconds ?? instance.idleTimeout, instance.idleTimeout) * 1000;
-  const maxAgeMs = Math.min(marbleToken?.session_max_age_seconds ?? instance.maxAge, instance.maxAge) * 1000;
+  const idleTimeoutMs = Math.min(marbleToken?.session_idle_timeout_seconds ?? Infinity, instance.idleTimeout) * 1000;
+  const maxAgeMs = Math.min(marbleToken?.session_max_age_seconds ?? Infinity, instance.maxAge) * 1000;
   if (
     marbleToken &&
     ((lastActivityAt && now - lastActivityAt > idleTimeoutMs) || (authenticatedAt && now - authenticatedAt > maxAgeMs))
