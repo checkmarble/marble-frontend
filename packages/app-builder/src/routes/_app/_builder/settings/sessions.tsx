@@ -49,7 +49,8 @@ function Sessions() {
   // A value above the instance limit would have no effect: the instance limit always applies.
   const range = (minSeconds: number, instanceSeconds: number, unit: number) => {
     const min = minSeconds / unit;
-    const max = Math.min(instanceSeconds, SESSION_LIMITS.max) / unit;
+    // An instance limit below the backend minimum still leaves the minimum selectable.
+    const max = Math.max(minSeconds, Math.min(instanceSeconds, SESSION_LIMITS.max)) / unit;
     const message = t('settings:sessions.out_of_range', { min, max });
     return z.number().min(min, message).max(max, message).nullable();
   };
