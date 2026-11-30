@@ -31,7 +31,11 @@ import { type UserRepository } from '@app-builder/repositories/UserRepository';
 import { type UserScoringRepository } from '@app-builder/repositories/UserScoringRepository';
 import { type WebhookRepository } from '@app-builder/repositories/WebhookRepository';
 import { Tokens } from '@app-builder/routes/oidc/auth';
-import { type AuthSessionData, useAuthSession } from '@app-builder/services/auth/auth-session.server';
+import {
+  type AuthSessionData,
+  useAuthSession,
+  useLastOrganizationSession,
+} from '@app-builder/services/auth/auth-session.server';
 import { setToast } from '@app-builder/services/toast.server';
 import { CsrfError, validateCsrf } from '@app-builder/utils/csrf.server';
 import { getServerEnv } from '@app-builder/utils/environment';
@@ -286,7 +290,8 @@ export function makeAuthenticationServerService({
     },
   ): Promise<{ redirectTo: string }> {
     const authSession = await useAuthSession();
-    const preferredOrganizationId = organizationIdFromMarbleToken(authSession.data);
+    const preferredOrganizationId =
+      organizationIdFromMarbleToken(authSession.data) ?? (await useLastOrganizationSession()).data.organizationId;
     let redirectUrl = options.failureRedirect;
 
     try {
@@ -336,7 +341,8 @@ export function makeAuthenticationServerService({
     },
   ): Promise<never> {
     const authSession = await useAuthSession();
-    const preferredOrganizationId = organizationIdFromMarbleToken(authSession.data);
+    const preferredOrganizationId =
+      organizationIdFromMarbleToken(authSession.data) ?? (await useLastOrganizationSession()).data.organizationId;
     let redirectUrl = options.failureRedirect;
 
     try {
@@ -564,6 +570,13 @@ export function makeAuthenticationServerService({
     // session cookie on every request.
     if (!lastActivityAt || now - lastActivityAt > SESSION_ACTIVITY_WRITE_THROTTLE_MS) {
       await authSession.update({ lastActivityAt: now });
+    }
+
+    // Remember the organization for the next sign-in in this browser; it covers every sign-in and switch path.
+    const organizationId = organizationIdFromMarbleToken({ authToken: marbleToken });
+    if (organizationId) {
+      const lastOrganization = await useLastOrganizationSession();
+      if (lastOrganization.data.organizationId !== organizationId) await lastOrganization.update({ organizationId });
     }
 
     const tokenService = getTokenService(marbleToken.access_token, request);
