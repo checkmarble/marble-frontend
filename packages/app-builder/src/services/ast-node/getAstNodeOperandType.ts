@@ -6,7 +6,11 @@ import { isDataAccessorAstNode } from '@app-builder/models/astNode/data-accessor
 import { isIpHasFlag } from '@app-builder/models/astNode/ip';
 import { isMonitoringListCheckAstNode } from '@app-builder/models/astNode/monitoring-list-check';
 import { isIsMultipleOf } from '@app-builder/models/astNode/multiple-of';
-import { isFuzzyMatchComparator, isStringTemplateAstNode } from '@app-builder/models/astNode/strings';
+import {
+  isFuzzyMatchComparator,
+  isStringConcatAstNode,
+  isStringTemplateAstNode,
+} from '@app-builder/models/astNode/strings';
 import { isTimeAdd, isTimeNow, isTimestampExtract } from '@app-builder/models/astNode/time';
 import { isValueSwitchAstNode } from '@app-builder/models/astNode/value-switch';
 import { type OperandType } from '@app-builder/models/operand-type';
@@ -52,6 +56,7 @@ export function getAstNodeOperandType(
     isTimestampExtract(astNode) ||
     isIsMultipleOf(astNode) ||
     isStringTemplateAstNode(astNode) ||
+    isStringConcatAstNode(astNode) ||
     isIpHasFlag(astNode) ||
     isValueSwitchAstNode(astNode)
   ) {

@@ -213,6 +213,18 @@ export function NewStringConcatAstNode(
   };
 }
 
-export function isStringConcatAstNode(node: AstNode): node is StringConcatAstNode {
+export function isStringConcatAstNode(
+  node: IdLessAstNode | AstNode,
+): node is CheckNodeId<StringConcatAstNode, typeof node> {
   return node.name === stringConcatAstNodeName;
+}
+
+// The backend joins with a space when with_separator is true and separator is absent.
+export function getStringConcatSeparator(node: StringConcatAstNode): string {
+  return node.namedChildren.with_separator?.constant ? (node.namedChildren.separator?.constant ?? ' ') : '';
+}
+
+export function setStringConcatSeparator(node: StringConcatAstNode, separator: string) {
+  node.namedChildren.with_separator = NewConstantAstNode({ constant: separator !== '' });
+  node.namedChildren.separator = NewConstantAstNode({ constant: separator });
 }
