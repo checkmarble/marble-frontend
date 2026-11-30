@@ -17,7 +17,11 @@ import { type CustomListAccessAstNode, isCustomListAccess } from '@app-builder/m
 import { type DataAccessorAstNode, isDataAccessorAstNode } from '@app-builder/models/astNode/data-accessor';
 import { isIpHasFlag } from '@app-builder/models/astNode/ip';
 import { isRecordRiskLevelCheckAstNode, RecordRiskLevelCheckAstNode } from '@app-builder/models/astNode/risk';
-import { type FuzzyMatchComparatorAstNode, isFuzzyMatchComparator } from '@app-builder/models/astNode/strings';
+import {
+  type FuzzyMatchComparatorAstNode,
+  isFuzzyMatchComparator,
+  isStringConcatAstNode,
+} from '@app-builder/models/astNode/strings';
 import { isTimeAdd } from '@app-builder/models/astNode/time';
 import { isValueSwitchAstNode } from '@app-builder/models/astNode/value-switch';
 import { type CustomList } from '@app-builder/models/custom-list';
@@ -146,6 +150,9 @@ function OperandDescription({ node }: OperandDescriptionProps) {
   }
   if (isIpHasFlag(node)) {
     return <Description description={t('scenarios:edit_ip_has_flag.description')} />;
+  }
+  if (isStringConcatAstNode(node)) {
+    return <Description description={t('scenarios:edit_string_concat.info')} />;
   }
   if (isRecordRiskLevelCheckAstNode(node) && node.children[0].constant.length > 0) {
     return <RecordRiskLevelDescription node={node} />;
