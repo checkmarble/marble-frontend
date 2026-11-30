@@ -11,6 +11,7 @@ import {
   type AuthSessionData,
   getInstanceSessionLimits,
   useAuthSession,
+  useLastOrganizationSession,
 } from '@app-builder/services/auth/auth-session.server';
 import { refreshFirebaseIdToken } from '@app-builder/services/auth/firebase.server';
 import {
@@ -204,7 +205,8 @@ export async function authenticate(
   },
 ): Promise<{ redirectTo: string }> {
   const authSession = await useAuthSession();
-  const preferredOrganizationId = organizationIdFromMarbleToken(authSession.data);
+  const preferredOrganizationId =
+    organizationIdFromMarbleToken(authSession.data) ?? (await useLastOrganizationSession()).data.organizationId;
   let redirectUrl = options.failureRedirect;
 
   try {
@@ -254,7 +256,8 @@ export async function authenticateOidc(
   },
 ): Promise<{ redirectTo: string }> {
   const authSession = await useAuthSession();
-  const preferredOrganizationId = organizationIdFromMarbleToken(authSession.data);
+  const preferredOrganizationId =
+    organizationIdFromMarbleToken(authSession.data) ?? (await useLastOrganizationSession()).data.organizationId;
   let redirectUrl = options.failureRedirect;
 
   try {
@@ -452,6 +455,13 @@ export async function isAuthenticated(request: Request): Promise<AuthContext | n
   if (!lastActivityAt || now - lastActivityAt > SESSION_ACTIVITY_WRITE_THROTTLE_MS) {
     // Sessions opened before `authenticatedAt` existed start their max age here.
     await authSession.update({ lastActivityAt: now, ...(!authenticatedAt && { authenticatedAt: now }) });
+  }
+
+  // Remember the organization for the next sign-in in this browser; it covers every sign-in and switch path.
+  const organizationId = organizationIdFromMarbleToken({ authToken: marbleToken });
+  if (organizationId) {
+    const lastOrganization = await useLastOrganizationSession();
+    if (lastOrganization.data.organizationId !== organizationId) await lastOrganization.update({ organizationId });
   }
 
   const tokenService = getTokenService(marbleToken.access_token, request);

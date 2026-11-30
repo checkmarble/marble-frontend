@@ -45,3 +45,14 @@ export function useAuthSession() {
     },
   });
 }
+
+// Outlives `user_session` (logout, idle timeout, expiry) so the next sign-in in this browser reopens this organization.
+export function useLastOrganizationSession() {
+  return useSession<{ organizationId?: string }>({
+    name: 'last_organization',
+    password: getServerEnv('SESSION_SECRET'),
+    // Expires a year after first issue (h3 never moves createdAt); isAuthenticated sets it again after it expires.
+    maxAge: 60 * 60 * 24 * 365,
+    cookie: { sameSite: 'lax', httpOnly: true },
+  });
+}
