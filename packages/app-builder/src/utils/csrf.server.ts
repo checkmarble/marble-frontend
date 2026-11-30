@@ -1,7 +1,7 @@
 import { timingSafeEqual } from 'node:crypto';
 import { getCsrfCookie } from '@app-builder/repositories/SessionStorageRepositories/CsrfStorageRepository';
 import { sign } from '@app-builder/repositories/SessionStorageRepositories/signed-cookie';
-import { DEFAULT_SESSION_MAX_AGE } from '@app-builder/services/auth/auth-session.server';
+import { getInstanceSessionLimits } from '@app-builder/services/auth/auth-session.server';
 import { getServerEnv } from '@app-builder/utils/environment';
 import { setCookie } from '@tanstack/react-start/server';
 
@@ -16,7 +16,7 @@ function isSecureRequest(request: Request): boolean {
 
 function getCsrfCookieForRequest(request: Request) {
   return getCsrfCookie({
-    maxAge: Number(getServerEnv('SESSION_MAX_AGE')) || DEFAULT_SESSION_MAX_AGE,
+    maxAge: getInstanceSessionLimits().maxAge,
     secrets: [getServerEnv('SESSION_SECRET')],
     secure: isSecureRequest(request),
   });
@@ -31,7 +31,7 @@ export async function commitCsrfToken(request: Request): Promise<string> {
 
   const token = crypto.randomUUID();
   const secret = getServerEnv('SESSION_SECRET');
-  const maxAge = Number(getServerEnv('SESSION_MAX_AGE')) || DEFAULT_SESSION_MAX_AGE;
+  const maxAge = getInstanceSessionLimits().maxAge;
 
   setCookie('csrf', sign(token, secret), {
     maxAge,

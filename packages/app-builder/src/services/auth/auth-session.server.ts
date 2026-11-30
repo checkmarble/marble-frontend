@@ -21,7 +21,7 @@ export type AuthSessionData = {
 
 // Absolute session lifetime (cookie maxAge). The idle timeout is enforced
 // in-app via `lastActivityAt`; see `isAuthenticated`.
-export const DEFAULT_SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
+const DEFAULT_SESSION_MAX_AGE = 60 * 60 * 24 * 7; // 7 days
 // Sliding idle timeout: a session is logged out after this much inactivity,
 // independently of the absolute lifetime enforced by the session cookie maxAge.
 const DEFAULT_SESSION_IDLE_TIMEOUT = 60 * 60 * 24; // 24h

@@ -102,9 +102,12 @@ export const updateOrganizationScenariosPayloadSchema = z.object({
 });
 export type UpdateOrganizationScenariosPayload = z.infer<typeof updateOrganizationScenariosPayloadSchema>;
 
+// Bounds enforced by the backend, in seconds.
+export const SESSION_LIMITS = { maxAgeMin: 3600, idleTimeoutMin: 300, max: 2_592_000 } as const;
+
 export const updateOrganizationSessionsPayloadSchema = z.object({
-  sessionMaxAgeSeconds: z.number().int().min(3600).max(2_592_000).nullable(),
-  sessionIdleTimeoutSeconds: z.number().int().min(300).max(2_592_000).nullable(),
+  sessionMaxAgeSeconds: z.number().int().min(SESSION_LIMITS.maxAgeMin).max(SESSION_LIMITS.max).nullable(),
+  sessionIdleTimeoutSeconds: z.number().int().min(SESSION_LIMITS.idleTimeoutMin).max(SESSION_LIMITS.max).nullable(),
 });
 export type UpdateOrganizationSessionsPayload = z.infer<typeof updateOrganizationSessionsPayloadSchema>;
 
