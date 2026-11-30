@@ -15,6 +15,8 @@ export type AuthSessionData = {
   lastActivityAt?: number;
   /** Epoch ms of the last sign-in, used to enforce the organization session max age. */
   authenticatedAt?: number;
+  /** Organization last written to the `last_organization` cookie, so requests skip re-reading that cookie. */
+  rememberedOrganizationId?: string;
   authError?: { message: AuthErrors };
   createdApiKey?: CreatedApiKey;
 };
