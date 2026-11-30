@@ -11,6 +11,8 @@ export interface Organization {
   autoAssignQueueLimit?: number;
   allowedNetworks: string[];
   sentryReplayEnabled: boolean;
+  sessionMaxAgeSeconds: number | null;
+  sessionIdleTimeoutSeconds: number | null;
   screeningProviders?: {
     transactionMonitoring?: ScreeningProvider;
     continuousMonitoring?: ScreeningProvider;
@@ -28,6 +30,8 @@ export const adaptOrganizationDto = (organizationDto: OrganizationDto): Organiza
   autoAssignQueueLimit: organizationDto.auto_assign_queue_limit,
   allowedNetworks: organizationDto.allowed_networks,
   sentryReplayEnabled: organizationDto.sentry_replay_enabled ?? false,
+  sessionMaxAgeSeconds: organizationDto.session_max_age_seconds ?? null,
+  sessionIdleTimeoutSeconds: organizationDto.session_idle_timeout_seconds ?? null,
   screeningProviders: {
     continuousMonitoring: organizationDto.screening_providers?.continuous_monitoring,
     transactionMonitoring: organizationDto.screening_providers?.transaction_monitoring,
@@ -41,6 +45,8 @@ export interface OrganizationUpdateInput {
   sanctionLimit?: number;
   autoAssignQueueLimit?: number;
   screeningProviders?: Organization['screeningProviders'];
+  sessionMaxAgeSeconds?: number | null;
+  sessionIdleTimeoutSeconds?: number | null;
 }
 
 export interface UserOrganization {

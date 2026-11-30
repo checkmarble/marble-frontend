@@ -27,6 +27,7 @@ export type Sections = {
   audit: Section;
   ip_whitelisting: Section;
   screening_providers: Section;
+  sessions: Section;
 };
 
 export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inboxes: Inbox[]): Sections {
@@ -73,6 +74,10 @@ export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inbox
     screening_providers: {
       icon: 'search',
       settings: [...(isAdmin(user) ? [{ title: 'screening_providers', to: '/settings/screening-providers' }] : [])],
+    },
+    sessions: {
+      icon: 'lock',
+      settings: [...(isAdmin(user) ? [{ title: 'sessions', to: '/settings/sessions' }] : [])],
     },
   };
 
