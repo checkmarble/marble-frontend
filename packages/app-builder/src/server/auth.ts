@@ -275,7 +275,8 @@ export async function authenticateOidc(
       provider: 'oidc',
       oidcTenantId: tenantId,
       authError: undefined,
-      ...startSessionClock(),
+      // An organization switch continues the current session, so it must not restart the max-age clock.
+      ...(organizationId && authSession.data.authenticatedAt ? { lastActivityAt: Date.now() } : startSessionClock()),
       // A stored token may belong to another account or identity provider: never carry it over.
       refreshToken: refreshToken || undefined,
     });

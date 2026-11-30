@@ -131,6 +131,22 @@ describe('authenticateOidc', () => {
     expect(session.data.refreshToken).toBe('stored');
   });
 
+  it('keeps the max-age clock running when the sign-in completes an organization switch', async () => {
+    session.data = { ...session.data, authenticatedAt: 1000, lastActivityAt: 1000 };
+    const tokens = { sub: 'sub', accessToken: 'access', refreshToken: 'new', idToken: 'id', expiredAt: 0 };
+
+    await (await authService())
+      .authenticateOidc(request, tokens, {
+        successRedirect: '/app-router',
+        failureRedirect: '/app-router',
+        organizationId: ORGANIZATION_ID,
+      })
+      .catch((response: Response) => response);
+
+    expect(session.data.authenticatedAt).toBe(1000);
+    expect(session.data.lastActivityAt).toBeGreaterThan(1000);
+  });
+
   it('shows a toast instead of a sign-in error when a switch is rejected', async () => {
     postToken.mockRejectedValue(new Error('rejected'));
     const tokens = { sub: 'sub', accessToken: 'access', refreshToken: 'new', idToken: 'id', expiredAt: 0 };
