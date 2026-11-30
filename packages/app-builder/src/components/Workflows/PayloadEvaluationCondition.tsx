@@ -2,7 +2,6 @@ import { AstBuilder } from '@app-builder/components/AstBuilder';
 import { NewUndefinedAstNode } from '@app-builder/models';
 import { isAggregation } from '@app-builder/models/astNode/aggregation';
 import { type AstNode } from '@app-builder/models/astNode/ast-node';
-import { isDatabaseAccess } from '@app-builder/models/astNode/data-accessor';
 import { Scenario } from '@app-builder/models/scenario';
 import { useMemo, useRef } from 'react';
 import { v7 as uuidv7 } from 'uuid';
@@ -54,9 +53,7 @@ export function PayloadEvaluationCondition({ condition, onChange, scenario }: Pa
       <AstBuilder.Provider scenarioId={scenario.id} mode={canEdit ? 'edit' : 'view'} showValues={false}>
         <AstBuilder.Root
           node={currentExpression}
-          optionsDataType={(option) =>
-            option.operandType !== 'Modeling' && !isDatabaseAccess(option.astNode) && !isAggregation(option.astNode)
-          }
+          optionsDataType={(option) => option.operandType !== 'Modeling' && !isAggregation(option.astNode)}
           onStoreChange={(nodeStore) => {
             if (nodeStore) {
               // Use a ref-based approach to track changes
