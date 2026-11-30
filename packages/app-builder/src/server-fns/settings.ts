@@ -48,6 +48,7 @@ import {
   updateInboxUserPayloadSchema,
   updateOrganizationPayloadSchema,
   updateOrganizationScenariosPayloadSchema,
+  updateOrganizationSessionsPayloadSchema,
   updateOrganizationUserPayloadSchema,
   updateScreeningProvidersPayloadSchema,
   updateTagPayloadSchema,
@@ -371,6 +372,13 @@ export const updateOrganizationScenariosFn = createServerFn({ method: 'POST' })
       sanctionThreshold: data.sanctionThreshold,
       sanctionLimit: data.sanctionLimit,
     });
+  });
+
+export const updateOrganizationSessionsFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(updateOrganizationSessionsPayloadSchema)
+  .handler(async ({ context, data }) => {
+    await updateOrganization(context.api, context.user.organizationId, data);
   });
 
 export const updateScreeningProvidersFn = createServerFn({ method: 'POST' })

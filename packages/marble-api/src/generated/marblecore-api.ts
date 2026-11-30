@@ -60,6 +60,10 @@ export type Token = {
     access_token: string;
     token_type: string;
     expires_at: string;
+    /** Session max age set by the token organization, in seconds. Absent when the instance default applies. */
+    session_max_age_seconds?: number;
+    /** Session idle timeout set by the token organization, in seconds. Absent when the instance default applies. */
+    session_idle_timeout_seconds?: number;
 };
 export type CredentialsDto = {
     credentials: {
@@ -2091,6 +2095,10 @@ export type OrganizationDto = {
         manual_search?: "opensanctions" | "lexisnexis";
     };
     environment: OrganizationEnvironmentDto;
+    /** Maximum session lifetime in seconds. Null when the instance default applies. */
+    session_max_age_seconds?: number | null;
+    /** Session idle timeout in seconds. Null when the instance default applies. */
+    session_idle_timeout_seconds?: number | null;
 };
 export type CreateOrganizationBodyDto = {
     name: string;
@@ -2107,6 +2115,10 @@ export type UpdateOrganizationBodyDto = {
         manual_search?: "opensanctions" | "lexisnexis";
     };
     environment?: OrganizationEnvironmentDto;
+    /** Maximum session lifetime in seconds. null resets to the instance default. */
+    session_max_age_seconds?: number | null;
+    /** Session idle timeout in seconds. null resets to the instance default. */
+    session_idle_timeout_seconds?: number | null;
 };
 export type OrganizationSubnetsDto = {
     /** List of CIDR subnets (x.x.x.x/yy) */
