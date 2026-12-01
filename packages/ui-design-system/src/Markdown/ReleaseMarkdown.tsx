@@ -20,6 +20,8 @@ function preprocessGitHubCallouts(markdown: string): string {
 }
 
 const releaseMarkdownComponents: Components = {
+  // Never render images from markdown (same rationale as defaultMarkdownComponents).
+  img: ({ alt }) => (alt ? <span className="text-grey-secondary italic">{alt}</span> : null),
   a: ({ children, href, title }) => (
     <TooltipPrimitive.Root delayDuration={300}>
       <TooltipPrimitive.Trigger asChild>
