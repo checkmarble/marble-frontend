@@ -262,6 +262,19 @@ describe('assigned screening review page reader', () => {
     expect(recovered.failed).toBe(false);
   });
 
+  it('lets a sign-in redirect through instead of reporting a failed page', async () => {
+    const redirect = new Response(null, { status: 302 });
+    const repository = {
+      listCases: vi
+        .fn<CaseHelpers['listCases']>()
+        .mockResolvedValue({ items: [reviewCase('first')], hasNextPage: false }),
+      escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
+      updateCase: vi.fn<CaseHelpers['updateCase']>(),
+      getCase: vi.fn<CaseHelpers['getCase']>().mockRejectedValue(redirect),
+    };
+    await expect(readScreeningReviewPage(apiFor(repository), 'analyst', 50, null)).rejects.toBe(redirect);
+  });
+
   it('distinguishes an empty queue from a failed list request', async () => {
     const repository = {
       listCases: vi
