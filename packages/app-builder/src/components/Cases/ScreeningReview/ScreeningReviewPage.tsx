@@ -228,14 +228,14 @@ function ReviewStream({
     // A case read again by a later page, after the queue moved, is listed once.
     const seen = new Set<string>();
     return (pages ?? []).flatMap((page) =>
-      page.items.filter((item) => {
+      (page?.items ?? []).filter((item) => {
         if (seen.has(item.id)) return false;
         seen.add(item.id);
         return true;
       }),
     );
   }, [pages]);
-  const closedCaseIds = useMemo(() => pages?.flatMap((page) => page.closedCaseIds ?? []), [pages]);
+  const closedCaseIds = useMemo(() => pages?.flatMap((page) => page?.closedCaseIds ?? []), [pages]);
   const hasMore = query.hasNextPage || failed;
   const ready = !!query.data && !query.isPlaceholderData;
   // The latest search, read when a delayed write moves the cursor.
