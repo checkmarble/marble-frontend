@@ -262,15 +262,18 @@ describe('assigned screening review page reader', () => {
     expect(recovered.failed).toBe(false);
   });
 
-  it('lets a sign-in redirect through instead of reporting a failed page', async () => {
+  it('lets a sign-in redirect through, even after another case of the batch failed', async () => {
+    const failing = reviewCase('failing');
     const redirect = new Response(null, { status: 302 });
     const repository = {
       listCases: vi
         .fn<CaseHelpers['listCases']>()
-        .mockResolvedValue({ items: [reviewCase('first')], hasNextPage: false }),
+        .mockResolvedValue({ items: [failing, reviewCase('redirected')], hasNextPage: false }),
       escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
       updateCase: vi.fn<CaseHelpers['updateCase']>(),
-      getCase: vi.fn<CaseHelpers['getCase']>().mockRejectedValue(redirect),
+      getCase: vi.fn<CaseHelpers['getCase']>().mockImplementation(async ({ caseId }) => {
+        throw caseId === failing.id ? new Error('temporary') : redirect;
+      }),
     };
     await expect(readScreeningReviewPage(apiFor(repository), 'analyst', 50, null)).rejects.toBe(redirect);
   });
