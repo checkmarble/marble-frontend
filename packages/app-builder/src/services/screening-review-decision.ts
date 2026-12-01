@@ -126,7 +126,7 @@ function rejectionFromError(error: unknown): ScreeningReviewRejection | null {
 }
 
 /** A catch that turns failures into an outcome calls this first: a sign-in redirect must reach the client. */
-function rethrowRedirect(error: unknown) {
+export function rethrowRedirect(error: unknown) {
   if (error instanceof Response && error.status >= 300 && error.status < 400) throw error;
 }
 

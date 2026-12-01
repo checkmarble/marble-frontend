@@ -10,7 +10,7 @@ import {
   screeningReviewCaseFollowUp,
 } from '@app-builder/models/screening-review';
 import { getCase, listCases } from '@app-builder/server/cases';
-import { followUpScreeningReviewCase } from './screening-review-decision';
+import { followUpScreeningReviewCase, rethrowRedirect } from './screening-review-decision';
 
 export interface ScreeningReviewPage {
   items: ScreeningReviewItem[];
@@ -125,7 +125,10 @@ export async function readScreeningReviewPage(
       );
       for (const result of results) {
         // Retry the same page on failure. Never advance a cursor beyond missing data.
-        if (result.status === 'rejected') return pageResult(null, true);
+        if (result.status === 'rejected') {
+          rethrowRedirect(result.reason);
+          return pageResult(null, true);
+        }
         items.push(...result.value);
         matchingCount += result.value.filter((item) => matchesScreeningReviewFilter(item, filter)).length;
       }
