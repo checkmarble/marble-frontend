@@ -77,6 +77,10 @@ export async function updateCase(
   return adaptCaseDetail(result.case, api);
 }
 
+export async function escalateCase(api: MarbleCoreApi, { caseId }: { caseId: string }): Promise<unknown> {
+  return api.escalateCase(caseId);
+}
+
 export async function assignUser(
   api: MarbleCoreApi,
   { caseId, userId }: { caseId: string; userId: string },

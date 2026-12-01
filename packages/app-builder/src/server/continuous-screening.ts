@@ -168,6 +168,20 @@ export async function reviewMatches(
   }));
 }
 
+export async function commentMatch(
+  api: MarbleCoreApi,
+  {
+    matchId,
+    comment,
+    tentativeReview,
+  }: { matchId: string; comment: string; tentativeReview?: { status: 'confirmed_hit' | 'no_hit' } },
+): Promise<void> {
+  await api.createContinuousScreeningMatchComment(matchId, {
+    comment,
+    ...(tentativeReview ? { tentative_review: tentativeReview } : {}),
+  });
+}
+
 export async function dismiss(api: MarbleCoreApi, id: string): Promise<void> {
   await api.dismissContinuousScreening(id);
 }
