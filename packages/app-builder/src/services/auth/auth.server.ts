@@ -31,7 +31,11 @@ import { type UserRepository } from '@app-builder/repositories/UserRepository';
 import { type UserScoringRepository } from '@app-builder/repositories/UserScoringRepository';
 import { type WebhookRepository } from '@app-builder/repositories/WebhookRepository';
 import { Tokens } from '@app-builder/routes/oidc/auth';
-import { type AuthSessionData, useAuthSession } from '@app-builder/services/auth/auth-session.server';
+import {
+  type AuthSessionData,
+  useAuthSession,
+  useLastOrganizationSession,
+} from '@app-builder/services/auth/auth-session.server';
 import { setToast } from '@app-builder/services/toast.server';
 import { CsrfError, validateCsrf } from '@app-builder/utils/csrf.server';
 import { getServerEnv } from '@app-builder/utils/environment';
@@ -286,7 +290,7 @@ export function makeAuthenticationServerService({
     },
   ): Promise<{ redirectTo: string }> {
     const authSession = await useAuthSession();
-    const preferredOrganizationId = organizationIdFromMarbleToken(authSession.data);
+    const preferredOrganizationId = await getPreferredOrganizationId(authSession.data);
     let redirectUrl = options.failureRedirect;
 
     try {
@@ -336,7 +340,7 @@ export function makeAuthenticationServerService({
     },
   ): Promise<never> {
     const authSession = await useAuthSession();
-    const preferredOrganizationId = organizationIdFromMarbleToken(authSession.data);
+    const preferredOrganizationId = await getPreferredOrganizationId(authSession.data);
     let redirectUrl = options.failureRedirect;
 
     try {
@@ -566,6 +570,13 @@ export function makeAuthenticationServerService({
       await authSession.update({ lastActivityAt: now });
     }
 
+    // Remember the organization for the next sign-in in this browser; it covers every sign-in and switch path.
+    const organizationId = organizationIdFromMarbleToken({ authToken: marbleToken });
+    if (organizationId && authSession.data.rememberedOrganizationId !== organizationId) {
+      await (await useLastOrganizationSession()).update({ organizationId });
+      await authSession.update({ rememberedOrganizationId: organizationId });
+    }
+
     const tokenService = getTokenService(marbleToken.access_token, request);
     const marbleCoreApiClient = getMarbleCoreAPIClientWithAuth(tokenService);
     const featureAccessApiClient = getFeatureAccessAPIClientWithAuth(
@@ -712,6 +723,11 @@ function emailFromMarbleToken(authSessionData: AuthSessionData) {
 
   const claims = marbleTokenEmailClaimsSchema.parse(JSON.parse(Buffer.from(payload, 'base64url').toString()));
   return claims.credentials?.actor_identity?.email;
+}
+
+// The current session's organization, else the one last used in this browser.
+async function getPreferredOrganizationId(authSessionData: AuthSessionData): Promise<string | undefined> {
+  return organizationIdFromMarbleToken(authSessionData) ?? (await useLastOrganizationSession()).data.organizationId;
 }
 
 function organizationIdFromMarbleToken(authSessionData?: AuthSessionData): string | undefined {

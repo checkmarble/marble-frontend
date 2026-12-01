@@ -12,24 +12,36 @@ const DISCOVERY = {
   scopes: ['openid'],
 };
 
-const { discoverTenantOidc, postToken, refreshTenantOidcToken, setOauth2Cookie, setToast, session, updateSession } =
-  vi.hoisted(() => {
-    const session: { data: { refreshToken?: string; authError?: unknown; [key: string]: unknown } } = { data: {} };
-    return {
-      session,
-      updateSession: vi.fn(async (update: Record<string, unknown>) => {
-        Object.assign(session.data, update);
-      }),
-      discoverTenantOidc: vi.fn(),
-      postToken: vi.fn(),
-      refreshTenantOidcToken: vi.fn(),
-      setOauth2Cookie: vi.fn(),
-      setToast: vi.fn(),
-    };
-  });
+const {
+  discoverTenantOidc,
+  lastOrganization,
+  listMyOrganizations,
+  postToken,
+  refreshTenantOidcToken,
+  setOauth2Cookie,
+  setToast,
+  session,
+  updateSession,
+} = vi.hoisted(() => {
+  const session: { data: { refreshToken?: string; authError?: unknown; [key: string]: unknown } } = { data: {} };
+  return {
+    session,
+    lastOrganization: { data: {} as { organizationId?: string } },
+    listMyOrganizations: vi.fn(async () => ({ organizations: [] as { id: string; environment: string }[] })),
+    updateSession: vi.fn(async (update: Record<string, unknown>) => {
+      Object.assign(session.data, update);
+    }),
+    discoverTenantOidc: vi.fn(),
+    postToken: vi.fn(),
+    refreshTenantOidcToken: vi.fn(),
+    setOauth2Cookie: vi.fn(),
+    setToast: vi.fn(),
+  };
+});
 
 vi.mock('@app-builder/services/auth/auth-session.server', () => ({
   useAuthSession: async () => ({ data: session.data, update: updateSession }),
+  useLastOrganizationSession: async () => ({ data: lastOrganization.data, update: vi.fn() }),
 }));
 vi.mock('@app-builder/services/toast.server', () => ({ setToast }));
 vi.mock('@app-builder/utils/csrf.server', () => ({ CsrfError: class extends Error {}, validateCsrf: vi.fn() }));
@@ -42,7 +54,7 @@ vi.mock('./oidc.server', () => ({
 }));
 vi.mock('marble-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('marble-api')>()),
-  marblecoreApi: { postToken, listMyOrganizations: vi.fn(async () => ({ organizations: [] })) },
+  marblecoreApi: { postToken, listMyOrganizations },
 }));
 
 const buildAuthorizationUrl = vi.fn(async () => ({
@@ -199,5 +211,50 @@ describe('changeOrganization', () => {
 
       expect(setOauth2Cookie).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('remembered organization', () => {
+  const PRODUCTION_ORG = '3a9e1d7c-5b2f-4c8a-9e61-0d4b7f2a8c35';
+  const STAGING_ORG = 'b6c2e8f4-1a7d-4f3b-8c59-2e0a9d6b4f17';
+  const signIn = async () =>
+    (await authService()).authenticate(
+      request,
+      { idToken: 'id', csrf: 'csrf' },
+      { successRedirect: '/app', failureRedirect: '/sign-in' },
+    );
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session.data = {};
+    postToken.mockResolvedValue(marbleToken('ada@example.com'));
+    listMyOrganizations.mockResolvedValueOnce({
+      organizations: [
+        { id: PRODUCTION_ORG, environment: 'production' },
+        { id: STAGING_ORG, environment: 'staging' },
+      ],
+    });
+  });
+
+  it('reopens the organization remembered by this browser', async () => {
+    lastOrganization.data = { organizationId: STAGING_ORG };
+
+    await expect(signIn()).resolves.toEqual({ redirectTo: '/app' });
+
+    expect(postToken).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: STAGING_ORG }),
+      expect.anything(),
+    );
+  });
+
+  it('falls back to the default organization when the remembered one is not a membership', async () => {
+    lastOrganization.data = { organizationId: ORGANIZATION_ID };
+
+    await signIn();
+
+    expect(postToken).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: PRODUCTION_ORG }),
+      expect.anything(),
+    );
   });
 });

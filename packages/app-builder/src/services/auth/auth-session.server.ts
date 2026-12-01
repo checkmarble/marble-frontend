@@ -13,6 +13,8 @@ export type AuthSessionData = {
   refreshToken?: string;
   /** Epoch ms of the last authenticated request, used to enforce the sliding idle timeout. */
   lastActivityAt?: number;
+  /** Organization last written to the `last_organization` cookie, so requests skip re-reading that cookie. */
+  rememberedOrganizationId?: string;
   authError?: { message: AuthErrors };
   createdApiKey?: CreatedApiKey;
 };
@@ -30,5 +32,16 @@ export function useAuthSession() {
       sameSite: 'lax',
       httpOnly: true,
     },
+  });
+}
+
+// Outlives `user_session` (logout, idle timeout, expiry) so the next sign-in in this browser reopens this organization.
+export function useLastOrganizationSession() {
+  return useSession<{ organizationId?: string }>({
+    name: 'last_organization',
+    password: getServerEnv('SESSION_SECRET'),
+    // Expires a year after first issue (h3 never moves createdAt); the first request after the next sign-in writes it again.
+    maxAge: 60 * 60 * 24 * 365,
+    cookie: { sameSite: 'lax', httpOnly: true },
   });
 }
