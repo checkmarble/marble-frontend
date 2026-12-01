@@ -45,6 +45,8 @@ interface CalloutProps
     Omit<React.ComponentPropsWithoutRef<'div'>, 'color'> {
   icon?: IconName;
   iconColor?: keyof typeof iconColorClassName;
+  /** Vertical alignment of the icon with the content; use `start` when the content spans several lines. */
+  align?: 'center' | 'start';
 }
 
 export function Callout({
@@ -55,6 +57,7 @@ export function Callout({
   bordered,
   icon = 'lightbulb',
   iconColor = 'grey',
+  align = 'center',
   ...otherProps
 }: CalloutProps) {
   if (!children) return null;
@@ -62,7 +65,7 @@ export function Callout({
   return (
     <div className={callout({ variant, className, bordered })} {...otherProps}>
       <div className={calloutBorder({ color })} />
-      <div className="flex flex-row items-center gap-sm p-sm">
+      <div className={cn('flex flex-row gap-sm p-sm', align === 'start' ? 'items-start' : 'items-center')}>
         <Icon icon={icon} className={cn('size-4 shrink-0', iconColorClassName[iconColor ?? 'grey'])} />
         {children}
       </div>
