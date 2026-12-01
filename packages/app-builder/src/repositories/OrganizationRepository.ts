@@ -97,6 +97,9 @@ export function makeGetOrganizationRepository() {
             continuous_monitoring: args.changes.screeningProviders.continuousMonitoring,
           },
         }),
+        // undefined is dropped by JSON.stringify; null is sent and resets to the instance default.
+        session_max_age_seconds: args.changes.sessionMaxAgeSeconds,
+        session_idle_timeout_seconds: args.changes.sessionIdleTimeoutSeconds,
       });
 
       return adaptOrganizationDto(organization);

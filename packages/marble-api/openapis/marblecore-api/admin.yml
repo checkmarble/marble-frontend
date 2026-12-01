@@ -1059,6 +1059,14 @@ components:
               enum: [opensanctions, lexisnexis]
         environment:
           $ref: "users.yml#/components/schemas/OrganizationEnvironmentDto"
+        session_max_age_seconds:
+          type: integer
+          nullable: true
+          description: Maximum session lifetime in seconds. Null when the instance default applies.
+        session_idle_timeout_seconds:
+          type: integer
+          nullable: true
+          description: Session idle timeout in seconds. Null when the instance default applies.
     CreateOrganizationBodyDto:
       type: object
       required:
@@ -1093,6 +1101,18 @@ components:
               enum: [opensanctions, lexisnexis]
         environment:
           $ref: "users.yml#/components/schemas/OrganizationEnvironmentDto"
+        session_max_age_seconds:
+          type: integer
+          nullable: true
+          minimum: 3600
+          maximum: 2592000
+          description: Maximum session lifetime in seconds. null resets to the instance default.
+        session_idle_timeout_seconds:
+          type: integer
+          nullable: true
+          minimum: 300
+          maximum: 2592000
+          description: Session idle timeout in seconds. null resets to the instance default.
     OrganizationSubnetsDto:
       type: object
       properties:

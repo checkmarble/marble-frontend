@@ -192,6 +192,12 @@ components:
         expires_at:
           type: string
           format: date-time
+        session_max_age_seconds:
+          type: integer
+          description: Session max age set by the token organization, in seconds. Absent when the instance default applies.
+        session_idle_timeout_seconds:
+          type: integer
+          description: Session idle timeout set by the token organization, in seconds. Absent when the instance default applies.
     CredentialsDto:
       type: object
       required:

@@ -31,7 +31,11 @@ import { type UserRepository } from '@app-builder/repositories/UserRepository';
 import { type UserScoringRepository } from '@app-builder/repositories/UserScoringRepository';
 import { type WebhookRepository } from '@app-builder/repositories/WebhookRepository';
 import { Tokens } from '@app-builder/routes/oidc/auth';
-import { type AuthSessionData, useAuthSession } from '@app-builder/services/auth/auth-session.server';
+import {
+  type AuthSessionData,
+  getInstanceSessionLimits,
+  useAuthSession,
+} from '@app-builder/services/auth/auth-session.server';
 import { setToast } from '@app-builder/services/toast.server';
 import { CsrfError, validateCsrf } from '@app-builder/utils/csrf.server';
 import { getServerEnv } from '@app-builder/utils/environment';
@@ -92,11 +96,14 @@ interface AuthenticatedInfo {
   appConfig: AppConfigRepository;
 }
 
-// Sliding idle timeout: a session is logged out after this much inactivity,
-// independently of the absolute lifetime enforced by the session cookie maxAge.
-const DEFAULT_SESSION_IDLE_TIMEOUT = 60 * 60 * 24; // 24h, in seconds
 // Throttle activity writes so we don't re-issue the session cookie on every request.
 const SESSION_ACTIVITY_WRITE_THROTTLE_MS = 60 * 1000; // 1 min
+
+/** Sign-in starts both session limits, so a stale `lastActivityAt` never logs out a fresh sign-in. */
+const startSessionClock = () => {
+  const now = Date.now();
+  return { authenticatedAt: now, lastActivityAt: now };
+};
 
 const isMarbleTokenExpired = (token: Token): boolean => {
   return Date.parse(token.expires_at) < Date.now();
@@ -299,6 +306,7 @@ export function makeAuthenticationServerService({
         provider: 'firebase',
         oidcTenantId: undefined,
         authError: undefined,
+        ...startSessionClock(),
         // Persist the Firebase refresh token so the server can refresh the Marble
         // token during SSR without a browser (fixes logout after inactivity).
         ...(payload.refreshToken ? { refreshToken: payload.refreshToken } : {}),
@@ -357,6 +365,8 @@ export function makeAuthenticationServerService({
         provider: 'oidc',
         oidcTenantId: tenantId,
         authError: undefined,
+        // An organization switch continues the current session, so it must not restart the max-age clock.
+        ...(organizationId && authSession.data.authenticatedAt ? { lastActivityAt: Date.now() } : startSessionClock()),
         // A stored token may belong to another account or identity provider: never carry it over.
         refreshToken: refreshToken || undefined,
       });
@@ -388,6 +398,11 @@ export function makeAuthenticationServerService({
   ): Promise<void> {
     const authSession = await useAuthSession();
     const organizationId = payload.newOrganizationId ?? organizationIdFromMarbleToken(authSession?.data);
+    // Never rebuild a session that was cleared or has expired: only sign-in starts one.
+    if (!authSession.data.authToken) {
+      await authSession.clear();
+      throw redirect(options.failureRedirect);
+    }
     try {
       await validateCsrf(request, payload.csrf);
 
@@ -526,12 +541,18 @@ export function makeAuthenticationServerService({
     let marbleToken = authSession.data.authToken;
 
     const now = Date.now();
-    const lastActivityAt = authSession.data.lastActivityAt;
+    const { lastActivityAt, authenticatedAt } = authSession.data;
 
-    // Sliding idle timeout: log out after a period of inactivity, regardless of
-    // the absolute session lifetime enforced by the cookie maxAge.
-    const idleTimeoutMs = (Number(getServerEnv('SESSION_IDLE_TIMEOUT')) || DEFAULT_SESSION_IDLE_TIMEOUT) * 1000;
-    if (marbleToken && lastActivityAt && now - lastActivityAt > idleTimeoutMs) {
+    // Sliding idle timeout and absolute max age since sign-in. The organization
+    // values come with the Marble token and can only shorten the instance limits.
+    const instance = getInstanceSessionLimits();
+    const idleTimeoutMs = Math.min(marbleToken?.session_idle_timeout_seconds ?? Infinity, instance.idleTimeout) * 1000;
+    const maxAgeMs = Math.min(marbleToken?.session_max_age_seconds ?? Infinity, instance.maxAge) * 1000;
+    if (
+      marbleToken &&
+      ((lastActivityAt && now - lastActivityAt > idleTimeoutMs) ||
+        (authenticatedAt && now - authenticatedAt > maxAgeMs))
+    ) {
       await authSession.clear();
       if (options.failureRedirect) throw redirect(options.failureRedirect);
       else return null;
@@ -563,7 +584,8 @@ export function makeAuthenticationServerService({
     // Record activity for the idle timeout, throttled to avoid re-issuing the
     // session cookie on every request.
     if (!lastActivityAt || now - lastActivityAt > SESSION_ACTIVITY_WRITE_THROTTLE_MS) {
-      await authSession.update({ lastActivityAt: now });
+      // Sessions opened before `authenticatedAt` existed start their max age here.
+      await authSession.update({ lastActivityAt: now, ...(!authenticatedAt && { authenticatedAt: now }) });
     }
 
     const tokenService = getTokenService(marbleToken.access_token, request);
