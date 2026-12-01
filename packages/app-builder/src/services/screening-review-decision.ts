@@ -13,6 +13,7 @@ import {
   type ScreeningReviewEscalation,
   screeningReviewCaseFollowUp,
 } from '@app-builder/models/screening-review';
+import type { MarkPendingMatchesAsNoHitPayload } from '@app-builder/schemas/continuous-screenings';
 import { escalateCase, getCase, updateCase } from '@app-builder/server/cases';
 import { commentMatch, dismiss, reviewMatches, updateMatchStatus } from '@app-builder/server/continuous-screening';
 import { FORBIDDEN, NOT_FOUND, OK, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
@@ -339,6 +340,57 @@ export async function reviewScreeningReviewMatches(
       ...(after?.escalation ? { escalation: after.escalation } : {}),
     };
   });
+}
+
+export type MarkPendingMatchesAsNoHitResult =
+  | {
+      ok: true;
+      /** Matches now at `no_hit`. */
+      written: number;
+      /** Matches the API refused or failed to write, e.g. reviewed elsewhere in the meantime. */
+      failed: number;
+      caseClosed: boolean;
+    }
+  | { ok: false; reason: ScreeningReviewRejection };
+
+/**
+ * Reviews every pending match of a screening as `no_hit` in one request, then closes the case as a
+ * false positive when its screenings all ended at `no_hit`. Unlike the screening review page, the
+ * case page lets anyone with access to the case's inbox act, assignee or not.
+ */
+export async function markPendingMatchesAsNoHit(
+  api: MarbleCoreApi,
+  userId: string,
+  { caseId, screeningId, comment }: MarkPendingMatchesAsNoHitPayload,
+): Promise<MarkPendingMatchesAsNoHitResult> {
+  const trimmedComment = comment?.trim();
+  let written = 0;
+  let failed = 0;
+  try {
+    const before = await getCase(api, { caseId });
+    const screening = before.continuousScreenings.find(({ id }) => id === screeningId);
+    if (before.status === 'closed' || !screening) return { ok: false, reason: 'unavailable' };
+    if (screening.status !== 'in_review') return { ok: false, reason: 'not_in_review' };
+    const pendingIds = screening.matches.filter(({ status }) => status === 'pending').map(({ id }) => id);
+    if (!pendingIds.length) return { ok: false, reason: 'already_reviewed' };
+    const results = await reviewMatches(
+      api,
+      pendingIds.map((matchId) => ({
+        matchId,
+        status: 'no_hit' as const,
+        ...(trimmedComment ? { comment: trimmedComment } : {}),
+      })),
+    );
+    written = results.filter(({ statusCode }) => statusCode === OK).length;
+    failed = pendingIds.length - written;
+  } catch (error) {
+    const reason = rejectionFromError(error);
+    if (reason) return { ok: false, reason };
+    throw error;
+  }
+
+  const after = written ? await readBack(api, userId, caseId) : undefined;
+  return { ok: true, written, failed, caseClosed: after?.caseClosed ?? false };
 }
 
 /**

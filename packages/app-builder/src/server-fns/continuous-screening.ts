@@ -4,12 +4,14 @@ import { type MarbleCoreApi } from '@app-builder/infra/marblecore-api';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { isAdmin, marbleApiErrorMessage } from '@app-builder/models';
 import { adaptContinuousScreeningConfig } from '@app-builder/models/continuous-screening';
-import { reviewMatchPayloadSchema } from '@app-builder/schemas/continuous-screenings';
+import {
+  markPendingMatchesAsNoHitPayloadSchema,
+  reviewMatchPayloadSchema,
+} from '@app-builder/schemas/continuous-screenings';
 import {
   createConfiguration,
   createObject,
   deleteObject,
-  dismiss,
   listClientDataIndexing,
   listConfigurations,
   listDatasetUpdates,
@@ -20,6 +22,7 @@ import {
 } from '@app-builder/server/continuous-screening';
 import { createInbox, listInboxes } from '@app-builder/server/inboxes';
 import { isContinuousScreeningAvailable } from '@app-builder/services/feature-access';
+import { markPendingMatchesAsNoHit } from '@app-builder/services/screening-review-decision';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod/v4';
@@ -209,15 +212,13 @@ export const createContinuousScreeningConfigurationFn = createServerFn({ method:
     }
   });
 
-export const dismissContinuousScreeningFn = createServerFn({ method: 'POST' })
+export const markPendingMatchesAsNoHitFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ screeningId: z.string() }))
+  .validator(markPendingMatchesAsNoHitPayloadSchema)
   .handler(async ({ context, data }) => {
-    try {
-      await dismiss(context.api, data.screeningId);
-    } catch {
-      throw new Error('Failed to dismiss screening');
-    }
+    const { api, user, entitlements } = context;
+    if (!isContinuousScreeningAvailable(entitlements) || !user.actorIdentity.userId) throw redirect({ to: '/cases' });
+    return markPendingMatchesAsNoHit(api, user.actorIdentity.userId, data);
   });
 
 export const loadMoreContinuousScreeningMatchesFn = createServerFn({ method: 'POST' })
