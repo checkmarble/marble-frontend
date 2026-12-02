@@ -13,7 +13,7 @@ export type Components = MarkdownToJSX.Overrides;
 // Only http(s) and relative URLs are safe link targets. This blocks
 // `javascript:`/`data:`/etc. hrefs that could otherwise come from
 // untrusted markdown (e.g. LLM output).
-function isSafeHref(href: string | undefined): href is string {
+export function isSafeHref(href: string | undefined): href is string {
   if (!href) return false;
   const scheme = href.split(/[/?#]/, 1)[0] ?? '';
   if (!scheme.includes(':')) return true; // relative URL
