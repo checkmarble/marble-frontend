@@ -1,5 +1,4 @@
 import { Callout, CopyToClipboardButton, Page } from '@app-builder/components';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { Nudge } from '@app-builder/components/Nudge';
 import { CreateApiKey } from '@app-builder/components/Settings/ApiKey/CreateApiKey';
 import { DeleteApiKey } from '@app-builder/components/Settings/ApiKey/DeleteApiKey';
@@ -33,6 +32,7 @@ import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
 import { Button, Card, CtaV2ClassName, Typo, useTable } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 const apiKeysLoader = createServerFn()

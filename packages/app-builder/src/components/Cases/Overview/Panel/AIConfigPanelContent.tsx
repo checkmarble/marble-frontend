@@ -1,5 +1,4 @@
 import { CalloutV2 } from '@app-builder/components/Callout';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { type AiSettingSchema, aiSettingSchema } from '@app-builder/models/ai-settings';
 import { useUpdateAiSettings } from '@app-builder/queries/cases/update-ai-settings';
@@ -8,6 +7,7 @@ import { useForm } from '@tanstack/react-form';
 import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button, Input, Panel, Switch, TextArea, Tooltip } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 import { LanguageDropdown } from './LanguageDropdown';
 

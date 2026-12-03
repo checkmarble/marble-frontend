@@ -1,5 +1,5 @@
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 export function TimestampExtractTimezoneLink() {

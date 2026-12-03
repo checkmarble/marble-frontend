@@ -6,7 +6,7 @@ import { Map as MapLibre, Marker } from '@vis.gl/react-maplibre';
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, Modal } from 'ui-design-system';
-import { ExternalLink } from 'ui-design-system/src/ExternalLink';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 import { CopyToClipboardButton } from './CopyToClipboardButton';
 

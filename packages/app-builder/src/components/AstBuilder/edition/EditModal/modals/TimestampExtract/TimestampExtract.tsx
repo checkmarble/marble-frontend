@@ -1,5 +1,4 @@
 import { Callout } from '@app-builder/components/Callout';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import {
   isTimestampFieldAstNode,
   type TimestampExtractAstNode,
@@ -9,6 +8,7 @@ import { dateDocHref } from '@app-builder/services/documentation-href';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { Trans, useTranslation } from 'react-i18next';
 import { Modal } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 import { EditionAstBuilderOperand } from '../../../EditionOperand';
 import { EditionEvaluationErrors } from '../../../EvaluationErrors';

@@ -1,5 +1,4 @@
 import { Callout, CollapsiblePaper, Page } from '@app-builder/components';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { CreateWebhook } from '@app-builder/components/Settings/Webhooks/CreateWebhook';
 import { EventTypes } from '@app-builder/components/Webhooks/EventTypes';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
@@ -20,6 +19,7 @@ import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
 import { Button, Table, Typo, useTable } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 const webhooksLoader = createServerFn()

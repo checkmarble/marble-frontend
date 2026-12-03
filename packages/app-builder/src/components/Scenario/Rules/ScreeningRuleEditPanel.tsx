@@ -1,6 +1,5 @@
 import { AstBuilder } from '@app-builder/components/AstBuilder';
 import { Callout } from '@app-builder/components/Callout';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { ScreeningThreshold } from '@app-builder/components/ScreeningThreshold';
 import { SEARCH_ENTITIES } from '@app-builder/constants/screening-entity';
@@ -39,6 +38,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import * as R from 'remeda';
 import { match } from 'ts-pattern';
 import { Button, Card, cn, Panel, PanelSharpFactory, Switch } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 import { z } from 'zod/v4';
 import { EvaluationErrors } from '../ScenarioValidationError';
