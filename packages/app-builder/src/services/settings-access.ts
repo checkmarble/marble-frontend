@@ -1,7 +1,7 @@
 import { type AppConfig } from '@app-builder/models/app-config';
+import { type FeatureFlags } from '@app-builder/models/feature-flags';
 import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser } from '@app-builder/models/user';
-import { isCustomRolesEnabled } from '@app-builder/services/feature-flags';
 import {
   canAccessInboxesSettings,
   canEditAnalyticsFilters,
@@ -35,7 +35,12 @@ export type Sections = {
   screening_providers: Section;
 };
 
-export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inboxes: Inbox[]): Sections {
+export function getSettingsAccess(
+  user: CurrentUser,
+  appConfig: AppConfig,
+  inboxes: Inbox[],
+  featureFlags: FeatureFlags,
+): Sections {
   // Define all sections with their icon and settings, Order of the sections and settings is important
   const sections: Sections = {
     api: {
@@ -52,7 +57,7 @@ export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inbox
     custom_roles: {
       icon: 'users',
       settings:
-        user.permissions.canManageRoles && isCustomRolesEnabled(user.organizationId)
+        user.permissions.canManageRoles && featureFlags.CUSTOM_ROLES
           ? [{ title: 'custom_roles', to: '/settings/roles' }]
           : [],
     },

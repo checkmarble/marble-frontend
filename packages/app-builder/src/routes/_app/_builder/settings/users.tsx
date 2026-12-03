@@ -13,9 +13,9 @@ import { type TenantUser, type User } from '@app-builder/models';
 import { tKeyForUserRole } from '@app-builder/models/user';
 import { useTenantUsersWithoutAccessQuery } from '@app-builder/queries/settings/users/get-tenant-users-without-access';
 import { useOrganizationUsersTfaQuery } from '@app-builder/queries/settings/users/get-users-tfa';
+import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listAllInboxUsers } from '@app-builder/server/inboxes';
 import { getEntitledUserRoles, isEntitled } from '@app-builder/services/entitlements';
-import { isCustomRolesEnabled } from '@app-builder/services/feature-flags';
 import { useOrganizationUsers } from '@app-builder/services/organization/organization-users';
 import {
   canCreateUser,
@@ -43,12 +43,14 @@ const usersLoader = createServerFn()
 
     const [inboxUsers, customRolesResult] = await Promise.all([
       listAllInboxUsers(context.api),
-      isCustomRolesEnabled(user.organizationId)
-        ? context.api.listCustomRoles().then(
-            (roles) => ({ roles, error: false }),
-            () => ({ roles: [], error: true }),
-          )
-        : { roles: [], error: false },
+      getOrganizationFeatureFlags(context.api).then(({ CUSTOM_ROLES }) =>
+        CUSTOM_ROLES
+          ? context.api.listCustomRoles().then(
+              (roles) => ({ roles, error: false }),
+              () => ({ roles: [], error: true }),
+            )
+          : { roles: [], error: false },
+      ),
     ]);
 
     const inboxUsersByUserId = R.pipe(

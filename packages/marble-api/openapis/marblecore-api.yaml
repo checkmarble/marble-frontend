@@ -370,6 +370,8 @@ paths:
     $ref: ./marblecore-api/misc.yml#/~1config
   /config/usage-tracking:
     $ref: ./marblecore-api/misc.yml#/~1config~1usage-tracking
+  /feature-flags/organization:
+    $ref: ./marblecore-api/feature-flags.yml#/~1feature-flags~1organization
 
   # ORG IMPORT
 
