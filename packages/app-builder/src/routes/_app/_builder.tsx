@@ -8,9 +8,11 @@ import { VersionUpdateModalContainer } from '@app-builder/components/VersionUpda
 import { useRefreshToken } from '@app-builder/hooks/useRefreshToken';
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
+import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { getCurrentOrganization, listMyOrganizations, listTags, listUsers } from '@app-builder/server/organization';
 import { hasAutoAssignmentEntitlement } from '@app-builder/services/entitlements';
+import { FeatureFlagsContextProvider } from '@app-builder/services/feature-flags';
 import { getNavigationAccess } from '@app-builder/services/navigation-access';
 import { OrganizationDetailsContextProvider } from '@app-builder/services/organization/organization-detail';
 import { OrganizationObjectTagsContextProvider } from '@app-builder/services/organization/organization-object-tags';
@@ -33,16 +35,18 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
   .middleware([authMiddleware, appConfigMiddleware])
   .handler(async function appBuilderLayout({ context }) {
     const { api, user, entitlements, provider } = context;
-    const [organizationDetail, organizations, orgUsers, orgTags, orgObjectTags, inboxes] = await Promise.all([
-      getCurrentOrganization(api, user.organizationId),
-      listMyOrganizations(api),
-      canListUsers(user) ? listUsers(api, user.organizationId) : [],
-      canReadTags(user) ? listTags(api) : [],
-      canReadTags(user) ? listTags(api, { target: 'object' }) : [],
-      listInboxes(api),
-    ]);
+    const [organizationDetail, organizations, orgUsers, orgTags, orgObjectTags, inboxes, featureFlags] =
+      await Promise.all([
+        getCurrentOrganization(api, user.organizationId),
+        listMyOrganizations(api),
+        canListUsers(user) ? listUsers(api, user.organizationId) : [],
+        canReadTags(user) ? listTags(api) : [],
+        canReadTags(user) ? listTags(api, { target: 'object' }) : [],
+        listInboxes(api),
+        getOrganizationFeatureFlags(api),
+      ]);
 
-    const settingsSections = getSettingsAccess(user, context.appConfig, inboxes);
+    const settingsSections = getSettingsAccess(user, context.appConfig, inboxes, featureFlags);
     const firstSetting = Object.values(settingsSections).find((s) => s.settings.length > 0)?.settings[0];
     return {
       user,
@@ -51,6 +55,7 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
       organizations,
       orgTags,
       orgObjectTags,
+      featureFlags,
       navigation: {
         ...getNavigationAccess(user, entitlements),
         settings:
@@ -97,6 +102,7 @@ function Builder() {
     organizations,
     orgTags,
     orgObjectTags,
+    featureFlags,
     entitlements,
     navigation,
     authProvider,
@@ -120,160 +126,165 @@ function Builder() {
         authProvider={authProvider}
       >
         <OrganizationDetailsContextProvider org={organization} currentUser={user} organizations={organizations}>
-          <OrganizationUsersContextProvider orgUsers={orgUsers}>
-            <OrganizationTagsContextProvider orgTags={orgTags}>
-              <OrganizationObjectTagsContextProvider tags={orgObjectTags}>
-                <div className="flex min-h-screen flex-col">
-                  {/* <DatasetFreshnessBanner /> */}
-                  <div className="relative flex min-h-0 flex-1">
-                    <LeftSidebar>
-                      <div className="h-24 px-xs pt-md">
-                        <HeaderLogo />
-                      </div>
-                      <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden p-sm">
-                        <ul className="flex w-full min-w-0 flex-col gap-sm">
-                          {/* Organization Switcher */}
-                          {organizations.length > 1 && (
-                            <li>
-                              <OrganizationSwitcher />
-                            </li>
-                          )}
-                          {/* Detection - flat link (tabs are inside the page) */}
-                          {navigation.detection && (
+          <FeatureFlagsContextProvider flags={featureFlags}>
+            <OrganizationUsersContextProvider orgUsers={orgUsers}>
+              <OrganizationTagsContextProvider orgTags={orgTags}>
+                <OrganizationObjectTagsContextProvider tags={orgObjectTags}>
+                  <div className="flex min-h-screen flex-col">
+                    {/* <DatasetFreshnessBanner /> */}
+                    <div className="relative flex min-h-0 flex-1">
+                      <LeftSidebar>
+                        <div className="h-24 px-xs pt-md">
+                          <HeaderLogo />
+                        </div>
+                        <nav className="flex flex-1 flex-col overflow-y-auto overflow-x-hidden p-sm">
+                          <ul className="flex w-full min-w-0 flex-col gap-sm">
+                            {/* Organization Switcher */}
+                            {organizations.length > 1 && (
+                              <li>
+                                <OrganizationSwitcher />
+                              </li>
+                            )}
+                            {/* Detection - flat link (tabs are inside the page) */}
+                            {navigation.detection && (
+                              <li>
+                                <SidebarLink
+                                  labelTKey="navigation:detection"
+                                  to="/detection"
+                                  Icon={(props) => <Icon icon="scenarios" {...props} />}
+                                />
+                              </li>
+                            )}
+                            {/* User Scoring */}
+                            {navigation.userScoring && (
+                              <li>
+                                {match(entitlements.userScoring)
+                                  .with(P.union('allowed', 'test'), () => {
+                                    return (
+                                      <SidebarLink
+                                        labelTKey="navigation:user_scoring"
+                                        to="/user-scoring"
+                                        Icon={(props) => <Icon icon="123" {...props} />}
+                                      />
+                                    );
+                                  })
+                                  .otherwise((value) => {
+                                    return (
+                                      <div className="text-grey-disabled relative flex gap-sm p-sm">
+                                        <Icon icon="123" className="size-6 shrink-0" />
+                                        <span className="text-s line-clamp-1 text-start font-medium opacity-0 transition-opacity group-sidebar-open:opacity-100 delay-400 group-sidebar-open:delay-200">
+                                          {t('navigation:user_scoring')}
+                                        </span>
+                                        <SidebarNudge kind={value} content={t('navigation:user_scoring.nudge')} />
+                                      </div>
+                                    );
+                                  })}
+                              </li>
+                            )}
+                            {/* Monitoring (Continuous Screening) */}
+                            {navigation.continuousScreening && (
+                              <li>
+                                {match(entitlements.continuousScreening)
+                                  .with(P.union('allowed', 'test'), () => {
+                                    return (
+                                      <SidebarLink
+                                        labelTKey="navigation:continuous_screening"
+                                        to="/continuous-screening"
+                                        Icon={(props) => <Icon icon="scan-eye" {...props} />}
+                                      />
+                                    );
+                                  })
+                                  .otherwise((value) => {
+                                    return (
+                                      <div className="text-grey-disabled relative flex gap-sm p-sm">
+                                        <Icon icon="scan-eye" className="size-6 shrink-0" />
+                                        <span className="text-s line-clamp-1 text-start font-medium opacity-0 transition-opacity group-sidebar-open:opacity-100 delay-400 group-sidebar-open:delay-200">
+                                          {t('navigation:continuous_screening')}
+                                        </span>
+                                        <SidebarNudge
+                                          kind={value}
+                                          content={t('navigation:continuous_screening.nudge')}
+                                        />
+                                      </div>
+                                    );
+                                  })}
+                              </li>
+                            )}
+                            {/* Investigations (Cases) */}
+                            {navigation.cases && (
+                              <li>
+                                <SidebarLink
+                                  labelTKey="navigation:case_manager"
+                                  to="/cases"
+                                  Icon={(props) => <Icon icon="case-manager" {...props} />}
+                                />
+                              </li>
+                            )}
+                            {/* Global Search (Screening Search) */}
+                            {navigation.screeningSearch ? (
+                              <li>
+                                <SidebarLink
+                                  labelTKey="navigation:screening_search"
+                                  to="/screening-search"
+                                  Icon={(props) => <Icon icon="search" {...props} />}
+                                />
+                              </li>
+                            ) : null}
+                            {/* Client detail */}
+                            {navigation.clientDetail && (
+                              <li>
+                                <SidebarLink
+                                  labelTKey="navigation:client_detail"
+                                  to="/client-detail"
+                                  Icon={(props) => <Icon icon="users" {...props} />}
+                                />
+                              </li>
+                            )}
+                          </ul>
+                        </nav>
+                        {/* Secondary Navigation - Bottom */}
+                        <nav className="p-sm pb-md">
+                          <ul className="flex w-full min-w-0 flex-col gap-sm">
+                            {/* Your Data */}
+                            {navigation.data && (
+                              <li>
+                                <SidebarLink
+                                  labelTKey="navigation:data"
+                                  to="/data"
+                                  Icon={(props) => <Icon icon="harddrive" {...props} />}
+                                />
+                              </li>
+                            )}
+                            {/* Settings */}
+                            {navigation.settings.isAvailable ? (
+                              <li>
+                                <SidebarLink
+                                  labelTKey="navigation:settings"
+                                  to={navigation.settings.to}
+                                  Icon={(props) => <Icon icon="settings" {...props} />}
+                                />
+                              </li>
+                            ) : null}
+                            {/* My Account */}
                             <li>
                               <SidebarLink
-                                labelTKey="navigation:detection"
-                                to="/detection"
-                                Icon={(props) => <Icon icon="scenarios" {...props} />}
+                                labelTKey="navigation:my_account"
+                                to="/account"
+                                Icon={(props) => <Icon icon="user" {...props} />}
                               />
                             </li>
-                          )}
-                          {/* User Scoring */}
-                          {navigation.userScoring && (
-                            <li>
-                              {match(entitlements.userScoring)
-                                .with(P.union('allowed', 'test'), () => {
-                                  return (
-                                    <SidebarLink
-                                      labelTKey="navigation:user_scoring"
-                                      to="/user-scoring"
-                                      Icon={(props) => <Icon icon="123" {...props} />}
-                                    />
-                                  );
-                                })
-                                .otherwise((value) => {
-                                  return (
-                                    <div className="text-grey-disabled relative flex gap-sm p-sm">
-                                      <Icon icon="123" className="size-6 shrink-0" />
-                                      <span className="text-s line-clamp-1 text-start font-medium opacity-0 transition-opacity group-sidebar-open:opacity-100 delay-400 group-sidebar-open:delay-200">
-                                        {t('navigation:user_scoring')}
-                                      </span>
-                                      <SidebarNudge kind={value} content={t('navigation:user_scoring.nudge')} />
-                                    </div>
-                                  );
-                                })}
-                            </li>
-                          )}
-                          {/* Monitoring (Continuous Screening) */}
-                          {navigation.continuousScreening && (
-                            <li>
-                              {match(entitlements.continuousScreening)
-                                .with(P.union('allowed', 'test'), () => {
-                                  return (
-                                    <SidebarLink
-                                      labelTKey="navigation:continuous_screening"
-                                      to="/continuous-screening"
-                                      Icon={(props) => <Icon icon="scan-eye" {...props} />}
-                                    />
-                                  );
-                                })
-                                .otherwise((value) => {
-                                  return (
-                                    <div className="text-grey-disabled relative flex gap-sm p-sm">
-                                      <Icon icon="scan-eye" className="size-6 shrink-0" />
-                                      <span className="text-s line-clamp-1 text-start font-medium opacity-0 transition-opacity group-sidebar-open:opacity-100 delay-400 group-sidebar-open:delay-200">
-                                        {t('navigation:continuous_screening')}
-                                      </span>
-                                      <SidebarNudge kind={value} content={t('navigation:continuous_screening.nudge')} />
-                                    </div>
-                                  );
-                                })}
-                            </li>
-                          )}
-                          {/* Investigations (Cases) */}
-                          {navigation.cases && (
-                            <li>
-                              <SidebarLink
-                                labelTKey="navigation:case_manager"
-                                to="/cases"
-                                Icon={(props) => <Icon icon="case-manager" {...props} />}
-                              />
-                            </li>
-                          )}
-                          {/* Global Search (Screening Search) */}
-                          {navigation.screeningSearch ? (
-                            <li>
-                              <SidebarLink
-                                labelTKey="navigation:screening_search"
-                                to="/screening-search"
-                                Icon={(props) => <Icon icon="search" {...props} />}
-                              />
-                            </li>
-                          ) : null}
-                          {/* Client detail */}
-                          {navigation.clientDetail && (
-                            <li>
-                              <SidebarLink
-                                labelTKey="navigation:client_detail"
-                                to="/client-detail"
-                                Icon={(props) => <Icon icon="users" {...props} />}
-                              />
-                            </li>
-                          )}
-                        </ul>
-                      </nav>
-                      {/* Secondary Navigation - Bottom */}
-                      <nav className="p-sm pb-md">
-                        <ul className="flex w-full min-w-0 flex-col gap-sm">
-                          {/* Your Data */}
-                          {navigation.data && (
-                            <li>
-                              <SidebarLink
-                                labelTKey="navigation:data"
-                                to="/data"
-                                Icon={(props) => <Icon icon="harddrive" {...props} />}
-                              />
-                            </li>
-                          )}
-                          {/* Settings */}
-                          {navigation.settings.isAvailable ? (
-                            <li>
-                              <SidebarLink
-                                labelTKey="navigation:settings"
-                                to={navigation.settings.to}
-                                Icon={(props) => <Icon icon="settings" {...props} />}
-                              />
-                            </li>
-                          ) : null}
-                          {/* My Account */}
-                          <li>
-                            <SidebarLink
-                              labelTKey="navigation:my_account"
-                              to="/account"
-                              Icon={(props) => <Icon icon="user" {...props} />}
-                            />
-                          </li>
-                        </ul>
-                      </nav>
-                    </LeftSidebar>
+                          </ul>
+                        </nav>
+                      </LeftSidebar>
 
-                    <Outlet />
-                    {hasAutoAssignmentEntitlement(entitlements) ? <UnavailableBanner /> : null}
+                      <Outlet />
+                      {hasAutoAssignmentEntitlement(entitlements) ? <UnavailableBanner /> : null}
+                    </div>
                   </div>
-                </div>
-              </OrganizationObjectTagsContextProvider>
-            </OrganizationTagsContextProvider>
-          </OrganizationUsersContextProvider>
+                </OrganizationObjectTagsContextProvider>
+              </OrganizationTagsContextProvider>
+            </OrganizationUsersContextProvider>
+          </FeatureFlagsContextProvider>
         </OrganizationDetailsContextProvider>
       </OrganizationChangeProvider>
     </>

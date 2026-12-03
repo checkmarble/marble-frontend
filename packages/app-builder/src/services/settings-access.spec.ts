@@ -1,6 +1,7 @@
 import { type AppConfig } from '@app-builder/models/app-config';
+import { noFeatureFlags } from '@app-builder/models/feature-flags';
 import { adaptCurrentUser } from '@app-builder/models/user';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { getSettingsAccess } from './settings-access';
 
 describe('custom roles settings access', () => {
@@ -12,26 +13,22 @@ describe('custom roles settings access', () => {
     permissions: [] as string[],
     used_second_factor: false,
   };
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
+  const flags = { ...noFeatureFlags, CUSTOM_ROLES: true };
 
   it('requires MANAGE_ROLES regardless of role name', () => {
-    vi.stubEnv('CUSTOM_ROLES_ENABLED', 'all');
     const without = adaptCurrentUser({ credentials: { ...credentials, roles: ['ADMIN'] } });
     const withPermission = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
-    expect(getSettingsAccess(without, config, []).custom_roles.settings).toEqual([]);
-    const sections = getSettingsAccess(withPermission, config, []);
+    expect(getSettingsAccess(without, config, [], flags).custom_roles.settings).toEqual([]);
+    const sections = getSettingsAccess(withPermission, config, [], flags);
     expect(sections.custom_roles.settings).toEqual([{ title: 'custom_roles', to: '/settings/roles' }]);
     expect(sections.users.settings).toEqual([]);
   });
 
-  it('hides custom roles from organizations outside the feature flag', () => {
-    vi.stubEnv('CUSTOM_ROLES_ENABLED', 'other-org');
+  it('hides custom roles when the feature flag is off', () => {
     const user = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
-    expect(getSettingsAccess(user, config, []).custom_roles.settings).toEqual([]);
+    expect(getSettingsAccess(user, config, [], noFeatureFlags).custom_roles.settings).toEqual([]);
   });
 });
 
@@ -50,11 +47,13 @@ describe('settings gated by permission rather than the ADMIN role', () => {
       adaptCurrentUser({ credentials: { ...credentials, permissions: ['ORGANIZATIONS_UPDATE'] } }),
       config,
       [],
+      noFeatureFlags,
     );
     const admin = getSettingsAccess(
       adaptCurrentUser({ credentials: { ...credentials, roles: ['ADMIN'] } }),
       config,
       [],
+      noFeatureFlags,
     );
 
     expect(custom.scenarios.settings).toEqual([{ title: 'scenarios', to: '/settings/scenarios' }]);
@@ -68,8 +67,8 @@ describe('settings gated by permission rather than the ADMIN role', () => {
     const tagManager = adaptCurrentUser({ credentials: { ...credentials, permissions: ['TAG_READ', 'TAG_CREATE'] } });
     const inboxEditor = adaptCurrentUser({ credentials: { ...credentials, permissions: ['INBOX_EDITOR'] } });
 
-    expect(getSettingsAccess(reader, config, []).case_manager.settings).toEqual([]);
-    expect(getSettingsAccess(tagManager, config, []).case_manager.settings).toHaveLength(1);
-    expect(getSettingsAccess(inboxEditor, config, []).case_manager.settings).toHaveLength(1);
+    expect(getSettingsAccess(reader, config, [], noFeatureFlags).case_manager.settings).toEqual([]);
+    expect(getSettingsAccess(tagManager, config, [], noFeatureFlags).case_manager.settings).toHaveLength(1);
+    expect(getSettingsAccess(inboxEditor, config, [], noFeatureFlags).case_manager.settings).toHaveLength(1);
   });
 });

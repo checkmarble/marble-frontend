@@ -17,7 +17,7 @@ vi.mock('@app-builder/services/organization/organization-detail', () => ({
   useOrganizationDetails: () => ({ org: { defaultScenarioTimezone: 'Europe/Paris' } }),
 }));
 const caveatsFlag = vi.hoisted(() => ({ active: true }));
-vi.mock('@app-builder/utils/hooks/use-feature-flag', () => ({ useIsFlagActive: () => caveatsFlag.active }));
+vi.mock('@app-builder/services/feature-flags', () => ({ useFeatureFlag: () => caveatsFlag.active }));
 mockResizeObserver();
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();

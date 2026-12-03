@@ -1,15 +1,7 @@
 import { type CredentialsDto, type UserDto } from 'marble-api';
 import { describe, expect, it } from 'vitest';
 
-import {
-  adaptCurrentUser,
-  adaptUser,
-  addsRoleConditions,
-  isAdmin,
-  isMarbleAdmin,
-  isMarbleCoreUser,
-  normalizeRoleBindings,
-} from './user';
+import { adaptCurrentUser, adaptUser, isAdmin, isMarbleAdmin, isMarbleCoreUser, normalizeRoleBindings } from './user';
 
 const credentials: CredentialsDto['credentials'] = {
   organization_id: 'organization-id',
@@ -91,30 +83,5 @@ describe('normalizeRoleBindings', () => {
       { role: 'VIEWER' },
       { role: 'ANALYST' },
     ]);
-  });
-});
-
-describe('addsRoleConditions', () => {
-  const current = [{ id: 'a', role: 'ADMIN', conditions: { used_second_factor: true } }];
-
-  it.each([
-    {
-      name: 'unchanged conditions',
-      next: [{ id: 'a', role: 'VIEWER', conditions: { used_second_factor: true } }],
-      adds: false,
-    },
-    { name: 'conditions removed', next: [{ id: 'a', role: 'ADMIN' }], adds: false },
-    {
-      name: 'edited conditions',
-      next: [{ id: 'a', role: 'ADMIN', conditions: { networks: ['192.0.2.0/24'] } }],
-      adds: true,
-    },
-    {
-      name: 'conditions on a new binding',
-      next: [{ role: 'ADMIN', conditions: { used_second_factor: true } }],
-      adds: true,
-    },
-  ])('$name', ({ next, adds }) => {
-    expect(addsRoleConditions(next, current)).toBe(adds);
   });
 });

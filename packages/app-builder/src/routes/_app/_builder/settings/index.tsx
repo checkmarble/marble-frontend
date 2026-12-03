@@ -1,5 +1,6 @@
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
+import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { getSettingsAccess } from '@app-builder/services/settings-access';
 import { createFileRoute, redirect } from '@tanstack/react-router';
@@ -11,8 +12,11 @@ const settingsIndexLoader = createServerFn()
     const { user } = context;
     const appConfig = context.appConfig;
 
-    const inboxes = await listInboxes(context.api);
-    const settings = getSettingsAccess(user, appConfig, inboxes);
+    const [inboxes, featureFlags] = await Promise.all([
+      listInboxes(context.api),
+      getOrganizationFeatureFlags(context.api),
+    ]);
+    const settings = getSettingsAccess(user, appConfig, inboxes, featureFlags);
     const firstSetting = Object.values(settings).find((s) => s.settings.length > 0)?.settings[0];
 
     if (firstSetting) {

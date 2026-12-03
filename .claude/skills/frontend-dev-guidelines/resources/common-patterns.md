@@ -6,16 +6,28 @@ Cross-cutting conventions in `packages/app-builder/src`.
 
 Use ts-pattern: `match(query).with({ isPending: true }, …).with({ isError: true }, …).with({ isSuccess: true }, ({ data }) => …).exhaustive()`. See `components/CustomerKpis/CustomerKpis.tsx`.
 
-## Permissions and entitlements
+## Permissions, entitlements and feature flags
 
-Two kinds of gate, kept apart:
+Three kinds of gate, kept apart:
 
 - **Permissions** (what the user's role allows): `can<Action>(user)` predicates in `services/permissions.ts`, e.g. `canEditList(user)`.
 - **Entitlements** (what the organization's licence allows): `has<Feature>Entitlement(entitlements)` predicates in `services/entitlements.ts`, e.g. `hasWorkflowsEntitlement(entitlements)`.
+- **Feature flags** (whether a feature in rollout is switched on for the organization): see [Feature flags](#feature-flags).
 
 Add new gates to the matching file, not inline, and never write a `can…` or `has…Entitlement` predicate that checks both. A page gated by both gets one `canOpen<Page>(user, entitlements)` in `services/navigation-access.ts`, used by its navigation entry and its loader redirect (`canOpenAnalytics`); `services/settings-access.ts` composes the settings pages the same way. Call the predicates in the loader and return the results under the predicate's name (`canEditList: canEditList(user)`), flat or grouped under `permissions` / `entitlements`, never one object holding both. The `_builder` layout returns the organization's `entitlements` as is: read it with `useBuilderLayoutData()` and a `has…Entitlement` predicate.
 
 Entitlement levels are `FeatureAccessLevelDto` (`'allowed' | 'test' | 'restricted' | 'missing_configuration'`, from `marble-api/generated/feature-access-api`), and `isEntitled(level)` means `allowed` or `test`. Pass a level around as `<feature>Entitlement` (or `entitlement`). When the level is not `allowed`, show `<Nudge kind={entitlement} content={t(…)} />` (`components/Settings/Users/CreateUser.tsx`).
+
+### Feature flags
+
+Organization flags come from the backend (`GET /feature-flags/organization`) as `FeatureFlags`, a `Record<FeatureFlag, boolean>` (`models/feature-flags.ts`). The backend enforces each flag on its own endpoints, so the frontend gates what it shows: the loader redirect, the navigation or settings entry, and the component. Server fns carry no flag check.
+
+- In a loader: `getOrganizationFeatureFlags(context.api)` (`server/feature-flags.ts`) inside the loader's `Promise.all`; each call is one request, and a failed one returns every flag off. A page behind a flag redirects when it is off ([routing-guide.md](routing-guide.md#loaders-repo-specifics)).
+- In a component under `_builder`: `useFeatureFlag('ROLE_BINDING_CAVEATS')` (`services/feature-flags.tsx`); the layout already loaded the flags (`components/Settings/Users/UserRoleSelector.tsx`).
+- In an access composer: take `featureFlags: FeatureFlags` as an argument and read `featureFlags.X` beside the permission and entitlement checks (`getSettingsAccess` in `services/settings-access.ts`). Flags stay out of `can…` and `has…Entitlement` predicates.
+- Adding a flag: put its backend name in `featureFlagNames`, `noFeatureFlags` and `adaptFeatureFlags` (`models/feature-flags.ts`). Removing one: delete it there and let type-check list the call sites.
+
+Env-var flags cover a frontend-only toggle that an operator sets per deployment: the variable holds `all` or a comma-separated list of organization ids, read with `useIsFlagActive('X')` (`utils/hooks/use-feature-flag.ts`) or `isFlagActive(getServerEnv('X'), orgId)` (`utils/environment.ts`). Declare a new one in `utils/environment.ts` (zod schema, `ServerEnvVars`, `ClientEnvVars` and `getClientEnvVars`) and in `.env.example`. Reference: `AI_RULE_CATALOG_ENABLED` in `components/Scenario/Rules/AiRuleCatalogSelect.tsx`.
 
 ## Utilities
 

@@ -1944,6 +1944,11 @@ export type AppConfigDto = {
     };
     is_managed_marble: boolean;
 };
+export type OrganizationFeatureFlagsDto = {
+    flags: {
+        [key: string]: boolean;
+    };
+};
 export type ArchetypeDto = {
     name: string;
     label?: string;
@@ -6253,6 +6258,20 @@ export function updateUsageTracking(body: {
         method: "PATCH",
         body
     })));
+}
+/**
+ * Whether each feature flag is enabled for the current organization
+ */
+export function getOrganizationFeatureFlags(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: OrganizationFeatureFlagsDto;
+    } | {
+        status: 401;
+        data: string;
+    }>("/feature-flags/organization", {
+        ...opts
+    }));
 }
 /**
  * Export an organization's data as JSON file

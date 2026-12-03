@@ -1,0 +1,29 @@
+/feature-flags/organization:
+  get:
+    tags:
+      - Organizations
+    summary: Whether each feature flag is enabled for the current organization
+    operationId: getOrganizationFeatureFlags
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: Feature flags of the current organization
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrganizationFeatureFlagsDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+
+components:
+  schemas:
+    OrganizationFeatureFlagsDto:
+      type: object
+      required:
+        - flags
+      properties:
+        flags:
+          type: object
+          additionalProperties:
+            type: boolean
