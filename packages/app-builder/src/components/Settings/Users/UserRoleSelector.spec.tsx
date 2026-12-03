@@ -16,9 +16,12 @@ vi.mock('@app-builder/contexts/FormatContext', () => ({ FormatContext: { useValu
 vi.mock('@app-builder/services/organization/organization-detail', () => ({
   useOrganizationDetails: () => ({ org: { defaultScenarioTimezone: 'Europe/Paris' } }),
 }));
+const caveatsFlag = vi.hoisted(() => ({ active: true }));
+vi.mock('@app-builder/utils/hooks/use-feature-flag', () => ({ useIsFlagActive: () => caveatsFlag.active }));
 mockResizeObserver();
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
+  caveatsFlag.active = true;
 });
 afterEach(cleanup);
 
@@ -184,5 +187,11 @@ describe('role conditions panel', () => {
     expect(editableDelete!.hasAttribute('disabled')).toBe(false);
     const [lockedConditions] = screen.getAllByRole('button', { name: 'settings:users.role.add_conditions' });
     expect(lockedConditions!.hasAttribute('disabled')).toBe(true);
+  });
+
+  it('hides conditions when the caveats flag is off', () => {
+    caveatsFlag.active = false;
+    render(<TestForm initial={[{ role: 'ADMIN', conditions: { used_second_factor: true } }]} onChange={vi.fn()} />);
+    expect(screen.queryByRole('button', { name: /settings:users\.role\.(add_conditions|conditions)/ })).toBeNull();
   });
 });

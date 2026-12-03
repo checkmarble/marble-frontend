@@ -1,6 +1,6 @@
 import { type AppConfig } from '@app-builder/models/app-config';
 import { adaptCurrentUser } from '@app-builder/models/user';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSettingsAccess } from './settings-access';
 
 describe('custom roles settings access', () => {
@@ -12,8 +12,12 @@ describe('custom roles settings access', () => {
     permissions: [] as string[],
     used_second_factor: false,
   };
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
 
   it('requires MANAGE_ROLES regardless of role name', () => {
+    vi.stubEnv('CUSTOM_ROLES_ENABLED', 'all');
     const without = adaptCurrentUser({ credentials: { ...credentials, roles: ['ADMIN'] } });
     const withPermission = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
@@ -21,6 +25,13 @@ describe('custom roles settings access', () => {
     const sections = getSettingsAccess(withPermission, config, []);
     expect(sections.custom_roles.settings).toEqual([{ title: 'custom_roles', to: '/settings/roles' }]);
     expect(sections.users.settings).toEqual([]);
+  });
+
+  it('hides custom roles from organizations outside the feature flag', () => {
+    vi.stubEnv('CUSTOM_ROLES_ENABLED', 'other-org');
+    const user = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
+
+    expect(getSettingsAccess(user, config, []).custom_roles.settings).toEqual([]);
   });
 });
 

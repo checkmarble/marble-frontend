@@ -42,6 +42,8 @@ const PublicEnvVarsSchema = z.object({
     .optional(),
 
   AI_RULE_CATALOG_ENABLED: z.string().optional(),
+  CUSTOM_ROLES_ENABLED: z.string().optional(),
+  ROLE_CAVEATS_ENABLED: z.string().optional(),
 
   // Probo cookie consent banner. When both are set, the banner is rendered and
   // Segment only loads after the visitor grants the "analytics" category.
@@ -125,6 +127,8 @@ interface ServerEnvVars {
   SEGMENT_WRITE_KEY?: string;
   DISABLE_SEGMENT?: boolean;
   AI_RULE_CATALOG_ENABLED?: string;
+  CUSTOM_ROLES_ENABLED?: string;
+  ROLE_CAVEATS_ENABLED?: string;
   PROBO_BANNER_ID?: string;
   PROBO_BANNER_BASE_URL?: string;
   SESSION_SECRET: string;
@@ -148,6 +152,8 @@ interface ClientEnvVars {
   METABASE_URL?: string;
   CUSTOM_LOGO_URL?: string;
   AI_RULE_CATALOG_ENABLED?: string;
+  CUSTOM_ROLES_ENABLED?: string;
+  ROLE_CAVEATS_ENABLED?: string;
   PROBO_BANNER_ID?: string;
   PROBO_BANNER_BASE_URL?: string;
 }
@@ -159,6 +165,8 @@ export function getClientEnvVars(): ClientEnvVars {
     METABASE_URL: getServerEnv('METABASE_URL'),
     CUSTOM_LOGO_URL: getServerEnv('CUSTOM_LOGO_URL'),
     AI_RULE_CATALOG_ENABLED: getServerEnv('AI_RULE_CATALOG_ENABLED'),
+    CUSTOM_ROLES_ENABLED: getServerEnv('CUSTOM_ROLES_ENABLED'),
+    ROLE_CAVEATS_ENABLED: getServerEnv('ROLE_CAVEATS_ENABLED'),
     PROBO_BANNER_ID: getServerEnv('PROBO_BANNER_ID'),
     PROBO_BANNER_BASE_URL: getServerEnv('PROBO_BANNER_BASE_URL'),
   };

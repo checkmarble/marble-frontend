@@ -1,6 +1,7 @@
 import { type AppConfig } from '@app-builder/models/app-config';
 import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser } from '@app-builder/models/user';
+import { isCustomRolesEnabled } from '@app-builder/services/feature-flags';
 import {
   canAccessInboxesSettings,
   canEditAnalyticsFilters,
@@ -50,7 +51,10 @@ export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inbox
     },
     custom_roles: {
       icon: 'users',
-      settings: user.permissions.canManageRoles ? [{ title: 'custom_roles', to: '/settings/roles' }] : [],
+      settings:
+        user.permissions.canManageRoles && isCustomRolesEnabled(user.organizationId)
+          ? [{ title: 'custom_roles', to: '/settings/roles' }]
+          : [],
     },
     scenarios: {
       icon: 'world',

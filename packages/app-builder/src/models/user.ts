@@ -124,6 +124,15 @@ export function normalizeRoleBindings(bindings: RoleBinding[]): RoleBinding[] {
   return bindings.map(normalizeRoleBinding);
 }
 
+// Conditions count as added unless the binding with the same id in `current` already holds them.
+export function addsRoleConditions(next: RoleBinding[], current: RoleBinding[]): boolean {
+  const currentConditions = new Map(normalizeRoleBindings(current).map(({ id, conditions }) => [id, conditions]));
+  return normalizeRoleBindings(next).some(
+    ({ id, conditions }) =>
+      conditions !== undefined && (id === undefined || !R.isDeepEqual(conditions, currentConditions.get(id))),
+  );
+}
+
 // A user of the organization's tenant, without the role they would hold on a given organization.
 export interface TenantUser {
   userId: string;

@@ -3,6 +3,7 @@ import { normalizeRoleBinding } from '@app-builder/models/user';
 import { roleConditionsSchema } from '@app-builder/schemas/settings';
 import { isEntitled } from '@app-builder/services/entitlements';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { useIsFlagActive } from '@app-builder/utils/hooks/use-feature-flag';
 import { type RoleBinding } from 'marble-api';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useId, useRef, useState } from 'react';
@@ -106,6 +107,7 @@ function RoleBindingRow({
 }) {
   const { t } = useTranslation(['settings']);
   const [open, setOpen] = useState(false);
+  const canEditConditions = useIsFlagActive('ROLE_CAVEATS_ENABLED');
   const disabled = locked || !isEntitled(entitlement);
   const count = activeConditionKinds(binding.conditions).length;
   const roleOptions = locked
@@ -138,27 +140,29 @@ function RoleBindingRow({
             options={roleOptions}
           />
         </div>
-        <Panel.Root open={open} onOpenChange={setOpen}>
-          <Panel.Trigger asChild>
-            <Button size="large" type="button" variant="secondary" appearance="stroked" disabled={disabled}>
-              {count ? t('settings:users.role.conditions.count', { count }) : t('settings:users.role.add_conditions')}
-            </Button>
-          </Panel.Trigger>
-          <Panel.Container size="medium" aria-label={t('settings:users.role.conditions.title')}>
-            <ConditionsPanel
-              initialConditions={binding.conditions}
-              timeZone={timeZone}
-              onSave={(conditions) => {
-                onChange(normalizeRoleBinding({ ...binding, conditions }));
-                setOpen(false);
-              }}
-              onDelete={() => {
-                onChange(R.omit(binding, ['conditions']));
-                setOpen(false);
-              }}
-            />
-          </Panel.Container>
-        </Panel.Root>
+        {canEditConditions ? (
+          <Panel.Root open={open} onOpenChange={setOpen}>
+            <Panel.Trigger asChild>
+              <Button size="large" type="button" variant="secondary" appearance="stroked" disabled={disabled}>
+                {count ? t('settings:users.role.conditions.count', { count }) : t('settings:users.role.add_conditions')}
+              </Button>
+            </Panel.Trigger>
+            <Panel.Container size="medium" aria-label={t('settings:users.role.conditions.title')}>
+              <ConditionsPanel
+                initialConditions={binding.conditions}
+                timeZone={timeZone}
+                onSave={(conditions) => {
+                  onChange(normalizeRoleBinding({ ...binding, conditions }));
+                  setOpen(false);
+                }}
+                onDelete={() => {
+                  onChange(R.omit(binding, ['conditions']));
+                  setOpen(false);
+                }}
+              />
+            </Panel.Container>
+          </Panel.Root>
+        ) : null}
       </div>
     </div>
   );
