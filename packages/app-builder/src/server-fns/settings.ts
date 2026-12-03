@@ -14,7 +14,7 @@ import {
   type PersonalSettings,
   transformUnavailability,
 } from '@app-builder/models/personal-settings';
-import { normalizeRoleBindings } from '@app-builder/models/user';
+import { addsRoleConditions, normalizeRoleBindings } from '@app-builder/models/user';
 import {
   adaptWebhookRegisterBodyDto,
   adaptWebhookUpdateBodyDto,
@@ -64,6 +64,7 @@ import {
   updateOrganization,
 } from '@app-builder/server/organization';
 import { useAuthSession } from '@app-builder/services/auth/auth-session.server';
+import { isCustomRolesEnabled, isRoleCaveatsEnabled } from '@app-builder/services/feature-flags';
 import { canReadAuditLogs, canReadUser } from '@app-builder/services/permissions';
 
 import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
@@ -482,6 +483,7 @@ export const createUserFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(createUserPayloadSchema)
   .handler(async ({ context, data }) => {
+    assertRoleBindingsEnabled(context.user, data.roles, []);
     try {
       await context.api.createUser({
         first_name: data.firstName,
@@ -497,6 +499,21 @@ export const createUserFn = createServerFn({ method: 'POST' })
       throw new Error('Failed to create user');
     }
   });
+
+// With a flag off, bindings may keep the custom roles and conditions they already hold but gain none.
+function assertRoleBindingsEnabled(user: CurrentUser, roles: RoleBinding[], current: RoleBinding[]) {
+  if (!isRoleCaveatsEnabled(user.organizationId) && addsRoleConditions(roles, current)) {
+    throw new Error('Role conditions are not enabled for this organization');
+  }
+  const builtInRoles = new Set<string>(organizationGrantRoleSchema.options);
+  const heldRoles = new Set(current.map(({ role }) => role));
+  if (
+    !isCustomRolesEnabled(user.organizationId) &&
+    roles.some(({ role }) => !builtInRoles.has(role) && !heldRoles.has(role))
+  ) {
+    throw new Error('Custom roles are not enabled for this organization');
+  }
+}
 
 // Admins cannot change or revoke their own access, which could leave the organization without an admin.
 function assertNotOwnAccess(user: CurrentUser, userId: string) {
@@ -526,6 +543,7 @@ export const grantOrganizationAccessFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }) => {
     const { api, user } = context;
     assertNotOwnAccess(user, data.userId);
+    assertRoleBindingsEnabled(user, data.roles, []);
     const { tenantId } = await getCurrentOrganization(api, user.organizationId);
 
     await grantAccess(api, user.organizationId, { tenantId, userId: data.userId, roles: data.roles });
@@ -548,6 +566,7 @@ export const updateOrganizationUserFn = createServerFn({ method: 'POST' })
       if (!target || target.roles.length === 0) {
         throw new Error('Cannot replace missing role bindings');
       }
+      assertRoleBindingsEnabled(user, data.roles, target.roles);
       // Bindings on a role the organization cannot grant (e.g. TENANT_ADMIN, a deleted custom role)
       // must come back exactly as they are: they can be neither changed, removed nor added.
       const grantable = new Set<string>([

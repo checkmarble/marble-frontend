@@ -17,6 +17,7 @@ import {
   editCustomRoleFormSchema,
 } from '@app-builder/schemas/custom-roles';
 import { saveCustomRole } from '@app-builder/services/custom-role-creation';
+import { isCustomRolesEnabled } from '@app-builder/services/feature-flags';
 import { handleSubmit } from '@app-builder/utils/form';
 import { useForm } from '@tanstack/react-form';
 import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
@@ -32,7 +33,8 @@ import { Icon } from 'ui-icons';
 const rolesLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    if (!context.user.permissions.canManageRoles) throw redirect({ to: '/' });
+    if (!context.user.permissions.canManageRoles || !isCustomRolesEnabled(context.user.organizationId))
+      throw redirect({ to: '/' });
     try {
       return { roles: await context.api.listCustomRoles(), error: false };
     } catch {
