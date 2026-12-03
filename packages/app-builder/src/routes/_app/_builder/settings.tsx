@@ -22,7 +22,7 @@ const settingsLoader = createServerFn()
       listInboxes(context.api),
       getOrganizationFeatureFlags(context.api),
     ]);
-    const sections = getSettingsAccess(user, appConfig, inboxes, featureFlags);
+    const sections = getSettingsAccess(user, entitlements, appConfig, inboxes, featureFlags);
 
     return { sections, entitlements };
   });

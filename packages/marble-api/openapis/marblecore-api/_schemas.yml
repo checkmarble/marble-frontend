@@ -205,6 +205,103 @@ SuspiciousActivityReportDto:
 SuspiciousActivityReportBodyDto:
   $ref: sar.yml#/components/schemas/SuspiciousActivityReportBodyDto
 
+# SAR GENERATION
+
+SarErrorDto:
+  $ref: sar-generation.yml#/components/schemas/SarErrorDto
+SarFormatStatusDto:
+  $ref: sar-generation.yml#/components/schemas/SarFormatStatusDto
+SarFormatDto:
+  $ref: sar-generation.yml#/components/schemas/SarFormatDto
+SarSpecNodeDto:
+  $ref: sar-generation.yml#/components/schemas/SarSpecNodeDto
+SarCodeDto:
+  $ref: sar-generation.yml#/components/schemas/SarCodeDto
+SarCodeListDto:
+  $ref: sar-generation.yml#/components/schemas/SarCodeListDto
+SarRuleDto:
+  $ref: sar-generation.yml#/components/schemas/SarRuleDto
+SarSpecDto:
+  $ref: sar-generation.yml#/components/schemas/SarSpecDto
+SarIssueSeverityDto:
+  $ref: sar-generation.yml#/components/schemas/SarIssueSeverityDto
+SarIssueDto:
+  $ref: sar-generation.yml#/components/schemas/SarIssueDto
+SarFormatSettingsDto:
+  $ref: sar-generation.yml#/components/schemas/SarFormatSettingsDto
+SarFormatSettingsBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarFormatSettingsBodyDto
+SarSourceRefDto:
+  $ref: sar-generation.yml#/components/schemas/SarSourceRefDto
+SarComputationDto:
+  $ref: sar-generation.yml#/components/schemas/SarComputationDto
+SarValueDto:
+  $ref: sar-generation.yml#/components/schemas/SarValueDto
+SarObjectRefDto:
+  $ref: sar-generation.yml#/components/schemas/SarObjectRefDto
+SarDocumentDto:
+  $ref: sar-generation.yml#/components/schemas/SarDocumentDto
+SarTodoDto:
+  $ref: sar-generation.yml#/components/schemas/SarTodoDto
+SarJobStatusDto:
+  $ref: sar-generation.yml#/components/schemas/SarJobStatusDto
+SarGenerationStateDto:
+  $ref: sar-generation.yml#/components/schemas/SarGenerationStateDto
+SarDeclarationDto:
+  $ref: sar-generation.yml#/components/schemas/SarDeclarationDto
+SarDeclarationSummaryDto:
+  $ref: sar-generation.yml#/components/schemas/SarDeclarationSummaryDto
+SarCreateDeclarationBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarCreateDeclarationBodyDto
+SarFieldInputDto:
+  $ref: sar-generation.yml#/components/schemas/SarFieldInputDto
+SarUpdateFieldsBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateFieldsBodyDto
+SarAddItemBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarAddItemBodyDto
+SarAddItemResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarAddItemResponseDto
+SarRemoveItemBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarRemoveItemBodyDto
+SarMarkReviewedBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarMarkReviewedBodyDto
+SarVersionBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarVersionBodyDto
+SarUpdateAnalysisBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateAnalysisBodyDto
+SarChooseOptionBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarChooseOptionBodyDto
+SarAnswerQuestionBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarAnswerQuestionBodyDto
+SarExportDto:
+  $ref: sar-generation.yml#/components/schemas/SarExportDto
+SarLinkOptionDto:
+  $ref: sar-generation.yml#/components/schemas/SarLinkOptionDto
+SarReachedFromDto:
+  $ref: sar-generation.yml#/components/schemas/SarReachedFromDto
+SarCandidateDto:
+  $ref: sar-generation.yml#/components/schemas/SarCandidateDto
+SarNavigateResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarNavigateResponseDto
+SarSelectionAddDto:
+  $ref: sar-generation.yml#/components/schemas/SarSelectionAddDto
+SarSelectionRemoveDto:
+  $ref: sar-generation.yml#/components/schemas/SarSelectionRemoveDto
+SarUpdateSelectionBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateSelectionBodyDto
+SarSelectedObjectDto:
+  $ref: sar-generation.yml#/components/schemas/SarSelectedObjectDto
+SarTaskDto:
+  $ref: sar-generation.yml#/components/schemas/SarTaskDto
+SarJobDto:
+  $ref: sar-generation.yml#/components/schemas/SarJobDto
+SarQuestionOptionFillDto:
+  $ref: sar-generation.yml#/components/schemas/SarQuestionOptionFillDto
+SarQuestionOptionDto:
+  $ref: sar-generation.yml#/components/schemas/SarQuestionOptionDto
+SarQuestionDto:
+  $ref: sar-generation.yml#/components/schemas/SarQuestionDto
+
 # TAGS
 
 Tag:

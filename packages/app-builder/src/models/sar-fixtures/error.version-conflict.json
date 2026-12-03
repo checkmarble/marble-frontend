@@ -1,0 +1,7 @@
+{
+  "status": 409,
+  "body": {
+    "message": "the declaration was modified in the meantime",
+    "error_code": "sar_version_conflict"
+  }
+}

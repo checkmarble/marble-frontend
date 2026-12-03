@@ -38,6 +38,7 @@ import { CollapsibleClientCommentForm } from './ClientComments';
 import { getGraphEligibleClients } from './graph-pivots';
 import { CommentContext } from './hooks/comment-context';
 import { KycEnrichmentPanel } from './KycEnrichment/KycEnrichmentPanel';
+import { SarCreateAction, SarTabLink } from './Sar/SarCaseNavigation';
 
 type CaseManagerPageLayoutProps = {
   caseDetail: CaseDetail;
@@ -45,6 +46,8 @@ type CaseManagerPageLayoutProps = {
   caseClients: CaseClient[];
   dataModel: DataModel;
   dataModelPermissions: DataModelPermissions;
+  sarAvailable: boolean;
+  inboxName: string;
   children: ReactNode;
 };
 
@@ -55,6 +58,8 @@ export function CaseManagerPageLayout({
   caseClients,
   dataModel,
   dataModelPermissions,
+  sarAvailable,
+  inboxName,
 }: CaseManagerPageLayoutProps) {
   const { t } = useTranslation(['cases']);
   const [sarReportModalOpen, setSarReportModalOpen] = useState(false);
@@ -173,9 +178,12 @@ export function CaseManagerPageLayout({
                   </Link>
                 </Tabs.Link>
               )}
+              {sarAvailable ? <SarTabLink caseId={caseDetail.id} /> : null}
             </Tabs.Nav>
             <ActionBar>
-              {isSarCompleted && hasSarFile && sarReport ? (
+              {sarAvailable ? (
+                <SarCreateAction caseId={caseDetail.id} caseName={caseDetail.name} inboxName={inboxName} />
+              ) : isSarCompleted && hasSarFile && sarReport ? (
                 <SarReportDownload variant="action" caseId={caseDetail.id} reportId={sarReport.id} />
               ) : (
                 <ActionButton icon="plus" text={sarActionText} onClick={handleSarAction} />

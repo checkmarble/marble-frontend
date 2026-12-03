@@ -1,0 +1,31 @@
+{
+  "status": 400,
+  "body": {
+    "message": "invalid settings: organisme.adresse.pays: not a code of liste_ref_pays.csv: accepted as free text, to check (typo, value really missing from the list); organisme.profession: unknown code in list liste_ref_professions.csv",
+    "details": {
+      "issues": [
+        {
+          "path": "organisme.adresse.pays",
+          "code": "free_text_code",
+          "message": "not a code of liste_ref_pays.csv: accepted as free text, to check (typo, value really missing from the list)",
+          "severity": "warning",
+          "params": {
+            "code_list": "liste_ref_pays.csv",
+            "value": "France"
+          }
+        },
+        {
+          "path": "organisme.profession",
+          "code": "unknown_code",
+          "message": "unknown code in list liste_ref_professions.csv",
+          "severity": "blocking",
+          "params": {
+            "code_list": "liste_ref_professions.csv",
+            "value": "BANQUE"
+          }
+        }
+      ]
+    },
+    "error_code": "sar_invalid_settings"
+  }
+}
