@@ -1,6 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
-  "include": ["**/*.ts", "**/*.tsx"],
+  "include": ["**/*.ts", "**/*.tsx", "../ui-design-system/src/ExternalLink.tsx"],
   "exclude": ["src/routeTree.gen.ts"],
   "compilerOptions": {
     "types": ["vite/client", "vitest/globals"],

@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { isSafeHref, Markdown, Panel, Typo } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 import { Callout } from '../../Callout';
 import { Spinner } from '../../Spinner';
@@ -93,14 +94,14 @@ export function KycEnrichmentPanel({ caseId, open, onOpenChange }: KycEnrichment
                   <div key={`citation.${index}`} className="mb-sm flex gap-sm">
                     <span>[{index + 1}]</span>
                     {isSafeHref(citation.url) ? (
-                      <a
+                      <ExternalLink
                         className="text-purple-primary hover:bg-purple-background hover:text-grey-secondary"
                         href={citation.url}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
                         {citation.title}
-                      </a>
+                      </ExternalLink>
                     ) : (
                       <span className="text-grey-primary">{citation.title}</span>
                     )}

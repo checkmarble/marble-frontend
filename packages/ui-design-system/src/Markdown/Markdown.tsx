@@ -7,6 +7,7 @@ import {
 } from '@radix-ui/react-hover-card';
 import ReactMarkdown, { MarkdownToJSX } from 'markdown-to-jsx';
 import { Code } from '../Code/Code';
+import { ExternalLink } from '../ExternalLink/ExternalLink';
 
 export type Components = MarkdownToJSX.Overrides;
 
@@ -33,14 +34,14 @@ export const defaultMarkdownComponents: Components = {
     return (
       <HoverCard>
         <HoverCardTrigger>
-          <a
+          <ExternalLink
             href={href}
             target="_blank"
             rel="noopener noreferrer"
             className="text-purple-primary hover:bg-purple-background hover:text-grey-secondary text-underline underline-offset-4 decoration-purple-primary"
           >
             {children}
-          </a>
+          </ExternalLink>
         </HoverCardTrigger>
         <HoverCardPortal>
           <HoverCardContent
