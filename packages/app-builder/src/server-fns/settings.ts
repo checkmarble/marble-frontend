@@ -5,7 +5,9 @@ import {
   isHttpError,
   isMarbleError,
   isNotFoundHttpError,
+  isStatusBadRequestHttpError,
   isStatusConflictHttpError,
+  isUnprocessableEntityHttpError,
 } from '@app-builder/models';
 import { type ExportedFields } from '@app-builder/models/data-model';
 import { adaptInboxUserCreateBody } from '@app-builder/models/inbox';
@@ -64,11 +66,13 @@ import {
   updateOrganization,
 } from '@app-builder/server/organization';
 import { useAuthSession } from '@app-builder/services/auth/auth-session.server';
+import { getFixedT } from '@app-builder/services/i18n/i18next.server';
 import { canReadAuditLogs, canReadUser } from '@app-builder/services/permissions';
 
 import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 
 import { type RoleBinding } from 'marble-api';
 import { pick } from 'radash';
@@ -600,7 +604,7 @@ export const createWebhookFn = createServerFn({ method: 'POST' })
       throw redirect({ to: '/settings/webhooks/$webhookId', params: { webhookId: webhook.id } });
     } catch (error) {
       if (error instanceof Response || (error as { _isRedirect?: boolean })._isRedirect) throw error;
-      throw new Error('Failed to create webhook');
+      throw new Error(await webhookErrorMessage(error));
     }
   });
 
@@ -637,5 +641,17 @@ export const updateWebhookFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(updateWebhookPayloadSchema)
   .handler(async ({ context, data }) => {
-    await context.api.updateWebhook(data.id, adaptWebhookUpdateBodyDto(data));
+    try {
+      await context.api.updateWebhook(data.id, adaptWebhookUpdateBodyDto(data));
+    } catch (error) {
+      throw new Error(await webhookErrorMessage(error));
+    }
   });
+
+// The backend pings the URL before saving: 422 when nothing answers, 400 when the URL itself is refused.
+async function webhookErrorMessage(error: unknown) {
+  const t = await getFixedT(getRequest(), ['common', 'settings']);
+  if (isUnprocessableEntityHttpError(error)) return t('settings:webhooks.errors.endpoint_unreachable');
+  if (isStatusBadRequestHttpError(error)) return t('settings:webhooks.errors.invalid_url');
+  return t('common:errors.unknown');
+}
