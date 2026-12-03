@@ -1,0 +1,92 @@
+{
+  "objects": [
+    {
+      "table": "transactions",
+      "object_id": "tx-1001",
+      "reason": "linked",
+      "data": {
+        "account_id": "acc-7",
+        "amount": 9500,
+        "counterparty": "Société Beta SARL",
+        "counterparty_iban": "FR7612345987650123456789014",
+        "country_from": "BE",
+        "country_to": "FR",
+        "currency": "EUR",
+        "date": "2026-03-01",
+        "direction": "credit",
+        "object_id": "tx-1001",
+        "type_label": "virement reçu"
+      },
+      "links": [
+        {
+          "name": "account",
+          "kind": "to_single",
+          "target_table": "accounts"
+        }
+      ],
+      "selected": true,
+      "auto_added": false,
+      "context_only": false,
+      "reached_from": null
+    },
+    {
+      "table": "transactions",
+      "object_id": "tx-1002",
+      "reason": "linked",
+      "data": {
+        "account_id": "acc-7",
+        "amount": 9800,
+        "counterparty": "Société Beta SARL",
+        "counterparty_iban": "FR7612345987650123456789014",
+        "country_from": "BE",
+        "country_to": "FR",
+        "currency": "EUR",
+        "date": "2026-03-03",
+        "direction": "credit",
+        "object_id": "tx-1002",
+        "type_label": "virement reçu"
+      },
+      "links": [
+        {
+          "name": "account",
+          "kind": "to_single",
+          "target_table": "accounts"
+        }
+      ],
+      "selected": true,
+      "auto_added": false,
+      "context_only": false,
+      "reached_from": null
+    },
+    {
+      "table": "transactions",
+      "object_id": "tx-1003",
+      "reason": "linked",
+      "data": {
+        "account_id": "acc-7",
+        "amount": 9000,
+        "counterparty": "Société Gamma SAS",
+        "counterparty_iban": "FR7630004000031234567890143",
+        "country_from": "FR",
+        "country_to": "DE",
+        "currency": "EUR",
+        "date": "2026-03-04",
+        "direction": "debit",
+        "object_id": "tx-1003",
+        "type_label": "virement émis"
+      },
+      "links": [
+        {
+          "name": "account",
+          "kind": "to_single",
+          "target_table": "accounts"
+        }
+      ],
+      "selected": false,
+      "auto_added": false,
+      "context_only": false,
+      "reached_from": null
+    }
+  ],
+  "next_cursor": "3"
+}

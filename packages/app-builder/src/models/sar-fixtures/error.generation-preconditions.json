@@ -1,0 +1,47 @@
+{
+  "status": 400,
+  "body": {
+    "message": "generation is impossible: the analysis is empty; the selection is empty; 4 missing or invalid settings",
+    "details": {
+      "issues": [
+        {
+          "path": "analysis",
+          "code": "analysis_empty",
+          "message": "the analysis is empty: fill it in before generating",
+          "severity": "blocking"
+        },
+        {
+          "path": "selection",
+          "code": "selection_empty",
+          "message": "the selection is empty: select objects before generating",
+          "severity": "blocking"
+        },
+        {
+          "path": "declarant.coordonnees.courriel",
+          "code": "setting_missing",
+          "message": "missing organization setting",
+          "severity": "blocking"
+        },
+        {
+          "path": "declarant.coordonnees.tel",
+          "code": "setting_missing",
+          "message": "missing organization setting",
+          "severity": "blocking"
+        },
+        {
+          "path": "organisme.adresse.tel",
+          "code": "setting_missing",
+          "message": "missing organization setting",
+          "severity": "blocking"
+        },
+        {
+          "path": "organisme.profession",
+          "code": "setting_invalid",
+          "message": "invalid organization setting",
+          "severity": "blocking"
+        }
+      ]
+    },
+    "error_code": "sar_generation_preconditions"
+  }
+}

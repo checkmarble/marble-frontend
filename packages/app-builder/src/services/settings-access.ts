@@ -1,4 +1,5 @@
 import { type AppConfig } from '@app-builder/models/app-config';
+import { type FeatureAccesses } from '@app-builder/models/feature-access';
 import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser, isAdmin } from '@app-builder/models/user';
 import {
@@ -6,6 +7,7 @@ import {
   isReadApiKeyAvailable,
   isReadTagAvailable,
   isReadUserAvailable,
+  isSarSettingsAvailable,
 } from '@app-builder/services/feature-access';
 import { type IconName } from 'ui-icons';
 
@@ -27,9 +29,15 @@ export type Sections = {
   audit: Section;
   ip_whitelisting: Section;
   screening_providers: Section;
+  sar: Section;
 };
 
-export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inboxes: Inbox[]): Sections {
+export function getSettingsAccess(
+  user: CurrentUser,
+  entitlements: FeatureAccesses,
+  appConfig: AppConfig,
+  inboxes: Inbox[],
+): Sections {
   // Define all sections with their icon and settings, Order of the sections and settings is important
   const sections: Sections = {
     api: {
@@ -73,6 +81,10 @@ export function getSettingsAccess(user: CurrentUser, appConfig: AppConfig, inbox
     screening_providers: {
       icon: 'search',
       settings: [...(isAdmin(user) ? [{ title: 'screening_providers', to: '/settings/screening-providers' }] : [])],
+    },
+    sar: {
+      icon: 'case-manager',
+      settings: [...(isSarSettingsAvailable(user, entitlements) ? [{ title: 'sar', to: '/settings/sar' }] : [])],
     },
   };
 

@@ -45,7 +45,7 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
       listInboxes(api),
     ]);
 
-    const settingsSections = getSettingsAccess(user, context.appConfig, inboxes);
+    const settingsSections = getSettingsAccess(user, entitlements, context.appConfig, inboxes);
     const firstSetting = Object.values(settingsSections).find((s) => s.settings.length > 0)?.settings[0];
     return {
       user,

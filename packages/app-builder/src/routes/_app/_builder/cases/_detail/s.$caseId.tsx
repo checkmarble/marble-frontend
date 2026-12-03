@@ -11,6 +11,7 @@ import { getCase } from '@app-builder/server/cases';
 import { getClient360Tables } from '@app-builder/server/client-360';
 import { getDataModel } from '@app-builder/server/data-model';
 import { dataModelFeatureAccessLoader } from '@app-builder/services/data/data-model-feature-access';
+import { isSarGenerationAvailable, isSarSettingsAvailable } from '@app-builder/services/feature-access';
 import { fromSUUIDtoUUID } from '@app-builder/utils/short-uuid';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -41,6 +42,8 @@ const beforeLoadFn = createServerFn({ method: 'GET' })
       client360Tables,
       userScoringAccess,
       entitlements: context.entitlements,
+      sarAvailable: isSarGenerationAvailable(context.entitlements),
+      canEditSarFormatParameters: isSarSettingsAvailable(context.user, context.entitlements),
     };
   });
 
@@ -58,13 +61,14 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId')({
 
 function RouteComponent() {
   const routeContext = Route.useRouteContext();
+  const { inbox } = Route.useLoaderData();
   const [currentlyInvestigated, setCurrentlyInvestigated] = useState<{ objectId: string; objectType: string } | null>(
     null,
   );
 
   return (
     <CommentContext.Provider value={{ info: currentlyInvestigated, set: setCurrentlyInvestigated }}>
-      <CaseManagerPageLayout {...routeContext}>
+      <CaseManagerPageLayout {...routeContext} inboxName={inbox.name}>
         <Outlet />
       </CaseManagerPageLayout>
     </CommentContext.Provider>

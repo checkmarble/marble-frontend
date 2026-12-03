@@ -23,7 +23,7 @@ const settingsLoader = createServerFn()
     }
 
     const inboxes = await listInboxes(context.api);
-    const sections = getSettingsAccess(user, appConfig, inboxes);
+    const sections = getSettingsAccess(user, entitlements, appConfig, inboxes);
     if (appConfig.isManagedMarble) sections.screening_providers.settings = []; // not in SaaS
 
     return { sections, entitlements };

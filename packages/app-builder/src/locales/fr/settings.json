@@ -95,6 +95,7 @@
   "ip_whitelisting.save_confirm.content": "Vous avez supprimé des réseaux. Souhaitez-vous enregistrer vos modifications ?",
   "offline_mode_description": "Vous serez marqué comme indisponible jusqu'au {{date}}.",
   "offline_mode.title": "Se marquer comme indisponible",
+  "sar": "Déclarations de soupçon",
   "save-settings": "Enregistrer les paramètres",
   "scenario_default_timezone.change_warning": "La modification de cette valeur aura un impact immédiat sur toutes les versions actives des scénarios.",
   "scenario_default_timezone.label": "Fuseau horaire par défaut pour l'interprétation des dates",

@@ -817,6 +817,329 @@ export type SuspiciousActivityReportBodyDto = {
     status?: "pending" | "completed";
     file?: Blob;
 };
+export type SarFormatStatusDto = "active" | "deprecated" | "retired";
+export type SarFormatDto = {
+    format_key: string;
+    family: string;
+    country: string;
+    version: string;
+    status: SarFormatStatusDto;
+};
+export type SarSpecNodeDto = {
+    name: string;
+    template: string;
+    kind: "group" | "field";
+    min: number;
+    /** -1 when unbounded */
+    max: number;
+    attribute?: boolean;
+    "export": boolean;
+    export_id?: boolean;
+    "type"?: "string" | "date" | "decimal" | "integer" | "boolean" | "code" | "ref";
+    nature?: "copied" | "judgment" | "setting" | "computed" | "analyst";
+    min_length?: number;
+    max_length?: number;
+    pattern?: string;
+    fraction_digits?: number;
+    code_list?: string;
+    ref_targets?: string[];
+    ref_or_text?: boolean;
+    code_or_text?: boolean;
+    label?: string;
+    description?: string;
+    children?: SarSpecNodeDto[];
+};
+export type SarCodeDto = {
+    value: string;
+    label: string;
+};
+export type SarCodeListDto = {
+    name: string;
+    codes?: SarCodeDto[];
+    unavailable?: boolean;
+    source?: string;
+    unknown_code?: string;
+    other_codes?: string[];
+};
+export type SarIssueSeverityDto = "blocking" | "warning";
+export type SarRuleDto = {
+    id: string;
+    kind: string;
+    scope?: string;
+    description: string;
+    severity: SarIssueSeverityDto;
+};
+export type SarSpecDto = {
+    format_key: string;
+    root: SarSpecNodeDto;
+    code_lists: {
+        [key: string]: SarCodeListDto;
+    };
+    rules: SarRuleDto[];
+};
+export type SarIssueDto = {
+    path: string;
+    code: string;
+    message: string;
+    severity: SarIssueSeverityDto;
+    rule_id?: string;
+    params?: {
+        [key: string]: string;
+    };
+};
+export type SarErrorDto = {
+    message: string;
+    error_code: string;
+    details?: {
+        issues?: SarIssueDto[];
+    };
+};
+export type SarFormatSettingsDto = {
+    values: {
+        [key: string]: string;
+    };
+    issues: SarIssueDto[];
+    missing: string[];
+    invalid: string[];
+    complete: boolean;
+};
+export type SarFormatSettingsBodyDto = {
+    values: {
+        [key: string]: string;
+    };
+};
+export type SarDeclarationSummaryDto = {
+    id: string;
+    case_id: string;
+    format_key: string;
+    version: number;
+    created_at: string;
+    updated_at: string;
+};
+export type SarCreateDeclarationBodyDto = {
+    format_key: string;
+};
+export type SarJobStatusDto = "pending" | "running" | "done" | "failed";
+export type SarGenerationStateDto = {
+    status: SarJobStatusDto;
+    job_id: string;
+    error: string | null;
+};
+export type SarSourceRefDto = {
+    table: string;
+    object_id: string;
+    field: string;
+    raw_value: string;
+};
+export type SarComputationDto = {
+    name: string;
+    inputs: string[];
+};
+export type SarValueDto = {
+    value: string;
+    origin: "llm" | "org_setting" | "computed" | "manual";
+    sources: SarSourceRefDto[] | null;
+    justification?: string;
+    confidence?: "low" | "medium" | "high";
+    reviewed: boolean;
+    computation?: SarComputationDto;
+    task_id?: string;
+    cleared: boolean;
+};
+export type SarObjectRefDto = {
+    table: string;
+    object_id: string;
+};
+export type SarDocumentDto = {
+    values: {
+        [key: string]: SarValueDto;
+    };
+    items: {
+        [key: string]: string[];
+    };
+    item_sources: {
+        [key: string]: SarObjectRefDto[];
+    };
+};
+export type SarTodoDto = {
+    kind: "issue" | "low_confidence" | "question" | "review_finding";
+    severity: "blocking" | "review" | "warning";
+    code?: string;
+    paths: string[] | null;
+    message: string;
+    params?: {
+        [key: string]: string;
+    };
+    ref_id?: string;
+};
+export type SarDeclarationDto = {
+    id: string;
+    case_id: string;
+    format_key: string;
+    format_status: string;
+    version: number;
+    analysis: string;
+    extra_info: string;
+    exports_count: number;
+    last_export_at: string | null;
+    active_job_id: string | null;
+    generation: (SarGenerationStateDto) | null;
+    document: SarDocumentDto;
+    issues: SarIssueDto[] | null;
+    todo: SarTodoDto[] | null;
+    resolved?: {
+        [key: string]: string;
+    };
+};
+export type SarFieldInputDto = {
+    path: string;
+    value: string;
+};
+export type SarUpdateFieldsBodyDto = {
+    version: number;
+    fields: SarFieldInputDto[];
+};
+export type SarAddItemBodyDto = {
+    version: number;
+    container: string;
+};
+export type SarAddItemResponseDto = {
+    item: string;
+    state: SarDeclarationDto;
+};
+export type SarRemoveItemBodyDto = {
+    version: number;
+    item: string;
+};
+export type SarMarkReviewedBodyDto = {
+    version: number;
+    paths: string[];
+};
+export type SarExportDto = {
+    id: string;
+    declaration_id: string;
+    declaration_version: number;
+    sha256: string;
+    created_by: string | null;
+    created_at: string;
+};
+export type SarVersionBodyDto = {
+    version: number;
+};
+export type SarUpdateAnalysisBodyDto = {
+    version: number;
+    analysis: string;
+    extra_info: string;
+};
+export type SarLinkOptionDto = {
+    name: string;
+    kind: "to_single" | "to_many";
+    target_table: string;
+};
+export type SarReachedFromDto = {
+    table: string;
+    object_id: string;
+    link: string;
+};
+export type SarCandidateDto = {
+    table: string;
+    object_id: string;
+    reason: "trigger_object" | "pivot" | "case_entity" | "linked";
+    data: {
+        [key: string]: any;
+    } | null;
+    links: SarLinkOptionDto[] | null;
+    selected: boolean;
+    auto_added: boolean;
+    context_only: boolean;
+    reached_from: (SarReachedFromDto) | null;
+};
+export type SarNavigateResponseDto = {
+    objects: SarCandidateDto[] | null;
+    next_cursor: string | null;
+};
+export type SarSelectedObjectDto = {
+    table: string;
+    object_id: string;
+    snapshot: {
+        [key: string]: any;
+    } | null;
+    origin: "decision" | "ingested";
+    reached_from: (SarReachedFromDto) | null;
+    auto_added: boolean;
+    context_only: boolean;
+    created_at: string;
+};
+export type SarSelectionAddDto = {
+    table: string;
+    object_id: string;
+    reached_from?: SarReachedFromDto;
+};
+export type SarSelectionRemoveDto = {
+    table: string;
+    object_id: string;
+};
+export type SarUpdateSelectionBodyDto = {
+    version: number;
+    add?: SarSelectionAddDto[];
+    remove?: SarSelectionRemoveDto[];
+};
+export type SarTaskDto = {
+    id: string;
+    kind: string;
+    target_path: string;
+    status: SarJobStatusDto;
+    attempts: number;
+    error?: string;
+    started_at: string | null;
+    finished_at: string | null;
+};
+export type SarJobDto = {
+    id: string;
+    declaration_id: string;
+    kind: "generate" | "review";
+    status: SarJobStatusDto;
+    done: number;
+    total: number;
+    last_error?: string;
+    attempt: number;
+    max_attempts: number;
+    tasks: SarTaskDto[] | null;
+    created_at: string;
+    updated_at: string;
+};
+export type SarQuestionOptionFillDto = {
+    path: string;
+    value: string;
+};
+export type SarQuestionOptionDto = {
+    label: string;
+    fills: SarQuestionOptionFillDto[] | null;
+    remove_item?: string;
+    clear?: string[] | null;
+};
+export type SarQuestionDto = {
+    id: string;
+    declaration_id: string;
+    kind: "question" | "review_finding";
+    status: "open" | "resolved" | "dismissed" | "replaced";
+    /** important or mineur for a review finding, blocking for a question that blocks the export */
+    severity?: string;
+    paths: string[] | null;
+    text: string;
+    options: SarQuestionOptionDto[] | null;
+    created_at: string;
+    closed_at: string | null;
+};
+export type SarChooseOptionBodyDto = {
+    version: number;
+    option_index: number;
+};
+export type SarAnswerQuestionBodyDto = {
+    version: number;
+    value: string;
+    path?: string;
+};
 export type Tag = {
     id: string;
     name: string;
@@ -3738,6 +4061,661 @@ export function sarDownload(caseId: string, reportId: string, opts?: Oazapfts.Re
         data: string;
     }>(`/cases/${encodeURIComponent(caseId)}/sar/${encodeURIComponent(reportId)}/download`, {
         ...opts
+    }));
+}
+/**
+ * List the SAR formats
+ */
+export function listSarFormats(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarFormatDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    }>("/sar-formats", {
+        ...opts
+    }));
+}
+/**
+ * Get the spec of a SAR format
+ */
+export function getSarFormatSpec(formatKey: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarSpecDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-formats/${encodeURIComponent(formatKey)}/spec`, {
+        ...opts
+    }));
+}
+/**
+ * Get the format parameters of a format family
+ */
+export function getSarFormatSettings(family: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarFormatSettingsDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-format-settings/${encodeURIComponent(family)}`, {
+        ...opts
+    }));
+}
+/**
+ * Replace the format parameters of a format family
+ */
+export function putSarFormatSettings(family: string, sarFormatSettingsBodyDto: SarFormatSettingsBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarFormatSettingsDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    }>(`/sar-format-settings/${encodeURIComponent(family)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: sarFormatSettingsBodyDto
+    })));
+}
+/**
+ * List the SAR declarations of a case
+ */
+export function listSarDeclarations(caseId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationSummaryDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/cases/${encodeURIComponent(caseId)}/sar-declarations`, {
+        ...opts
+    }));
+}
+/**
+ * Create a SAR declaration on a case
+ */
+export function createSarDeclaration(caseId: string, sarCreateDeclarationBodyDto: SarCreateDeclarationBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/cases/${encodeURIComponent(caseId)}/sar-declarations`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarCreateDeclarationBodyDto
+    })));
+}
+/**
+ * Get a SAR declaration
+ */
+export function getSarDeclaration(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}`, {
+        ...opts
+    }));
+}
+/**
+ * Write values of a SAR declaration
+ */
+export function updateSarFields(declarationId: string, sarUpdateFieldsBodyDto: SarUpdateFieldsBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/fields`, oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: sarUpdateFieldsBodyDto
+    })));
+}
+/**
+ * Add an item to a repeatable group of a SAR declaration
+ */
+export function addSarItem(declarationId: string, sarAddItemBodyDto: SarAddItemBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: SarAddItemResponseDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/items`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarAddItemBodyDto
+    })));
+}
+/**
+ * Remove an item from a repeatable group of a SAR declaration
+ */
+export function removeSarItem(declarationId: string, sarRemoveItemBodyDto: SarRemoveItemBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/items`, oazapfts.json({
+        ...opts,
+        method: "DELETE",
+        body: sarRemoveItemBodyDto
+    })));
+}
+/**
+ * Mark values of a SAR declaration as reviewed
+ */
+export function markSarReviewed(declarationId: string, sarMarkReviewedBodyDto: SarMarkReviewedBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/mark-reviewed`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarMarkReviewedBodyDto
+    })));
+}
+/**
+ * List the exports of a SAR declaration
+ */
+export function listSarExports(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarExportDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/exports`, {
+        ...opts
+    }));
+}
+/**
+ * Generate the regulator's file of a SAR declaration
+ */
+export function createSarExport(declarationId: string, sarVersionBodyDto: SarVersionBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: SarExportDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/exports`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarVersionBodyDto
+    })));
+}
+/**
+ * Download the file of a SAR export
+ */
+export function downloadSarExport(declarationId: string, exportId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: Blob;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/exports/${encodeURIComponent(exportId)}/download`, {
+        ...opts
+    }));
+}
+/**
+ * Write the input text of a SAR declaration
+ */
+export function updateSarAnalysis(declarationId: string, sarUpdateAnalysisBodyDto: SarUpdateAnalysisBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/analysis`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: sarUpdateAnalysisBodyDto
+    })));
+}
+/**
+ * List the objects a SAR declaration can be about
+ */
+export function listSarCandidates(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarCandidateDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/candidates`, {
+        ...opts
+    }));
+}
+/**
+ * List the objects reached by following a link from an object
+ */
+export function navigateSar(declarationId: string, table: string, objectId: string, link: string, { limit, cursor }: {
+    limit?: number;
+    cursor?: string;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarNavigateResponseDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/navigate${QS.query(QS.explode({
+        table,
+        object_id: objectId,
+        link,
+        limit,
+        cursor
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * List the objects selected as inputs of a SAR declaration
+ */
+export function getSarSelection(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarSelectedObjectDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/selection`, {
+        ...opts
+    }));
+}
+/**
+ * Add and remove objects of the selection of a SAR declaration
+ */
+export function updateSarSelection(declarationId: string, sarUpdateSelectionBodyDto: SarUpdateSelectionBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/selection`, oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: sarUpdateSelectionBodyDto
+    })));
+}
+/**
+ * Start the generation of the draft of a SAR declaration
+ */
+export function generateSar(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: SarJobDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/generate`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Get the progress of a SAR generation job
+ */
+export function getSarJob(jobId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarJobDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-generation-jobs/${encodeURIComponent(jobId)}`, {
+        ...opts
+    }));
+}
+/**
+ * Resume a failed or stuck SAR generation job
+ */
+export function resumeSarJob(jobId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: SarJobDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-generation-jobs/${encodeURIComponent(jobId)}/resume`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Ask the Case Agent to review the whole draft of a SAR declaration
+ */
+export function startSarReviewCheck(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: SarJobDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/review-check`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * List the questions of a SAR declaration
+ */
+export function listSarQuestions(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarQuestionDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/questions`, {
+        ...opts
+    }));
+}
+/**
+ * Answer a question with one of its options
+ */
+export function chooseSarQuestionOption(questionId: string, sarChooseOptionBodyDto: SarChooseOptionBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-questions/${encodeURIComponent(questionId)}/choose`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarChooseOptionBodyDto
+    })));
+}
+/**
+ * Answer a question with a free value
+ */
+export function answerSarQuestion(questionId: string, sarAnswerQuestionBodyDto: SarAnswerQuestionBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-questions/${encodeURIComponent(questionId)}/answer`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarAnswerQuestionBodyDto
+    })));
+}
+/**
+ * Dismiss a non-blocking question
+ */
+export function dismissSarQuestion(questionId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 204;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-questions/${encodeURIComponent(questionId)}/dismiss`, {
+        ...opts,
+        method: "POST"
     }));
 }
 /**

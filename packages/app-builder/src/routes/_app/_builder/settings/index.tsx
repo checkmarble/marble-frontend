@@ -12,7 +12,7 @@ const settingsIndexLoader = createServerFn()
     const appConfig = context.appConfig;
 
     const inboxes = await listInboxes(context.api);
-    const settings = getSettingsAccess(user, appConfig, inboxes);
+    const settings = getSettingsAccess(user, context.entitlements, appConfig, inboxes);
     const firstSetting = Object.values(settings).find((s) => s.settings.length > 0)?.settings[0];
 
     if (firstSetting) {

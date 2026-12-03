@@ -154,6 +154,53 @@ paths:
   /cases/{caseId}/sar/{reportId}/download:
     $ref: ./marblecore-api/sar.yml#/~1cases~1{caseId}~1sar~1{reportId}~1download
 
+  # SAR GENERATION
+
+  /sar-formats:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-formats
+  /sar-formats/{formatKey}/spec:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-formats~1{formatKey}~1spec
+  /sar-format-settings/{family}:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-format-settings~1{family}
+  /cases/{caseId}/sar-declarations:
+    $ref: ./marblecore-api/sar-generation.yml#/~1cases~1{caseId}~1sar-declarations
+  /sar-declarations/{declarationId}:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}
+  /sar-declarations/{declarationId}/fields:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1fields
+  /sar-declarations/{declarationId}/items:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1items
+  /sar-declarations/{declarationId}/mark-reviewed:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1mark-reviewed
+  /sar-declarations/{declarationId}/exports:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1exports
+  /sar-declarations/{declarationId}/exports/{exportId}/download:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1exports~1{exportId}~1download
+  /sar-declarations/{declarationId}/analysis:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1analysis
+  /sar-declarations/{declarationId}/candidates:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1candidates
+  /sar-declarations/{declarationId}/navigate:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1navigate
+  /sar-declarations/{declarationId}/selection:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1selection
+  /sar-declarations/{declarationId}/generate:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1generate
+  /sar-generation-jobs/{jobId}:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-generation-jobs~1{jobId}
+  /sar-generation-jobs/{jobId}/resume:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-generation-jobs~1{jobId}~1resume
+  /sar-declarations/{declarationId}/review-check:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1review-check
+  /sar-declarations/{declarationId}/questions:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1questions
+  /sar-questions/{questionId}/choose:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1choose
+  /sar-questions/{questionId}/answer:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1answer
+  /sar-questions/{questionId}/dismiss:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1dismiss
+
   # TAGS
 
   /tags:

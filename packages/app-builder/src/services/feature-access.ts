@@ -120,6 +120,11 @@ export const hasAnyEntitlement = (entitlements: FeatureAccesses): boolean =>
 export const isContinuousScreeningAvailable = (entitlements: FeatureAccesses) =>
   isAccessible(entitlements.continuousScreening);
 
+export const isSarGenerationAvailable = (entitlements: FeatureAccesses) => isAccessible(entitlements.caseAiAssist);
+
+export const isSarSettingsAvailable = ({ permissions }: CurrentUser, entitlements: FeatureAccesses) =>
+  permissions.canUpdateOrganization && isSarGenerationAvailable(entitlements);
+
 export const isScreeningSearchAvailable = (entitlements: FeatureAccesses) =>
   isAccessible(entitlements.sanctions) || isContinuousScreeningAvailable(entitlements);
 
