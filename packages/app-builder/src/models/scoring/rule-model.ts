@@ -4,13 +4,13 @@ import { type BoolSwitch, type NumberSwitch, type StringSwitch, type TagsSwitch 
 
 // --- Complete rule types (fields always present, used for saved data) ---
 
-export type UserAttributeRule = {
+type UserAttributeRule = {
   type: 'user_attribute';
   field: PayloadAstNode;
   conditions: NumberSwitch | StringSwitch | BoolSwitch;
 };
 
-export type AggregateRule = {
+type AggregateRule = {
   type: 'aggregate';
   field: AggregationAstNode;
   conditions: NumberSwitch | StringSwitch | BoolSwitch;

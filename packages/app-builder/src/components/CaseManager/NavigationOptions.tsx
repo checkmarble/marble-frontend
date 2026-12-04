@@ -10,7 +10,7 @@ import { CreateNavigationOptionModal } from '../Data/CreateNavigationOptionModal
 import { DataModelExplorerContext } from '../DataModelExplorer/Provider';
 import { type DataModelExplorerNavigationTab } from '../DataModelExplorer/types';
 
-export type NavigationOptionsProps = {
+type NavigationOptionsProps = {
   currentUser: CurrentUser;
   client: CaseClient;
   table: TableModel;

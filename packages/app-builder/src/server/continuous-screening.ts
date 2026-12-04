@@ -143,7 +143,7 @@ export async function deleteObject(
   }
 }
 
-export async function updateMatchStatus(
+export async function updateContinuousScreeningMatchStatus(
   api: MarbleCoreApi,
   { matchId, status, comment }: { matchId: string; status: 'confirmed_hit' | 'no_hit'; comment?: string },
 ): Promise<void> {

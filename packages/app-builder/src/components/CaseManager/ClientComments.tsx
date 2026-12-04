@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import { Avatar, Card, Markdown } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { ClientCommentForm as AnnotationClientCommentForm } from '../Annotations/ClientCommentForm';
+import { ClientCommentForm } from '../Annotations/ClientCommentForm';
 import { EventTime } from '../Cases/Events/Time';
 import { Spinner } from '../Spinner';
 
@@ -73,7 +73,7 @@ type CommentFormProps = {
   objectType: string;
 };
 
-export function ClientCommentForm({ annotationsQuery, objectId, objectType }: CommentFormProps) {
+export function CollapsibleClientCommentForm({ annotationsQuery, objectId, objectType }: CommentFormProps) {
   const { t } = useTranslation(['cases']);
   const queryClient = useQueryClient();
 
@@ -96,7 +96,7 @@ export function ClientCommentForm({ annotationsQuery, objectId, objectType }: Co
         </Collapsible.Root>
       </div>
       <div className="border-t border-grey-border">
-        <AnnotationClientCommentForm
+        <ClientCommentForm
           tableName={objectType}
           objectId={objectId}
           onAnnotateSuccess={() => {

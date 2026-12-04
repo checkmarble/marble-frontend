@@ -1,7 +1,7 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
 
-export interface I18nContextValue {
+interface I18nContextValue {
   locale: string;
   t: (key: string, options?: Record<string, unknown>) => string;
 }

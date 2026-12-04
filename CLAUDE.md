@@ -15,6 +15,7 @@ bun run -F app-builder unit-tests
 bun run test:all                    # unit-tests in app-builder, backoffice, ui-design-system (the only packages with one)
 bun run format:write                # Biome format only
 bunx biome check --write <files>    # format + organize imports + safe fixes (CI runs biome ci .)
+bunx fallow dead-code               # unused files/exports/types/deps; CI gate, config in .fallowrc.json
 ```
 
 ## Packages

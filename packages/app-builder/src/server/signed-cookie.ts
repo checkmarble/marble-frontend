@@ -25,7 +25,7 @@ function parseCookieHeader(header: string | null, name: string): string | null {
   return null;
 }
 
-export interface SignedCookieOptions {
+interface SignedCookieOptions {
   name: string;
   maxAge?: number;
   path?: string;

@@ -8,7 +8,7 @@ import { Icon } from 'ui-icons';
 import { ActivatedAuditFilterItem, type FilterEntry } from './ActivatedAuditFilterItem';
 import { DisplayAuditFilterMenuItem } from './DisplayAuditFilterMenuItem';
 
-export type AuditEventsFiltersBarProps = {
+type AuditEventsFiltersBarProps = {
   filters: FilterEntry[];
   availableFilters: AuditEventsFilterName[];
   updateFilters: (filters: Partial<AuditEventsFilters>) => void;

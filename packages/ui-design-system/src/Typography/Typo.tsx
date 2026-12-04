@@ -57,5 +57,3 @@ export const Typo = function Typo({
     </Component>
   );
 } as unknown as TypoComponent;
-
-export default Typo;

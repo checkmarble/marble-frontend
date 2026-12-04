@@ -24,7 +24,7 @@ const SECTION_I18N_KEYS = {
   global: 'global',
 } as const satisfies Record<ScreeningCategory, string>;
 
-export interface DatasetsPopoverProps {
+interface DatasetsPopoverProps {
   selectedDatasets: string[];
   onApply: (datasets: string[]) => void;
   disabled: boolean;

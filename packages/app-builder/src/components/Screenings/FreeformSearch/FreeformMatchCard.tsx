@@ -76,8 +76,6 @@ export function FreeformMatchCard({
   );
 }
 
-export default FreeformMatchCard;
-
 export function FreeFormMatchCardDataContent({
   entityId,
   searchTerm,

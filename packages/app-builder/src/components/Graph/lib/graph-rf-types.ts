@@ -22,7 +22,7 @@ export type PivotRfData = {
   objectType: string;
 };
 
-export type HypernodeRfData = {
+type HypernodeRfData = {
   label?: string;
   count: number;
   objectType: string;
@@ -33,7 +33,7 @@ export type HypernodeRfData = {
  * A collapsed branch. `memberIds` are the node ids folded away; the branch root
  * is `root`, and the chip's own id is `clusterNodeId(<root node id>)`.
  */
-export type ClusterRfData = {
+type ClusterRfData = {
   /** The branch entry point, any table-backed record, rendered with the record card. */
   root: PersonRfData;
   nodeCount: number;
@@ -47,7 +47,7 @@ export type HypernodeRfNode = Node<HypernodeRfData, 'hypernode'>;
 export type ClusterRfNode = Node<ClusterRfData, 'cluster'>;
 export type GraphRfNode = PersonRfNode | PivotRfNode | HypernodeRfNode | ClusterRfNode;
 
-export type GraphRfEdgeData = {
+type GraphRfEdgeData = {
   kind?: string;
   mergedCount?: number;
   through?: string[];

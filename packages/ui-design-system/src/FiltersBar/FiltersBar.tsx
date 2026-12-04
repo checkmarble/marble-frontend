@@ -31,7 +31,6 @@ import {
 } from './types';
 
 export const NUMBER_OPERATORS: Set<NumberOperator> = new Set(['=', '!=', '>', '>=', '<', '<=', 'in']);
-export const TEXT_OPERATORS: Set<TextOperator> = new Set(['in']);
 
 export function FiltersBar({ descriptors = [], dynamicDescriptors = [], value, onChange, onUpdate }: FiltersBarProps) {
   const { t } = useI18n();

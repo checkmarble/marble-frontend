@@ -16,7 +16,7 @@ import { splice } from 'remeda';
 import { Button } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
-export type StringConcatListAstNode = ListAstNode<StringConcatAstNode>;
+type StringConcatListAstNode = ListAstNode<StringConcatAstNode>;
 
 export function isStringConcatListAstNode(node: AstNode): node is StringConcatListAstNode {
   return isListAstNode(node) && node.children.every(isStringConcatAstNode);

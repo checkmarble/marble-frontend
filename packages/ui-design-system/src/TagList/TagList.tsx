@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from 'ui-icons';
 import { Button } from '../Button/Button';
 import { MenuCommand } from '../MenuCommand/MenuCommand';
-import Tag from '../Tag/Tag';
+import { Tag } from '../Tag/Tag';
 import { cn } from '../utils';
 
 type TagEntity = { id: string; name: string };
@@ -22,7 +22,7 @@ type ReadonlyTagListProps = {
   debounceDelay?: never;
 };
 
-export type TagListProps = {
+type TagListProps = {
   tags: TagEntity[];
   value: string[];
   align?: 'start' | 'end';

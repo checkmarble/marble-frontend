@@ -24,7 +24,7 @@ const Badge = ({ children }: ComponentProps<'span'>) => (
   <span className="bg-purple-primary text-grey-white text-small rounded-sm px-xs py-2xs">{children}</span>
 );
 
-export type CaseEventFiltersProps = {
+type CaseEventFiltersProps = {
   filters: CaseEventFiltersForm;
   setFilters: Dispatch<SetStateAction<CaseEventFiltersForm>>;
 };

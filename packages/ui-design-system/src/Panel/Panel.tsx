@@ -11,7 +11,7 @@ import { Typo } from '../Typography/Typo';
 import { cn } from '../utils';
 import { PanelOverlay } from './PanelOverlay';
 
-export type PanelSize = 'small' | 'medium' | 'large' | 'xlarge' | 'full' | 'full';
+type PanelSize = 'small' | 'medium' | 'large' | 'xlarge' | 'full' | 'full';
 
 const sizeClasses: Record<PanelSize, string> = {
   small: 'max-w-[calc(100vw_/_3)]',
@@ -269,7 +269,7 @@ interface PanelContentProps {
   className?: string;
 }
 
-export function PanelContent({ children, className }: PanelContentProps) {
+function PanelContent({ children, className }: PanelContentProps) {
   return <div className={cn('relative flex min-h-screen min-w-0 grow flex-col p-lg', className)}>{children}</div>;
 }
 

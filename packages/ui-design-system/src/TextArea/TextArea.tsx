@@ -2,7 +2,7 @@ import { cva, type VariantProps } from 'class-variance-authority';
 import { useImperativeHandle, useRef, useState } from 'react';
 import { cn } from '../utils';
 
-export const textarea = cva(
+const textarea = cva(
   'text-s text-grey-primary placeholder:text-grey-disabled disabled:bg-grey-background read-only:bg-grey-background-light read-only:border-transparent rounded-sm p-sm font-medium outline-hidden border focus:not-read-only:border-purple-primary row-start-1 row-end-2 col-start-1 col-end-2',
   {
     variants: {
@@ -25,7 +25,7 @@ export const textarea = cva(
   },
 );
 
-export interface TextAreaProps extends React.ComponentPropsWithoutRef<'textarea'>, VariantProps<typeof textarea> {}
+interface TextAreaProps extends React.ComponentPropsWithoutRef<'textarea'>, VariantProps<typeof textarea> {}
 
 /**
  * A textarea that automatically resize to fit its content.

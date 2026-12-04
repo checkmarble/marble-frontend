@@ -53,7 +53,7 @@ export function withBestHandles(nodes: GraphRfNode[], edges: GraphRfEdge[]): Gra
   return retargetHandles(nodes, edges);
 }
 
-export type ClusterOptions = {
+type ClusterOptions = {
   startKey: string;
   /** A branch collapses once its foldable size *exceeds* this. `0` disables clustering. */
   threshold: number;

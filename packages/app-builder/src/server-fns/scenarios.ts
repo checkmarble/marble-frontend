@@ -124,7 +124,7 @@ function getErrorsForChild(errors: UnifiedEvaluationError[], indexOrKey: string)
   );
 }
 
-export type FlatNodeEvaluationRow = {
+type FlatNodeEvaluationRow = {
   returnValue: ReturnValue;
   errors: EvaluationError[];
   skipped?: boolean;

@@ -1,6 +1,6 @@
 import type { ScoringDryRun as ScoringDryRunDto } from 'marble-api';
 
-export type ScoringDryRunStatus = ScoringDryRunDto['status'];
+type ScoringDryRunStatus = ScoringDryRunDto['status'];
 
 export type ScoringDryRunDistributionItem = {
   riskLevel: number;

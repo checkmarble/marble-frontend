@@ -2,7 +2,7 @@ import type { GroupedAnnotations } from 'marble-api';
 import { useTranslation } from 'react-i18next';
 import { Icon } from 'ui-icons';
 
-export type ClientDocumentsListProps = {
+type ClientDocumentsListProps = {
   documents: GroupedAnnotations['files'][number][];
 };
 

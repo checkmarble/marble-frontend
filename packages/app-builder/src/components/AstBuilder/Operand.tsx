@@ -7,7 +7,7 @@ import { AstBuilderDataSharpFactory } from './Provider';
 import { type AstBuilderBaseProps } from './types';
 import { ViewingAstBuilderOperand } from './viewing/ViewingOperand';
 
-export type AstBuilderValidationStatus = 'valid' | 'error' | 'light-error';
+type AstBuilderValidationStatus = 'valid' | 'error' | 'light-error';
 
 export type AstBuilderOperandProps = AstBuilderBaseProps<KnownOperandAstNode> & {
   enumValues?: EnumValue[];

@@ -239,8 +239,8 @@ function getCharScript(char: string): string | null {
   return null;
 }
 
-export type TextSegment = { type: 'text'; value: string } | { type: 'date'; value: string };
-export type BirthDateKind = 'full' | 'year';
+type TextSegment = { type: 'text'; value: string } | { type: 'date'; value: string };
+type BirthDateKind = 'full' | 'year';
 export type BirthDateRange =
   | { type: 'years'; minYear: number; maxYear: number }
   | { type: 'same_year'; min: Temporal.PlainDate; max: Temporal.PlainDate; year: number }

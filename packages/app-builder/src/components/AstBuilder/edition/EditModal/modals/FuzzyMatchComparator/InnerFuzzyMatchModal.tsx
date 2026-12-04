@@ -19,7 +19,7 @@ import { EditLevel } from './EditLevel';
 import { EditThreshold } from './EditThreshold';
 import { Examples } from './Examples';
 
-export type ThresholdField =
+type ThresholdField =
   | {
       readonly mode: 'level';
       readonly value: number;

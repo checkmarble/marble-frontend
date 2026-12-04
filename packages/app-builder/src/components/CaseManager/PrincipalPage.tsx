@@ -36,7 +36,7 @@ import { getObjectName } from './PivotTabs';
 import { CaseSnoozePanel } from './SnoozePanel/CaseSnoozePanel';
 import { UserScoreBadge } from './UserScore/UserScoreBadge';
 
-export type CaseManagerPrincipalPageProps = {
+type CaseManagerPrincipalPageProps = {
   caseDetail: CaseDetail;
   dataModel: DataModel;
   pivotObjects: PivotObject[] | null;

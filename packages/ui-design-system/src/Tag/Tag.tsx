@@ -44,5 +44,3 @@ export const Tag = function Tag({
 }: TagProps & { ref?: React.Ref<HTMLSpanElement> }) {
   return <span ref={ref} className={cn(tagClassName({ size, color, appearance }), className)} {...props} />;
 };
-
-export default Tag;

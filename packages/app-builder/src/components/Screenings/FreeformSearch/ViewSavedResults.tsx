@@ -19,7 +19,7 @@ import { useTranslation } from 'react-i18next';
 import { Temporal } from 'temporal-polyfill';
 import { Avatar, Button, Collapsible, cn, MenuCommand, Panel, Separator, Switch, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import FreeformMatchCard from './FreeformMatchCard';
+import { FreeformMatchCard } from './FreeformMatchCard';
 
 interface StaticDateRangeFilter {
   type: 'static';

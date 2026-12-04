@@ -14,7 +14,7 @@ const PLATFORM_PERMISSIONS = [
   'TENANTS_UPDATE',
 ] as const satisfies readonly Permission[];
 
-export type CustomRolePermission = Exclude<Permission, (typeof PLATFORM_PERMISSIONS)[number]>;
+type CustomRolePermission = Exclude<Permission, (typeof PLATFORM_PERMISSIONS)[number]>;
 
 const platformPermissions = new Set<string>(PLATFORM_PERMISSIONS);
 

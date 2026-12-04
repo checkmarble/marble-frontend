@@ -1,6 +1,6 @@
 import { GroundingCitationDto, KycAnalysisDto } from 'marble-api/generated/marblecore-api';
 
-export type GroundingCitation = {
+type GroundingCitation = {
   title: string;
   domain: string;
   url: string;

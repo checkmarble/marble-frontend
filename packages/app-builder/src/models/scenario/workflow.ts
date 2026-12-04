@@ -26,7 +26,7 @@ export type WorkflowAction = {
     }
 );
 
-export type RuleDto = WorkflowRuleDto & {
+type RuleDto = WorkflowRuleDto & {
   conditions: WorkflowConditionDto[];
   actions: WorkflowActionDto[];
 };

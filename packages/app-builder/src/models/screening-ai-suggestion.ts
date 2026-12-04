@@ -1,6 +1,6 @@
 import { type ScreeningAiSuggestionDto } from 'marble-api';
 
-export type ScreeningAiSuggestionConfidence = 'probable_false_positive' | 'inconclusive' | 'investigate';
+type ScreeningAiSuggestionConfidence = 'probable_false_positive' | 'inconclusive' | 'investigate';
 
 export type ScreeningAiSuggestion = {
   matchId: string;

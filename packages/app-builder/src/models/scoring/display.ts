@@ -5,7 +5,7 @@ export type MaxRiskLevel = (typeof MAX_RISK_LEVELS)[number];
  * Colors and labels are keyed by 1-based risk level to match the backend.
  * e.g. risk_level=1 → SCORING_LEVELS_COLORS[3][1] for a 3-level config.
  */
-export type ScoringLevelMap = Record<number, string>;
+type ScoringLevelMap = Record<number, string>;
 
 export const SCORING_LEVELS_COLORS: Record<MaxRiskLevel, ScoringLevelMap> = {
   3: { 1: '#18AA5F', 2: '#EEA200', 3: '#FF6600' },
@@ -14,7 +14,7 @@ export const SCORING_LEVELS_COLORS: Record<MaxRiskLevel, ScoringLevelMap> = {
   6: { 1: '#89D4AD', 2: '#FFD57E', 3: '#FDBD35', 4: '#FF6600', 5: '#DB5F4A', 6: '#D2371D' },
 };
 
-export type ScoringLevelLabelKey =
+type ScoringLevelLabelKey =
   | 'user-scoring:level.low'
   | 'user-scoring:level.medium'
   | 'user-scoring:level.high'
@@ -34,7 +34,7 @@ const SCORING_LEVEL_I18N_KEYS: Record<3 | 4, Record<number, ScoringLevelLabelKey
  * i18n keys for levels 3 and 4 (e.g. 'user-scoring:level.low').
  * Levels 5 and 6 use plain number strings (not translated).
  */
-export const SCORING_LEVELS_LABEL_KEYS: Record<MaxRiskLevel, ScoringLevelMap> = {
+const SCORING_LEVELS_LABEL_KEYS: Record<MaxRiskLevel, ScoringLevelMap> = {
   3: SCORING_LEVEL_I18N_KEYS[3],
   4: SCORING_LEVEL_I18N_KEYS[4],
   5: { 1: '1', 2: '2', 3: '3', 4: '4', 5: '5' },

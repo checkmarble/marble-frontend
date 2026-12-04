@@ -34,7 +34,7 @@ import { CloseCase } from '../Cases/CloseCase';
 import { OpenCase } from '../Cases/OpenCase';
 import { SarReportDownload } from '../Cases/SarReportDownload';
 import { SnoozeCase } from '../Cases/SnoozeCase';
-import { ClientCommentForm } from './ClientComments';
+import { CollapsibleClientCommentForm } from './ClientComments';
 import { getGraphEligibleClients } from './graph-pivots';
 import { CommentContext } from './hooks/comment-context';
 import { KycEnrichmentPanel } from './KycEnrichment/KycEnrichmentPanel';
@@ -219,7 +219,7 @@ function StickyCommentForm({ objectId, objectType }: StickyCommentFormProps) {
 
   return (
     <div className="sticky flex justify-end end-lg bottom-lg mt-lg">
-      <ClientCommentForm annotationsQuery={annotationsQuery} objectId={objectId} objectType={objectType} />
+      <CollapsibleClientCommentForm annotationsQuery={annotationsQuery} objectId={objectId} objectType={objectType} />
     </div>
   );
 }

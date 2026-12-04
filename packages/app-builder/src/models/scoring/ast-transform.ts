@@ -35,7 +35,7 @@ import {
 } from './conditions';
 import { type DraftRuleModel, type RuleModel } from './rule-model';
 
-export type BuildContext = { entityType?: string };
+type BuildContext = { entityType?: string };
 
 export function transformAstNodeToModel(
   node: AstNode,

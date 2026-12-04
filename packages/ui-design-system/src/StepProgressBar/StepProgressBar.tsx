@@ -22,9 +22,9 @@ const colorClassName = cva('', {
   },
 });
 
-export type StepProgressBarColor = NonNullable<VariantProps<typeof colorClassName>['color']>;
+type StepProgressBarColor = NonNullable<VariantProps<typeof colorClassName>['color']>;
 
-export interface StepProgressBarStep<K extends string = string> {
+interface StepProgressBarStep<K extends string = string> {
   key: K;
   label: ReactNode;
 }

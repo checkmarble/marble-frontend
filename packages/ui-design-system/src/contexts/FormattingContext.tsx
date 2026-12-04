@@ -1,12 +1,12 @@
 import { createContext, useContext } from 'react';
 
-export type SupportedLanguage = string;
+type SupportedLanguage = string;
 
-export type FormatDateTimeOptions = Intl.DateTimeFormatOptions & {
+type FormatDateTimeOptions = Intl.DateTimeFormatOptions & {
   language?: SupportedLanguage;
 };
 
-export interface FormattingContextValue {
+interface FormattingContextValue {
   language: SupportedLanguage;
   formatDateTimeWithoutPresets: (date: Date | string, options?: FormatDateTimeOptions) => string;
   formatDuration: (duration: string, language?: SupportedLanguage) => string;

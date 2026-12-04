@@ -3,7 +3,7 @@ import { type DataModel } from '@app-builder/models';
 import { type CaseClient } from '@app-builder/models/cases';
 
 /** A client the graph can start from: ingested, identified, and backed by a person table. */
-export type GraphEligibleClient = CaseClient & { objectId: string };
+type GraphEligibleClient = CaseClient & { objectId: string };
 
 export function isGraphEligibleClient(client: CaseClient, dataModel: DataModel): client is GraphEligibleClient {
   if (!client.isIngested || !client.objectId) return false;

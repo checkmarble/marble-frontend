@@ -66,11 +66,7 @@ function NewPermissionsList() {
   } as const;
 }
 
-export type UserPermissions = Record<keyof ReturnType<typeof NewPermissionsList>, boolean>;
-
-export function NewPermissions(): UserPermissions {
-  return R.mapValues(NewPermissionsList(), () => false);
-}
+type UserPermissions = Record<keyof ReturnType<typeof NewPermissionsList>, boolean>;
 
 export function adaptCurrentUser({ credentials, sections }: CredentialsDto): CurrentUser {
   return {

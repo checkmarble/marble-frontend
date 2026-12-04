@@ -7,7 +7,7 @@ interface CrossTabUser {
   email?: string;
 }
 
-export type CrossTabSessionAction = 'logout' | 'organization-change' | 'none';
+type CrossTabSessionAction = 'logout' | 'organization-change' | 'none';
 
 // Email identifies the person across organizations. A membership id changes when
 // the same person moves to another organization, so it cannot decide logout.

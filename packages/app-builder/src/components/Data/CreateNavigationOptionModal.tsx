@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { MenuCommand, Modal } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
-export type CreateNavigationOptionModalProps = {
+type CreateNavigationOptionModalProps = {
   dataModel: DataModel;
   link: LinkToSingle;
   children: ReactNode;

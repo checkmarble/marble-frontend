@@ -15,7 +15,7 @@ const inboxFormSchema = updateInboxPayloadSchema.pick({
   escalationInboxId: true,
   autoAssignEnabled: true,
 });
-export type InboxFormValues = z.infer<typeof inboxFormSchema>;
+type InboxFormValues = z.infer<typeof inboxFormSchema>;
 
 export function useInboxForm({
   inbox,

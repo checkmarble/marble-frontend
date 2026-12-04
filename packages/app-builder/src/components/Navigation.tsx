@@ -13,7 +13,7 @@ import { Icon, type IconProps } from 'ui-icons';
 //TODO(split apps): refactor this to be translation agnostic: directly pass the translated string (it will help separate the navigation.json file per "app")
 export const navigationI18n = ['navigation'] satisfies Namespace;
 
-export interface SidebarLinkProps {
+interface SidebarLinkProps {
   Icon: (props: Omit<IconProps, 'icon'>) => JSX.Element;
   labelTKey: ParseKeys<['navigation']>;
   to: string;
@@ -52,7 +52,7 @@ export function SidebarLink({ Icon, labelTKey, to, children, className }: Sideba
   );
 }
 
-export interface TabLinkProps {
+interface TabLinkProps {
   Icon: (props: React.SVGProps<SVGSVGElement>) => JSX.Element;
   labelTKey: ParseKeys<['navigation']>;
   to: string;

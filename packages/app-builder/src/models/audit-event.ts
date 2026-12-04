@@ -1,6 +1,6 @@
 import { type AuditEventDto } from 'marble-api/generated/marblecore-api';
 
-export interface AuditEventActor {
+interface AuditEventActor {
   type: 'user' | 'api_key';
   id: string;
   name: string;

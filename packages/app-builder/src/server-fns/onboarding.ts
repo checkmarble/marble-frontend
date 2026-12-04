@@ -5,7 +5,7 @@ import { createInitialOrgPayloadSchema, MIN_PASSWORD_LENGTH } from '@app-builder
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 
-export type CreateInitialOrgError = 'already_initialized';
+type CreateInitialOrgError = 'already_initialized';
 
 export const createInitialOrgFn = createServerFn({ method: 'POST' })
   .middleware([appConfigMiddleware])

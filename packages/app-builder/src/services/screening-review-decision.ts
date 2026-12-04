@@ -15,7 +15,12 @@ import {
 } from '@app-builder/models/screening-review';
 import type { MarkPendingMatchesAsNoHitPayload } from '@app-builder/schemas/continuous-screenings';
 import { escalateCase, getCase, updateCase } from '@app-builder/server/cases';
-import { commentMatch, dismiss, reviewMatches, updateMatchStatus } from '@app-builder/server/continuous-screening';
+import {
+  commentMatch,
+  dismiss,
+  reviewMatches,
+  updateContinuousScreeningMatchStatus,
+} from '@app-builder/server/continuous-screening';
 import { FORBIDDEN, NOT_FOUND, OK, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
 
 export interface ScreeningReviewDecisionInput {
@@ -220,7 +225,7 @@ export async function reviewScreeningReviewMatch(
     const before = await getCase(api, { caseId: input.caseId });
     const rejection = rejectionBeforeWrite(before, userId, input);
     if (rejection) return { ok: false, reason: rejection };
-    await updateMatchStatus(api, {
+    await updateContinuousScreeningMatchStatus(api, {
       matchId: input.matchId,
       status: input.status,
       ...(input.comment?.trim() ? { comment: input.comment.trim() } : {}),
@@ -342,7 +347,7 @@ export async function reviewScreeningReviewMatches(
   });
 }
 
-export type MarkPendingMatchesAsNoHitResult =
+type MarkPendingMatchesAsNoHitResult =
   | {
       ok: true;
       /** Matches now at `no_hit`. */

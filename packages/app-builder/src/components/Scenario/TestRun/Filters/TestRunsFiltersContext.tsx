@@ -19,7 +19,7 @@ const testRunsFiltersSchema = z.object({
 
 export type TestRunsFilters = z.infer<typeof testRunsFiltersSchema>;
 
-export type TestRunsFiltersForm = TestRunsFilters;
+type TestRunsFiltersForm = TestRunsFilters;
 
 const emptyTestRunsFilters: TestRunsFiltersForm = {
   statuses: [],

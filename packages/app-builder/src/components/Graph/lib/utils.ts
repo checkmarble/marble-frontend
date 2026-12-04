@@ -5,7 +5,7 @@ import { nodeKey } from './graph-keys';
 import { type GraphRfEdge, type GraphRfNode } from './graph-rf-types';
 import { resolveTitle } from './resolve-object-title';
 
-export type FlatFlowElements = {
+type FlatFlowElements = {
   nodes: GraphRfNode[];
   edges: GraphRfEdge[];
   startKey: string;

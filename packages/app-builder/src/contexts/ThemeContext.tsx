@@ -3,7 +3,8 @@ import { setPreferencesCookie } from '@app-builder/utils/preferences-cookies/pre
 import { createContext, useContext, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { cn } from 'ui-design-system';
 
-export type Theme = 'light' | 'dark';
+type Theme = 'light' | 'dark';
+
 export type { ThemePreference };
 
 interface ThemeContextValue {

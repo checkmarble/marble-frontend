@@ -2,10 +2,10 @@ import { type AvailableFiltersRequestDto, type AvailableFiltersResponseDto } fro
 import * as R from 'remeda';
 import { DateRangeFilter, getIsoBoundsFromDateRanges } from '.';
 
-export type AvailableFilterType = 'string' | 'number' | 'boolean';
+type AvailableFilterType = 'string' | 'number' | 'boolean';
 export type FilterSource = 'triggerObject';
 
-export type AvailableFiltersRequest = {
+type AvailableFiltersRequest = {
   scenarioId: string;
   ranges: DateRangeFilter[];
 };

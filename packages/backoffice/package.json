@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build && cp instrument.server.mjs .output/server/instrument.server.mjs",
+    "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
     "unit-tests": "vitest run",

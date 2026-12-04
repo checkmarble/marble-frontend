@@ -13,7 +13,7 @@ export type WriteItems = <T extends { caseId: string }, R>(
   write: (item: T, options: WriteOptions) => Promise<R>,
 ) => Promise<Map<T, PromiseSettledResult<R>>>;
 
-export interface PendingDecision {
+interface PendingDecision {
   /** Shown in the undo toast. */
   message: string;
   /** Shown once the decision is undone. */

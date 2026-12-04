@@ -2,7 +2,7 @@ import { CaseEventType } from '@app-builder/models/cases';
 
 export const CASE_EVENT_CATEGORIES = ['case_review_action', 'case_assignation', 'sar_related', 'others'] as const;
 
-export type CaseEventCategory = (typeof CASE_EVENT_CATEGORIES)[number];
+type CaseEventCategory = (typeof CASE_EVENT_CATEGORIES)[number];
 
 export const CASE_EVENT_CATEGORY_TO_EVENTS_MAPPING = {
   others: [

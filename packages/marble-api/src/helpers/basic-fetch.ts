@@ -1,8 +1,8 @@
-export const backendGlobalErrors = ['disallowed-network'] as const;
+const backendGlobalErrors = ['disallowed-network'] as const;
 
-export type BackendGlobalErrorCode = (typeof backendGlobalErrors)[number];
+type BackendGlobalErrorCode = (typeof backendGlobalErrors)[number];
 
-export const isBackendGlobalError = (code: string): code is BackendGlobalErrorCode => {
+const isBackendGlobalError = (code: string): code is BackendGlobalErrorCode => {
   return backendGlobalErrors.includes(code as BackendGlobalErrorCode);
 };
 
@@ -44,7 +44,7 @@ export function createBasicFetch({ request }: BasicFetchParams) {
   };
 }
 
-export function handleBackendGlobalError(response: Response) {
+function handleBackendGlobalError(response: Response) {
   const globalErrorHeader = response.headers.get('x-marble-global-error');
 
   if (globalErrorHeader) {

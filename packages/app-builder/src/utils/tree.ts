@@ -1,7 +1,7 @@
 import * as R from 'remeda';
 import invariant from 'tiny-invariant';
 
-export type Tree<T> = T & {
+type Tree<T> = T & {
   children: Tree<T>[];
   namedChildren: Record<string, Tree<T>>;
 };
@@ -14,8 +14,8 @@ type NamedChildPathSegment = {
   type: 'namedChildren';
   key: string;
 };
-export type PathSegment = ChildPathSegment | NamedChildPathSegment;
-export type Path = PathSegment[];
+type PathSegment = ChildPathSegment | NamedChildPathSegment;
+type Path = PathSegment[];
 
 /**
  * A function that parses a string path into a Path object.

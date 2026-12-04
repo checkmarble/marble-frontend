@@ -16,5 +16,3 @@ export function Logo({
     </svg>
   );
 }
-
-export type LogoProps = React.ComponentProps<typeof Logo>;

@@ -14,7 +14,7 @@ type Outcome = (typeof knownOutcomes)[number];
 export type TestRunStatus = TestRunStatusDto;
 export const testRunStatuses = ['up', 'down', 'pending', 'unknown'] as const;
 
-export type TestRunRuleStatus = TestRunRuleExecutionDataDto['status'];
+type TestRunRuleStatus = TestRunRuleExecutionDataDto['status'];
 
 export interface TestRunRuleExecutionCount {
   version: string;

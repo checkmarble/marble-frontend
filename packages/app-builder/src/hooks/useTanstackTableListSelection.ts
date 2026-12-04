@@ -8,7 +8,7 @@ type TableProps<Model> = {
   onRowSelectionChange: SetRowSelection;
 };
 
-export type ListSelectionReturnType<Model> = {
+type ListSelectionReturnType<Model> = {
   hasSelectedRows: boolean;
   rowSelection: RowSelectionState;
   tableProps: TableProps<Model>;

@@ -3,7 +3,7 @@ import * as R from 'remeda';
 
 import { adaptNodeEvaluation, type NodeEvaluation } from '../node-evaluation';
 
-export interface ScenarioIterationRuleValidation {
+interface ScenarioIterationRuleValidation {
   errors: ScenarioValidationErrorCodeDto[];
   ruleEvaluation: NodeEvaluation;
 }

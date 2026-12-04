@@ -7,7 +7,7 @@ import {
 } from 'marble-api';
 import { type Temporal } from 'temporal-polyfill';
 
-export interface RuleSnooze {
+interface RuleSnooze {
   id: string;
   pivotValue: string;
   startsAt: string;
@@ -17,7 +17,7 @@ export interface RuleSnooze {
   createdFromRuleId: string;
 }
 
-export function adaptRuleSnooze(dto: RuleSnoozeDto): RuleSnooze {
+function adaptRuleSnooze(dto: RuleSnoozeDto): RuleSnooze {
   return {
     id: dto.id,
     pivotValue: dto.pivot_value,
@@ -72,7 +72,7 @@ function adaptRuleSnoozeInformation(dto: RuleSnoozeInformationDto): RuleSnoozeIn
   };
 }
 
-export interface SnoozesOfIteration {
+interface SnoozesOfIteration {
   iterationId: string;
   ruleSnoozes: RuleSnoozeInformation[];
 }

@@ -7,7 +7,7 @@ import { useServerFn } from '@tanstack/react-start';
 
 const SCREENING_REVIEW_PAGE_SIZE = 50;
 
-export interface ScreeningReviewPageParams {
+interface ScreeningReviewPageParams {
   inboxId?: string;
   filter?: ScreeningReviewFilter;
   name?: string;
