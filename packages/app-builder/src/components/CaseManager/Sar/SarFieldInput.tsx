@@ -1,6 +1,6 @@
 import { SAR_RADIO_CODE_LIST_MAX, type SarCodeList, type SarSchemaField } from '@app-builder/models/sar-schema';
 import { useTranslation } from 'react-i18next';
-import { cn, Input, Radio, SelectV2 } from 'ui-design-system';
+import { cn, Input, Radio, SelectV2, Switch } from 'ui-design-system';
 
 type SarFieldInputProps = {
   id: string;
@@ -22,6 +22,21 @@ export function SarFieldInput({ id, field, value, invalid, onChange }: SarFieldI
         invalid={invalid}
         onChange={onChange}
       />
+    );
+  }
+  if (field.type === 'boolean') {
+    const checked = value === 'true';
+    return (
+      <div className="flex items-center gap-sm">
+        <Switch
+          id={id}
+          checked={checked}
+          aria-invalid={invalid || undefined}
+          className={cn(invalid && 'ring-1 ring-red-primary')}
+          onCheckedChange={(next) => onChange(next ? 'true' : 'false')}
+        />
+        <span className="text-s">{checked ? 'true' : 'false'}</span>
+      </div>
     );
   }
   return (
