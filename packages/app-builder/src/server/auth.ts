@@ -62,11 +62,34 @@ function expectedErrors(error: unknown) {
   return error instanceof CsrfError || error instanceof z.ZodError;
 }
 
-async function refreshOidcTokens(
+type OidcTokens = { idToken: string; accessToken: string; refreshToken: string | null };
+
+const OIDC_REFRESH_REUSE_MS = 60 * 1000;
+const oidcRefreshes = new Map<string, Promise<OidcTokens>>();
+
+// The refresh token lives in the session cookie, so a page's parallel requests all carry the same
+// one, and so do requests sent before the browser stores the rotated one. Identity providers that
+// rotate refresh tokens accept each one once: the requests share one refresh and reuse its result
+// for a while. The map is per process, so several replicas need sticky sessions.
+function refreshOidcTokens(appConfig: AppConfig, refreshToken: string, tenantId: string | undefined) {
+  const key = `${tenantId ?? ''}:${refreshToken}`;
+  const shared = oidcRefreshes.get(key);
+  if (shared) return shared;
+
+  const refresh = requestOidcRefresh(appConfig, refreshToken, tenantId);
+  oidcRefreshes.set(key, refresh);
+  refresh.then(
+    () => setTimeout(() => oidcRefreshes.delete(key), OIDC_REFRESH_REUSE_MS).unref(),
+    () => oidcRefreshes.delete(key),
+  );
+  return refresh;
+}
+
+async function requestOidcRefresh(
   appConfig: AppConfig,
   refreshToken: string,
   tenantId: string | undefined,
-): Promise<{ idToken: string; accessToken: string; refreshToken: string | null }> {
+): Promise<OidcTokens> {
   if (tenantId) {
     const tokens = await refreshTenantOidcToken(tenantId, refreshToken);
     return { idToken: tokens.idToken, accessToken: tokens.accessToken, refreshToken: tokens.refreshToken || null };
