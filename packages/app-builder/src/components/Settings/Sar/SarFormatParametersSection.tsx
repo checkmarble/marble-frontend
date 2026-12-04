@@ -6,6 +6,8 @@ import { useSarFormatParametersQuery } from '@app-builder/queries/sar/format-par
 import { isSarRefusal, sarRefusalMessageKey } from '@app-builder/queries/sar/sar-write';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { useUpdateSarFormatParametersMutation } from '@app-builder/queries/sar/update-format-parameters';
+import { handleSubmit } from '@app-builder/utils/form';
+import { useForm } from '@tanstack/react-form';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -44,16 +46,29 @@ function FormatParametersForm({
   settings: SarFormatParameters;
 }) {
   const { t } = useTranslation(['sar', 'common']);
-  const [values, setValues] = useState(settings.values);
   const [refusedIssues, setRefusedIssues] = useState<SarIssue[]>([]);
   const update = useUpdateSarFormatParametersMutation(family);
   const sections = sarFormatParameterSections(schema);
+  const fields = sections.flatMap((section) => section.fields);
 
-  const save = () => {
-    const filled = Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ''));
-    update
-      .mutateAsync(filled)
-      .then((result) => {
+  // Templates contain dots, which TanStack Form reads as nested paths: values are kept in `fields` order.
+  const form = useForm({
+    defaultValues: {
+      values: fields.map((field) =>
+        field.type === 'boolean'
+          ? String(settings.values[field.template] === 'true')
+          : (settings.values[field.template] ?? ''),
+      ),
+    },
+    onSubmit: async ({ value }) => {
+      const edited = Object.fromEntries(fields.map((field, i) => [field.template, value.values[i] ?? '']));
+      const clearedRequired = fields.some(
+        (field) => field.required && !isBlank(settings.values[field.template]) && isBlank(edited[field.template]),
+      );
+      try {
+        const result = await update.mutateAsync(
+          Object.fromEntries(Object.entries({ ...settings.values, ...edited }).filter(([, v]) => !isBlank(v))),
+        );
         if (!result) return;
         if (isSarRefusal(result)) {
           setRefusedIssues(result.issues);
@@ -61,19 +76,17 @@ function FormatParametersForm({
           return;
         }
         setRefusedIssues([]);
-        toast.success(t('common:success.save'));
-      })
-      .catch(() => toast.error(t('common:errors.unknown')));
-  };
+        form.reset(value);
+        // Incomplete settings are stored, and the response lists the cleared field as missing.
+        if (!clearedRequired) toast.success(t('common:success.save'));
+      } catch {
+        toast.error(t('common:errors.unknown'));
+      }
+    },
+  });
 
   return (
-    <form
-      className="flex flex-col gap-md"
-      onSubmit={(e) => {
-        e.preventDefault();
-        save();
-      }}
-    >
+    <form className="flex flex-col gap-md" onSubmit={handleSubmit(form)}>
       <div className="flex items-center justify-between gap-md">
         <div className="flex items-center gap-sm">
           <h2 className="text-l font-semibold">{t('sar:settings.format_parameters.title', { format: formatLabel })}</h2>
@@ -83,49 +96,68 @@ function FormatParametersForm({
             <Tag color="orange">{t('sar:settings.format_parameters.incomplete')}</Tag>
           )}
         </div>
-        <Button type="submit" variant="primary" disabled={update.isPending}>
-          {t('common:save')}
-        </Button>
+        <form.Subscribe selector={(state) => state.isSubmitting}>
+          {(isSubmitting) => (
+            <Button type="submit" variant="primary" disabled={isSubmitting}>
+              {t('common:save')}
+            </Button>
+          )}
+        </form.Subscribe>
       </div>
-      {sections.map(({ section, fields }) => (
+      {sections.map(({ section, fields: sectionFields }) => (
         <Card key={section.template} className="flex flex-col gap-md p-md">
           <h3 className="text-m font-semibold">{section.label}</h3>
-          {fields.map((field) => {
-            const id = `sar-setting-${field.template}`;
-            const value = values[field.template] ?? '';
-            const issues = [...refusedIssues, ...settings.issues].filter((i) => i.path === field.template);
-            const missing = settings.missing.includes(field.template) && value.trim() === '';
-            const invalid = settings.invalid.includes(field.template) || issues.length > 0;
-            return (
-              <div key={field.template} className="flex flex-col gap-xs">
-                <label htmlFor={id} className="text-s font-medium">
-                  {field.label}
-                  {field.required ? <span className="text-red-primary"> *</span> : null}
-                </label>
-                {field.description ? <p className="text-xs text-grey-secondary">{field.description}</p> : null}
-                <SarFieldInput
-                  id={id}
-                  field={field}
-                  value={value}
-                  invalid={missing || invalid}
-                  onChange={(next) => setValues((prev) => ({ ...prev, [field.template]: next }))}
-                />
-                {missing ? (
-                  <p className="text-xs text-red-primary">{t('sar:settings.format_parameters.missing')}</p>
-                ) : null}
-                {issues.map((issue) => (
-                  <p key={`${issue.code}-${issue.message}`} className="text-xs text-red-primary">
-                    {issue.message}
-                  </p>
-                ))}
-                {invalid && issues.length === 0 ? (
-                  <p className="text-xs text-red-primary">{t('sar:settings.format_parameters.invalid')}</p>
-                ) : null}
-              </div>
-            );
-          })}
+          <div className="grid grid-cols-1 items-start gap-md md:grid-cols-2">
+            {sectionFields.map((schemaField) => (
+              <form.Field key={schemaField.template} name={`values[${fields.indexOf(schemaField)}]`}>
+                {(field) => {
+                  const id = `sar-setting-${schemaField.template}`;
+                  const issues = [...refusedIssues, ...settings.issues].filter((i) => i.path === schemaField.template);
+                  const missing =
+                    isBlank(field.state.value) &&
+                    (settings.missing.includes(schemaField.template) ||
+                      (schemaField.required && field.state.meta.isBlurred));
+                  const invalid = settings.invalid.includes(schemaField.template) || issues.length > 0;
+                  return (
+                    // Code list inputs have no blur of their own: catch it from the wrapper.
+                    <div className="flex min-w-0 flex-col gap-xs" onBlur={field.handleBlur}>
+                      <label htmlFor={id} className="text-s font-medium">
+                        {schemaField.label}
+                        {schemaField.required ? <span className="text-red-primary"> *</span> : null}
+                      </label>
+                      <SarFieldInput
+                        id={id}
+                        field={schemaField}
+                        value={field.state.value}
+                        invalid={missing || invalid}
+                        onChange={field.handleChange}
+                      />
+                      {schemaField.description ? (
+                        <p className="text-xs text-grey-secondary">{schemaField.description}</p>
+                      ) : null}
+                      {missing ? (
+                        <p className="text-xs text-red-primary">{t('sar:settings.format_parameters.missing')}</p>
+                      ) : null}
+                      {issues.map((issue) => (
+                        <p key={`${issue.code}-${issue.message}`} className="text-xs text-red-primary">
+                          {issue.message}
+                        </p>
+                      ))}
+                      {invalid && issues.length === 0 ? (
+                        <p className="text-xs text-red-primary">{t('sar:settings.format_parameters.invalid')}</p>
+                      ) : null}
+                    </div>
+                  );
+                }}
+              </form.Field>
+            ))}
+          </div>
         </Card>
       ))}
     </form>
   );
+}
+
+function isBlank(value: string | undefined): boolean {
+  return (value ?? '').trim() === '';
 }

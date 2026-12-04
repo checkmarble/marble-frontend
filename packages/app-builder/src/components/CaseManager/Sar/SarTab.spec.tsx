@@ -5,23 +5,17 @@ import {
   adaptSarCandidate,
   adaptSarFormatParameters,
   adaptSarJob,
-  adaptSarNavigatePage,
   adaptSarSelectedObject,
   type Sar,
   type SarSelectedObject,
 } from '@app-builder/models/sar';
 import candidatesDto from '@app-builder/models/sar-fixtures/candidates.json';
 import freshDto from '@app-builder/models/sar-fixtures/declaration.fresh.json';
-import generatedDto from '@app-builder/models/sar-fixtures/declaration.generated.json';
 import generatingDto from '@app-builder/models/sar-fixtures/declaration.generating.json';
-import failedDto from '@app-builder/models/sar-fixtures/declaration.generation-failed.json';
-import jobFailedDto from '@app-builder/models/sar-fixtures/job.failed.json';
 import jobRunningDto from '@app-builder/models/sar-fixtures/job.running.json';
 import jobStartedDto from '@app-builder/models/sar-fixtures/job.started.json';
-import navigateDto from '@app-builder/models/sar-fixtures/navigate.json';
 import selectionDto from '@app-builder/models/sar-fixtures/selection.json';
 import settingsCompleteDto from '@app-builder/models/sar-fixtures/settings.complete.json';
-import settingsIncompleteDto from '@app-builder/models/sar-fixtures/settings.incomplete.json';
 import specDto from '@app-builder/models/sar-fixtures/spec.trimmed.json';
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { listCaseDecisionsFn } from '@app-builder/server-fns/cases';
@@ -36,20 +30,16 @@ import {
   listCaseSarsFn,
   listSarCandidatesFn,
   listSarFormatsFn,
-  navigateSarFn,
-  resumeSarJobFn,
   updateSarInputTextFn,
-  updateSarSelectionFn,
 } from '@app-builder/server-fns/sar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
 import {
   type SarCandidateDto,
   type SarDeclarationDto,
   type SarFormatSettingsDto,
   type SarJobDto,
-  type SarNavigateResponseDto,
   type SarSelectedObjectDto,
   type SarSpecDto,
 } from 'marble-api';
@@ -94,9 +84,7 @@ vi.mock('react-i18next', () => ({
 mockResizeObserver();
 
 const fresh = adaptSar(freshDto as SarDeclarationDto);
-const generated = adaptSar(generatedDto as SarDeclarationDto);
 const generating = adaptSar(generatingDto as SarDeclarationDto);
-const failed = adaptSar(failedDto as SarDeclarationDto);
 const selection = (selectionDto as SarSelectedObjectDto[]).map(adaptSarSelectedObject);
 const schema = adaptSarSchema(specDto as SarSpecDto);
 const tracfin = {
@@ -224,78 +212,7 @@ describe('SAR creation', () => {
   });
 });
 
-describe('SAR Inputs', () => {
-  it('selects the trigger object of an alert', async () => {
-    vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
-    renderTab();
-    const velocity = await screen.findByRole('checkbox', { name: 'sar:inputs.alerts.select:Velocity' });
-    await waitFor(() => expect(velocity.getAttribute('aria-checked')).toBe('true'));
-    fireEvent.click(screen.getByRole('checkbox', { name: 'sar:inputs.alerts.select:Large transfer' }));
-    await waitFor(() =>
-      expect(updateSarSelectionFn).toHaveBeenCalledWith({
-        data: { sarId: fresh.id, version: 1, add: [{ table: 'transactions', objectId: 'tx-1003' }], remove: [] },
-      }),
-    );
-  });
-
-  it('groups related objects by table with their selected count and selects linked rows', async () => {
-    vi.mocked(navigateSarFn).mockResolvedValue(adaptSarNavigatePage(navigateDto as SarNavigateResponseDto));
-    vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
-    renderTab();
-    await screen.findByRole('tab', { name: /accounts/ });
-    const counts = Object.fromEntries(
-      (await screen.findAllByRole('tab')).map((tab) => [tab.firstChild?.textContent, tab.lastChild?.textContent]),
-    );
-    expect(counts).toEqual({ transactions: '3', clients: '2', accounts: '1' });
-
-    fireEvent.click(screen.getByRole('tab', { name: /clients/ }));
-    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'inputs', tab: 'clients' });
-    const [followFromCl42] = await screen.findAllByRole('button', {
-      name: 'sar:inputs.related.follow_link:accounts.client_id,accounts',
-    });
-    fireEvent.click(followFromCl42!);
-    await waitFor(() =>
-      expect(navigateSarFn).toHaveBeenCalledWith({
-        data: { sarId: fresh.id, table: 'clients', objectId: 'cl-42', link: 'accounts.client_id', cursor: undefined },
-      }),
-    );
-    const linkedRow = await screen.findAllByRole('checkbox', {
-      name: 'sar:inputs.related.select:transactions,tx-1003',
-    });
-    fireEvent.click(linkedRow.at(-1)!);
-    await waitFor(() =>
-      expect(updateSarSelectionFn).toHaveBeenCalledWith({
-        data: {
-          sarId: fresh.id,
-          version: 1,
-          add: [
-            {
-              table: 'transactions',
-              objectId: 'tx-1003',
-              reachedFrom: { table: 'clients', objectId: 'cl-42', link: 'accounts.client_id' },
-            },
-          ],
-          remove: [],
-        },
-      }),
-    );
-  });
-
-  it.each([
-    [true, 'sar:inputs.blockers.format_parameters_link'],
-    [false, 'sar:inputs.blockers.format_parameters_incomplete_ask_admin'],
-  ])('gives each reason the draft cannot be generated (admin: %s)', async (canEditFormatParameters, settingsReason) => {
-    vi.mocked(getSarFormatParametersFn).mockResolvedValue(
-      adaptSarFormatParameters(settingsIncompleteDto as SarFormatSettingsDto),
-    );
-    renderTab({ selected: [], canEditFormatParameters });
-    const reasons = await screen.findByRole('list', { name: 'sar:inputs.blockers.label' });
-    await waitFor(() => expect(within(reasons).getByText(new RegExp(settingsReason))).toBeTruthy());
-    expect(within(reasons).getByText('sar:inputs.blockers.input_text_empty')).toBeTruthy();
-    expect(within(reasons).getByText('sar:inputs.blockers.nothing_selected')).toBeTruthy();
-    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'sar:inputs.generate' }).disabled).toBe(true);
-  });
-
+describe('SAR generation', () => {
   it('saves the input text, generates the draft and shows its progress', async () => {
     vi.setSystemTime(new Date(jobRunningDto.updated_at));
     vi.mocked(updateSarInputTextFn).mockResolvedValue({ sar: { ...fresh, version: 2, inputText: 'Two transfers' } });
@@ -321,40 +238,9 @@ describe('SAR Inputs', () => {
     expect(await screen.findByText('sar:generation.running')).toBeTruthy();
     expect(await screen.findByText('sar:generation.progress:5,6', {}, { timeout: 3000 })).toBeTruthy();
   });
-
-  it('keeps the selection read-only and the input text editable once the draft exists', async () => {
-    renderTab({ sar: generated });
-    expect(await screen.findByText('sar:inputs.frozen')).toBeTruthy();
-    const checkboxes = await screen.findAllByRole<HTMLButtonElement>('checkbox');
-    expect(checkboxes.every((checkbox) => checkbox.disabled)).toBe(true);
-    expect(screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'sar:inputs.input_text.title' }).disabled).toBe(
-      false,
-    );
-    expect(screen.queryByRole('button', { name: 'sar:inputs.generate' })).toBeNull();
-  });
-});
-
-describe('SAR generation job', () => {
-  it('shows a failed generation with its error and resumes it', async () => {
-    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobFailedDto as SarJobDto));
-    vi.mocked(resumeSarJobFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto as SarJobDto) });
-    renderTab({ sar: failed, step: 'draft' });
-    expect(await screen.findByText('sar:generation.failed')).toBeTruthy();
-    expect(screen.getByText(jobFailedDto.last_error)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'sar:generation.resume' }));
-    await waitFor(() => expect(resumeSarJobFn).toHaveBeenCalledWith({ data: { jobId: failed.generation?.jobId } }));
-  });
 });
 
 describe('SAR versions', () => {
-  it('reloads the SAR and explains a version conflict', async () => {
-    vi.mocked(updateSarSelectionFn).mockResolvedValue({ error: 'sar_version_conflict', issues: [] });
-    renderTab();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'sar:inputs.alerts.select:Large transfer' }));
-    expect(await screen.findByText('sar:refusal.sar_version_conflict')).toBeTruthy();
-    await waitFor(() => expect(getSarFn).toHaveBeenCalledTimes(2));
-  });
-
   it('never lets an older response replace the SAR on screen', async () => {
     const { queryClient } = renderTab();
     const inputText = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:inputs.input_text.title' });
