@@ -3,7 +3,6 @@ import { CasesList } from '@app-builder/components/Cases/Inbox/CasesList';
 import { FavoriteInboxButton } from '@app-builder/components/Cases/Inbox/FavoriteInboxButton';
 import { InboxFilterBar } from '@app-builder/components/Cases/Inbox/FilterBar/FilterBar';
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
-import { useAgnosticNavigation } from '@app-builder/contexts/AgnosticNavigationContext';
 import { useBase64Query } from '@app-builder/hooks/useBase64Query';
 import { useTanstackTableListSelection } from '@app-builder/hooks/useTanstackTableListSelection';
 import { Case } from '@app-builder/models/cases';
@@ -14,6 +13,7 @@ import { useMassUpdateCasesMutation } from '@app-builder/queries/cases/mass-upda
 import { useOrganizationUsers } from '@app-builder/services/organization/organization-users';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
@@ -71,7 +71,7 @@ export const InboxPage = ({
   const [favoriteInboxId, setFavoriteInboxId] = useState(initialFavoriteInboxId);
   const [isAddingCase, setIsAddingCase] = useState(false);
   const { orgUsers } = useOrganizationUsers();
-  const navigate = useAgnosticNavigation();
+  const navigate = useNavigate();
 
   const assignableUsers = useMemo(() => {
     return orgUsers.filter(
@@ -135,8 +135,9 @@ export const InboxPage = ({
 
   const handleNavigate = (caseId: string) => {
     navigate({
-      pathname: `/cases/${fromUUIDtoSUUID(caseId)}`,
-      search: inboxId === MY_INBOX_ID ? undefined : `?fromInbox=${fromUUIDtoSUUID(inboxId)}`,
+      to: '/cases/$caseId',
+      params: { caseId: fromUUIDtoSUUID(caseId) },
+      search: inboxId === MY_INBOX_ID ? {} : { fromInbox: fromUUIDtoSUUID(inboxId) },
     });
   };
 

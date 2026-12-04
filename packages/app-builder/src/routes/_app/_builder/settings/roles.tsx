@@ -33,9 +33,9 @@ import { Icon } from 'ui-icons';
 const rolesLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
-    if (!context.user.permissions.canManageRoles) throw redirect({ to: '/' });
+    if (!context.user.permissions.canManageRoles) throw redirect({ to: '/app-router' });
     const { CUSTOM_ROLES } = await getOrganizationFeatureFlags(context.api);
-    if (!CUSTOM_ROLES) throw redirect({ to: '/' });
+    if (!CUSTOM_ROLES) throw redirect({ to: '/app-router' });
     try {
       return { roles: await context.api.listCustomRoles(), error: false };
     } catch {

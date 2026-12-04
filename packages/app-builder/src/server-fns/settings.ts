@@ -118,7 +118,7 @@ export const getAuditEventsFn = createServerFn({ method: 'GET' })
     const { user } = context;
 
     if (!canReadAuditLogs(user)) {
-      throw redirect({ to: '/' });
+      throw redirect({ to: '/app-router' });
     }
 
     let from: string | undefined;
@@ -157,7 +157,7 @@ export const getOrganizationUsersWithTfaFn = createServerFn({ method: 'GET' })
     const { user } = context;
 
     if (!canReadUser(user)) {
-      throw redirect({ to: '/' });
+      throw redirect({ to: '/app-router' });
     }
 
     const users = await listUsers(context.api, user.organizationId, { withTfa: true });
@@ -516,7 +516,7 @@ export const getTenantUsersWithoutAccessFn = createServerFn({ method: 'GET' })
     const { user } = context;
 
     if (!canReadUser(user)) {
-      throw redirect({ to: '/' });
+      throw redirect({ to: '/app-router' });
     }
 
     const users = await listTenantUsersWithoutAccess(context.api, user.organizationId);

@@ -41,7 +41,7 @@ const apiKeysLoader = createServerFn()
   .handler(async function apiKeysLoader({ context }) {
     const { api, user, entitlements } = context;
 
-    if (!canReadApiKey(user)) throw redirect({ to: '/' });
+    if (!canReadApiKey(user)) throw redirect({ to: '/app-router' });
 
     const [apiKeys, openapiV1] = await Promise.all([
       listApiKeys(api),

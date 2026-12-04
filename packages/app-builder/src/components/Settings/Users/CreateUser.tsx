@@ -1,6 +1,5 @@
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { type UserRoleOption, UserRoleSelector } from '@app-builder/components/Settings/Users/UserRoleSelector';
-import { useLoaderRevalidator } from '@app-builder/contexts/LoaderRevalidatorContext';
 import {
   CreateUserPayload,
   createUserPayloadSchema,
@@ -8,7 +7,7 @@ import {
 } from '@app-builder/queries/settings/users/create-user';
 import { getFieldErrors } from '@app-builder/utils/form';
 import { useForm } from '@tanstack/react-form';
-import { useRouterState } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { Namespace } from 'i18next';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useEffect, useId, useState } from 'react';
@@ -69,7 +68,7 @@ function CreateUserContent({
 }) {
   const { t } = useTranslation(['common', 'settings'] satisfies Namespace);
   const createUserMutation = useCreateUserMutation();
-  const revalidate = useLoaderRevalidator();
+  const router = useRouter();
   const formId = useId();
 
   const form = useForm({
@@ -80,22 +79,20 @@ function CreateUserContent({
       roles: [{ role: 'ADMIN' }],
       organizationId: orgId,
     } as CreateUserPayload,
-    onSubmit: ({ value, formApi }) => {
-      if (formApi.state.isValid) {
-        createUserMutation
-          .mutateAsync(value)
-          .then((res) => {
-            if (res && 'error' in res) {
-              toast.error(t('settings:users.new_user.duplicate_email'));
-              return;
-            }
-            onSuccess();
-            revalidate();
-          })
-          .catch(() => {
-            toast.error(t('common:errors.unknown'));
-          });
-      }
+    onSubmit: ({ value }) => {
+      createUserMutation
+        .mutateAsync(value)
+        .then((res) => {
+          if (res && 'error' in res) {
+            toast.error(t('settings:users.new_user.duplicate_email'));
+            return;
+          }
+          onSuccess();
+          router.invalidate();
+        })
+        .catch(() => {
+          toast.error(t('common:errors.unknown'));
+        });
     },
     validators: {
       onSubmit: createUserPayloadSchema,
