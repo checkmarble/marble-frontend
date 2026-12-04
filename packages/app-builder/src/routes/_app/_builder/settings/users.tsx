@@ -39,7 +39,7 @@ const usersLoader = createServerFn()
   .handler(async function usersLoader({ context }) {
     const { user, entitlements } = context;
 
-    if (!canReadUser(user)) throw redirect({ to: '/' });
+    if (!canReadUser(user)) throw redirect({ to: '/app-router' });
 
     const [inboxUsers, customRolesResult] = await Promise.all([
       listAllInboxUsers(context.api),

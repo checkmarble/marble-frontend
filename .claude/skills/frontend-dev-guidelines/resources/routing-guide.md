@@ -23,7 +23,6 @@ File routes in `packages/app-builder/src/routes/`. File name → URL and route I
 - `to` is typed: `$param` paths plus `params`, never `:param` or template strings.
 - `to` and Link / `navigate` `from` take the URL path (no `_app`, `_builder` or other pathless segments); `from` on `useLoaderData` / `useRouteContext` takes the route ID (`/_app/_builder/...`, as in `routeTree.gen.ts`).
 - Need a URL string (`fetch`, `useDownloadFile`)? `useRouter().buildLocation({ to, params }).href`.
-- `useAgnosticNavigation` (`contexts/AgnosticNavigationContext`) is a legacy string-path adapter: use `Link` / `useNavigate` in new code.
 
 ### Ids in URLs
 

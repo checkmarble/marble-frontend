@@ -32,7 +32,6 @@ Loader data (`Route.useLoaderData()`) and React Query data are separate caches.
 
 - **Loader data**: after `mutateAsync` resolves, call `router.invalidate()` (`useRouter()` from `@tanstack/react-router`). `await` it when the next step needs the fresh data (`components/Settings/Inboxes/InboxPanel.tsx`).
 - **React Query data**: `queryClient.invalidateQueries({ queryKey })` or `meta.invalidates`. Neither re-runs loaders.
-- Don't copy `useLoaderRevalidator()` (legacy Remix-era wrapper that drops the promise). Use `router.invalidate()`.
 
 ## Server/Client Boundaries
 
