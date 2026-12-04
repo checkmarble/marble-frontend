@@ -14,7 +14,7 @@ export function EditionAstBuilderAnyRoot(props: AstBuilderRootProps) {
         path="root"
         coerceDataType={props.coerceDataType}
         optionsDataType={props.optionsDataType}
-        excludeFuntionsType={props.excludeFuntionsType}
+        excludeFunctionsType={props.excludeFunctionsType}
         excludeFields={props.excludeFields}
       />
       <EditionEvaluationErrors id={nodeStore.value.node.id} />

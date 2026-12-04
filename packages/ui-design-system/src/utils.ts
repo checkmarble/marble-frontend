@@ -1,4 +1,6 @@
+// biome-ignore lint/style/noRestrictedImports: cn is built on clsx
 import { type ClassValue, clsx } from 'clsx';
+// biome-ignore lint/style/noRestrictedImports: cn is built on tailwind-merge
 import { extendTailwindMerge } from 'tailwind-merge';
 
 const twMerge = extendTailwindMerge({

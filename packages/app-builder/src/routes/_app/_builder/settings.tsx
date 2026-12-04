@@ -52,7 +52,7 @@ export const Route = createFileRoute('/_app/_builder/settings')({
 function Settings() {
   const { sections } = Route.useLoaderData();
   const matches = useMatches();
-  const hideTabs = matches.some((m) => (m.staticData as { hideTabs?: boolean })?.hideTabs);
+  const hideTabs = matches.some((m) => m.staticData.hideTabs);
 
   return (
     <Page.Main>

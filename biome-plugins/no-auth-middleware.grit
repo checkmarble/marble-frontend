@@ -1,0 +1,6 @@
+language js
+
+`import $imports from $source` where {
+  $source <: r".*/middlewares/auth-middleware.*",
+  register_diagnostic(span=$source, message="Pages without a session use appConfigMiddleware and server/auth.ts: authMiddleware redirects signed-out users to /sign-in.")
+}

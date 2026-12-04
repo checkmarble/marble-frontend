@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noRestrictedImports: legacy, migrate to MenuCommand
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { cn } from 'ui-design-system';
 

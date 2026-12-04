@@ -24,6 +24,7 @@
       "!packages-licenses.json"
     ]
   },
+  "plugins": ["./biome-plugins/zod-v4.grit"],
   "formatter": {
     "enabled": true,
     "formatWithErrors": false,
@@ -64,13 +65,55 @@
         "noUnusedLabels": "error",
         "noUnusedPrivateClassMembers": "error",
         "noUnusedVariables": "error",
-        "noUnusedImports": { "fix": "safe", "level": "warn" },
+        "noUnusedImports": {
+          "fix": "safe",
+          "level": "warn"
+        },
         "useIsNan": "error",
         "useValidForDirection": "error",
         "useValidTypeof": "error",
         "useYield": "error"
       },
-      "style": { "useBlockStatements": "off" },
+      "style": {
+        "useBlockStatements": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "clsx": "Merge classes with cn from 'ui-design-system'.",
+              "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+              "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+              "@app-builder/contexts/LoaderRevalidatorContext": {
+                "importNames": ["useLoaderRevalidator"],
+                "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+              },
+              "@app-builder/contexts/AgnosticNavigationContext": {
+                "importNames": ["useAgnosticNavigation"],
+                "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+              },
+              "@tanstack/react-table": {
+                "importNames": ["useTable"],
+                "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+              },
+              "@tanstack/react-form": {
+                "importNames": ["useStore"],
+                "message": "Deprecated alias: use form.Subscribe or useField state."
+              },
+              "radash": {
+                "importNames": ["tryit"],
+                "message": "Use try/catch so redirects and errors stay visible."
+              }
+            },
+            "patterns": [
+              {
+                "group": ["packages/**", "**/packages/**"],
+                "message": "Import through a tsconfig alias (@app-builder/*, ui-design-system, marble-api, \u2026) or a relative path."
+              }
+            ]
+          }
+        },
+        "noDefaultExport": "error"
+      },
       "suspicious": {
         "noAsyncPromiseExecutor": "error",
         "noCatchAssign": "error",
@@ -96,7 +139,11 @@
         "noSparseArray": "error",
         "noUnsafeNegation": "error",
         "noWith": "error",
-        "useGetterReturn": "error"
+        "useGetterReturn": "error",
+        "noDeprecatedImports": "error",
+        "noReactForwardRef": "error",
+        "noTsIgnore": "error",
+        "noExplicitAny": "error"
       }
     }
   },
@@ -135,7 +182,162 @@
     {
       "includes": ["packages/app-builder/src/locales/**"],
       "assist": {
-        "actions": { "source": { "useSortedKeys": "on" } }
+        "actions": {
+          "source": {
+            "useSortedKeys": "on"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui-design-system/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+                  "@app-builder/contexts/LoaderRevalidatorContext": {
+                    "importNames": ["useLoaderRevalidator"],
+                    "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+                  },
+                  "@app-builder/contexts/AgnosticNavigationContext": {
+                    "importNames": ["useAgnosticNavigation"],
+                    "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+                  },
+                  "@tanstack/react-table": {
+                    "importNames": ["useTable"],
+                    "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  },
+                  "ui-design-system": "Inside ui-design-system, import siblings by relative path (../utils, ../Button/Button).",
+                  "react-i18next": "Inside ui-design-system, translate with useI18n().t from contexts/I18nContext."
+                },
+                "patterns": [
+                  {
+                    "group": ["packages/**", "**/packages/**"],
+                    "message": "Import through a tsconfig alias (@app-builder/*, ui-design-system, marble-api, \u2026) or a relative path."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app-builder/src/routes/_app/_auth/**",
+        "packages/app-builder/src/routes/_app/onboarding.tsx"
+      ],
+      "plugins": ["./biome-plugins/no-auth-middleware.grit"]
+    },
+    {
+      "includes": [
+        "packages/**/*.{ts,tsx}",
+        "!packages/app-builder/src/utils/environment.ts",
+        "!packages/app-builder/src/utils/environment.spec.ts",
+        "!packages/typescript-utils/src/isomorphic-env.ts",
+        "!packages/backoffice/src/env.ts",
+        "!packages/*/vite.config.ts",
+        "!packages/tests/**"
+      ],
+      "plugins": ["./biome-plugins/no-process-env.grit"]
+    },
+    {
+      "includes": [
+        "packages/**/*.{ts,tsx}",
+        "!**/*.spec.{ts,tsx}",
+        "!packages/app-builder/src/components/AstBuilder/edition/EditModal/modals/Aggregation/edit-model.ts",
+        "!packages/app-builder/src/components/AstBuilder/edition/EditModal/modals/StringTemplate/StringTemplateForm.tsx",
+        "!packages/app-builder/src/components/Screenings/match-sorting.ts",
+        "!packages/app-builder/src/components/Settings/Organization/UpdateOrganization.tsx",
+        "!packages/app-builder/src/components/Workflows/ConditionSelector.tsx",
+        "!packages/app-builder/src/models/astNode/ast-node.ts",
+        "!packages/app-builder/src/models/personal-settings.ts",
+        "!packages/app-builder/src/routes/_app/_builder/detection/analytics/$scenarioId.tsx",
+        "!packages/app-builder/src/routes/_app/_builder/detection/scenarios/$scenarioId/i/$iterationId/_edit-view/decision.tsx",
+        "!packages/app-builder/src/routes/_app/_builder/settings/scenarios.tsx",
+        "!packages/backoffice/src/components/pages/organization.users.tsx",
+        "!packages/ui-design-system/src/Typography/Typo.tsx"
+      ],
+      "plugins": ["./biome-plugins/no-double-cast.grit"]
+    },
+    {
+      "includes": [
+        "packages/app-builder/src/components/Analytics/DecisionsScoreDistribution.tsx",
+        "packages/app-builder/src/components/Scenario/Rules/ScreeningRuleEditPanel.tsx",
+        "packages/app-builder/src/components/Settings/Organization/UpdateOrganization.tsx",
+        "packages/app-builder/src/components/Settings/Scenario/CreateFilter.tsx",
+        "packages/app-builder/src/components/Workflows/ActionSelector.tsx",
+        "packages/app-builder/src/components/Workflows/ConditionSelector.tsx",
+        "packages/app-builder/src/components/Workflows/PayloadEvaluationCondition.tsx",
+        "packages/app-builder/src/global.d.ts",
+        "packages/app-builder/src/models/audit-event.ts",
+        "packages/app-builder/src/models/cases.ts",
+        "packages/app-builder/src/models/scenario/workflow-validation.ts",
+        "packages/app-builder/src/routes/_app/_builder/detection/analytics/$scenarioId.tsx",
+        "packages/app-builder/src/routes/_app/_builder/detection/scenarios/$scenarioId/i/$iterationId/_edit-view/decision.tsx",
+        "packages/app-builder/src/routes/_app/_builder/settings/scenarios.tsx",
+        "packages/app-builder/src/server-fns/cases.ts",
+        "packages/app-builder/src/server-fns/client-360.ts",
+        "packages/app-builder/src/server-fns/data.ts",
+        "packages/app-builder/src/utils/input-validation.ts",
+        "packages/app-builder/src/utils/schema/helpers/array.ts",
+        "packages/app-builder/src/utils/schema/helpers/unique-array.ts",
+        "packages/app-builder/src/utils/schema/shortUUIDSchema.ts",
+        "packages/app-builder/src/utils/table-selection.tsx",
+        "packages/backoffice/src/components/common/ErrorComponent.tsx",
+        "packages/backoffice/src/components/core/SuspenseQuery.tsx",
+        "packages/backoffice/src/global.d.ts",
+        "packages/shared/src/use-callback-ref.ts",
+        "packages/shared/src/use-debounced-callback-ref.ts",
+        "packages/ui-design-system/src/FiltersBar/FiltersBar.tsx",
+        "packages/ui-design-system/src/FiltersBar/internals/BooleanValueFilter.tsx",
+        "packages/ui-design-system/src/FiltersBar/internals/DateRangeFilterPopover.tsx",
+        "packages/ui-design-system/src/FiltersBar/internals/NumberValueFilter.tsx",
+        "packages/ui-design-system/src/FiltersBar/internals/SelectOptionFilter.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "suspicious": {
+            "noExplicitAny": "off"
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "**/*.stories.tsx",
+        "**/*.config.{ts,js,mjs,cjs}",
+        "**/.storybook/**",
+        "**/*.d.ts",
+        "packages/tests/e2e/setup.ts",
+        "packages/app-builder/src/components/GridTable.tsx",
+        "packages/app-builder/src/components/Screenings/FreeformSearch/FreeformMatchCard.tsx",
+        "packages/app-builder/src/components/Screenings/MatchCard/ModalPerson.tsx",
+        "packages/app-builder/src/utils/hooks/use-async.ts",
+        "packages/backoffice/src/hooks/useIntersection.ts",
+        "packages/ui-design-system/src/Tag/Tag.tsx",
+        "packages/ui-design-system/src/Typography/Typo.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noDefaultExport": "off"
+          }
+        }
       }
     }
   ]

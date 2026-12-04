@@ -1,0 +1,5 @@
+language js
+
+`$value as unknown as $type` as $cast where {
+  register_diagnostic(span=$cast, message="Casting through unknown hides a type error: narrow the value or fix its type.")
+}

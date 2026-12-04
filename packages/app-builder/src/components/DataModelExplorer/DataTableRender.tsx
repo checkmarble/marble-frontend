@@ -11,6 +11,7 @@ import {
 } from '@app-builder/models';
 import { useClientObjectListQuery } from '@app-builder/queries/data/client-object-list';
 import { parseUnknownData } from '@app-builder/utils/parse';
+// biome-ignore lint/style/noRestrictedImports: custom-markup grid
 import { createColumnHelper, flexRender, useTable as useTanStackTable } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
 import { toggle } from 'radash';

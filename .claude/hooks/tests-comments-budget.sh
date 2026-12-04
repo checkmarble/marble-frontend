@@ -1,6 +1,6 @@
 #!/bin/bash
-# Prints a block reason when unpushed work adds more comment lines or test cases than
-# .claude/rules/tests-and-comments.md budgets for, and nothing otherwise. Called by stop-check.sh.
+# Prints a block reason when unpushed work adds more comment lines or test cases than the
+# budget below, and nothing otherwise. Called by stop-check.sh.
 #
 # Unpushed work is every commit not on a remote, plus the working tree: the agent's own work,
 # committed or not. A list already shown is shown again only once it grows.
@@ -86,7 +86,9 @@ list() {
 
 echo "Your unpushed work adds $COMMENTS comment lines (budget $MAX_COMMENTS for $CODE lines of code) and $TESTS test cases (budget $MAX_TESTS)."
 echo
-echo "Audit every item below against .claude/rules/tests-and-comments.md: delete it, fold it into another, or keep it for a reason you can state. Then stop again."
+echo "Audit every item below: delete it, fold it into another, or keep it for a reason you can state. Then stop again."
+echo "- A comment stays only for a fact the code cannot hold: a constraint from outside the file, an invariant a later edit could break, or why a choice that looks wrong is right."
+echo "- A test stays only if it goes red on a bug a reviewer could miss. Test each behavior once, at the lowest layer that owns it, and fold variants into one it.each."
 if [ "$COMMENTS" -gt "$MAX_COMMENTS" ]; then
   echo
   echo "## Comment lines"

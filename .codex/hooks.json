@@ -1,5 +1,5 @@
 {
-  "description": "Project guardrails: block edits on main, block destructive git, type-check on stop.",
+  "description": "Project guardrails: block edits on main and to generated files, block destructive git, and on stop run the shared checks (format, type-check, lint, locale check, comment and test budget).",
   "hooks": {
     "PreToolUse": [
       {
@@ -9,6 +9,11 @@
             "type": "command",
             "command": "\"$(git rev-parse --show-toplevel)/.claude/hooks/block-main-edits.sh\"",
             "statusMessage": "Checking branch before file edits"
+          },
+          {
+            "type": "command",
+            "command": "\"$(git rev-parse --show-toplevel)/.claude/hooks/block-generated-edits.sh\"",
+            "statusMessage": "Checking for generated files"
           }
         ]
       },

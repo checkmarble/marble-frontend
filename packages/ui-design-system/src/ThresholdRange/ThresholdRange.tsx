@@ -1,7 +1,7 @@
 import type { KeyboardEvent, PointerEvent } from 'react';
 import { useRef, useState } from 'react';
-import { cn } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { cn } from '../utils';
 
 export type ThresholdRangeStep = {
   value: number;

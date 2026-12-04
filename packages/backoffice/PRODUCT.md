@@ -21,8 +21,7 @@ The backoffice is the internal control plane for Marble, Checkmarble's fraud /
 AML transaction-monitoring and decisioning platform. It lets Checkmarble
 operators create and administer the customer organizations that run on Marble:
 standing up a new org, seeding its data model, managing its users and roles,
-toggling gated features, and (planned) managing licences and an operational
-overview. Success is an operator completing a provisioning or administration
+toggling gated features, and managing licences. Success is an operator completing a provisioning or administration
 task quickly and correctly, without touching a database or asking an engineer.
 
 ## Positioning
@@ -41,54 +40,14 @@ manual, multi-system setup into a reviewable, repeatable artifact.
 - Operators work against a running Marble backend via the backoffice API
   (`marble-api` backoffice client) with token-based auth; deployments may use an
   OIDC provider.
-- Core workflows today:
-  - **Organizations** — list all orgs (name, ID) and drill into one.
-  - **Create organization** — three flows: upload/drag a JSON import spec,
-    pick a template, or create an empty org with just a name. The import flow
-    shows a full review (settings, admins, data model tabs per table with
-    fields and links, seeding recap) before the operator confirms.
-  - **Organization users** — list users and add a user (first/last name,
-    email, role). Available roles depend on the org's `roles` feature access.
-  - **Organization features** — set overridable feature access to
-    `restricted` / `test` / `allowed` and save.
-  - **Screening object lookup** — choose a screening provider (OpenSanctions or
-    LexisNexis), select an organization's data-model table, retrieve an ingested
-    object by its ID, and inspect the FTM attributes sent to Motiva. The
-    provider is picked per lookup, independently of the organization's
-    configuration, and is kept in the URL with the table and object ID.
-    Operators can review ranked candidates in a left/right comparison grouped by
-    compatible FTM property types. Complete client, query, and raw Motiva result
-    payloads remain available in detail dialogs, and failed screenings show
-    Motiva's error.
 - Data these operators reason about: organizations, users, roles, feature
   access, data-model tables/fields/links, ingestion seeds, and decisions.
 
 ## Capabilities and Constraints
 
-- **User roles** (assigned within a customer org): `ADMIN`, `PUBLISHER`,
-  `BUILDER`, `VIEWER`, `ANALYST`. When the org's `roles` feature is
-  `restricted`, only `ADMIN` is assignable.
-- **Overridable features** (per org, value `restricted` / `test` / `allowed`):
-  `test_run`, `sanctions`, `case_auto_assign`, `case_ai_assist`,
-  `continuous_screening`.
-- **Import spec** carries org settings (name, default scenario timezone,
-  sanctions threshold, sanctions limit), admins, a data model (tables → fields
-  with type/description, and inter-table links), and optional seeds (per-table
-  ingestion counts, per-trigger decision counts). Max import file size 20 MB,
-  JSON only.
-- Built on the shared Marble frontend monorepo: TanStack Start (SSR),
-  TanStack Router (file-based routing), TanStack Query / Form, tRPC, Firebase
-  auth, Zod validation, `marble-api`, `ui-design-system`, `ui-icons`, Sentry.
-- **In scope now, not yet built** (treat as committed product surfaces to
-  design, not scaffolding to ignore):
-  - **Dashboard** — the operator's landing surface; currently renders nothing
-    and needs a real operational overview.
-  - **Licences** — a genuine feature (licence management); currently a
-    placeholder.
-  - **Organization settings** — org-level settings surface; route exists,
-    content undecided.
-  - **Templates** — the "create from template" path is stubbed (Template 1/2/3);
-    real templates and their selection UX are undecided.
+- **Organization settings** is in scope but not built: the route exists and
+  its content is undecided. Treat it as a committed surface to design, not
+  scaffolding to ignore.
 
 ## Brand Commitments
 
@@ -103,13 +62,10 @@ manual, multi-system setup into a reviewable, repeatable artifact.
 
 ## Evidence on Hand
 
-- Real, working surfaces in code: Organizations list, org detail with Users and
-  Features tabs, the Create-Organization panel (import / template / empty), and
-  the import review flow. These are the ground truth for behavior and data
+- The working surfaces in code are the ground truth for behavior and data
   shapes.
 - No marketing content, testimonials, customers, benchmarks, pricing, or
   licensing terms exist in this package — future work must not fabricate them.
-  Templates (Template 1/2/3) are placeholders, not real templates.
 
 ## Product Principles
 

@@ -17,7 +17,7 @@ import { buildMotivaQuery, createMotivaQueryId } from '@bo/utils/motiva-query';
 import { type UseQueryResult, useMutation, useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import type { DataModelObjectDto, TableDto } from 'marble-api';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { SubmitEvent, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Button, cn, Input, Modal, SelectV2, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -63,7 +63,7 @@ export function OrganizationScreeningsPage({ orgId, search }: OrganizationScreen
     enabled: shouldLookup,
   });
 
-  const submitLookup = async (event: FormEvent<HTMLFormElement>) => {
+  const submitLookup = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     const trimmedObjectId = objectId.trim();

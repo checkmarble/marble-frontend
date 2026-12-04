@@ -57,7 +57,7 @@ type EditionOperandStore = {
   enumValues: EnumValue[] | undefined;
   options: EnrichedMenuOption[];
   optionsDataType: DataTypeFilter | undefined;
-  excludeFuntionsType: DataTypeFilter | undefined;
+  excludeFunctionsType: DataTypeFilter | undefined;
   coerceDataType: DataType[] | undefined;
   excludeFields?: string[];
 };
@@ -90,15 +90,15 @@ export const EditionOperandSharpFactory = createSharpFactory({
     filteredOptions(state) {
       const dataTypes = state.optionsDataType;
       const excludeFields = state.excludeFields;
-      const excludeFuntionsType = state.excludeFuntionsType;
+      const excludeFunctionsType = state.excludeFunctionsType;
       return state.options.filter((option) => {
         const matchesDataType = !dataTypes || optionMatchesDataTypeFilter(option, dataTypes);
         const fieldName = getFieldName(option.astNode);
         const isExcludedField = fieldName !== 'unknown' ? excludeFields?.includes(fieldName) : false;
         const isExcludedFunction =
           option.operandType === 'Function' &&
-          !!excludeFuntionsType &&
-          optionMatchesDataTypeFilter(option, excludeFuntionsType);
+          !!excludeFunctionsType &&
+          optionMatchesDataTypeFilter(option, excludeFunctionsType);
 
         return matchesDataType && !isExcludedField && !isExcludedFunction;
       });
@@ -129,7 +129,7 @@ export function EditionAstBuilderOperand({ onChange, ...props }: AstBuilderOpera
       excludeFields: props.excludeFields,
     }),
     optionsDataType: props.optionsDataType,
-    excludeFuntionsType: props.excludeFuntionsType,
+    excludeFunctionsType: props.excludeFunctionsType,
     coerceDataType: props.coerceDataType,
     excludeFields: props.excludeFields,
   });

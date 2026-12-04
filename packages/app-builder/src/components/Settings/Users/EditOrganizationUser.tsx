@@ -1,4 +1,5 @@
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
+// biome-ignore lint/style/noRestrictedImports: legacy, migrate to router.invalidate()
 import { useLoaderRevalidator } from '@app-builder/contexts/LoaderRevalidatorContext';
 import { type User } from '@app-builder/models';
 import { normalizeRoleBindings } from '@app-builder/models/user';

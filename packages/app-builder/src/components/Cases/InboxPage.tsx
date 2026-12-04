@@ -3,6 +3,7 @@ import { CasesList } from '@app-builder/components/Cases/Inbox/CasesList';
 import { FavoriteInboxButton } from '@app-builder/components/Cases/Inbox/FavoriteInboxButton';
 import { InboxFilterBar } from '@app-builder/components/Cases/Inbox/FilterBar/FilterBar';
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
+// biome-ignore lint/style/noRestrictedImports: legacy, migrate to Link or useNavigate
 import { useAgnosticNavigation } from '@app-builder/contexts/AgnosticNavigationContext';
 import { useBase64Query } from '@app-builder/hooks/useBase64Query';
 import { useTanstackTableListSelection } from '@app-builder/hooks/useTanstackTableListSelection';
