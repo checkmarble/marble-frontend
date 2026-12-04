@@ -10,12 +10,15 @@ const languages = ['en', 'fr', 'ar'] as const;
 const pluralSuffix = /_(zero|one|two|few|many|other)$/;
 const arabicOnlyForms = ['zero', 'two', 'few', 'many'];
 
-const flatKeys = (value: object, prefix = ''): string[] =>
+const flatEntries = (value: object, prefix = ''): [string, unknown][] =>
   Object.entries(value).flatMap(([key, child]) =>
-    child && typeof child === 'object' ? flatKeys(child, `${prefix}${key}.`) : [`${prefix}${key}`],
+    child && typeof child === 'object'
+      ? flatEntries(child, `${prefix}${key}.`)
+      : [[`${prefix}${key}`, child] as [string, unknown]],
   );
-const readKeys = (language: string, file: string) =>
-  flatKeys(JSON.parse(readFileSync(join(localesDir, language, file), 'utf8')));
+const readEntries = (language: string, file: string) =>
+  flatEntries(JSON.parse(readFileSync(join(localesDir, language, file), 'utf8')));
+const readKeys = (language: string, file: string) => readEntries(language, file).map(([key]) => key);
 const files = readdirSync(join(localesDir, 'en'));
 
 describe('locales', () => {
@@ -52,5 +55,14 @@ describe('locales', () => {
         .map((base) => `${file.replace('.json', '')}:${base}`);
     });
     expect(gaps.sort()).toEqual(arPluralGaps);
+  });
+
+  it.each(['en', 'fr'])('counts with %s plural keys, not "match(es)"', (language) => {
+    const pseudoPlurals = files.flatMap((file) =>
+      readEntries(language, file)
+        .filter(([, value]) => typeof value === 'string' && /\{\{/.test(value) && /\p{L}\((s|es)\)/u.test(value))
+        .map(([key]) => `${file}:${key}`),
+    );
+    expect(pseudoPlurals).toEqual([]);
   });
 });
