@@ -17,7 +17,7 @@ export type AstBuilderOperandProps = AstBuilderBaseProps<KnownOperandAstNode> & 
   /** Replace the node without triggering validation (used for live draft previews). */
   onReplaceNode?: (node: AstNode) => void;
   optionsDataType?: DataType[] | ((o: EnrichedMenuOption) => boolean);
-  excludeFuntionsType?: DataType[] | ((o: EnrichedMenuOption) => boolean);
+  excludeFunctionsType?: DataType[] | ((o: EnrichedMenuOption) => boolean);
   excludeFields?: string[];
   coerceDataType?: DataType[];
   returnValue?: string;

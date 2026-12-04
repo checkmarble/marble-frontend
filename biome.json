@@ -64,13 +64,48 @@
         "noUnusedLabels": "error",
         "noUnusedPrivateClassMembers": "error",
         "noUnusedVariables": "error",
-        "noUnusedImports": { "fix": "safe", "level": "warn" },
+        "noUnusedImports": {
+          "fix": "safe",
+          "level": "warn"
+        },
         "useIsNan": "error",
         "useValidForDirection": "error",
         "useValidTypeof": "error",
         "useYield": "error"
       },
-      "style": { "useBlockStatements": "off" },
+      "style": {
+        "useBlockStatements": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "clsx": "Merge classes with cn from 'ui-design-system'.",
+              "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+              "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+              "@app-builder/contexts/LoaderRevalidatorContext": {
+                "importNames": ["useLoaderRevalidator"],
+                "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+              },
+              "@app-builder/contexts/AgnosticNavigationContext": {
+                "importNames": ["useAgnosticNavigation"],
+                "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+              },
+              "@tanstack/react-table": {
+                "importNames": ["useTable"],
+                "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+              },
+              "@tanstack/react-form": {
+                "importNames": ["useStore"],
+                "message": "Deprecated alias: use form.Subscribe or useField state."
+              },
+              "radash": {
+                "importNames": ["tryit"],
+                "message": "Use try/catch so redirects and errors stay visible."
+              }
+            }
+          }
+        }
+      },
       "suspicious": {
         "noAsyncPromiseExecutor": "error",
         "noCatchAssign": "error",
@@ -96,7 +131,10 @@
         "noSparseArray": "error",
         "noUnsafeNegation": "error",
         "noWith": "error",
-        "useGetterReturn": "error"
+        "useGetterReturn": "error",
+        "noDeprecatedImports": "error",
+        "noReactForwardRef": "error",
+        "noTsIgnore": "error"
       }
     }
   },
@@ -135,7 +173,261 @@
     {
       "includes": ["packages/app-builder/src/locales/**"],
       "assist": {
-        "actions": { "source": { "useSortedKeys": "on" } }
+        "actions": {
+          "source": {
+            "useSortedKeys": "on"
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui-design-system/src/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "ui-design-system": "Inside ui-design-system, import siblings by relative path (../utils, ../Button/Button).",
+                  "react-i18next": "Inside ui-design-system, translate with useI18n().t from contexts/I18nContext."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui-design-system/src/utils.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "ui-design-system": "Inside ui-design-system, import siblings by relative path (../utils, ../Button/Button).",
+                  "react-i18next": "Inside ui-design-system, translate with useI18n().t from contexts/I18nContext."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/ui-design-system/src/contexts/I18nContext.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "ui-design-system": "Inside ui-design-system, import siblings by relative path (../utils, ../Button/Button)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app-builder/src/routes/_app/_auth/**",
+        "packages/app-builder/src/routes/_app/onboarding.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+                  "@app-builder/contexts/LoaderRevalidatorContext": {
+                    "importNames": ["useLoaderRevalidator"],
+                    "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+                  },
+                  "@app-builder/contexts/AgnosticNavigationContext": {
+                    "importNames": ["useAgnosticNavigation"],
+                    "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+                  },
+                  "@tanstack/react-table": {
+                    "importNames": ["useTable"],
+                    "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  },
+                  "@app-builder/middlewares/auth-middleware": "Pages without a session redirect signed-out users to /sign-in under authMiddleware; use appConfigMiddleware and server/auth.ts."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app-builder/src/components/Filters/FiltersDropdownMenu.tsx",
+        "packages/app-builder/src/components/Scenario/Rules/RulesPage.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@app-builder/contexts/LoaderRevalidatorContext": {
+                    "importNames": ["useLoaderRevalidator"],
+                    "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+                  },
+                  "@app-builder/contexts/AgnosticNavigationContext": {
+                    "importNames": ["useAgnosticNavigation"],
+                    "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+                  },
+                  "@tanstack/react-table": {
+                    "importNames": ["useTable"],
+                    "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": [
+        "packages/app-builder/src/components/Settings/Users/CreateUser.tsx",
+        "packages/app-builder/src/components/Settings/Users/GrantAccess.tsx",
+        "packages/app-builder/src/components/Settings/Users/EditOrganizationUser.tsx"
+      ],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+                  "@app-builder/contexts/AgnosticNavigationContext": {
+                    "importNames": ["useAgnosticNavigation"],
+                    "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+                  },
+                  "@tanstack/react-table": {
+                    "importNames": ["useTable"],
+                    "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/app-builder/src/components/Cases/InboxPage.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+                  "@app-builder/contexts/LoaderRevalidatorContext": {
+                    "importNames": ["useLoaderRevalidator"],
+                    "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+                  },
+                  "@tanstack/react-table": {
+                    "importNames": ["useTable"],
+                    "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["packages/app-builder/src/components/DataModelExplorer/DataTableRender.tsx"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "clsx": "Merge classes with cn from 'ui-design-system'.",
+                  "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+                  "@app-builder/contexts/LoaderRevalidatorContext": {
+                    "importNames": ["useLoaderRevalidator"],
+                    "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+                  },
+                  "@app-builder/contexts/AgnosticNavigationContext": {
+                    "importNames": ["useAgnosticNavigation"],
+                    "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     }
   ]

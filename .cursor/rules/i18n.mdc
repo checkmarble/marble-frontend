@@ -1,7 +1,0 @@
----
-description: Read before adding, renaming, or removing a translation key — every en key must exist in fr and ar or type-check fails
-globs: **/locales/**,**/i18n/**
-alwaysApply: false
----
-
-Before editing files matching this rule, read `.claude/rules/i18n.md` and follow it.

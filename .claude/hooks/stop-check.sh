@@ -1,6 +1,6 @@
 #!/bin/bash
-# Stop hook: format modified files with Biome, run type-check, then check the comment and test
-# budget. Blocks the agent from stopping, once, on a type-check failure or an exceeded budget.
+# Stop hook: format modified files with Biome, run type-check, lint and the locale check, then check the comment and test
+# budget. Blocks the agent from stopping, once, on a failed check or an exceeded budget.
 
 set -euo pipefail
 
@@ -53,9 +53,22 @@ for pkg in $PACKAGES; do
   }
 done
 
-# If type-check failed, block the agent from stopping and show errors
+LINT_FILES=$(echo "$CHANGED" | grep -E '\.(ts|tsx|json)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done || true)
+if [ -n "$LINT_FILES" ]; then
+  # shellcheck disable=SC2086
+  RESULT=$("$PROJECT_DIR"/node_modules/.bin/biome lint --diagnostic-level=error --colors=off --no-errors-on-unmatched $LINT_FILES 2>&1) || {
+    ERRORS="$ERRORS\n\n## biome lint errors:\n$(echo "$RESULT" | head -50)"
+  }
+fi
+
+if echo "$CHANGED" | grep -q '^packages/app-builder/src/locales/'; then
+  RESULT=$(cd "$PROJECT_DIR/packages/app-builder" && "$BUN_COMMAND" x vitest run src/services/i18n/locales.spec.ts 2>&1) || {
+    ERRORS="$ERRORS\n\n## locale check failed:\n$(echo "$RESULT" | grep -E 'FAIL|Error|^\s+[+-] ' | head -30)"
+  }
+fi
+
 if [ -n "$ERRORS" ]; then
-  REASON=$(echo -e "Type-check failed. Fix these errors before finishing:$ERRORS" | jq -Rs .)
+  REASON=$(echo -e "Checks failed. Fix these errors before finishing:$ERRORS" | jq -Rs .)
   printf '{"decision":"block","reason":%s}' "$REASON"
   exit 0
 fi

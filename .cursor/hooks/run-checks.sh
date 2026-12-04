@@ -1,5 +1,5 @@
 #!/bin/bash
-# stop hook: format modified TypeScript files and run package type checks
+# stop hook: format modified TypeScript files, run package type checks, lint and the locale check
 set -euo pipefail
 
 INPUT=$(cat)
@@ -47,9 +47,29 @@ ${PKG_ERRORS}"
   }
 done
 
+LINT_FILES=$(printf '%s\n' "$CHANGED" | grep -E '\.(ts|tsx|json)$' | while read -r f; do [ -f "$f" ] && echo "$f"; done || true)
+if [ -n "$LINT_FILES" ]; then
+  # shellcheck disable=SC2086
+  RESULT=$("$PROJECT_DIR/node_modules/.bin/biome" lint --diagnostic-level=error --colors=off --no-errors-on-unmatched $LINT_FILES 2>&1) || {
+    ERRORS="${ERRORS}
+
+biome lint errors:
+$(printf '%s\n' "$RESULT" | awk 'NR <= 50')"
+  }
+fi
+
+if printf '%s\n' "$CHANGED" | grep -q '^packages/app-builder/src/locales/'; then
+  RESULT=$(cd "$PROJECT_DIR/packages/app-builder" && bun x vitest run src/services/i18n/locales.spec.ts 2>&1) || {
+    ERRORS="${ERRORS}
+
+locale check failed:
+$(printf '%s\n' "$RESULT" | grep -E 'FAIL|Error|^\s+[+-] ' | awk 'NR <= 30')"
+  }
+fi
+
 if [ -n "$ERRORS" ]; then
   jq -n \
-    --arg message "Type-check failed. Fix these errors before finishing:${ERRORS}" \
+    --arg message "Checks failed. Fix these errors before finishing:${ERRORS}" \
     '{followup_message: $message}'
   exit 0
 fi

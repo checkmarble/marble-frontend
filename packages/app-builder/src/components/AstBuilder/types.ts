@@ -28,6 +28,6 @@ export type AstBuilderRootProps<NodeType extends AstNode = AstNode> = {
   returnType?: ReturnValueType;
   coerceDataType?: AstBuilderOperandProps['coerceDataType'];
   optionsDataType?: AstBuilderOperandProps['optionsDataType'];
-  excludeFuntionsType?: AstBuilderOperandProps['excludeFuntionsType'];
+  excludeFunctionsType?: AstBuilderOperandProps['excludeFunctionsType'];
   excludeFields?: AstBuilderOperandProps['excludeFields'];
 };
