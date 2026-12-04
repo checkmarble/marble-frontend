@@ -8,7 +8,7 @@ import { type en } from './resources/en';
 const localesDir = join(__dirname, '../../locales');
 const languages = ['en', 'fr', 'ar'] as const;
 const pluralSuffix = /_(zero|one|two|few|many|other)$/;
-const arabicOnlyForms = ['zero', 'two', 'few', 'many'];
+const arabicPluralForms = ['zero', 'one', 'two', 'few', 'many', 'other'];
 
 const flatEntries = (value: object, prefix = ''): [string, unknown][] =>
   Object.entries(value).flatMap(([key, child]) =>
@@ -51,7 +51,7 @@ describe('locales', () => {
           .map((k) => k.slice(0, -6)),
       );
       return [...bases]
-        .filter((base) => !arabicOnlyForms.every((form) => arKeys.has(`${base}_${form}`)))
+        .filter((base) => !arabicPluralForms.every((form) => arKeys.has(`${base}_${form}`)))
         .map((base) => `${file.replace('.json', '')}:${base}`);
     });
     expect(gaps.sort()).toEqual(arPluralGaps);

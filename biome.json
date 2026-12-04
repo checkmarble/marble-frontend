@@ -200,6 +200,27 @@
                 "paths": {
                   "clsx": "Merge classes with cn from 'ui-design-system'.",
                   "tailwind-merge": "Merge classes with cn from 'ui-design-system'.",
+                  "@radix-ui/react-dropdown-menu": "Use MenuCommand (action menus, dropdowns) or SelectV2 (value pickers) from 'ui-design-system'.",
+                  "@app-builder/contexts/LoaderRevalidatorContext": {
+                    "importNames": ["useLoaderRevalidator"],
+                    "message": "Legacy: refresh with queryClient.invalidateQueries or router.invalidate()."
+                  },
+                  "@app-builder/contexts/AgnosticNavigationContext": {
+                    "importNames": ["useAgnosticNavigation"],
+                    "message": "Legacy: use Link or useNavigate from @tanstack/react-router."
+                  },
+                  "@tanstack/react-table": {
+                    "importNames": ["useTable"],
+                    "message": "Use useTable from 'ui-design-system'; TanStack's only for custom-markup grids."
+                  },
+                  "@tanstack/react-form": {
+                    "importNames": ["useStore"],
+                    "message": "Deprecated alias: use form.Subscribe or useField state."
+                  },
+                  "radash": {
+                    "importNames": ["tryit"],
+                    "message": "Use try/catch so redirects and errors stay visible."
+                  },
                   "ui-design-system": "Inside ui-design-system, import siblings by relative path (../utils, ../Button/Button).",
                   "react-i18next": "Inside ui-design-system, translate with useI18n().t from contexts/I18nContext."
                 },
@@ -228,6 +249,7 @@
         "!packages/app-builder/src/utils/environment.ts",
         "!packages/app-builder/src/utils/environment.spec.ts",
         "!packages/typescript-utils/src/isomorphic-env.ts",
+        "!packages/backoffice/src/env.ts",
         "!packages/*/vite.config.ts",
         "!packages/tests/**"
       ],

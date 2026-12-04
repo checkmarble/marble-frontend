@@ -22,7 +22,7 @@ cp packages/backoffice/.env.example packages/backoffice/.env
 
 Set `SESSION_SECRET` to any long string. It seals the `auth-session` cookie.
 
-There is no Firebase configuration to set locally. The app fetches it from the backend's `/config` endpoint at boot (`getAppConfigFn` in `src/server-fns/core.ts`).
+There is no Firebase configuration to set locally. The app fetches it from the backend's `/config` endpoint on every request that needs it, with no cache: `getAppConfigFn` (`src/server-fns/core.ts`) runs in the `_app` loader and in `appConfigMiddleware`, which the auth middleware chains.
 
 ## Authentication
 
