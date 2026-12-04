@@ -1,5 +1,5 @@
 ---
-description: Read before editing app-builder server fns, server helpers, routes, queries or middlewares — redirect re-throw, useServerFn and undefined, the server/client import boundary, response headers on SSR documents
+description: Read before editing app-builder server fns, server helpers, routes, queries or middlewares — redirect re-throw, useServerFn and undefined, the server/client import boundary, feature-flag gating, response headers on SSR documents
 globs: packages/app-builder/src/server-fns/**,packages/app-builder/src/server/**,packages/app-builder/src/routes/**,packages/app-builder/src/queries/**,packages/app-builder/src/middlewares/**
 alwaysApply: false
 ---

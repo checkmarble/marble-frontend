@@ -59,8 +59,8 @@ function CreateWebhookContent({
         await createWebhookMutation.mutateAsync(value);
         onSuccess();
         router.invalidate();
-      } catch {
-        toast.error(t('common:errors.unknown'));
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : t('common:errors.unknown'));
       }
     },
     validators: {

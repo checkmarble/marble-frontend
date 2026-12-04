@@ -5,7 +5,9 @@ import {
   isHttpError,
   isMarbleError,
   isNotFoundHttpError,
+  isStatusBadRequestHttpError,
   isStatusConflictHttpError,
+  isUnprocessableEntityHttpError,
 } from '@app-builder/models';
 import { type ExportedFields } from '@app-builder/models/data-model';
 import { adaptInboxUserCreateBody } from '@app-builder/models/inbox';
@@ -14,7 +16,7 @@ import {
   type PersonalSettings,
   transformUnavailability,
 } from '@app-builder/models/personal-settings';
-import { addsRoleConditions, normalizeRoleBindings } from '@app-builder/models/user';
+import { normalizeRoleBindings } from '@app-builder/models/user';
 import {
   adaptWebhookRegisterBodyDto,
   adaptWebhookUpdateBodyDto,
@@ -64,12 +66,13 @@ import {
   updateOrganization,
 } from '@app-builder/server/organization';
 import { useAuthSession } from '@app-builder/services/auth/auth-session.server';
-import { isCustomRolesEnabled, isRoleCaveatsEnabled } from '@app-builder/services/feature-flags';
+import { getFixedT } from '@app-builder/services/i18n/i18next.server';
 import { canReadAuditLogs, canReadUser } from '@app-builder/services/permissions';
 
 import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 
 import { type RoleBinding } from 'marble-api';
 import { pick } from 'radash';
@@ -483,7 +486,6 @@ export const createUserFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(createUserPayloadSchema)
   .handler(async ({ context, data }) => {
-    assertRoleBindingsEnabled(context.user, data.roles, []);
     try {
       await context.api.createUser({
         first_name: data.firstName,
@@ -499,21 +501,6 @@ export const createUserFn = createServerFn({ method: 'POST' })
       throw new Error('Failed to create user');
     }
   });
-
-// With a flag off, bindings may keep the custom roles and conditions they already hold but gain none.
-function assertRoleBindingsEnabled(user: CurrentUser, roles: RoleBinding[], current: RoleBinding[]) {
-  if (!isRoleCaveatsEnabled(user.organizationId) && addsRoleConditions(roles, current)) {
-    throw new Error('Role conditions are not enabled for this organization');
-  }
-  const builtInRoles = new Set<string>(organizationGrantRoleSchema.options);
-  const heldRoles = new Set(current.map(({ role }) => role));
-  if (
-    !isCustomRolesEnabled(user.organizationId) &&
-    roles.some(({ role }) => !builtInRoles.has(role) && !heldRoles.has(role))
-  ) {
-    throw new Error('Custom roles are not enabled for this organization');
-  }
-}
 
 // Admins cannot change or revoke their own access, which could leave the organization without an admin.
 function assertNotOwnAccess(user: CurrentUser, userId: string) {
@@ -543,7 +530,6 @@ export const grantOrganizationAccessFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }) => {
     const { api, user } = context;
     assertNotOwnAccess(user, data.userId);
-    assertRoleBindingsEnabled(user, data.roles, []);
     const { tenantId } = await getCurrentOrganization(api, user.organizationId);
 
     await grantAccess(api, user.organizationId, { tenantId, userId: data.userId, roles: data.roles });
@@ -566,7 +552,6 @@ export const updateOrganizationUserFn = createServerFn({ method: 'POST' })
       if (!target || target.roles.length === 0) {
         throw new Error('Cannot replace missing role bindings');
       }
-      assertRoleBindingsEnabled(user, data.roles, target.roles);
       // Bindings on a role the organization cannot grant (e.g. TENANT_ADMIN, a deleted custom role)
       // must come back exactly as they are: they can be neither changed, removed nor added.
       const grantable = new Set<string>([
@@ -619,7 +604,7 @@ export const createWebhookFn = createServerFn({ method: 'POST' })
       throw redirect({ to: '/settings/webhooks/$webhookId', params: { webhookId: webhook.id } });
     } catch (error) {
       if (error instanceof Response || (error as { _isRedirect?: boolean })._isRedirect) throw error;
-      throw new Error('Failed to create webhook');
+      throw new Error(await webhookErrorMessage(error));
     }
   });
 
@@ -656,5 +641,17 @@ export const updateWebhookFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(updateWebhookPayloadSchema)
   .handler(async ({ context, data }) => {
-    await context.api.updateWebhook(data.id, adaptWebhookUpdateBodyDto(data));
+    try {
+      await context.api.updateWebhook(data.id, adaptWebhookUpdateBodyDto(data));
+    } catch (error) {
+      throw new Error(await webhookErrorMessage(error));
+    }
   });
+
+// The backend pings the URL before saving: 422 when nothing answers, 400 when the URL itself is refused.
+async function webhookErrorMessage(error: unknown) {
+  const t = await getFixedT(getRequest(), ['common', 'settings']);
+  if (isUnprocessableEntityHttpError(error)) return t('settings:webhooks.errors.endpoint_unreachable');
+  if (isStatusBadRequestHttpError(error)) return t('settings:webhooks.errors.invalid_url');
+  return t('common:errors.unknown');
+}

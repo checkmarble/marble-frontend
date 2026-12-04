@@ -2,8 +2,8 @@ import { Nudge } from '@app-builder/components/Nudge';
 import { normalizeRoleBinding } from '@app-builder/models/user';
 import { roleConditionsSchema } from '@app-builder/schemas/settings';
 import { isEntitled } from '@app-builder/services/entitlements';
+import { useFeatureFlag } from '@app-builder/services/feature-flags';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
-import { useIsFlagActive } from '@app-builder/utils/hooks/use-feature-flag';
 import { type RoleBinding } from 'marble-api';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useId, useRef, useState } from 'react';
@@ -107,7 +107,7 @@ function RoleBindingRow({
 }) {
   const { t } = useTranslation(['settings']);
   const [open, setOpen] = useState(false);
-  const canEditConditions = useIsFlagActive('ROLE_CAVEATS_ENABLED');
+  const canEditConditions = useFeatureFlag('ROLE_BINDING_CAVEATS');
   const disabled = locked || !isEntitled(entitlement);
   const count = activeConditionKinds(binding.conditions).length;
   const roleOptions = locked

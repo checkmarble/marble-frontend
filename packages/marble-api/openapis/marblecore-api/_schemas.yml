@@ -481,6 +481,8 @@ CustomRoleDto:
   $ref: roles.yml#/components/schemas/CustomRoleDto
 CreateCustomRoleBody:
   $ref: roles.yml#/components/schemas/CreateCustomRoleBody
+OrganizationFeatureFlagsDto:
+  $ref: feature-flags.yml#/components/schemas/OrganizationFeatureFlagsDto
 UpdateCustomRolePermissionsBody:
   $ref: roles.yml#/components/schemas/UpdateCustomRolePermissionsBody
 CreateUser:

@@ -304,6 +304,8 @@
   "webhooks.delete_webhook": "حذف خطاف الويب",
   "webhooks.delete_webhook.content": "أنت على وشك حذف خطاف الويب هذا. \nهذا الإجراء لا يمكن التراجع عنه، هل تريد المتابعة؟",
   "webhooks.delete_webhook.title": "احذف خطاف الويب هذا",
+  "webhooks.errors.endpoint_unreachable": "تعذّر على Marble الوصول إلى عنوان URL هذا. تحقّق من أن نقطة النهاية متصلة وتقبل طلبات POST.",
+  "webhooks.errors.invalid_url": "لا يمكن لعنوان URL هذا استقبال خطافات الويب: يجب أن يكون عنوان HTTPS عامًا.",
   "webhooks.event_types": "الأحداث",
   "webhooks.event_types.empty_matches": "لا توجد أحداث تطابق بحثك",
   "webhooks.event_types.placeholder": "جميع الأحداث افتراضيًا",

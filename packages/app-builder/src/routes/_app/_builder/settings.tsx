@@ -4,6 +4,7 @@ import { pageLayoutGutter } from '@app-builder/components/Page/page-layout';
 import { SettingsNavigationTabs } from '@app-builder/components/Settings/Navigation/Tabs';
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
+import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { getSettingsAccess } from '@app-builder/services/settings-access';
 import { createFileRoute, Link, Outlet, useMatches } from '@tanstack/react-router';
@@ -17,8 +18,11 @@ const settingsLoader = createServerFn()
     const { user, entitlements } = context;
     const appConfig = context.appConfig;
 
-    const inboxes = await listInboxes(context.api);
-    const sections = getSettingsAccess(user, appConfig, inboxes);
+    const [inboxes, featureFlags] = await Promise.all([
+      listInboxes(context.api),
+      getOrganizationFeatureFlags(context.api),
+    ]);
+    const sections = getSettingsAccess(user, appConfig, inboxes, featureFlags);
 
     return { sections, entitlements };
   });

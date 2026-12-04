@@ -296,6 +296,8 @@
   "webhooks.delete_webhook": "Supprimer le webhook",
   "webhooks.delete_webhook.content": "Vous êtes sur le point de supprimer ce webhook. Cette action est irréversible, souhaitez-vous continuer ?",
   "webhooks.delete_webhook.title": "Supprimer ce webhook",
+  "webhooks.errors.endpoint_unreachable": "Marble n'a pas pu joindre cette URL. Vérifiez que votre endpoint est en ligne et accepte les requêtes POST.",
+  "webhooks.errors.invalid_url": "Cette URL ne peut pas recevoir de webhooks : elle doit être une adresse HTTPS publique.",
   "webhooks.event_types": "Événements",
   "webhooks.event_types.empty_matches": "Aucun événement ne correspond à votre recherche",
   "webhooks.event_types.placeholder": "Tous les événements par défaut",
