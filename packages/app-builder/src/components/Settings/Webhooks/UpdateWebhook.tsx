@@ -1,4 +1,3 @@
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { Nudge } from '@app-builder/components/Nudge';
 import { SelectEvents } from '@app-builder/components/Webhooks/EventTypes';
@@ -18,6 +17,7 @@ import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import { Input, Modal } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 export function UpdateWebhook({
   defaultValue,

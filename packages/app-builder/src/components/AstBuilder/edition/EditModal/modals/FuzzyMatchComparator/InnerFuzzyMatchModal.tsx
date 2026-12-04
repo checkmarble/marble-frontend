@@ -1,5 +1,4 @@
 import { Callout, CalloutV2 } from '@app-builder/components/Callout';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { type AstNode, type DataType } from '@app-builder/models';
 import { type KnownOperandAstNode } from '@app-builder/models/astNode/builder-ast-node';
 import {
@@ -10,6 +9,7 @@ import {
 import { fuzzyMatchingDocHref } from '@app-builder/services/documentation-href';
 import { Trans, useTranslation } from 'react-i18next';
 import { Modal } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 import { EditionAstBuilderOperand } from '../../../EditionOperand';
 import { type EnrichedMenuOption, getValidationStatus } from '../../../helpers';

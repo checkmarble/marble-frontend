@@ -1,5 +1,4 @@
 import { Callout } from '@app-builder/components/Callout';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { isTimestampFieldAstNode, type TimeAddAstNode } from '@app-builder/models/astNode/time';
 import { timeAddOperators } from '@app-builder/models/modale-operators';
 import { dateDocHref } from '@app-builder/services/documentation-href';
@@ -8,6 +7,7 @@ import { useEffect, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Temporal } from 'temporal-polyfill';
 import { Input, Modal } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 import { EditionAstBuilderOperand } from '../../../EditionOperand';
 import { EditionEvaluationErrors } from '../../../EvaluationErrors';

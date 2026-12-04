@@ -1,4 +1,3 @@
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { ContinuousScreeningConfiguration } from '@app-builder/queries/continuous-screening/configurations';
 import { useDataModelQuery } from '@app-builder/queries/data/get-data-model';
 import { useUploadTableQuery } from '@app-builder/queries/data/upload-table';
@@ -10,6 +9,7 @@ import { type MouseEvent, type SyntheticEvent, useMemo, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import { Button, Card, cn, MenuCommand, Panel, Switch, Tag, TagProps, Tooltip, Typo } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 import {
   DownloadCsvTemplate,

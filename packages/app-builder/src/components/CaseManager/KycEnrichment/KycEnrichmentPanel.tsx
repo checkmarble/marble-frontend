@@ -5,7 +5,8 @@ import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Markdown, Panel, Typo } from 'ui-design-system';
+import { isSafeHref, Markdown, Panel, Typo } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 import { Callout } from '../../Callout';
 import { Spinner } from '../../Spinner';
@@ -92,12 +93,18 @@ export function KycEnrichmentPanel({ caseId, open, onOpenChange }: KycEnrichment
                 {kycCaseEnrichment.citations.map((citation, index) => (
                   <div key={`citation.${index}`} className="mb-sm flex gap-sm">
                     <span>[{index + 1}]</span>
-                    <a
-                      className="text-purple-primary hover:bg-purple-background hover:text-grey-secondary"
-                      href={citation.url}
-                    >
-                      {citation.title}
-                    </a>
+                    {isSafeHref(citation.url) ? (
+                      <ExternalLink
+                        className="text-purple-primary hover:bg-purple-background hover:text-grey-secondary"
+                        href={citation.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {citation.title}
+                      </ExternalLink>
+                    ) : (
+                      <span className="text-grey-primary">{citation.title}</span>
+                    )}
                   </div>
                 ))}
               </div>

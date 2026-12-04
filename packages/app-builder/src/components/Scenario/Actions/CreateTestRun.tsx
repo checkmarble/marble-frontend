@@ -1,5 +1,4 @@
 import { Callout } from '@app-builder/components';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { DateSelector } from '@app-builder/components/Form/DateSelector';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { type Scenario } from '@app-builder/models/scenario';
@@ -15,6 +14,7 @@ import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button, MenuCommand, Modal, Tooltip } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 export function CreateTestRun({

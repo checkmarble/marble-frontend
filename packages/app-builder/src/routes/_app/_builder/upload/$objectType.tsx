@@ -1,5 +1,4 @@
 import { Page, Paper } from '@app-builder/components';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { LoadingIcon } from '@app-builder/components/Spinner';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type TableModel } from '@app-builder/models';
@@ -23,6 +22,7 @@ import { Trans, useTranslation } from 'react-i18next';
 import * as R from 'remeda';
 import type { MarbleTableFeatures } from 'ui-design-system';
 import { Button, cn, Modal, Table, useVirtualTable } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 const MAX_FILE_SIZE_MB = 32;
