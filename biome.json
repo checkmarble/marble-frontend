@@ -64,13 +64,51 @@
         "noUnusedLabels": "error",
         "noUnusedPrivateClassMembers": "error",
         "noUnusedVariables": "error",
-        "noUnusedImports": { "fix": "safe", "level": "warn" },
+        "noUnusedImports": { "fix": "safe", "level": "error" },
         "useIsNan": "error",
         "useValidForDirection": "error",
         "useValidTypeof": "error",
         "useYield": "error"
       },
-      "style": { "useBlockStatements": "off" },
+      "style": {
+        "useBlockStatements": "off",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "paths": {
+              "clsx": "Use `cn` from ui-design-system.",
+              "radash": {
+                "importNames": ["tryit"],
+                "message": "Use `tryCatch` from @app-builder/utils/tryCatch."
+              },
+              "@tanstack/react-form": {
+                "importNames": ["useStore"],
+                "message": "Use `useSelector` from @tanstack/react-form."
+              },
+              "@radix-ui/react-select": "Use `SelectV2` or `MenuCommand` from ui-design-system.",
+              "@radix-ui/react-label": "Use a native `<label>`."
+            },
+            "patterns": [
+              {
+                "group": ["**/contexts/LoaderRevalidatorContext"],
+                "message": "Retired: call `useRouter().invalidate()` from @tanstack/react-router."
+              },
+              {
+                "group": ["**/contexts/AgnosticNavigationContext"],
+                "message": "Retired: use `useNavigate` from @tanstack/react-router."
+              },
+              {
+                "group": ["**/Form/Tanstack/FormInput", "**/Form/Tanstack/FormTextArea", "**/Form/Tanstack/FormLabel"],
+                "message": "Retired: use `Input`, `TextArea` from ui-design-system or a native `<label>`."
+              },
+              {
+                "group": ["**/utils/hooks/use-callback-ref"],
+                "message": "Retired: use `useCallbackRef` from @marble/shared."
+              }
+            ]
+          }
+        }
+      },
       "suspicious": {
         "noAsyncPromiseExecutor": "error",
         "noCatchAssign": "error",
@@ -132,6 +170,10 @@
     }
   },
   "overrides": [
+    {
+      "includes": ["packages/ui-design-system/src/utils.ts"],
+      "linter": { "rules": { "style": { "noRestrictedImports": "off" } } }
+    },
     {
       "includes": ["packages/app-builder/src/locales/**"],
       "assist": {
