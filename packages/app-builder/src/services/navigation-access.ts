@@ -29,7 +29,7 @@ export const canOpenScreeningSearch = (user: CurrentUser, entitlements: FeatureA
 
 type DetectionPage = '/detection/scenarios' | '/detection/lists' | '/detection/analytics' | '/detection/decisions';
 
-export function getDetectionAccess(user: CurrentUser, entitlements: FeatureAccesses): Record<DetectionPage, boolean> {
+function getDetectionAccess(user: CurrentUser, entitlements: FeatureAccesses): Record<DetectionPage, boolean> {
   return {
     '/detection/scenarios': canReadScenarios(user) && canReadDataModel(user),
     '/detection/lists': canReadLists(user),

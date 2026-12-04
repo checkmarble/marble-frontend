@@ -77,14 +77,6 @@ const CommandGroup = ({
   />
 );
 
-const CommandSeparator = ({
-  ref,
-  className,
-  ...props
-}: React.ComponentPropsWithoutRef<typeof CommandPrimitive.Separator> & {
-  ref?: React.Ref<React.ElementRef<typeof CommandPrimitive.Separator>>;
-}) => <CommandPrimitive.Separator ref={ref} className={cn('bg-grey-border h-px', className)} {...props} />;
-
 const CommandItem = ({
   ref,
   className,
@@ -102,19 +94,4 @@ const CommandItem = ({
   />
 );
 
-const CommandShortcut = ({ className, ...props }: React.HTMLAttributes<HTMLSpanElement>) => (
-  <span className={cn('text-grey-disabled ms-auto text-xs tracking-widest', className)} {...props} />
-);
-
-CommandShortcut.displayName = 'CommandShortcut';
-
-export {
-  Command,
-  CommandEmpty,
-  CommandGroup,
-  CommandInput,
-  CommandItem,
-  CommandList,
-  CommandSeparator,
-  CommandShortcut,
-};
+export { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList };

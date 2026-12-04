@@ -34,7 +34,7 @@ export interface ScreeningReviewRetriedEscalation {
  */
 export const MAX_SCANNED_CASES = 100;
 
-export interface ScreeningReviewPageOptions {
+interface ScreeningReviewPageOptions {
   inboxId?: string;
   filter?: ScreeningReviewFilter;
   /** Matched against case names, which hold the customer's name. */

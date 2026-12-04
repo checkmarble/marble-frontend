@@ -7,7 +7,7 @@ import { isRecordRiskLevelCheckAstNode, NewRecordRiskLevelCheckAstNode } from '.
 
 const valueSwitchCaseAstNodeName = 'Case';
 
-export interface ValueSwitchCaseAstNode {
+interface ValueSwitchCaseAstNode {
   id: string;
   name: typeof valueSwitchCaseAstNodeName;
   constant?: undefined;

@@ -22,7 +22,7 @@ const settingsIndexLoader = createServerFn()
     if (firstSetting) {
       throw redirect({ to: firstSetting.to });
     }
-    throw redirect({ to: '/' });
+    throw redirect({ to: '/app-router' });
   });
 
 export const Route = createFileRoute('/_app/_builder/settings/')({

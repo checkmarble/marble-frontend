@@ -1,6 +1,6 @@
-import { useLoaderRevalidator } from '@app-builder/contexts/LoaderRevalidatorContext';
 import { useGrantOrganizationAccessMutation } from '@app-builder/queries/settings/users/grant-organization-access';
 import { roleBindingsSchema } from '@app-builder/schemas/settings';
+import { useRouter } from '@tanstack/react-router';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
@@ -48,7 +48,7 @@ function GrantAccessContent({
 }: GrantAccessProps & { onSuccess: () => void }) {
   const { t } = useTranslation(['common', 'settings']);
   const grantAccessMutation = useGrantOrganizationAccessMutation();
-  const revalidate = useLoaderRevalidator();
+  const router = useRouter();
   const [roles, setRoles] = useState([{ role: userRoles.length === 1 ? (userRoles[0]?.value ?? '') : '' }]);
   const isValid = roleBindingsSchema.safeParse(roles).success;
 
@@ -60,7 +60,7 @@ function GrantAccessContent({
       .then(() => {
         toast.success(t('settings:users.grant_access.success'));
         onSuccess();
-        revalidate();
+        router.invalidate();
       })
       .catch(() => {
         toast.error(t('common:errors.unknown'));

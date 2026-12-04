@@ -6,7 +6,7 @@
  * hover over a graph of N nodes costs O(N·E); this index makes each answer O(1)
  * and the build cost O(E) per layout instead of per hover.
  */
-export type GraphEdgeLike = {
+type GraphEdgeLike = {
   id: string;
   source: string;
   target: string;

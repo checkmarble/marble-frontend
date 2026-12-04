@@ -8,7 +8,7 @@ export type AuthProvider = AppConfigDto['auth']['providers'][number];
  * - `oidc-legacy`: a single OpenID Connect provider configured for the whole deployment
  * - `firebase-oidc`: per-tenant OpenID Connect found from the email domain, Firebase otherwise
  */
-export type AuthMode = 'firebase' | 'oidc-legacy' | 'firebase-oidc';
+type AuthMode = 'firebase' | 'oidc-legacy' | 'firebase-oidc';
 
 const AUTH_MODES: { mode: AuthMode; providers: AuthProvider[] }[] = [
   { mode: 'firebase', providers: ['firebase'] },

@@ -12,7 +12,7 @@ import { Fragment, type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useDefaultCaseName } from './CaseNameEditor.hook';
 
-export type CaseNameEditorProps = {
+type CaseNameEditorProps = {
   label: string;
   value: StringTemplateAstNode | null | undefined;
   onChange: (astNode: StringTemplateAstNode | null) => void;

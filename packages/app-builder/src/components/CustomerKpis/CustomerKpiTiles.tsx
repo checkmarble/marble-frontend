@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import { Button, cn, Popover } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { formatMetric, formatPercentage, getAggregateMetrics } from './CustomerKpis';
+import { formatMetric, formatPercentageChange, getAggregateMetrics } from './CustomerKpis';
 import { CustomerKpisConfigurationPopover } from './CustomerKpisConfigurationPopover';
 
 type CustomerKpiTilesProps = {
@@ -143,7 +143,7 @@ function CustomerKpiTileChange({ percentageChange, language }: { percentageChang
       className={cn('flex items-center text-2xs font-medium', isNegative ? 'text-red-primary' : 'text-green-primary')}
     >
       <Icon aria-hidden="true" icon="arrow-2-up" className={cn('size-4', isNegative ? 'rotate-180' : '')} />
-      <span>{formatPercentage(percentageChange, language)}</span>
+      <span>{formatPercentageChange(percentageChange, language)}</span>
     </div>
   );
 }

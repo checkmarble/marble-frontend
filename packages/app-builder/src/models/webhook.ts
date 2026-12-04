@@ -76,7 +76,7 @@ function adaptWebhookSecret(dto: WebhookSecretDto): WebhookSecret {
   };
 }
 
-export interface WebhookWithSecret extends Webhook {
+interface WebhookWithSecret extends Webhook {
   secrets: WebhookSecret[];
 }
 
@@ -87,7 +87,7 @@ export function adaptWebhookWithSecret(dto: WebhookWithSecretDto): WebhookWithSe
   };
 }
 
-export interface WebhookCreateBody {
+interface WebhookCreateBody {
   eventTypes: string[];
   url: string;
   httpTimeout?: number;
@@ -105,11 +105,7 @@ export function adaptWebhookRegisterBodyDto(body: WebhookCreateBody): WebhookReg
   };
 }
 
-export interface WebhookCreateSecretBody {
-  expireExistingInDays?: number;
-}
-
-export interface WebhookUpdateBody {
+interface WebhookUpdateBody {
   eventTypes?: string[];
   url?: string;
   httpTimeout?: number;

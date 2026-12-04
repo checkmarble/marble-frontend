@@ -17,12 +17,10 @@ import { cleanUrl, getPersonName, hasDisplayableName } from './match-card-utilit
 
 const MAX_FAMILY_MEMBERS = 5;
 
-export type RelationType = 'familyPerson' | 'familyRelative';
-export type RelationEntity<T extends RelationType> = T extends 'familyPerson'
-  ? FamilyPersonEntity[]
-  : FamilyRelativeEntity[];
+type RelationType = 'familyPerson' | 'familyRelative';
+type RelationEntity<T extends RelationType> = T extends 'familyPerson' ? FamilyPersonEntity[] : FamilyRelativeEntity[];
 
-export type FamilyDetailProps<T extends RelationType> = {
+type FamilyDetailProps<T extends RelationType> = {
   relation: T;
   familyMembers: RelationEntity<T>;
   withExploreButton?: boolean;

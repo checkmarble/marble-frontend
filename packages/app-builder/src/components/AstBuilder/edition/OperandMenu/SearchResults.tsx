@@ -38,7 +38,7 @@ function getUniqueOptionKey(
   return `${displayName}-${dataType}-${operandType}`;
 }
 
-export type SearchResultsProps = SmartMenuListProps & {
+type SearchResultsProps = SmartMenuListProps & {
   search: string;
 };
 export function SearchResults({ onSelect, search }: SearchResultsProps) {

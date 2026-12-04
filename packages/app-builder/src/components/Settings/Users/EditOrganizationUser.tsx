@@ -1,5 +1,4 @@
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
-import { useLoaderRevalidator } from '@app-builder/contexts/LoaderRevalidatorContext';
 import { type User } from '@app-builder/models';
 import { normalizeRoleBindings } from '@app-builder/models/user';
 import {
@@ -10,6 +9,7 @@ import {
 import { roleBindingsSchema } from '@app-builder/schemas/settings';
 import { getFieldErrors } from '@app-builder/utils/form';
 import { useForm } from '@tanstack/react-form';
+import { useRouter } from '@tanstack/react-router';
 import { type RoleBinding } from 'marble-api';
 import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { useId, useMemo, useState } from 'react';
@@ -60,7 +60,7 @@ function EditOrganizationUserContent({
 }: EditOrganizationUserProps & { onSuccess: () => void }) {
   const { t } = useTranslation(['common', 'settings']);
   const updateUserMutation = useUpdateOrganizationUserMutation();
-  const revalidate = useLoaderRevalidator();
+  const router = useRouter();
   const formId = useId();
   const initialRoles = useMemo(() => normalizeRoleBindings(user.roles), [user.roles]);
   // A name that was already blank may stay blank: changing it requires the user's home organization.
@@ -117,12 +117,12 @@ function EditOrganizationUserContent({
           }
           toast.success(t('common:success.save'));
           onSuccess();
-          revalidate();
+          router.invalidate();
         })
         .catch(() => {
           toast.error(t('common:errors.unknown'));
           // The name may have been saved before the role update failed
-          revalidate();
+          router.invalidate();
         });
     },
   });

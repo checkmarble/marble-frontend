@@ -143,8 +143,6 @@ const UserCreationForm = ({ orgId, onClose }: { orgId: string; onClose: () => vo
     },
     onSubmitMeta: { keepOpen: false },
     onSubmit: async ({ value, formApi, meta }) => {
-      if (!formApi.state.isValid) return;
-
       setPendingIntent(meta.keepOpen ? 'saveAndNew' : 'save');
       try {
         await createOrganizationUserMutation.mutateAsync({ orgId, userPayload: value });

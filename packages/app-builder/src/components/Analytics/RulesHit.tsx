@@ -12,7 +12,7 @@ import { AnalyticsTooltip } from './Tooltip';
 
 const columnHelper = createColumnHelper<MarbleTableFeatures, RuleHitTableResponse>();
 
-export type RulesHitProps = {
+type RulesHitProps = {
   isComparingRanges: boolean;
   data: RuleHitTableResponse[];
   isLoading: boolean;

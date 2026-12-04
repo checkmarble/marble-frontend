@@ -23,7 +23,7 @@ const SEMANTIC_DATA_TYPE = {
   boolean: ['checkbox', 'yes_no'],
 } as const;
 
-export type MAIN_DATA_TYPE = keyof typeof SEMANTIC_DATA_TYPE;
+type MAIN_DATA_TYPE = keyof typeof SEMANTIC_DATA_TYPE;
 export type VALID_DATA_TYPE = {
   [Key in MAIN_DATA_TYPE]: `${Key}-${(typeof SEMANTIC_DATA_TYPE)[Key][number]}`;
 }[MAIN_DATA_TYPE];

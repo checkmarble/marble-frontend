@@ -12,7 +12,7 @@ const statusIconMap: Record<CaseStatus, IconProps['icon']> = {
   snoozed: 'status_snoozed',
 };
 
-export type CaseStatusBadgeV2Props = {
+type CaseStatusBadgeV2Props = {
   status: CaseStatus;
   outcome?: CaseOutcome;
   variant: 'full' | 'semi-full' | 'big' | 'icon-only' | 'text-only';

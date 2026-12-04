@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, MenuCommand, Tag } from 'ui-design-system';
 
-export type SelectOption = {
+type SelectOption = {
   value: string;
   label: string;
   dataType?: DataType;

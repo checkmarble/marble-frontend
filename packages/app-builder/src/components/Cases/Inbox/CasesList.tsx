@@ -19,7 +19,7 @@ import { CaseStatusBadgeV2 } from '../CaseStatus';
 import { AssignedContributors } from './AssignedContributors';
 import { PaginationRow, SuccessCasesQuery } from './PaginationRow';
 
-export type CasesListProps = {
+type CasesListProps = {
   fromInboxId: string;
   casesQuery: SuccessCasesQuery;
   sorting: 'ASC' | 'DESC';

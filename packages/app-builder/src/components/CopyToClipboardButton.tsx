@@ -30,7 +30,7 @@ const variances = cva(
   },
 );
 
-export type CopyToClipboardButtonProps = ComponentPropsWithoutRef<'button'> &
+type CopyToClipboardButtonProps = ComponentPropsWithoutRef<'button'> &
   VariantProps<typeof variances> & {
     toCopy: string;
   };

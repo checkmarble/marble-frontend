@@ -34,7 +34,7 @@ import { UserScoreBadge } from './UserScore/UserScoreBadge';
 /** Fills the viewport so the embedded graph gets its height without the page scrolling. */
 const clientColumnMinHeight = 'min-h-[calc(100dvh-12rem)]';
 
-export type CaseManagerClientsPageProps = {
+type CaseManagerClientsPageProps = {
   caseDetail: CaseDetail;
   dataModel: DataModel;
   client: CaseClient;

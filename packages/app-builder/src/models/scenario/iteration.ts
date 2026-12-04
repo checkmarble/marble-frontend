@@ -8,7 +8,7 @@ import { type AstNode, adaptAstNode, adaptNodeDto } from '../astNode/ast-node';
 import { adaptScreeningConfig, type ScreeningConfig } from '../screening-config';
 import { adaptScenarioIterationRule, type ScenarioIterationRule } from './iteration-rule';
 
-export interface ScenarioIterationSummary {
+interface ScenarioIterationSummary {
   id: string;
   scenarioId: string;
   version: number | null;

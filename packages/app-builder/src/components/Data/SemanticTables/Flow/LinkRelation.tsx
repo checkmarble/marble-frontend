@@ -29,7 +29,7 @@ export const defaultDataModelEdgeOptions: DefaultEdgeOptions = {
   },
 };
 
-export type DataModelHandleSide = 'l' | 'r';
+type DataModelHandleSide = 'l' | 'r';
 
 export function relatedHandleId(fieldName: string, side: DataModelHandleSide) {
   return `related:${fieldName}:${side}`;

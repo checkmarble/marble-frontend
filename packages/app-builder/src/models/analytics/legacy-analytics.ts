@@ -1,6 +1,6 @@
 import { type LegacyAnalyticsDto } from 'marble-api';
 
-export interface Analytics {
+interface Analytics {
   embeddingType: 'global_dashboard' | 'unknown_embedding_type';
   signedEmbeddingUrl: string;
 }

@@ -122,7 +122,7 @@ export function adaptContinuousScreeningDatasetUpdateSummary(
   };
 }
 
-export type ContinuousScreeningUpdateJobStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
+type ContinuousScreeningUpdateJobStatus = 'pending' | 'processing' | 'completed' | 'failed' | 'skipped';
 
 export type ContinuousScreeningJobError = {
   details: { error: string };
@@ -188,7 +188,7 @@ export function adaptContinuousScreeningUpdateJobSummary(
   };
 }
 
-export type ContinuousScreeningClientDataIndexing = {
+type ContinuousScreeningClientDataIndexing = {
   id: string;
   jobDate: string;
   totalItems: number;
@@ -366,7 +366,7 @@ export type ContinuousScreeningRequest = {
   };
 };
 
-export type ContinuousScreeningMatchBase = {
+type ContinuousScreeningMatchBase = {
   id: string;
   continuousScreeningId: string;
   status: ContinuousScreeningMatchBaseDto['status'];
@@ -379,11 +379,11 @@ export type ContinuousScreeningMatchBase = {
   tentativeReview: ScreeningMatchTentativeReview | null;
 };
 
-export type ContinuousScreeningMatchScreeningEntity = ContinuousScreeningMatchBase & {
+type ContinuousScreeningMatchScreeningEntity = ContinuousScreeningMatchBase & {
   opensanctionEntityId: string;
 };
 
-export type ContinuousScreeningMatchMarble = ContinuousScreeningMatchBase & {
+type ContinuousScreeningMatchMarble = ContinuousScreeningMatchBase & {
   objectType: string;
   objectId: string;
 };
@@ -507,7 +507,7 @@ export const getMatchEntityType = (screeningMatch: ContinuousScreeningMatch): st
   return screeningMatch.payload.schema;
 };
 
-export type PendingTentativeReview = {
+type PendingTentativeReview = {
   match: ContinuousScreeningMatch;
   review: ScreeningMatchTentativeReview;
 };

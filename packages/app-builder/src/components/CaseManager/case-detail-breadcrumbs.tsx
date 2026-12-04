@@ -5,7 +5,7 @@ import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { redirect } from '@tanstack/react-router';
 import type { FunctionComponent } from 'react';
 
-export type CaseDetailBreadcrumbData = {
+type CaseDetailBreadcrumbData = {
   detail: {
     id: string;
     name: string;

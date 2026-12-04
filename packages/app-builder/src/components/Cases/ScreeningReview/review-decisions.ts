@@ -60,7 +60,7 @@ function caseChunks(items: readonly ScreeningReviewItem[], size: number): CaseCh
   );
 }
 
-export type ScreeningReviewSubmission = 'decision' | 'tentative_review';
+type ScreeningReviewSubmission = 'decision' | 'tentative_review';
 
 function sessionTentativeReview(
   item: ScreeningReviewItem,

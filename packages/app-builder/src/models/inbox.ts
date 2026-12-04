@@ -125,7 +125,7 @@ export function adaptInboxUser(inboxUser: InboxUserDto): InboxUser {
   };
 }
 
-export interface InboxUserCreateBody {
+interface InboxUserCreateBody {
   userId: string;
   role: string;
   autoAssignable: boolean;

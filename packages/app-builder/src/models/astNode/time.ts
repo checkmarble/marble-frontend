@@ -66,7 +66,7 @@ export function NewTimeNowAstNode(): TimeNowAstNode {
   };
 }
 
-export type TimestampFieldAstNode = DataAccessorAstNode | TimeNowAstNode | TimeAddAstNode | UndefinedAstNode;
+type TimestampFieldAstNode = DataAccessorAstNode | TimeNowAstNode | TimeAddAstNode | UndefinedAstNode;
 
 export function isTimestampFieldAstNode(node: AstNode): node is TimestampFieldAstNode {
   return isDataAccessorAstNode(node) || isTimeNow(node) || isTimeAdd(node) || isUndefinedAstNode(node);

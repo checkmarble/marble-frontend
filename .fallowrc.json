@@ -1,0 +1,25 @@
+{
+  "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/schema.json",
+  "entry": ["packages/{app-builder,backoffice}/src/start.ts"],
+  "ignorePatterns": ["packages/*/src/generated/**", "packages/*/src/routeTree.gen.ts", "packages/**/public/**"],
+  "rules": {
+    "unused-dev-dependencies": "error",
+    "unused-optional-dependencies": "error",
+    "package-cycle": "error",
+    "stale-suppressions": "error",
+    "circular-dependencies": "off"
+  },
+  "workspaces": {
+    "settings": {
+      "packages/tests": {
+        "ignoreDependencies": ["pg"]
+      },
+      "packages/{app-builder,backoffice}": {
+        "ignoreDependencies": ["debug"]
+      },
+      "packages/{ui-design-system,shared,typescript-utils,ui-icons,marble-api,tailwind-preset}": {
+        "includeEntryExports": true
+      }
+    }
+  }
+}

@@ -7,7 +7,7 @@ import { cn, Modal } from 'ui-design-system';
 import { AstBuilderNodeSharpFactory } from '../node-store';
 import { type OperandEditModalProps } from './EditModal';
 
-export type OperandEditModalContainerProps = Omit<OperandEditModalProps, 'node'> & {
+type OperandEditModalContainerProps = Omit<OperandEditModalProps, 'node'> & {
   title: ReactElement | string;
   children: ReactNode;
   size?: 'small' | 'medium' | 'large' | 'xlarge';

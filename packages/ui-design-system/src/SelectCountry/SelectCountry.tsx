@@ -228,7 +228,7 @@ export const SelectCountry = function SelectCountry({
   );
 };
 
-export function CountryFlagItem({ country, selected }: { country: CountryFlag; selected: boolean }) {
+function CountryFlagItem({ country, selected }: { country: CountryFlag; selected: boolean }) {
   const { locale } = useI18n();
   return (
     <span className="text-s text-grey-primary flex w-full min-w-0 items-center justify-between gap-sm font-medium">

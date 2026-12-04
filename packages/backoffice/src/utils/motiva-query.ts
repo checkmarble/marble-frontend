@@ -5,7 +5,7 @@ const MOTIVA_QUERY_ID_PREFIX = 'backoffice-screening';
 
 export const createMotivaQueryId = () => `${MOTIVA_QUERY_ID_PREFIX}-${crypto.randomUUID()}`;
 
-export type MotivaQueryResult =
+type MotivaQueryResult =
   | { success: true; query: MotivaQuery; queryId: string }
   | { success: false; reason: 'missing_ftm_entity' };
 

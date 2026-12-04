@@ -7,6 +7,6 @@ export function FeatureFlagsContextProvider({ flags, children }: { flags: Featur
   return <FeatureFlagsContext.Provider value={flags}>{children}</FeatureFlagsContext.Provider>;
 }
 
-export const useFeatureFlags = () => FeatureFlagsContext.useValue();
+const useFeatureFlags = () => FeatureFlagsContext.useValue();
 
 export const useFeatureFlag = (flag: FeatureFlag) => useFeatureFlags()[flag];

@@ -56,7 +56,7 @@ export type ScreeningSanctionEntity = {
   properties: Record<string, string[]>;
 };
 
-export type ScreeningMatchEntitySchema = Extract<
+type ScreeningMatchEntitySchema = Extract<
   OpenSanctionEntitySchema,
   | 'Thing'
   | 'LegalEntity'
@@ -95,7 +95,7 @@ export type PersonEntity = OpenSanctionEntity & {
   } & Record<string, string[]>;
 };
 
-export type FamilyRelationshipSource = 'familyPerson' | 'familyRelative';
+type FamilyRelationshipSource = 'familyPerson' | 'familyRelative';
 
 export type FamilyRelationshipEntry = {
   value: string;
@@ -317,7 +317,7 @@ export type ScreeningQuery = {
   };
 };
 
-export type ScreeningRequest = {
+type ScreeningRequest = {
   threshold: number;
   limit: number;
   queries: {
@@ -362,7 +362,7 @@ export type ScreeningError = BaseScreening & {
   request: ScreeningRequest | null;
   errorCodes: ScreeningErrorDto['error_codes'];
 };
-export type ScreeningNoHit = BaseScreening & {
+type ScreeningNoHit = BaseScreening & {
   status: 'no_hit';
   request: ScreeningRequest | null;
 };
@@ -417,7 +417,7 @@ export function adaptScreeningFile(dto: ScreeningFileDto): ScreeningFile {
   };
 }
 
-export type ScreeningFile = {
+type ScreeningFile = {
   id: string;
   fileName: string;
   createdAt: string;
@@ -537,7 +537,7 @@ const LEXIS_TOPIC_KEYS = [
   'pep.category.state_owned_enterprise',
 ];
 
-export type LexisTopic = (typeof LEXIS_TOPIC_KEYS)[number];
+type LexisTopic = (typeof LEXIS_TOPIC_KEYS)[number];
 
 export function isLexisTopic(topic: string): topic is LexisTopic {
   return (LEXIS_TOPIC_KEYS as ReadonlyArray<string>).includes(topic);

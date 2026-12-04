@@ -1,9 +1,9 @@
 import { type ParseKeys } from 'i18next';
 import { type AggregatorOperator } from './modale-operators';
 
-export type AggregatorDataTypeRequirement = 'any' | 'numeric' | 'numeric-or-timestamp';
+type AggregatorDataTypeRequirement = 'any' | 'numeric' | 'numeric-or-timestamp';
 
-export interface AggregatorMetadata {
+interface AggregatorMetadata {
   /** Translation key for the detailed tooltip description */
   tooltipKey: ParseKeys<['scenarios']>;
   /** What data types this aggregator accepts */

@@ -269,9 +269,7 @@ function CreateUserPanel({ onClose }: { onClose: () => void }) {
       onChange: createGlobalUserPayloadSchema,
       onSubmit: createGlobalUserPayloadSchema,
     },
-    onSubmit: async ({ value, formApi }) => {
-      if (!formApi.state.isValid) return;
-
+    onSubmit: async ({ value }) => {
       try {
         await createUserMutation.mutateAsync(value);
         toast.success(`User ${value.email} created`);
@@ -373,9 +371,7 @@ function EditUserPanel({ user, onClose }: { user: UserDto; onClose: () => void }
       onChange: updateGlobalUserPayloadSchema,
       onSubmit: updateGlobalUserPayloadSchema,
     },
-    onSubmit: async ({ value, formApi }) => {
-      if (!formApi.state.isValid) return;
-
+    onSubmit: async ({ value }) => {
       try {
         await updateUserMutation.mutateAsync(value);
         toast.success(`User ${value.email} updated`);

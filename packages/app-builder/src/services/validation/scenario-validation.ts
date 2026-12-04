@@ -63,7 +63,7 @@ export function hasDecisionErrors(validation: ScenarioValidation): boolean {
 
 const RULE_FORMULA_REQUIRED_ERROR: ScenarioValidationErrorCodeDto = 'RULE_FORMULA_REQUIRED';
 
-export type RuleValidationOptions = {
+type RuleValidationOptions = {
   /** Current form formula; used to ignore stale server RULE_FORMULA_REQUIRED after the user adds a condition. */
   formFormula?: AstNode | null;
 };
@@ -111,7 +111,7 @@ export function findScreeningValidation(validation: ScenarioValidation, screenin
 /** Backend validates a legacy aggregate `query` AST separate from per-field `query_fields` the UI edits. */
 const AGGREGATE_QUERY_REQUIRED_ERROR = RULE_FORMULA_REQUIRED_ERROR;
 
-export type ScreeningValidationOptions = {
+type ScreeningValidationOptions = {
   /** Screening edit UI only edits per-field query AST; hide legacy aggregate `query` validation. */
   ignoreLegacyAggregateQuery?: boolean;
   /** Current form query values; used to ignore stale per-field required-formula errors. */

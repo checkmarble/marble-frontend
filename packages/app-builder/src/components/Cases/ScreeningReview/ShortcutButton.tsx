@@ -12,7 +12,7 @@ const TONES = {
   picked_no_hit: { variant: 'secondary', className: 'border-green-primary text-green-primary' },
 } as const satisfies Record<string, { variant: ButtonV2Props['variant']; className: string | undefined }>;
 
-export type ShortcutButtonTone = keyof typeof TONES;
+type ShortcutButtonTone = keyof typeof TONES;
 
 /** A button with its keyboard shortcut as a key cap. */
 export function ShortcutButton({

@@ -57,7 +57,7 @@ function adaptCaseContributor(dto: CaseContributorDto): CaseContributor {
   };
 }
 
-export interface CaseTag {
+interface CaseTag {
   id: string;
   caseId: string;
   tagId: string;
@@ -87,7 +87,7 @@ export const finalOutcomes = exhaustiveUnionList<FinalOutcome>()([
 
 // AI review levels from case review
 const caseReviewLevels = ['probable_false_positive', 'investigate', 'escalate'] as const;
-export type CaseReviewLevel = (typeof caseReviewLevels)[number];
+type CaseReviewLevel = (typeof caseReviewLevels)[number];
 
 // Qualification levels combine review_level and outcome for filtering
 // - green: probable_false_positive OR false_positive
@@ -537,7 +537,7 @@ function parseCaseEntityRef(value: string): { tableName: string; objectId: strin
 // Case Files
 //
 
-export interface CaseFile {
+interface CaseFile {
   id: string;
   caseId: string;
   fileName: string;
@@ -553,7 +553,7 @@ function adaptCaseFile(dto: CaseFileDto): CaseFile {
   };
 }
 
-export type CaseEntity = {
+type CaseEntity = {
   tableName: string;
   objectId: string;
   /** Available client object data, or null */
@@ -626,7 +626,7 @@ export async function adaptCaseDetail(dto: CaseDetailDto, marbleCoreApiClient: M
   };
 }
 
-export interface CaseCreateBody {
+interface CaseCreateBody {
   name: string;
   inboxId: string;
   decisionIds?: string[];
@@ -803,16 +803,16 @@ export function adaptPivotObject(dto: PivotObjectDto): PivotObject {
   };
 }
 
-export type CaseProofOrigin = 'data_model' | 'internal';
+type CaseProofOrigin = 'data_model' | 'internal';
 
-export type CaseReviewProof = {
+type CaseReviewProof = {
   id: string;
   type: string;
   origin: CaseProofOrigin;
   reason: string;
 };
 
-export type CaseReviewContent = {
+type CaseReviewContent = {
   version: string;
   output: string;
   proofs: CaseReviewProof[];
@@ -939,35 +939,9 @@ export function adaptDetailedCaseDecision(dto: DetailedCaseDecisionDto): Detaile
   };
 }
 
-export type CaseMassUpdateChangeStatusDto = {
-  case_ids: string[];
-  action: 'close' | 'reopen';
-};
-
-export type CaseMassUpdateAssignDto = {
-  case_ids: string[];
-  action: 'assign';
-  assign: {
-    assignee_id: string;
-  };
-};
-
-export type CaseMassUpdateMoveToInboxDto = {
-  case_ids: string[];
-  action: 'move_to_inbox';
-  move_to_inbox: {
-    inbox_id: string;
-  };
-};
-
-export type CaseMassUpdateBodyDto =
-  | CaseMassUpdateChangeStatusDto
-  | CaseMassUpdateAssignDto
-  | CaseMassUpdateMoveToInboxDto;
-
 export const DEFAULT_CASE_PAGINATION_SIZE = 50;
 
-export type CaseFilters = {
+type CaseFilters = {
   snoozed?: boolean;
   statuses?: CaseStatus[];
   name?: string;

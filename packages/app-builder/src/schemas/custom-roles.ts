@@ -10,7 +10,7 @@ export const createCustomRoleSchema = z.object({
 export type CreateCustomRolePayload = z.infer<typeof createCustomRoleSchema>;
 
 // Roles created through the API or by a newer backend can use slugs the creation form rejects.
-export const customRoleSlugSchema = z.string().startsWith('org/').min(5);
+const customRoleSlugSchema = z.string().startsWith('org/').min(5);
 
 export const updateCustomRolePermissionsSchema = z.object({
   role: customRoleSlugSchema,

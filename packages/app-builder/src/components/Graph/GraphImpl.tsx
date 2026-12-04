@@ -28,7 +28,7 @@ import { EMPTY_HOVER_TRAIL, shortestPathUnion } from './lib/hover-trail';
 import { applyVisibilityFilters, GraphMeasuredLayout, useLaidOutGraph } from './lib/use-laid-out-graph';
 import '@xyflow/react/dist/style.css';
 
-export type GraphImplProps = {
+type GraphImplProps = {
   data: GraphData;
   dataModel: DataModel;
 };

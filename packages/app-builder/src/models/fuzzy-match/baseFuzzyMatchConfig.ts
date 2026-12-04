@@ -9,7 +9,7 @@ export type FuzzyMatchAlgorithm = ComparatorFuzzyMatchAlgorithms | AggregationFu
 
 export type Level = 'low' | 'medium' | 'high';
 
-export type FuzzyMatchExampleCase = {
+type FuzzyMatchExampleCase = {
   left: string;
   right: string;
   resultsScores: Partial<Record<FuzzyMatchAlgorithm, number>>;

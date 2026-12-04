@@ -19,7 +19,7 @@ import { ScreeningStatusTag } from './ScreeningStatusTag';
 import { screeningsI18n } from './screenings-i18n';
 import { setAdditionalFields } from './set-additional-fields';
 
-export type RefineSearchModalProps = {
+type RefineSearchModalProps = {
   open: boolean;
   screeningId: string;
   screening: Screening;

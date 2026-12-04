@@ -31,7 +31,7 @@ type NormalizedSection = {
 export type ListConfigFilters = Partial<Record<ScreeningCategory, NormalizedSection>>;
 type SectionKeys = keyof ListConfigFilters;
 
-export type NormalizedListConfig = {
+type NormalizedListConfig = {
   filters: ListConfigFilters;
   provider: ScreeningProviders;
 };

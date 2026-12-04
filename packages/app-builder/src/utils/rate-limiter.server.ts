@@ -3,9 +3,9 @@ export interface RateLimitOptions {
   windowMs: number; // Window length in milliseconds
 }
 
-export type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
+type RateLimitResult = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
-export type RateLimiter = (key: string) => RateLimitResult;
+type RateLimiter = (key: string) => RateLimitResult;
 
 // Fixed-window, in-memory limiter. Each limiter owns its own store, so two routes with
 // separate limiters never share a budget. Counts are per process: with N instances the

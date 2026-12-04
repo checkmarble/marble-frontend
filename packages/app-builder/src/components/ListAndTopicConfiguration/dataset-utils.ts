@@ -5,7 +5,7 @@ import type { ScreeningAvailableFiltersSection } from 'marble-api';
 import { capitalize } from 'radash';
 import { useTranslation } from 'react-i18next';
 
-export type DatasetTopicSearchResult = { name: string; title: string };
+type DatasetTopicSearchResult = { name: string; title: string };
 
 type SectionData = NonNullable<ListConfigFilters[keyof ListConfigFilters]>;
 
@@ -200,8 +200,8 @@ export function getDatasetNames(section: SectionData) {
 
 // One bullet item in a category row: a single dataset, or a whole topic-group whose
 // selected titles are summarized together (e.g. "Asia, Europe, +3").
-export type DatasetBulletItem = { id: string; titles: string[] };
-export type CategoryDatasetSummary = { category: ScreeningCategory; items: DatasetBulletItem[] };
+type DatasetBulletItem = { id: string; titles: string[] };
+type CategoryDatasetSummary = { category: ScreeningCategory; items: DatasetBulletItem[] };
 
 /**
  * Turns a config's flat list of selected composite keys (`${section}:dataset:${name}` /

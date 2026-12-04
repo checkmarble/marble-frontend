@@ -40,7 +40,7 @@ const toEntries = (grants: UserGrant[], organizations: GrantOrganization[]): Gra
     .sort((a, b) => byName(a.organization, b.organization));
 };
 
-export type TenantGrantsView = {
+type TenantGrantsView = {
   tenantId: string | undefined;
   // Show the user's role bindings when no explicit home grant exists.
   home: { organization: GrantOrganization; role: string; isLegacy: boolean } | null;
@@ -86,7 +86,7 @@ export const getTenantGrantsView = ({
   };
 };
 
-export type CustomerServiceGrantsView = {
+type CustomerServiceGrantsView = {
   groups: { tenant: GrantTenant; grants: GrantEntry[] }[];
   addableByTenant: { tenant: GrantTenant; organizations: GrantOrganization[] }[];
 };
@@ -141,7 +141,7 @@ export const getGrantRoleOptions = (allowedRoles: readonly GrantRole[], currentR
     ? [currentRole, ...allowedRoles]
     : [...allowedRoles];
 
-export type UserOrganizationTag = { organizationId: string; label: string; isHome: boolean };
+type UserOrganizationTag = { organizationId: string; label: string; isHome: boolean };
 
 // Organizations a user can reach, for the users table: home first, then direct grants. Customer
 // service users span tenants, so their tags carry the tenant name too.

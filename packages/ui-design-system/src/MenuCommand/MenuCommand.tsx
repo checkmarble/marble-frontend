@@ -10,7 +10,7 @@ import { Icon } from 'ui-icons';
 import { inputClassName, inputIconClassName, inputPaddingsClassName } from '../Input/Input';
 import { cn } from '../utils';
 
-export type MenuCommandFilterMode = 'default' | 'exact';
+type MenuCommandFilterMode = 'default' | 'exact';
 
 function exactSubstringFilter(value: string, search: string, keywords?: string[]): number {
   const s = search.toLowerCase();

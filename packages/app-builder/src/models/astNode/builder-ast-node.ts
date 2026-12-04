@@ -142,7 +142,7 @@ export function isOrWithAndAstNode(astNode: AstNode): astNode is OrWithAndAstNod
   return true;
 }
 
-export interface MainAstNode {
+interface MainAstNode {
   id: string;
   name: MainAstOperatorFunction;
   constant: undefined;
@@ -150,7 +150,7 @@ export interface MainAstNode {
   namedChildren: Record<string, never>;
 }
 
-export interface MainAstBinaryNode {
+interface MainAstBinaryNode {
   id: string;
   name: BinaryMainAstOperatorFunction;
   constant: undefined;
@@ -158,7 +158,7 @@ export interface MainAstBinaryNode {
   namedChildren: Record<string, never>;
 }
 
-export interface MainAstUnaryNode {
+interface MainAstUnaryNode {
   id: string;
   name: UnaryMainAstOperatorFunction;
   constant: undefined;

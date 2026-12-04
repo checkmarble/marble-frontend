@@ -6,7 +6,12 @@ import {
   withTentativeReview,
 } from '@app-builder/models/screening-review.test-helpers';
 import { escalateCase, getCase, listCases, updateCase } from '@app-builder/server/cases';
-import { commentMatch, dismiss, reviewMatches, updateMatchStatus } from '@app-builder/server/continuous-screening';
+import {
+  commentMatch,
+  dismiss,
+  reviewMatches,
+  updateContinuousScreeningMatchStatus,
+} from '@app-builder/server/continuous-screening';
 import { describe, expect, it, vi } from 'vitest';
 import {
   closeScreeningReviewCase,
@@ -27,7 +32,7 @@ vi.mock('@app-builder/server/cases', () => ({
   escalateCase: vi.fn(),
 }));
 vi.mock('@app-builder/server/continuous-screening', () => ({
-  updateMatchStatus: vi.fn(),
+  updateContinuousScreeningMatchStatus: vi.fn(),
   reviewMatches: vi.fn(),
   commentMatch: vi.fn(),
   dismiss: vi.fn(),
@@ -41,7 +46,7 @@ type CaseHelpers = {
   escalateCase: WithoutApi<typeof escalateCase>;
 };
 type ContinuousScreeningHelpers = {
-  updateMatchStatus: WithoutApi<typeof updateMatchStatus>;
+  updateContinuousScreeningMatchStatus: WithoutApi<typeof updateContinuousScreeningMatchStatus>;
   reviewMatches: WithoutApi<typeof reviewMatches>;
   commentMatch: WithoutApi<typeof commentMatch>;
   dismiss: WithoutApi<typeof dismiss>;
@@ -58,18 +63,19 @@ function apiFor({
   continuousScreening?: Partial<ContinuousScreeningHelpers>;
 }): MarbleCoreApi {
   for (const helper of [listCases, getCase, updateCase, escalateCase]) vi.mocked(helper).mockReset();
-  for (const helper of [updateMatchStatus, reviewMatches, commentMatch, dismiss]) vi.mocked(helper).mockReset();
+  for (const helper of [updateContinuousScreeningMatchStatus, reviewMatches, commentMatch, dismiss])
+    vi.mocked(helper).mockReset();
   if (cases.listCases) vi.mocked(listCases).mockImplementation((_api, filters) => cases.listCases!(filters));
   if (cases.getCase) vi.mocked(getCase).mockImplementation((_api, args) => cases.getCase!(args));
   if (cases.updateCase) vi.mocked(updateCase).mockImplementation((_api, args) => cases.updateCase!(args));
   if (cases.escalateCase) vi.mocked(escalateCase).mockImplementation((_api, args) => cases.escalateCase!(args));
   const {
-    updateMatchStatus: update,
+    updateContinuousScreeningMatchStatus: update,
     reviewMatches: review,
     commentMatch: comment,
     dismiss: dismissScreening,
   } = continuousScreening;
-  if (update) vi.mocked(updateMatchStatus).mockImplementation((_api, args) => update(args));
+  if (update) vi.mocked(updateContinuousScreeningMatchStatus).mockImplementation((_api, args) => update(args));
   if (review) vi.mocked(reviewMatches).mockImplementation((_api, matches) => review(matches));
   if (comment) vi.mocked(commentMatch).mockImplementation((_api, args) => comment(args));
   if (dismissScreening) vi.mocked(dismiss).mockImplementation((_api, id) => dismissScreening(id));
@@ -96,7 +102,9 @@ function repositories(before = reviewCase('case'), after = before) {
       updateCase: vi.fn<CaseHelpers['updateCase']>().mockResolvedValue(after),
     },
     continuousScreening: {
-      updateMatchStatus: vi.fn<ContinuousScreeningHelpers['updateMatchStatus']>().mockResolvedValue(undefined),
+      updateContinuousScreeningMatchStatus: vi
+        .fn<ContinuousScreeningHelpers['updateContinuousScreeningMatchStatus']>()
+        .mockResolvedValue(undefined),
     },
   };
 }
@@ -113,7 +121,7 @@ describe('screening review decision', () => {
       screeningStatus: 'no_hit',
       caseClosed: true,
     });
-    expect(repos.continuousScreening.updateMatchStatus).toHaveBeenCalledExactlyOnceWith({
+    expect(repos.continuousScreening.updateContinuousScreeningMatchStatus).toHaveBeenCalledExactlyOnceWith({
       matchId: 'screening-1-high',
       status: 'no_hit',
       comment: 'Different birth date',
@@ -134,7 +142,9 @@ describe('screening review decision', () => {
       screeningStatus,
       caseClosed: false,
     });
-    expect(repos.continuousScreening.updateMatchStatus.mock.calls[0]?.[0]).not.toHaveProperty('comment');
+    expect(repos.continuousScreening.updateContinuousScreeningMatchStatus.mock.calls[0]?.[0]).not.toHaveProperty(
+      'comment',
+    );
     expect(repos.cases.updateCase).not.toHaveBeenCalled();
   });
 
@@ -169,7 +179,7 @@ describe('screening review decision', () => {
   ] as const)('refuses before writing: %s', async (reason, before) => {
     const repos = repositories(before);
     expect(await reviewScreeningReviewMatch(apiFor(repos), 'analyst', input)).toEqual({ ok: false, reason });
-    expect(repos.continuousScreening.updateMatchStatus).not.toHaveBeenCalled();
+    expect(repos.continuousScreening.updateContinuousScreeningMatchStatus).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -179,7 +189,7 @@ describe('screening review decision', () => {
     ['already_reviewed', httpError(422, 'continuous screening match is not pending review')],
   ] as const)('maps a refused write to %s', async (reason, error) => {
     const repos = repositories();
-    repos.continuousScreening.updateMatchStatus.mockRejectedValue(error);
+    repos.continuousScreening.updateContinuousScreeningMatchStatus.mockRejectedValue(error);
     expect(await reviewScreeningReviewMatch(apiFor(repos), 'analyst', input)).toEqual({ ok: false, reason });
     expect(repos.cases.updateCase).not.toHaveBeenCalled();
   });
@@ -192,7 +202,7 @@ describe('screening review decision', () => {
       reason: 'forbidden',
     });
     const failing = repositories();
-    failing.continuousScreening.updateMatchStatus.mockRejectedValue(new Error('network'));
+    failing.continuousScreening.updateContinuousScreeningMatchStatus.mockRejectedValue(new Error('network'));
     await expect(reviewScreeningReviewMatch(apiFor(failing), 'analyst', input)).rejects.toThrow('network');
   });
 });
@@ -495,7 +505,9 @@ describe('screening review tentative review', () => {
       },
       continuousScreening: {
         commentMatch: vi.fn<ContinuousScreeningHelpers['commentMatch']>().mockResolvedValue(undefined),
-        updateMatchStatus: vi.fn<ContinuousScreeningHelpers['updateMatchStatus']>().mockResolvedValue(undefined),
+        updateContinuousScreeningMatchStatus: vi
+          .fn<ContinuousScreeningHelpers['updateContinuousScreeningMatchStatus']>()
+          .mockResolvedValue(undefined),
       },
     };
   }

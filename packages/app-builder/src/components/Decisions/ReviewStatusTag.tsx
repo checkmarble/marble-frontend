@@ -5,7 +5,7 @@ import { Tag, type TagProps } from 'ui-design-system';
 
 import { decisionsI18n } from './decisions-i18n';
 
-export interface OutcomeProps extends Omit<TagProps, 'color'> {
+interface OutcomeProps extends Omit<TagProps, 'color'> {
   reviewStatus: ReviewStatus;
   disabled?: boolean;
 }

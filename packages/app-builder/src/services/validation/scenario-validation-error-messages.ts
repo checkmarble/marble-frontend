@@ -7,7 +7,7 @@ import * as R from 'remeda';
 import { assertNever } from 'typescript-utils';
 
 // Edit this type to handle contextual data for each error code
-export type EvaluationErrorViewModel =
+type EvaluationErrorViewModel =
   | {
       error: 'UNEXPECTED_ERROR' | 'RUNTIME_EXPRESSION_ERROR';
       message: string;

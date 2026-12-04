@@ -1,6 +1,6 @@
 export type FilterBarLevel = 'main' | 'additional';
 
-export interface BaseFilter<T> {
+interface BaseFilter<T> {
   name: string;
   placeholder: string;
   selectedValue: T | null;
@@ -32,7 +32,7 @@ export interface StaticDateRangeFilterType {
   endDate: string;
 }
 
-export interface DynamicDateRangeFilterType {
+interface DynamicDateRangeFilterType {
   type: 'dynamic';
   fromNow: string;
 }
@@ -50,14 +50,14 @@ export interface TextFilter extends BaseFilter<TextComparisonFilter> {
 export interface BooleanFilter extends BaseFilter<boolean> {
   type: 'boolean';
 }
-export interface CheckboxFilter extends BaseFilter<boolean> {
+interface CheckboxFilter extends BaseFilter<boolean> {
   type: 'checkbox';
 }
 export interface SelectFilter extends BaseFilter<string> {
   type: 'select';
   options: string[] | { label: string; value: string }[];
 }
-export interface MultiSelectFilter extends BaseFilter<string[]> {
+interface MultiSelectFilter extends BaseFilter<string[]> {
   type: 'multi-select';
   options: string[] | { label: string; value: string }[];
 }
@@ -65,7 +65,7 @@ export interface DateRangePopoverFilter extends BaseFilter<DateRangeFilterType> 
   type: 'date-range-popover';
   onClear?: () => void;
 }
-export interface RadioFilter extends BaseFilter<string> {
+interface RadioFilter extends BaseFilter<string> {
   type: 'radio';
   options: string[] | { label: string; value: string }[];
 }
@@ -91,7 +91,7 @@ export type FilterValue =
   | undefined;
 
 // New controlled API types
-export interface BaseFilterDescriptor {
+interface BaseFilterDescriptor {
   name: string;
   placeholder: string;
   removable?: boolean;
@@ -106,10 +106,10 @@ export interface TextFilterDescriptor extends BaseFilterDescriptor {
   type: 'text';
   op: TextOperator;
 }
-export interface BooleanFilterDescriptor extends BaseFilterDescriptor {
+interface BooleanFilterDescriptor extends BaseFilterDescriptor {
   type: 'boolean';
 }
-export interface CheckboxFilterDescriptor extends BaseFilterDescriptor {
+interface CheckboxFilterDescriptor extends BaseFilterDescriptor {
   type: 'checkbox';
 }
 export interface SelectFilterDescriptor extends BaseFilterDescriptor {
@@ -120,7 +120,7 @@ export interface MultiSelectFilterDescriptor extends BaseFilterDescriptor {
   type: 'multi-select';
   options: string[] | { label: string; value: string }[];
 }
-export interface DateRangePopoverFilterDescriptor extends BaseFilterDescriptor {
+interface DateRangePopoverFilterDescriptor extends BaseFilterDescriptor {
   type: 'date-range-popover';
 }
 export interface RadioFilterDescriptor extends BaseFilterDescriptor {

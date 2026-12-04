@@ -22,7 +22,7 @@ function getDataModelFieldLabel(dataModelField: DataModelFieldOption | null) {
   };
 }
 
-export type EditDataModelFieldProps = {
+type EditDataModelFieldProps = {
   disabled?: boolean;
   tableName?: string;
   value: DataModelFieldOption | null;
