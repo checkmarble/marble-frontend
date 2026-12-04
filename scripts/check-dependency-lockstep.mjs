@@ -54,7 +54,9 @@ for (const { name, range, path } of declared.filter(({ name }) => /^@types\/reac
 const biome = bare(byName.get('@biomejs/biome')[0].range);
 if (!read('biome.json').includes(`schemas/${biome}/schema.json`)) errors.push(`biome.json $schema should point at ${biome}`);
 
-const bun = json('package.json').packageManager.replace('bun@', '');
+const escapeRegExp = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const bun = escapeRegExp(json('package.json').packageManager.replace('bun@', ''));
 const bunPins = [
   ['.tool-versions', new RegExp(`^bun ${bun}$`, 'm')],
   ['Dockerfile', new RegExp(`oven/bun:${bun}\\n[^]*oven/bun:${bun}-distroless`)],
@@ -70,8 +72,9 @@ if (!read('mise.toml').includes(`node = "${node}"`)) errors.push(`mise.toml shou
 const allowedSplits = { '@tanstack/router-core': 2, '@tanstack/query-core': 2, '@sentry/core': 2 };
 const lock = read('bun.lock');
 for (const pkg of ['@tanstack/router-core', '@tanstack/query-core', '@sentry/core', 'react', 'react-dom', 'vite', 'playwright-core']) {
-  const escaped = pkg.replace(/[/@.-]/g, '\\$&');
-  const versions = new Set([...lock.matchAll(new RegExp(`"${escaped}@(\\d[^"]*)"`, 'g'))].map((m) => m[1]));
+  const versions = new Set(
+    [...lock.matchAll(new RegExp(`"${escapeRegExp(pkg)}@(\\d[^"]*)"`, 'g'))].map((m) => m[1]),
+  );
   if (versions.size > (allowedSplits[pkg] ?? 1)) errors.push(`bun.lock resolves ${pkg} to ${[...versions].join(', ')}`);
 }
 
