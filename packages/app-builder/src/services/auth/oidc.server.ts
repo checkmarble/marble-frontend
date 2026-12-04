@@ -8,7 +8,7 @@ import { marblecoreApi } from 'marble-api';
 import * as z from 'zod/v4';
 import type { Tokens } from '../../routes/oidc/auth';
 
-export type OidcClientConfig = AppConfig['auth']['oidc'];
+type OidcClientConfig = AppConfig['auth']['oidc'];
 
 const oidcDiscoverySchema = z.object({
   authorization_endpoint: z.url(),
@@ -101,7 +101,7 @@ export function setOauth2Cookie(request: Request, data: OAuth2CookieData) {
   });
 }
 
-export type TenantOidcDiscovery = Awaited<ReturnType<typeof marblecoreApi.discoverTenantOidc>>;
+type TenantOidcDiscovery = Awaited<ReturnType<typeof marblecoreApi.discoverTenantOidc>>;
 
 /** Returns the OIDC configuration of the tenant owning `domain`, or `null` when no tenant claims it. */
 export async function discoverTenantOidc(domain: string): Promise<TenantOidcDiscovery | null> {

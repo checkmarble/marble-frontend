@@ -4,7 +4,7 @@ import { ConstantAstNode, NewConstantAstNode } from './constant';
 
 const recordHasPastAlertsAstNodeName = 'RecordHasPastAlerts';
 
-export interface RecordHasPastAlertsAstNode {
+interface RecordHasPastAlertsAstNode {
   id: string;
   name: typeof recordHasPastAlertsAstNodeName;
   constant?: undefined;

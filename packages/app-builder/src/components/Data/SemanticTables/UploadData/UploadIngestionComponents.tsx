@@ -133,7 +133,7 @@ const ResultModal = ({
  * own field names, so the parent form stays agnostic about what each step collects.
  * String arrays are appended as repeated FormData keys (e.g. monitoring_config_id).
  */
-export type UploadFormStepData = Record<string, string | Blob | string[]>;
+type UploadFormStepData = Record<string, string | Blob | string[]>;
 
 export type UploadFormIntermediateStepProps = {
   file: File;
@@ -141,7 +141,7 @@ export type UploadFormIntermediateStepProps = {
   onBack: () => void;
 };
 
-export type UploadFormIntermediateStep = (props: UploadFormIntermediateStepProps) => ReactNode;
+type UploadFormIntermediateStep = (props: UploadFormIntermediateStepProps) => ReactNode;
 
 export const UploadForm = ({
   objectType,

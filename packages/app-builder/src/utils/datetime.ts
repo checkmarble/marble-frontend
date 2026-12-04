@@ -22,7 +22,7 @@ export function isUnsetTimestamp(timestamp: string | null | undefined): boolean 
   return !timestamp || timestamp.startsWith('0001-');
 }
 
-export type DueDateUrgency = { kind: 'left'; days: 0 | 1 | 2 } | { kind: 'late'; days: number };
+type DueDateUrgency = { kind: 'left'; days: 0 | 1 | 2 } | { kind: 'late'; days: number };
 
 export type CalendarDayDistance =
   | { kind: 'today' }

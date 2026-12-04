@@ -1,6 +1,6 @@
 import { type CustomListDto, type CustomListValueDto, type CustomListWithValuesDto } from 'marble-api';
 
-export type CustomListValuesCount = {
+type CustomListValuesCount = {
   count: number;
   hasMore: boolean;
 };
@@ -16,24 +16,12 @@ export interface CustomList {
   ValuesCount: CustomListValuesCount;
 }
 
-export type CreateCustomListBody = {
-  name: string;
-  description: string;
-  kind: CustomListKind;
-};
-export type CustomListValue = {
+type CustomListValue = {
   id: string;
   value: string;
 };
-export type CustomListWithValues = CustomList & {
+type CustomListWithValues = CustomList & {
   values?: CustomListValue[];
-};
-export type UpdateCustomListBody = {
-  name: string;
-  description: string;
-};
-export type CreateCustomListValueBody = {
-  value: string;
 };
 
 export function adaptCustomList(dto: CustomListDto): CustomList {
@@ -51,7 +39,7 @@ export function adaptCustomList(dto: CustomListDto): CustomList {
   };
 }
 
-export function adaptCustomListValue(dto: CustomListValueDto): CustomListValue {
+function adaptCustomListValue(dto: CustomListValueDto): CustomListValue {
   return {
     id: dto.id,
     value: dto.value,

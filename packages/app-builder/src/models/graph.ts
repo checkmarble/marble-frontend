@@ -13,7 +13,7 @@ export type GraphNodeRef = {
 };
 
 /** Per-node annotations returned with the graph payload (structural/record nodes). */
-export type GraphNodeMetadata = {
+type GraphNodeMetadata = {
   label?: string;
   riskLevel?: number;
   tagIds: string[];

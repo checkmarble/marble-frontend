@@ -1,6 +1,6 @@
 import { isRedirect } from '@tanstack/react-router';
 
-export type CreatedOrganizationResult = {
+type CreatedOrganizationResult = {
   orgId: string;
   environmentUpdated: boolean;
 };

@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export interface Dimensions {
+interface Dimensions {
   width: number;
   height: number;
 }
 
-export interface UseResizeObserverOptions {
+interface UseResizeObserverOptions {
   /**
    * Throttle interval in milliseconds. Default is 16ms (~60fps)
    */

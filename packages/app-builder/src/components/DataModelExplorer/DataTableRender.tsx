@@ -37,7 +37,7 @@ import { type DataModelExplorerNavigationTab } from './types';
 const CHARACTER_WIDTH = 8;
 const DEFAULT_CELL_WIDTH = 300;
 
-export type DataTableRenderProps = {
+type DataTableRenderProps = {
   caseId?: string;
   item: DataModelExplorerNavigationTab;
   dataModel: DataModel;

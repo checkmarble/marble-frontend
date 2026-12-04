@@ -10,7 +10,7 @@ import { Code } from '../Code/Code';
 
 export type Components = MarkdownToJSX.Overrides;
 
-export const defaultMarkdownComponents: Components = {
+const defaultMarkdownComponents: Components = {
   a: ({ children, href, title }) => (
     <HoverCard>
       <HoverCardTrigger>

@@ -12,7 +12,7 @@ const statusTagColors = {
   skipped: 'grey',
 } satisfies Record<ScreeningMatch['status'], TagProps['color']>;
 
-export type StatusTagProps = {
+type StatusTagProps = {
   status: ScreeningMatch['status'];
   disabled?: boolean;
   onClick?: () => void;

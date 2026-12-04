@@ -11,7 +11,7 @@ export type ThresholdRangeStep = {
 
 export type ThresholdDirection = 'row' | 'column';
 
-export type ThresholdRangeProps = {
+type ThresholdRangeProps = {
   title?: string;
   defaultDescription?: string;
   values: ThresholdRangeStep[];

@@ -30,7 +30,7 @@ export type NavigationOptionRef = {
  * - "Up" direction (parent): uses `linkToSingleName`
  * - "Down" direction (child): uses `navigationOption`
  */
-export type LinkedTableCheck =
+type LinkedTableCheck =
   | { tableName: string; linkToSingleName: string }
   | { tableName: string; navigationOption: NavigationOptionRef };
 
@@ -45,7 +45,7 @@ function isUpDirectionCheck(check: LinkedTableCheck): check is { tableName: stri
  * The configuration constant for MonitoringListCheck AST node.
  * This is the API format sent to the backend.
  */
-export type MonitoringListCheckConfig = {
+type MonitoringListCheckConfig = {
   /** The table name of the object to check */
   targetTableName: string;
   /** Link names path to the target object (empty array = trigger object) */
@@ -117,7 +117,7 @@ export interface MonitoringListCheckAstNode {
 
 export const recordHasTagsAstNodeName = 'RecordHasTags';
 
-export interface RecordHasTagsAstNode {
+interface RecordHasTagsAstNode {
   id: string;
   name: typeof recordHasTagsAstNodeName;
   constant?: undefined;

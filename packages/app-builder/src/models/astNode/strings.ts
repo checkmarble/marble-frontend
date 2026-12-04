@@ -10,7 +10,7 @@ import { type ConstantAstNode, NewConstantAstNode } from './constant';
 ////////////////////////
 
 export const fuzzyMatchAstNodeName = 'FuzzyMatch';
-export interface FuzzyMatchAstNode {
+interface FuzzyMatchAstNode {
   id: string;
   name: typeof fuzzyMatchAstNodeName;
   constant?: undefined;
@@ -43,7 +43,7 @@ function NewFuzzyMatchAstNode({
 }
 
 export const fuzzyMatchAnyOfAstNodeName = 'FuzzyMatchAnyOf';
-export interface FuzzyMatchAnyOfAstNode {
+interface FuzzyMatchAnyOfAstNode {
   id: string;
   name: typeof fuzzyMatchAnyOfAstNodeName;
   constant?: undefined;

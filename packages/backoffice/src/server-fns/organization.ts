@@ -122,7 +122,7 @@ export const listOrganizationArchetypesFn = createServerFn({ method: 'GET' })
     return archetypes;
   });
 
-export const patchOrganizationFeaturesFnInputSchema = z.object({
+const patchOrganizationFeaturesFnInputSchema = z.object({
   orgId: z.uuid(),
   features: patchOrganizationFeaturesPayloadSchema,
 });
@@ -137,7 +137,7 @@ export const patchOrganizationFeaturesFn = createServerFn({ method: 'POST' })
     });
   });
 
-export const createOrganizationUserFnInputSchema = z.object({
+const createOrganizationUserFnInputSchema = z.object({
   orgId: z.uuid(),
   userPayload: createUserPayloadSchema,
 });
@@ -188,7 +188,7 @@ const updateOrganizationEnvironment = (
     },
   );
 
-export const updateOrganizationEnvironmentFnInputSchema = z.object({
+const updateOrganizationEnvironmentFnInputSchema = z.object({
   orgId: z.uuid(),
   environment: editableOrganizationEnvironmentSchema,
 });
@@ -241,13 +241,13 @@ export const importOrganizationFn = createServerFn({ method: 'POST' })
     });
   });
 
-export const archetypeAdminSchema = z.object({
+const archetypeAdminSchema = z.object({
   email: z.email(),
   first_name: z.string().optional(),
   last_name: z.string().optional(),
 });
 
-export const applyOrganizationArchetypeFnInputSchema = z.object({
+const applyOrganizationArchetypeFnInputSchema = z.object({
   name: z.string().min(1),
   org_name: z.string().min(1),
   admins: z.array(archetypeAdminSchema).min(1),

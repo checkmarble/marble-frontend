@@ -17,7 +17,7 @@ export type MatchedScoreRule = {
   appliedModifier: number | null;
 };
 
-export type MatchScoreEvaluationsResult =
+type MatchScoreEvaluationsResult =
   | { ok: true; rules: MatchedScoreRule[] }
   | { ok: false; reason: 'length_mismatch' | 'structure_mismatch' };
 

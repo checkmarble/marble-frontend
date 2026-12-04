@@ -115,7 +115,7 @@ export function getResolvedEnumValues(dataModel: DataModel, tableName: string, f
   return isEnumField(field) ? resolveEnumValues(field).values : [];
 }
 
-export type EnumDisplay = { label: string; color?: EnumColors; flag?: string; neutral?: boolean };
+type EnumDisplay = { label: string; color?: EnumColors; flag?: string; neutral?: boolean };
 export function resolveEnumDisplay(field: EnumField, value: EnumValue, language: string): EnumDisplay {
   const raw = String(value);
   if (field.dataType === 'Int' || field.dataType === 'Float') return { label: raw };

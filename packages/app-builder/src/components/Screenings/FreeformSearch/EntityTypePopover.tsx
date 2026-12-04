@@ -20,7 +20,7 @@ import { screeningsI18n } from '../screenings-i18n';
 import { setAdditionalFields } from '../set-additional-fields';
 import { useEntitySearchForm, useEntitySearchFormStore } from './entity-search-form-context';
 
-export interface EntityTypePopoverProps {
+interface EntityTypePopoverProps {
   disabled: boolean;
 }
 

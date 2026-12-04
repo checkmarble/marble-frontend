@@ -42,7 +42,7 @@ Variables validated in `src/env.ts`:
 | `SESSION_SECRET`  | server | yes      | Secret used to seal the `auth-session` cookie. Any long string.  |
 | `VITE_APP_TITLE`  | client | no       | Document title                                                   |
 
-Read directly, outside the schema: `VITE_SENTRY_DSN` (`src/router.tsx` and `instrument.server.mjs`).
+Read directly, outside the schema: `VITE_SENTRY_DSN` (`src/router.tsx`).
 
 > There is **no Firebase configuration to set locally.** The app fetches it from the backend's `/config` endpoint at boot (`getAppConfigFn` in `src/server-fns/core.ts`) and initializes the Firebase SDK from that.
 
@@ -213,6 +213,6 @@ bun run -F "*" type-check && bunx biome check
 
 ## Deployment
 
-Vite builds the app through Nitro (`node-server` preset, see `vite.config.ts`) into `.output/server/index.mjs`. The `build` script also copies `instrument.server.mjs` next to it, which initializes server-side Sentry.
+Vite builds the app through Nitro (`node-server` preset, see `vite.config.ts`) into `.output/server/index.mjs`.
 
 The image is built from `Dockerfile.backoffice` at the repo root (Bun build stage, distroless Node.js 22 runtime, listening on `PORT` — 8080 by default) and deployed to Cloud Run by `.github/workflows/build_and_deploy.yaml`.

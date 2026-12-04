@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { cn, type SelectOption, SelectV2, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
-export type FieldPillProps = {
+type FieldPillProps = {
   field: PayloadAstNode | AggregationAstNode;
   fieldType: AllowedScoringRuleSourceType | 'Undefined' | null;
 };

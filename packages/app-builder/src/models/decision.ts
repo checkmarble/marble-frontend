@@ -111,11 +111,11 @@ interface RuleExecutionCore {
   evaluation?: NodeEvaluation;
 }
 
-export interface RuleExecutionNoHit extends RuleExecutionCore {
+interface RuleExecutionNoHit extends RuleExecutionCore {
   outcome: 'no_hit';
 }
 
-export interface RuleExecutionHit extends RuleExecutionCore {
+interface RuleExecutionHit extends RuleExecutionCore {
   outcome: 'hit';
   scoreModifier: number;
 }
@@ -124,7 +124,7 @@ export function isRuleExecutionHit(ruleExecution: RuleExecution): ruleExecution 
   return ruleExecution.outcome === 'hit';
 }
 
-export type ExecutionError = {
+type ExecutionError = {
   code: 'division_by_zero' | 'null_value_found' | 'unknown_error';
   message: string;
 };
@@ -176,7 +176,7 @@ export function isRuleExecutionError(ruleExecution: RuleExecution): ruleExecutio
   return ruleExecution.outcome === 'error';
 }
 
-export interface RuleExecutionSnoozed extends RuleExecutionCore {
+interface RuleExecutionSnoozed extends RuleExecutionCore {
   outcome: 'snoozed';
 }
 
@@ -269,7 +269,7 @@ export function adaptDecisionDetail(dto: DecisionDetailDto, includeRuleEvaluatio
   };
 }
 
-export type DecisionFilters = {
+type DecisionFilters = {
   caseId?: string[];
   dateRange?: DateRangeFilter;
   hasCase?: boolean;

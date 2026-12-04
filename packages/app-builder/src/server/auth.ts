@@ -29,7 +29,7 @@ import * as z from 'zod/v4';
 // The router's redirect is a `Response` too, so resource routes can return it as is.
 const authRedirect = (href: string) => redirect({ href, statusCode: 302 });
 
-export interface AuthContext {
+interface AuthContext {
   provider: AuthSessionData['provider'];
   api: MarbleCoreApi;
   tokenService: TokenService<string>;
@@ -56,7 +56,7 @@ const schema = z.object({
 export type AuthPayload = z.infer<typeof schema>;
 
 /** `redirectTo` is the identity provider's sign-in page, which completes the switch on its way back. */
-export type OrganizationChangeResult = { redirectTo: string } | undefined;
+type OrganizationChangeResult = { redirectTo: string } | undefined;
 
 function expectedErrors(error: unknown) {
   return error instanceof CsrfError || error instanceof z.ZodError;

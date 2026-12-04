@@ -20,7 +20,7 @@ export type EditionValidationPanelBaseProps = {
   updatedConfig: PrevalidationCreateContinuousScreeningConfig;
 };
 
-export type EditionValidationPanelProps = EditionValidationPanelBaseProps & {
+type EditionValidationPanelProps = EditionValidationPanelBaseProps & {
   onCancel: (draft: PrevalidationCreateContinuousScreeningConfig) => void;
   datasets: ScreeningAvailableFiltersAdapted;
 };

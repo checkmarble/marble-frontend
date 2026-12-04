@@ -12,13 +12,13 @@ import { UploadFileContentProps } from './UploadFile';
 
 const columnHelper = createColumnHelper<MarbleTableFeatures, FilesListFile>();
 
-export type FilesListFile = {
+type FilesListFile = {
   id: string;
   fileName: string;
   createdAt: string;
 };
 
-export type FilesListProps = {
+type FilesListProps = {
   files: FilesListFile[];
   downloadEndpoint: (id: string) => string;
   uploadEndpoint: UploadFileContentProps['uploadFileEndpoint'];

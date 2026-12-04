@@ -11,7 +11,7 @@ import { DisplayFilterMenuItem } from './DisplayFilterMenuItem';
 import { FilterInboxSelector } from './FilterInboxSelector';
 import { PartialInbox } from './types';
 
-export type InboxFilterBarProps = {
+type InboxFilterBarProps = {
   inboxId: string;
   inboxes: InboxWithCasesCount[];
   allowedFilters: readonly (keyof Filters)[];

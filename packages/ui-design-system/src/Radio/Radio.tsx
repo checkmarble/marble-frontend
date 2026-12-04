@@ -80,7 +80,7 @@ const radioInnerDot = cva(['rounded-full'], {
 /**
  * Props for Radio.Root component.
  */
-export type RadioRootProps = Omit<ComponentPropsWithoutRef<typeof Root>, 'value' | 'onValueChange' | 'asChild'> &
+type RadioRootProps = Omit<ComponentPropsWithoutRef<typeof Root>, 'value' | 'onValueChange' | 'asChild'> &
   VariantProps<typeof radioRoot> & {
     /** The currently selected value */
     value: string;
@@ -90,7 +90,7 @@ export type RadioRootProps = Omit<ComponentPropsWithoutRef<typeof Root>, 'value'
     size?: RadioSize;
   };
 
-export const RadioRoot = function RadioRoot({
+const RadioRoot = function RadioRoot({
   ref,
   className,
   value,
@@ -126,9 +126,9 @@ export const RadioRoot = function RadioRoot({
  * Radix renders the item as a `<button role="radio">`, so the item's label
  * belongs inside it as children rather than in a wrapping `<label>`.
  */
-export type RadioItemProps = Omit<ComponentPropsWithoutRef<typeof Item>, 'asChild'>;
+type RadioItemProps = Omit<ComponentPropsWithoutRef<typeof Item>, 'asChild'>;
 
-export const RadioItem = function RadioItem({
+const RadioItem = function RadioItem({
   ref,
   className,
   value,

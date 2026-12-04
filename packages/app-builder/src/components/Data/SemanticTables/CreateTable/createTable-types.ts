@@ -33,7 +33,7 @@ export type TablePropertyError = {
 export type FieldValidationError = { kind: 'field'; fieldId: string; message: string };
 export type LinkValidationError = { kind: 'link'; linkId: string; message: string };
 export type ValidationError = TablePropertyError | FieldValidationError | LinkValidationError;
-export type ValidationResult = { ok: true } | { ok: false; errors: ValidationError[] };
+type ValidationResult = { ok: true } | { ok: false; errors: ValidationError[] };
 export type ValidationScope = 'all' | 'table' | 'fields' | 'links';
 type ValidationTableModel = Pick<TableModel, 'id' | 'semanticType' | 'belongsToTableId' | 'linksToSingle'>;
 

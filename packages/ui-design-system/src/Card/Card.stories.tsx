@@ -1,7 +1,7 @@
 import { type Meta, type StoryFn } from '@storybook/react';
 
 import { Button } from '../Button/Button';
-import Typo from '../Typography/Typo';
+import { Typo } from '../Typography/Typo';
 import { Card, type CardProps } from './Card';
 
 const cardColors = ['default', 'purple'] as const;

@@ -15,7 +15,7 @@ export type MassUpdateCasesFn = (
     | { action: 'move_to_inbox'; inboxId: string },
 ) => void;
 
-export type BatchActionsProps = {
+type BatchActionsProps = {
   onMassUpdateCases: MassUpdateCasesFn;
   assignableUsers: User[];
   inboxes: Inbox[];

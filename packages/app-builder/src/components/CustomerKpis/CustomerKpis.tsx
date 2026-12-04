@@ -161,7 +161,7 @@ function CustomerKpiChange({ percentageChange, language }: { percentageChange: n
       className={cn('flex items-center text-small font-medium', isNegative ? 'text-red-primary' : 'text-green-primary')}
     >
       <Icon aria-hidden="true" icon="arrow-2-up" className={cn('size-6 -me-xs', isNegative ? 'rotate-180' : '')} />
-      <span>{formatPercentage(percentageChange, language)}</span>
+      <span>{formatPercentageChange(percentageChange, language)}</span>
     </div>
   );
 }
@@ -214,6 +214,6 @@ export function formatMetric(value: number, language: string) {
   return new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(value);
 }
 
-export function formatPercentage(value: number, language: string) {
+export function formatPercentageChange(value: number, language: string) {
   return `${new Intl.NumberFormat(language, { maximumFractionDigits: 2 }).format(Math.abs(value))}%`;
 }

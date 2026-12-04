@@ -45,7 +45,7 @@ export const primitiveTypes = ['Bool', 'Int', 'Float', 'String', 'Timestamp', 'I
 export type PrimitiveTypes = (typeof primitiveTypes)[number];
 export type DataType = PrimitiveTypes | `${PrimitiveTypes}[]` | 'DerivedData' | 'unknown';
 export const EnumDataTypes = ['Float', 'Int', 'String'];
-export type UnicityConstraintType = 'no_unicity_constraint' | 'pending_unique_constraint' | 'active_unique_constraint';
+type UnicityConstraintType = 'no_unicity_constraint' | 'pending_unique_constraint' | 'active_unique_constraint';
 export const ftmEntities = ['person', 'account', 'transaction', 'event', 'other'] as const;
 export const ftmEntityPersonOptions = ['moral', 'natural', 'generic'] as const;
 
@@ -281,7 +281,7 @@ export interface TableModel {
   lifecycle: TableLifecycle;
 }
 
-export interface TableLifecycle {
+interface TableLifecycle {
   enabled: boolean;
   deleteStaleRowsAfter?: string;
   deleteActiveRowsAfter?: string;
@@ -610,7 +610,7 @@ export function adaptClientObjectDetail(dto: ClientObjectDetailDto): ClientObjec
   };
 }
 
-export type ClientDataListFilterOperator = ClientDataListFilterDto['operator'];
+type ClientDataListFilterOperator = ClientDataListFilterDto['operator'];
 export const clientDataListFilterOperators = exhaustiveUnionList<ClientDataListFilterOperator>()([
   'contains',
   'in',
@@ -817,7 +817,7 @@ export function adaptCreateAnnotationDto(model: CreateAnnotationBody): CreateAnn
     .exhaustive();
 }
 
-export type IngestedDataField = {
+type IngestedDataField = {
   path: string[];
   name: string;
 };
@@ -849,7 +849,7 @@ export interface DestroyDataModelReportRef {
   label: string;
 }
 
-export interface DestroyDataModelReportIteration {
+interface DestroyDataModelReportIteration {
   name: string;
   scenarioId: string;
   draft: boolean;
@@ -858,7 +858,7 @@ export interface DestroyDataModelReportIteration {
   screenings: DestroyDataModelReportRef[];
 }
 
-export interface DestroyDataModelReportConflicts {
+interface DestroyDataModelReportConflicts {
   continuousScreening: boolean;
   links: string[];
   pivots: string[];

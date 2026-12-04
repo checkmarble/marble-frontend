@@ -18,7 +18,7 @@ import {
   listObjects,
   listUpdateJobs,
   updateConfiguration,
-  updateMatchStatus,
+  updateContinuousScreeningMatchStatus,
 } from '@app-builder/server/continuous-screening';
 import { createInbox, listInboxes } from '@app-builder/server/inboxes';
 import { hasContinuousScreeningEntitlement } from '@app-builder/services/entitlements';
@@ -239,7 +239,7 @@ export const reviewContinuousScreeningMatchFn = createServerFn({ method: 'POST' 
   .validator(reviewMatchPayloadSchema)
   .handler(async ({ context, data }) => {
     try {
-      await updateMatchStatus(context.api, data);
+      await updateContinuousScreeningMatchStatus(context.api, data);
     } catch {
       throw new Error('Failed to review match');
     }

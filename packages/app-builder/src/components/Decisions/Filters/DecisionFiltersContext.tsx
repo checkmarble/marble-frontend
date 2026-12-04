@@ -15,8 +15,6 @@ import {
 } from './decision-filters';
 import { type DecisionFilterName, decisionFilterNames } from './filters';
 
-export type { DecisionFiltersForm } from './decision-filters';
-
 // Helper to capture the inferred form type without partial generic application
 function _useDecisionFiltersForm() {
   return useForm({ defaultValues: emptyDecisionFilters });

@@ -3,7 +3,7 @@ import { createSimpleContext } from '@marble/shared';
 import { useSelector } from '@tanstack/react-form';
 import { type ComponentType, type ReactNode } from 'react';
 
-export type EntitySearchFormValues = {
+type EntitySearchFormValues = {
   entityType?: SearchableSchema;
   fields: Record<string, string | undefined>;
 };
@@ -58,5 +58,3 @@ export function useEntitySearchFormStore<TSelected>(selector: (state: EntitySear
   const { store } = useEntitySearchForm();
   return useSelector(store as never, selector);
 }
-
-export type { EntitySearchFormState };

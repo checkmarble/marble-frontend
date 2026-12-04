@@ -161,7 +161,7 @@ export type TimestampExtractFilterAstNode = {
   };
 };
 
-export type TimestampExtractFilterOptionsAstNode = TimestampExtractFilterAstNode['namedChildren']['value'];
+type TimestampExtractFilterOptionsAstNode = TimestampExtractFilterAstNode['namedChildren']['value'];
 
 export function isTimestampExtractFilterOptionsAstNode(
   node: IdLessAstNode | AstNode,
@@ -187,7 +187,7 @@ export function NewTimestampExtractFilterOptionsAstNode({
   };
 }
 
-export type ComplexAggregationFilterAstNode =
+type ComplexAggregationFilterAstNode =
   | FuzzyMatchFilterAstNode
   | IsMultipleOfFilterAstNode
   | TimestampExtractFilterAstNode;

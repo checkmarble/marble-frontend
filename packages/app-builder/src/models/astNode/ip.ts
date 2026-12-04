@@ -23,7 +23,7 @@ const ipHasFlagAstNodeName = 'HasIpFlag';
 export const validIpFlags = ['abuse', 'vpn', 'tor_exit_node', 'cloud_provider'] as const;
 export type ValidIpFlags = (typeof validIpFlags)[number];
 
-export type IpFieldAstNode = DataAccessorAstNode | UndefinedAstNode;
+type IpFieldAstNode = DataAccessorAstNode | UndefinedAstNode;
 
 export interface IpHasFlagAstNode {
   id: string;

@@ -149,7 +149,7 @@ const numberInputColorClassName = cva('', {
   },
 });
 
-export type BaseInputProps = React.ComponentPropsWithoutRef<'input'> & {
+type BaseInputProps = React.ComponentPropsWithoutRef<'input'> & {
   enablePasswordManagers?: boolean;
 };
 
@@ -172,7 +172,7 @@ export const UnstyledInput = function UnstyledInput({
   );
 };
 
-export type InputProps = Omit<BaseInputProps, 'size'> &
+type InputProps = Omit<BaseInputProps, 'size'> &
   VariantProps<typeof inputClassName> & {
     inputClassName?: string;
     startAdornment?: IconName;
@@ -278,20 +278,20 @@ export const Input = function Input({
   );
 };
 
-export type NumberInputColor = NonNullable<VariantProps<typeof numberInputColorClassName>['color']>;
+type NumberInputColor = NonNullable<VariantProps<typeof numberInputColorClassName>['color']>;
 
-export type NumberInputColorThreshold = {
+type NumberInputColorThreshold = {
   threshold: number;
   comparison: '>' | '>=' | '<' | '<=';
   color: NumberInputColor;
 };
 
-export type NumberInputColorByValue = {
+type NumberInputColorByValue = {
   thresholds: readonly NumberInputColorThreshold[];
   defaultColor: NumberInputColor;
 };
 
-export type NumberInputProps = Omit<InputProps, 'onChange' | 'value' | 'onEnterKeyDown'> & {
+type NumberInputProps = Omit<InputProps, 'onChange' | 'value' | 'onEnterKeyDown'> & {
   value: number;
   onChange: (value: number) => void;
   onEnterKeyDown?: (value: number) => void;

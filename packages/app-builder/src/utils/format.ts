@@ -31,7 +31,7 @@ export function useFormatTimezone() {
   return FormatContext.useValue().timezone;
 }
 
-export type DateTimeFormatOptions = Intl.DateTimeFormatOptions & {
+type DateTimeFormatOptions = Intl.DateTimeFormatOptions & {
   /**
    * Writes the year out in full. `dateStyle: 'short'` gives en-US a 2-digit year ("1/1/00"), which
    * reads as 1900 as well as 2000. Other locales already show 4 digits, and keep their format.

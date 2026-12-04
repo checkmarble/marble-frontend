@@ -1,7 +1,7 @@
 import { createSimpleContext } from '@marble/shared';
 import type { TableField } from '../SemanticTables/Shared/semanticData-types';
 
-export type FieldsEditorContextValue = {
+type FieldsEditorContextValue = {
   fields: TableField[];
   mainTimestampFieldName: string;
   updateField: (fieldId: string, values: Partial<TableField>) => void;

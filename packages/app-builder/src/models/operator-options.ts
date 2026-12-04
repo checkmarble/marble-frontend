@@ -14,7 +14,7 @@ import {
 
 // This defines all the options that can be used in the operator dropdown. They include both actual AST node identifiers (in the main builder body),
 // and options that are used as constant values in child nodes for complex nodes in the modales (e.g. filter, aggregator names for the aggregation node & modale).
-export type OperatorOption =
+type OperatorOption =
   | typeof undefinedAstNodeName
   | MainAstOperatorFunction
   | AggregationFilterOperator

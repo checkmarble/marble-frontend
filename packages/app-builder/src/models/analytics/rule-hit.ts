@@ -1,6 +1,6 @@
 import type { RuleHitTableResponseDto } from 'marble-api';
 
-export type ValueWithOptionalCompare = {
+type ValueWithOptionalCompare = {
   value: number;
   compare?: number;
 };

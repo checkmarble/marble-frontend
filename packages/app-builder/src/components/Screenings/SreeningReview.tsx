@@ -19,7 +19,7 @@ import { RefineSearchModal } from './RefineSearchModal';
 import { ScreeningErrors } from './ScreeningErrors';
 import { screeningsI18n } from './screenings-i18n';
 
-export type ScreeningReviewSectionProps = {
+type ScreeningReviewSectionProps = {
   screening: Screening;
   onRefineSuccess: (screeningId: string) => void;
 };

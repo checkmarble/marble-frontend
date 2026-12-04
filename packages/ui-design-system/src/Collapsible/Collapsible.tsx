@@ -66,7 +66,7 @@ const collapsibleContent = cva('', {
   },
 });
 
-export type CollapsibleTriggerProps = VariantProps<typeof collapsibleTitle> & RadixCollapsibleProps;
+type CollapsibleTriggerProps = VariantProps<typeof collapsibleTitle> & RadixCollapsibleProps;
 
 const CollapsibleTitle = function CollapsibleTitle({
   ref,

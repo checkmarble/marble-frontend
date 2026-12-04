@@ -14,12 +14,12 @@ import {
 } from '@app-builder/services/permissions';
 import { type IconName } from 'ui-icons';
 
-export type SettingEntry = {
+type SettingEntry = {
   title: string;
   to: string;
 };
 
-export type Section = {
+type Section = {
   icon: IconName;
   settings: SettingEntry[];
 };

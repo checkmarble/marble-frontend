@@ -6,7 +6,7 @@ import {
 } from '@tanstack/react-hotkeys';
 import { useCallback } from 'react';
 
-export interface ScreeningReviewShortcut {
+interface ScreeningReviewShortcut {
   hotkey: RegisterableHotkey;
   action: () => void;
   enabled?: boolean;

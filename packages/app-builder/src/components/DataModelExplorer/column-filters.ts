@@ -11,7 +11,7 @@ import { add } from 'date-fns/add';
 import * as R from 'remeda';
 import { Temporal } from 'temporal-polyfill';
 
-export type FilterCatalog = 'country' | 'currency';
+type FilterCatalog = 'country' | 'currency';
 
 export type ColumnFilterValue =
   | { type: 'text'; value: string }

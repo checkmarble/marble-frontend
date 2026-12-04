@@ -31,7 +31,7 @@ export type AstNode = z.infer<typeof baseAstNodeSchema> & {
   namedChildren: Record<string, AstNode>;
 };
 
-export type IdLessAstNodeArray<Arr extends AstNode[]> = Arr extends []
+type IdLessAstNodeArray<Arr extends AstNode[]> = Arr extends []
   ? []
   : Arr extends [infer N extends AstNode, ...infer R extends AstNode[]]
     ? [IdLessAstNode<N>, ...IdLessAstNodeArray<R>]

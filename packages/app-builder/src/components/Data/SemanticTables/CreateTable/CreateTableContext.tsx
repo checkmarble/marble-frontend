@@ -10,7 +10,7 @@ function useCreateTableForm(onSubmit: (value: SemanticTableFormValues) => void |
   });
 }
 
-export type CreateTableFormInstance = ReturnType<typeof useCreateTableForm>;
+type CreateTableFormInstance = ReturnType<typeof useCreateTableForm>;
 
 export const CreateTableFormContext = createContext<CreateTableFormInstance | null>(null);
 

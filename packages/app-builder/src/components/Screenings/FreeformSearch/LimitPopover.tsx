@@ -20,7 +20,7 @@ const LIMIT_OPTIONS = [10, 20, 30, 40, 50] as const;
 
 export const DEFAULT_LIMIT = 10;
 
-export interface LimitPopoverProps {
+interface LimitPopoverProps {
   selectedDatasets: string[];
   disabled: boolean;
   originalValue: number;

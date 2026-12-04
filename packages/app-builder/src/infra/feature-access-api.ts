@@ -2,7 +2,7 @@ import { featureAccessApi, type TokenService } from 'marble-api';
 import { type FunctionKeys } from 'typescript-utils';
 import { bindApiClient } from './bind-api-client';
 
-export type FeatureAccessApi = {
+type FeatureAccessApi = {
   [P in FunctionKeys<typeof featureAccessApi>]: (typeof featureAccessApi)[P];
 };
 

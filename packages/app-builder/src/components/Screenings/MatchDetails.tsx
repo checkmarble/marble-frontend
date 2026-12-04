@@ -12,7 +12,7 @@ import { FamilyDetail } from './MatchCard/FamilyDetail';
 import { MemberShip } from './MatchCard/MemberShip';
 import { Sanctions } from './MatchCard/Sanctions';
 
-export type MatchDetailsProps = {
+type MatchDetailsProps = {
   entity: ScreeningMatch['payload'];
   before?: ReactNode;
   highlightText?: string;

@@ -4,7 +4,7 @@ import { isNullish } from 'remeda';
 import { Icon, IconName } from 'ui-icons';
 import { ExpandableGroupTagLine } from '../ExpandableGroupTagLine/ExpandableGroupTagLine';
 import { MenuCommand } from '../MenuCommand/MenuCommand';
-import Tag from '../Tag/Tag';
+import { Tag } from '../Tag/Tag';
 import { cn } from '../utils';
 
 export const selectTrigger = cva(

@@ -17,7 +17,7 @@ import z from 'zod';
 
 export type RangeId = 'base' | 'compare';
 
-export interface DecisionOutcomesPerDayEntity extends DecisionOutcomesPerDayResponseDto {
+interface DecisionOutcomesPerDayEntity extends DecisionOutcomesPerDayResponseDto {
   rangeId: RangeId;
 }
 
@@ -39,7 +39,7 @@ export interface DecisionOutcomesAbsolute extends DecisionOutcomes {
   total?: number;
 }
 
-export interface DecisionOutcomesGroup {
+interface DecisionOutcomesGroup {
   absolute: DecisionOutcomesAbsolute[];
   ratio: DecisionOutcomes[];
 }

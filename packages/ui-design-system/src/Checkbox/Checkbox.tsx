@@ -42,7 +42,7 @@ const checkbox = cva(
   },
 );
 
-export type CheckboxOwnProps = Omit<CheckboxProps, 'asChild'> & {
+type CheckboxOwnProps = Omit<CheckboxProps, 'asChild'> & {
   size?: 'regular' | 'small';
   stopPropagation?: boolean;
 };

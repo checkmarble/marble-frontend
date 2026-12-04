@@ -43,7 +43,7 @@ export const adaptScoringSettings = (dto: ScoringSettingsDto): ScoringSettings =
   };
 };
 
-export type DurationUnit = 'days' | 'months' | 'years';
+type DurationUnit = 'days' | 'months' | 'years';
 
 export const SECONDS_PER_UNIT: Record<DurationUnit, number> = {
   days: 86400,

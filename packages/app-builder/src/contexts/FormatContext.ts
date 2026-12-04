@@ -1,6 +1,6 @@
 import { createSimpleContext } from '@marble/shared';
 
-export interface FormatContextValue {
+interface FormatContextValue {
   locale: string;
   timezone: string;
 }

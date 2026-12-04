@@ -208,7 +208,7 @@ export function orderScreeningCategories(categories: Iterable<ScreeningCategory>
 }
 
 export type ScreeningReviewFieldState = 'same' | 'close' | 'different' | 'missing';
-export type ScreeningReviewFieldKind = 'name' | 'date' | 'country' | 'identifier' | 'text';
+type ScreeningReviewFieldKind = 'name' | 'date' | 'country' | 'identifier' | 'text';
 
 export interface ScreeningReviewFieldComparison {
   /** FTM property, except `nationality` which also reads `citizenship`. */
@@ -591,7 +591,7 @@ function motivaFired({ features, explanations }: ScreeningReviewSignals, signal:
   return value > 0;
 }
 
-export type ScreeningReviewChipField = 'birthDate' | 'nationality' | 'country' | 'identifier';
+type ScreeningReviewChipField = 'birthDate' | 'nationality' | 'country' | 'identifier';
 
 /** Fields that light up on the hit card: strong agreement only, and never the name. */
 export function screeningReviewChipFields(
@@ -802,7 +802,7 @@ export const SCREENING_REVIEW_UNDO_DELAY_MS = 5_000;
 export type ScreeningReviewDecision = 'confirmed_hit' | 'no_hit';
 
 /** A decision written during this visit. */
-export interface ScreeningReviewDecided {
+interface ScreeningReviewDecided {
   /** The item when it was decided, so it stays listed after its case leaves the server data. */
   item: ScreeningReviewItem;
   decision: ScreeningReviewDecision;
@@ -821,7 +821,7 @@ export type ScreeningReviewEscalation =
   | 'failed';
 
 /** What a write did to its screening and case. */
-export interface ScreeningReviewScreeningResult {
+interface ScreeningReviewScreeningResult {
   status: ContinuousScreening['status'];
   caseClosed: boolean;
 }
@@ -1053,7 +1053,7 @@ export function needsFalsePositiveClosure(caseDetail: CaseDetail) {
   );
 }
 
-export type ScreeningReviewCaseFollowUp = 'close' | 'escalate' | 'none';
+type ScreeningReviewCaseFollowUp = 'close' | 'escalate' | 'none';
 
 /** Escalating unassigns the case, so only a write by its assignee escalates it. */
 export function screeningReviewCaseFollowUp(caseDetail: CaseDetail, userId: string): ScreeningReviewCaseFollowUp {

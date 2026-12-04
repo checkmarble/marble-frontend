@@ -40,6 +40,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Fallow dead code
+        run: bunx fallow dead-code
+
       - name: Validate OpenAPI specs
         run: |
           bunx swagger-cli validate openapis/marblecore-api.yaml

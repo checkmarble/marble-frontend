@@ -68,7 +68,7 @@ export type UpdateInboxUserPayload = z.infer<typeof updateInboxUserPayloadSchema
 
 // ---- Organization ----
 
-export const cidrSchema = z.union([z.cidrv4(), z.cidrv6(), z.ipv4(), z.ipv6()]);
+const cidrSchema = z.union([z.cidrv4(), z.cidrv6(), z.ipv4(), z.ipv6()]);
 
 export const updateAllowedNetworksPayloadSchema = z.object({
   allowedNetworks: protectArray(
@@ -84,7 +84,7 @@ export const updateOrganizationPayloadSchema = z.object({
 });
 export type UpdateOrganizationPayload = z.infer<typeof updateOrganizationPayloadSchema>;
 
-export const screeningProviderSchema = z.enum(['opensanctions', 'lexisnexis']);
+const screeningProviderSchema = z.enum(['opensanctions', 'lexisnexis']);
 
 export const updateScreeningProvidersPayloadSchema = z.object({
   organizationId: z.uuid(),
@@ -177,7 +177,6 @@ export const createUserPayloadSchema = z.object({
 export type CreateUserPayload = z.infer<typeof createUserPayloadSchema>;
 
 export const organizationGrantRoleSchema = z.enum(['VIEWER', 'BUILDER', 'PUBLISHER', 'ADMIN', 'ANALYST']);
-export type OrganizationGrantRole = z.infer<typeof organizationGrantRoleSchema>;
 
 export const grantOrganizationAccessPayloadSchema = z.object({
   userId: z.uuid(),
@@ -242,11 +241,10 @@ export type UpdateWebhookPayload = z.infer<typeof updateWebhookPayloadSchema>;
 
 // ---- Exported Fields (Data Model) ----
 
-export const ingestedDataFieldSchema = z.object({
+const ingestedDataFieldSchema = z.object({
   path: protectArray(z.array(z.string())),
   name: z.string(),
 });
-export type IngestedDataField = z.infer<typeof ingestedDataFieldSchema>;
 
 export const exportedFieldSchema = z.union([
   z.object({ triggerObjectField: z.string() }),
@@ -256,7 +254,7 @@ export type ExportedFieldPayload = z.infer<typeof exportedFieldSchema>;
 
 // ---- Audit Events ----
 
-export const auditEventsDateRangeSchema = z.discriminatedUnion('type', [
+const auditEventsDateRangeSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('dynamic'), fromNow: z.string() }),
   z.object({ type: z.literal('static'), startDate: z.string(), endDate: z.string() }),
 ]);
@@ -275,6 +273,3 @@ export const auditEventsPaginationSchema = z.object({
   limit: z.coerce.number().optional().default(25),
   after: z.string().optional(),
 });
-
-export const getAuditEventsInputSchema = auditEventsFiltersSchema.and(auditEventsPaginationSchema);
-export type GetAuditEventsInput = z.infer<typeof getAuditEventsInputSchema>;
