@@ -22,6 +22,7 @@ import { isRecordRiskLevelCheckAstNode } from '@app-builder/models/astNode/risk'
 import {
   type FuzzyMatchComparatorAstNode,
   isFuzzyMatchComparator,
+  isStringConcatAstNode,
   isStringTemplateAstNode,
   type StringTemplateAstNode,
 } from '@app-builder/models/astNode/strings';
@@ -101,6 +102,11 @@ export function getAstNodeDisplayName(astNode: IdLessAstNode, context: AstNodeSt
 
   if (isStringTemplateAstNode(astNode)) {
     return getStringTemplateDisplayName(astNode, context);
+  }
+
+  if (isStringConcatAstNode(astNode)) {
+    const parts = astNode.children.map((child) => getAstNodeDisplayName(child, context)).filter(Boolean);
+    return parts.length > 0 ? parts.join(' + ') : context.t('scenarios:edit_string_concat.title');
   }
 
   if (isFuzzyMatchFilterOptionsAstNode(astNode)) {

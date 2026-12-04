@@ -4,7 +4,7 @@ import { NewIpHasFlagAstNode } from '@app-builder/models/astNode/ip';
 import { monitoringListCheckAstNodeName, NewTagCheckAstNode } from '@app-builder/models/astNode/monitoring-list-check';
 import { NewIsMultipleOfAstNode } from '@app-builder/models/astNode/multiple-of';
 import { NewRecordRiskLevelCheckAstNode } from '@app-builder/models/astNode/risk';
-import { NewFuzzyMatchComparatorAstNode } from '@app-builder/models/astNode/strings';
+import { NewFuzzyMatchComparatorAstNode, NewStringConcatAstNode } from '@app-builder/models/astNode/strings';
 import { NewTimeAddAstNode, NewTimeNowAstNode, NewTimestampExtractAstNode } from '@app-builder/models/astNode/time';
 import { NewValueSwitchAstNode } from '@app-builder/models/astNode/value-switch';
 import { ComparatorFuzzyMatchConfig } from '@app-builder/models/fuzzy-match/comparatorFuzzyMatchConfig';
@@ -29,6 +29,7 @@ const FUNCTIONS_OPTIONS: OperandMenuOption[] = [
   NewTimeNowAstNode(),
   NewIsMultipleOfAstNode(),
   NewIpHasFlagAstNode(),
+  NewStringConcatAstNode([NewUndefinedAstNode(), NewUndefinedAstNode()], { withSeparator: true, separator: ' ' }),
   NewValueSwitchAstNode(),
 ].map((n) => ({ astNode: n }));
 

@@ -21,7 +21,7 @@ export const MatchOperand = memo(function MatchOperand({
       placeholder={placeholder}
       node={node ?? NewUndefinedAstNode()}
       optionsDataType={withDate === 'all' || withDate === 'fields' ? ['String', 'Timestamp'] : ['String']}
-      excludeFuntionsType={withDate === 'fields' ? ['Timestamp'] : []}
+      excludeFuntionsType={withDate === 'fields' ? ['Timestamp', 'String'] : ['String']}
       excludeFields={withDate ? ['updated_at'] : undefined}
       validationStatus="valid"
       onChange={onSave}

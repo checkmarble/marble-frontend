@@ -20,7 +20,9 @@ import { isRecordRiskLevelCheckAstNode, type RecordRiskLevelCheckAstNode } from 
 import {
   type FuzzyMatchComparatorAstNode,
   isFuzzyMatchComparator,
+  isStringConcatAstNode,
   isStringTemplateAstNode,
+  type StringConcatAstNode,
   type StringTemplateAstNode,
 } from './strings';
 import { isTimeAdd, isTimeNow, isTimestampExtract, type TimeAddAstNode, type TimeNowAstNode } from './time';
@@ -32,6 +34,7 @@ export type EditableAstNode =
   | FuzzyMatchComparatorAstNode
   | IsMultipleOfAstNode
   | StringTemplateAstNode
+  | StringConcatAstNode
   | FuzzyMatchFilterOptionsAstNode
   | MonitoringListCheckAstNode
   | IpHasFlagAstNode
@@ -49,6 +52,7 @@ export function isEditableAstNode(node: AstNode): node is EditableAstNode {
     isTimestampExtract(node) ||
     isIsMultipleOf(node) ||
     isStringTemplateAstNode(node) ||
+    isStringConcatAstNode(node) ||
     isMonitoringListCheckAstNode(node) ||
     isIpHasFlag(node) ||
     isRecordRiskLevelCheckAstNode(node) ||

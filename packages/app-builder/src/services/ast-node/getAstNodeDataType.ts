@@ -3,7 +3,11 @@ import { type ConstantAstNode, isConstant } from '@app-builder/models/astNode/co
 import { isDataAccessorAstNode } from '@app-builder/models/astNode/data-accessor';
 import { isIpHasFlag } from '@app-builder/models/astNode/ip';
 import { isIsMultipleOf } from '@app-builder/models/astNode/multiple-of';
-import { isFuzzyMatchComparator, isStringTemplateAstNode } from '@app-builder/models/astNode/strings';
+import {
+  isFuzzyMatchComparator,
+  isStringConcatAstNode,
+  isStringTemplateAstNode,
+} from '@app-builder/models/astNode/strings';
 import { isTimeAdd, isTimeNow, isTimestampExtract } from '@app-builder/models/astNode/time';
 import { isValueSwitchAstNode } from '@app-builder/models/astNode/value-switch';
 import { dateTimeDataTypeSchema } from '@app-builder/utils/schema/dataTypeSchema';
@@ -26,7 +30,7 @@ export function getAstNodeDataType(
     return field.dataType;
   }
 
-  if (isStringTemplateAstNode(astNode)) {
+  if (isStringTemplateAstNode(astNode) || isStringConcatAstNode(astNode)) {
     return 'String';
   }
 
