@@ -1,6 +1,6 @@
 import { type OrganizationFeatureFlagsDto } from 'marble-api';
 
-export const featureFlagNames = ['CUSTOM_ROLES', 'ROLE_BINDING_CAVEATS'] as const;
+const featureFlagNames = ['CUSTOM_ROLES', 'ROLE_BINDING_CAVEATS'] as const;
 export type FeatureFlag = (typeof featureFlagNames)[number];
 export type FeatureFlags = Record<FeatureFlag, boolean>;
 
