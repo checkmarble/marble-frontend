@@ -37,6 +37,7 @@ export function createBasicFetch({ request }: BasicFetchParams) {
       request.headers,
       headers,
       'x-real-ip',
+      // biome-ignore lint/plugin/no-process-env: marble-api has no env module; dev-only override
       process.env['NODE_ENV'] === 'development' ? process.env['CUSTOM_X_REAL_IP'] : undefined,
     );
 

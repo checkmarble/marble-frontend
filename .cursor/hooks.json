@@ -6,6 +6,11 @@
         "command": ".cursor/hooks/block-main-edits.sh",
         "matcher": "Write|Delete",
         "failClosed": true
+      },
+      {
+        "command": ".cursor/hooks/block-generated-edits.sh",
+        "matcher": "Write",
+        "failClosed": true
       }
     ],
     "beforeShellExecution": [

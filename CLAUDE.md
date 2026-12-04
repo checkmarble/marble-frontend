@@ -7,6 +7,7 @@ Bun monorepo (`packages/*`) on TanStack Start (SSR React 19). The checks are the
 - Work on a feature branch. A hook blocks Edit/Write on `main` but cannot see shell writes, so don't write files from Bash there either.
 - The e2e suite (`bun run -F tests test`) needs Docker.
 - Stale build output: `rm -rf packages/app-builder/.output && bun run -F app-builder build`.
+- What no check catches lives in path-scoped `.claude/rules/*.md`, which Claude and Cursor load automatically. Other agents read the matching file before editing.
 
 ## Agent skills
 

@@ -1,5 +1,6 @@
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { type UserRoleOption, UserRoleSelector } from '@app-builder/components/Settings/Users/UserRoleSelector';
+// biome-ignore lint/style/noRestrictedImports: legacy, migrate to router.invalidate()
 import { useLoaderRevalidator } from '@app-builder/contexts/LoaderRevalidatorContext';
 import {
   CreateUserPayload,

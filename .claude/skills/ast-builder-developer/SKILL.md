@@ -22,6 +22,13 @@ description: Use when working with AstBuilder components, AST nodes or operands,
 - Enum fields: `isEnumField(field)` / `resolveEnumValues(field)`; `field.isEnum` misses semantic-type enums.
 - A new editable node goes in both the `EditableAstNode` union and `isEditableAstNode` (they have drifted), plus `edition/base-options.ts`, `services/ast-node/getAstNodeDisplayName.ts`, `getAstNodeDataType.ts`, `getAstNodeOperandType.ts` and `OperandInfos.tsx`, which TypeScript does not check: grep `IpHasFlag` for every touch point.
 
+## Adding an operator
+
+1. Add it to `binaryMainAstOperatorFunctions` or `unaryMainAstOperatorFunctions` in `models/astNode/builder-ast-node-node-operator.ts`.
+2. Add its key to `allMainAstOperatorFunctionsOptions` in `edition/EditionNode.tsx`; key order is dropdown order.
+3. Add a case to `models/get-operator-name.ts`.
+4. Add its `operator.<key>` label to `locales/{en,fr,ar}/scenarios.json`.
+
 ## Edit modals
 
 - `OperandEditModal` holds a nested store (`useRoot({ node, validation }, false)`) with a clone; inside it `useSharp()` returns that store, which has no `onUpdate`: mutate, then `validate()`. Template: `modals/IpHasFlag/IpHasFlag.tsx`; nested structures convert to an edit model and back (`modals/Aggregation/edit-model.ts`). Test harness: `modals/Aggregation/EditFilters.spec.tsx`.

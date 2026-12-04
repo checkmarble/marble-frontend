@@ -1,5 +1,3 @@
 # Domain docs
 
-Single context shared across packages: root `GLOSSARY.md` and ADRs in `docs/adr/`, once they exist (`domain-modeling` creates them).
-
-Use glossary terms in specs, issues and tests, and avoid its `_Avoid_` words. Name an ADR you depart from and say why.
+One context shared across packages, with no glossary or ADRs yet. `domain-modeling` starts them as root `GLOSSARY.md` and `docs/adr/`. Once they exist, use the glossary's terms in specs, issues and tests, and name any ADR you depart from and why.

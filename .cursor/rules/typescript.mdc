@@ -1,0 +1,7 @@
+---
+description: Read before editing TypeScript — casts, exhaustive lists for generated enums, assertNever fallbacks, Callout vs CalloutV2
+globs: packages/**/*.ts,packages/**/*.tsx
+alwaysApply: false
+---
+
+Before editing files matching this rule, read `.claude/rules/typescript.md` and follow it.

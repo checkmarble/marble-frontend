@@ -43,6 +43,9 @@ jobs:
       - name: Check dependency lockstep
         run: node scripts/check-dependency-lockstep.mjs
 
+      - name: Check agent configuration
+        run: node scripts/check-agent-config.mjs
+
       - name: Validate OpenAPI specs
         run: |
           bunx swagger-cli validate openapis/marblecore-api.yaml

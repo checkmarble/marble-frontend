@@ -1,3 +1,4 @@
+// biome-ignore lint/style/noRestrictedImports: legacy, migrate to router.invalidate()
 import { useLoaderRevalidator } from '@app-builder/contexts/LoaderRevalidatorContext';
 import { useGrantOrganizationAccessMutation } from '@app-builder/queries/settings/users/grant-organization-access';
 import { roleBindingsSchema } from '@app-builder/schemas/settings';

@@ -24,6 +24,7 @@ import type { EditorMode } from '@app-builder/services/editor/editor-mode';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { formatNumber, useFormatLanguage } from '@app-builder/utils/format';
 import * as Collapsible from '@radix-ui/react-collapsible';
+// biome-ignore lint/style/noRestrictedImports: legacy, migrate to MenuCommand
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { FeatureAccessLevelDto } from 'marble-api/generated/feature-access-api';
 import { KeyboardEventHandler, MouseEventHandler, useState } from 'react';
