@@ -44,6 +44,12 @@ vi.mock('@app-builder/services/auth/oidc.server', () => ({
 vi.mock('@app-builder/server/app-config', () => ({
   getAppConfig: async () => ({ auth: { oidc: LEGACY_CONFIG } }),
 }));
+vi.mock('@app-builder/infra/marblecore-api', () => ({
+  createMarbleApi: () => ({ getCredentials: async () => ({}) }),
+}));
+vi.mock('@app-builder/models/user', () => ({
+  adaptCurrentUser: () => ({ organizationId: null, actorIdentity: {} }),
+}));
 vi.mock('marble-api', async (importOriginal) => ({
   ...(await importOriginal<typeof import('marble-api')>()),
   marblecoreApi: { postToken, listMyOrganizations: vi.fn(async () => ({ organizations: [] })) },
@@ -120,6 +126,38 @@ describe('authenticateOidc', () => {
     expect(session.data.authError).toBeUndefined();
     expect(session.data.refreshToken).toBe('stored');
     expect(redirectTo).toBe('/app-router');
+  });
+});
+
+describe('isAuthenticated with an expired Marble token', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    session.data = {
+      provider: 'oidc',
+      oidcTenantId: TENANT_ID,
+      refreshToken: 'expiring',
+      authToken: { ...marbleToken('ada@example.com'), expires_at: '2000-01-01T00:00:00Z' },
+    };
+    postToken.mockResolvedValue(marbleToken('ada@example.com'));
+  });
+
+  it('refreshes once for parallel and late requests carrying the same refresh token', async () => {
+    refreshTenantOidcToken
+      .mockResolvedValueOnce({ idToken: 'id', accessToken: 'access', refreshToken: 'rotated' })
+      .mockRejectedValue(new Error('OIDC token request failed with status 401'));
+    const { isAuthenticated } = await authService();
+    const expiredSession = structuredClone(session.data);
+    const requestWithExpiredCookie = () => {
+      session.data = structuredClone(expiredSession);
+      return isAuthenticated(request);
+    };
+
+    const parallel = await Promise.all([requestWithExpiredCookie(), requestWithExpiredCookie()]);
+    const late = await requestWithExpiredCookie();
+
+    expect([...parallel, late]).not.toContain(null);
+    expect(refreshTenantOidcToken).toHaveBeenCalledTimes(1);
+    expect(session.data.refreshToken).toBe('rotated');
   });
 });
 
