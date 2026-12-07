@@ -187,4 +187,24 @@ describe('NumberInput', () => {
     rerender(<NumberInput aria-label="number input" value={0} onChange={onChange} colorByValue={colorByValue} />);
     expect(screen.getByLabelText('number input')).toHaveClass('text-grey-primary');
   });
+
+  it('renders null as empty and reports a cleared field as null only when nullable', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    const { rerender } = render(<NumberInput aria-label="number input" value={12} onChange={onChange} nullable />);
+    const input = screen.getByLabelText('number input');
+
+    rerender(<NumberInput aria-label="number input" value={null} onChange={onChange} nullable />);
+    expect(input).toHaveValue('');
+
+    rerender(<NumberInput aria-label="number input" value={12} onChange={onChange} nullable />);
+    await user.clear(input);
+    expect(onChange).toHaveBeenLastCalledWith(null);
+
+    onChange.mockClear();
+    rerender(<NumberInput aria-label="number input" value={7} onChange={onChange} />);
+    expect(input).toHaveValue('7');
+    await user.clear(input);
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });

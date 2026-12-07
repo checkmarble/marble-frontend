@@ -292,8 +292,6 @@ type NumberInputColorByValue = {
 };
 
 type NumberInputProps = Omit<InputProps, 'onChange' | 'value' | 'onEnterKeyDown'> & {
-  value: number;
-  onChange: (value: number) => void;
   onEnterKeyDown?: (value: number) => void;
   /** Show a plus or minus icon for the value's sign. Zero shows an empty placeholder. Typing `+` or `-` updates the icon. */
   forceSign?: boolean;
@@ -301,7 +299,11 @@ type NumberInputProps = Omit<InputProps, 'onChange' | 'value' | 'onEnterKeyDown'
   decimalPrecision?: number;
   /** Apply the color from the first matching threshold, or `defaultColor` when none match. */
   colorByValue?: NumberInputColorByValue;
-};
+} & (
+    | { nullable?: false; value: number; onChange: (value: number) => void }
+    /** `null` shows an empty field, and clearing the field calls `onChange(null)`. */
+    | { nullable: true; value: number | null; onChange: (value: number | null) => void }
+  );
 
 type NumberInputSign = '+' | '-';
 
@@ -406,7 +408,8 @@ export const NumberInput = function NumberInput({
   forceSign = false,
   decimalPrecision: decimalPrecisionProp = 0,
   inputClassName,
-  onChange,
+  nullable,
+  onChange: onChangeProp,
   onKeyDown,
   value,
   onEnterKeyDown,
@@ -418,15 +421,20 @@ export const NumberInput = function NumberInput({
 }: NumberInputProps & { ref?: React.Ref<HTMLInputElement> }) {
   const language = useFormatLanguage();
   const decimalPrecision = clampDecimalPrecision(decimalPrecisionProp);
+  const onChange = onChangeProp as (value: number | null) => void;
   const [internalValue, setInternalValue] = useState(() =>
-    formatNumberInputValue(value, forceSign, language, decimalPrecision),
+    value === null ? '' : formatNumberInputValue(value, forceSign, language, decimalPrecision),
   );
-  const [sign, setSign] = useState<NumberInputSign>(() => getNumberInputSign(value));
-  const valueColor = getNumberInputColor(value, colorByValue);
+  const [sign, setSign] = useState<NumberInputSign>(() => getNumberInputSign(value ?? 0));
+  const valueColor = value === null ? undefined : getNumberInputColor(value, colorByValue);
   const parsedInternalValue = parseNumberInputValue(internalValue, decimalPrecision);
   const showForceSignIcon = forceSign && !isNaN(parsedInternalValue) && parsedInternalValue !== 0;
 
   useEffect(() => {
+    if (value === null) {
+      setInternalValue('');
+      return;
+    }
     const newInternalValue = formatNumberInputValue(value, forceSign, language, decimalPrecision);
     setInternalValue((currentValue) => {
       if (currentValue === newInternalValue) return currentValue;
@@ -465,6 +473,11 @@ export const NumberInput = function NumberInput({
       value={internalValue}
       onChange={(e) => {
         const inputValue = e.target.value;
+        if (nullable && inputValue.trim() === '') {
+          setInternalValue('');
+          onChange(null);
+          return;
+        }
         if (!forceSign) {
           setInternalValue(inputValue);
           const inputNumberValue = parseNumberInputValue(inputValue, decimalPrecision);
