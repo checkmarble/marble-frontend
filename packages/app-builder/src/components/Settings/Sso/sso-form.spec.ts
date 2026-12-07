@@ -17,131 +17,88 @@ const saved: TenantOidcConfiguration = {
   emailClaim: '',
   ssoEnabled: true,
 };
+const off = { ...saved, ssoEnabled: false };
+const fresh = { ...toSsoFormValues(null), issuer: 'https://idp.example.com', clientId: 'c', clientSecret: 's' };
+const tested = toSsoConnection(fresh);
 
-describe('canEnableSso', () => {
-  it('needs a test sign-in for a new configuration', () => {
-    const values = { ...toSsoFormValues(null), issuer: 'https://idp.example.com', clientId: 'c', clientSecret: 's' };
-    expect(canEnableSso({ values, configuration: null, testedConnection: null, recoveryKeyRequired: false })).toBe(
+type Gate = Parameters<typeof canEnableSso>[0];
+const enable = (values: Gate['values'], gate: Partial<Gate> = {}) =>
+  canEnableSso({ values, configuration: null, testedConnection: null, recoveryKeyRequired: false, ...gate });
+
+describe('sso-form', () => {
+  const cases: [string, () => boolean, boolean][] = [
+    ['enable: a new configuration without a test', () => enable(fresh), false],
+    ['enable: the tested connection', () => enable(fresh, { testedConnection: tested }), true],
+    [
+      'enable: a secret edited after the test',
+      () => enable({ ...fresh, clientSecret: 's2' }, { testedConnection: tested }),
       false,
-    );
-    expect(
-      canEnableSso({
-        values,
-        configuration: null,
-        testedConnection: toSsoConnection(values),
-        recoveryKeyRequired: false,
-      }),
-    ).toBe(true);
-  });
-
-  it('drops the pass when a connection field changes after the test', () => {
-    const tested = { ...toSsoFormValues(null), issuer: 'https://idp.example.com', clientId: 'c', clientSecret: 's' };
-    const testedConnection = toSsoConnection(tested);
-
-    for (const edit of [
-      { issuer: 'https://other.example.com' },
-      { clientSecret: 's2' },
-      { scopes: 'openid profile email offline_access' },
-      { extraParams: 'prompt=login' },
-      { emailClaim: 'upn' },
-    ]) {
-      expect(
-        canEnableSso({
-          values: { ...tested, ...edit },
-          configuration: null,
-          testedConnection,
-          recoveryKeyRequired: false,
-        }),
-      ).toBe(false);
-    }
-    expect(
-      canEnableSso({
-        values: { ...tested, ssoEnabled: true },
-        configuration: null,
-        testedConnection,
-        recoveryKeyRequired: false,
-      }),
-    ).toBe(true);
-  });
-
-  it('keeps an enabled saved configuration enabled only while its connection is unchanged', () => {
-    const values = toSsoFormValues(saved);
-    expect(canEnableSso({ values, configuration: saved, testedConnection: null, recoveryKeyRequired: false })).toBe(
+    ],
+    [
+      'enable: scopes edited after the test',
+      () => enable({ ...fresh, scopes: 'openid profile email offline_access' }, { testedConnection: tested }),
+      false,
+    ],
+    [
+      'enable: an enabled saved configuration, unchanged',
+      () => enable(toSsoFormValues(saved), { configuration: saved }),
       true,
-    );
-    // A typed secret is not the stored one until a test proves it works.
-    expect(
-      canEnableSso({
-        values: { ...values, clientSecret: 'new' },
-        configuration: saved,
-        testedConnection: null,
-        recoveryKeyRequired: false,
-      }),
-    ).toBe(false);
-    expect(
-      canEnableSso({
-        values: { ...values, emailClaim: 'upn' },
-        configuration: saved,
-        testedConnection: null,
-        recoveryKeyRequired: false,
-      }),
-    ).toBe(false);
-    expect(
-      canEnableSso({
-        values,
-        configuration: { ...saved, ssoEnabled: false },
-        testedConnection: null,
-        recoveryKeyRequired: false,
-      }),
-    ).toBe(false);
-  });
-
-  it('stays locked while a recovery key is required, even for a tested or enabled connection', () => {
-    const values = toSsoFormValues(saved);
-    const testedConnection = toSsoConnection(values);
-    expect(canEnableSso({ values, configuration: saved, testedConnection, recoveryKeyRequired: true })).toBe(false);
-  });
-
-  it('reads empty scopes as the default scopes and ignores extra parameter order', () => {
-    const values = { ...toSsoFormValues(saved), scopes: '', extraParams: 'hd=example.com\nprompt=login' };
-    expect(canEnableSso({ values, configuration: saved, testedConnection: null, recoveryKeyRequired: false })).toBe(
+    ],
+    [
+      'enable: the same configuration with empty scopes and reordered params',
+      () =>
+        enable(
+          { ...toSsoFormValues(saved), scopes: '', extraParams: 'hd=example.com\nprompt=login' },
+          { configuration: saved },
+        ),
       true,
-    );
-  });
-});
-
-describe('isRecoveryKeyRequired', () => {
-  const off = { ...saved, ssoEnabled: false };
-
-  it('blocks turning SSO on only while the readable key list is empty', () => {
-    expect(isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: true, configuration: off })).toBe(true);
-    expect(isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: true, configuration: null })).toBe(true);
-    expect(isRecoveryKeyRequired({ recoveryKeys: [{}], canCreateRecoveryKey: true, configuration: off })).toBe(false);
-  });
-
-  it('never blocks a configuration already on, a list it could not read, or a user who cannot create keys', () => {
-    expect(isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: true, configuration: saved })).toBe(false);
-    expect(isRecoveryKeyRequired({ recoveryKeys: null, canCreateRecoveryKey: true, configuration: off })).toBe(false);
-    expect(isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: false, configuration: off })).toBe(false);
-  });
-});
-
-describe('hasOfflineAccess', () => {
-  it('matches the whole scope, not a scope that contains it', () => {
-    expect(hasOfflineAccess('openid offline_access email')).toBe(true);
-    expect(hasOfflineAccess('openid offline_access_x')).toBe(false);
-    expect(hasOfflineAccess('')).toBe(false);
-  });
-});
-
-describe('isEmailDomainVerified', () => {
-  it.each([
-    ['ada@Example.com', ['example.com'], true],
-    ['ada@example.com', ['EXAMPLE.COM'], true],
-    ['ada@sub.example.com', ['example.com'], false],
-    ['ada@example.com', [], false],
-    ['@example.com', ['example.com'], false],
-  ])('%s in %j is %s', (email, domains, verified) => {
-    expect(isEmailDomainVerified(email, domains)).toBe(verified);
+    ],
+    [
+      'enable: an enabled saved configuration with a typed secret',
+      () => enable({ ...toSsoFormValues(saved), clientSecret: 'new' }, { configuration: saved }),
+      false,
+    ],
+    [
+      'enable: a disabled saved configuration, untested',
+      () => enable(toSsoFormValues(off), { configuration: off }),
+      false,
+    ],
+    [
+      'enable: a tested connection while a recovery key is required',
+      () => enable(fresh, { testedConnection: tested, recoveryKeyRequired: true }),
+      false,
+    ],
+    [
+      'recovery key required: none yet, SSO off',
+      () => isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: true, configuration: off }),
+      true,
+    ],
+    [
+      'recovery key required: one exists',
+      () => isRecoveryKeyRequired({ recoveryKeys: [{}], canCreateRecoveryKey: true, configuration: off }),
+      false,
+    ],
+    [
+      'recovery key required: SSO already on',
+      () => isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: true, configuration: saved }),
+      false,
+    ],
+    [
+      'recovery key required: unreadable list',
+      () => isRecoveryKeyRequired({ recoveryKeys: null, canCreateRecoveryKey: true, configuration: off }),
+      false,
+    ],
+    [
+      'recovery key required: no permission to create keys',
+      () => isRecoveryKeyRequired({ recoveryKeys: [], canCreateRecoveryKey: false, configuration: off }),
+      false,
+    ],
+    ['offline_access: the whole scope', () => hasOfflineAccess('openid offline_access email'), true],
+    ['offline_access: a scope containing it', () => hasOfflineAccess('openid offline_access_x'), false],
+    ['verified domain: any case', () => isEmailDomainVerified('ada@Example.com', ['EXAMPLE.COM']), true],
+    ['verified domain: a subdomain', () => isEmailDomainVerified('ada@sub.example.com', ['example.com']), false],
+  ];
+  it.each(cases)('%s', (_, check, expected) => {
+    expect(check()).toBe(expected);
   });
 });

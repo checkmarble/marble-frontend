@@ -3,11 +3,9 @@ import { type SaveSsoConfigurationPayload } from '@app-builder/queries/settings/
 import { DEFAULT_OIDC_SCOPES, formatExtraParams, formatScopes, parseExtraParams, parseScopes } from '@marble/shared';
 import * as R from 'remeda';
 
-/** Scopes and extra parameters are edited as text: space-separated scopes, one `key=value` per line. */
 type SsoFormValues = {
   issuer: string;
   clientId: string;
-  /** Empty keeps the stored secret. */
   clientSecret: string;
   scopes: string;
   extraParams: string;
@@ -34,13 +32,11 @@ export function isEmailDomainVerified(email: string, verifiedDomains: string[]):
   return verifiedDomains.some((verified) => verified.toLowerCase() === domain);
 }
 
-/** The values a test sign-in depends on, normalized the way the backend reads them. */
 export type SsoConnection = {
   issuer: string;
   clientId: string;
   clientSecret: string;
   scopes: string[];
-  /** `null` when the text is not one `key=value` per line. */
   extraParams: Record<string, string> | null;
   emailClaim: string;
 };
@@ -60,12 +56,7 @@ export const toSsoConnection = (values: SsoFormValues): SsoConnection => {
 export const isTestedConnection = (connection: SsoConnection, testedConnection: SsoConnection | null) =>
   testedConnection !== null && R.isDeepEqual(testedConnection, connection);
 
-/**
- * SSO sign-in can be turned on for a connection that passed a test sign-in, or kept on when the
- * saved connection is already on and unchanged (an empty secret field keeps the stored secret).
- * Neither applies while a recovery key is required (see `isRecoveryKeyRequired`).
- * The backend accepts `sso_enabled: true` without any test: this gate exists only in the UI.
- */
+/** UI-only gate: the backend accepts `sso_enabled: true` without a test sign-in or a recovery key. */
 export const canEnableSso = ({
   values,
   configuration,
@@ -85,12 +76,7 @@ export const canEnableSso = ({
   );
 };
 
-/**
- * SSO sign-in can't be turned on before a recovery key exists, so an admin can still turn it off if a
- * configuration change locks everyone out. A saved configuration that is already on stays allowed, and a key
- * list that could not be read (`null`) or a user who can't create keys never blocks.
- * The backend accepts `sso_enabled: true` without any recovery key: this gate exists only in the UI.
- */
+/** A recovery key lets an admin turn SSO off if a configuration change locks everyone out. */
 export const isRecoveryKeyRequired = ({
   recoveryKeys,
   canCreateRecoveryKey,

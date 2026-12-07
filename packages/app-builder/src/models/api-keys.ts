@@ -1,6 +1,5 @@
 import { type ApiKeyDto, type CreatedApiKeyDto, type RoleBinding } from 'marble-api';
 
-/** Roles offered when creating an API key from the API keys page. */
 export const apiKeyRoleOptions = ['API_CLIENT'] as const;
 
 export interface ApiKey {

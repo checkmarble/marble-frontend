@@ -4,7 +4,6 @@ import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Typo } from 'ui-design-system';
 
-// Popup landing page of the SSO test sign-in: it tells the settings page the code is stored, then closes itself.
 export const Route = createFileRoute('/_app/_auth/sso-test-complete')({
   component: SsoTestComplete,
 });

@@ -115,7 +115,6 @@ export function getOauth2Cookie({ secrets, secure }: { secrets: string[]; secure
 
 export function isHttpsRequest(request: Request) {
   const proto = request.headers.get('x-forwarded-proto') ?? new URL(request.url).protocol;
-  // `x-forwarded-proto` carries `https`, `URL.protocol` carries `https:`.
   return proto === 'https' || proto === 'https:';
 }
 

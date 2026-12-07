@@ -33,7 +33,6 @@ const variances = cva(
 type CopyToClipboardButtonProps = ComponentPropsWithoutRef<'button'> &
   VariantProps<typeof variances> & {
     toCopy: string;
-    /** Keeps the copied value out of the aria-label. */
     secret?: boolean;
   };
 

@@ -13,7 +13,6 @@ export type TenantOidcConfiguration = {
   ssoEnabled: boolean;
 };
 
-/** Without `clientSecret`, the backend keeps the stored secret (only while the issuer and client ID are unchanged). */
 export type TenantOidcConfigurationInput = TenantOidcConfiguration & { clientSecret?: string };
 
 export type TenantDomain = {
@@ -45,11 +44,7 @@ const oidcConfigurationUrl = (apiUrl: string | null) =>
 // Single quotes keep the shell from expanding anything; each `'` closes, escapes and reopens the string.
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
-/**
- * Turns SSO sign-in off with a recovery key. The PUT is a full replace, so the command writes back the
- * configuration it reads at run time (the GET wraps it in `data`); without `client_secret` the backend
- * keeps the stored secret. With `apiKey`, the command starts by exporting it so it runs as pasted.
- */
+// The PUT is a full replace: write back the configuration the GET returns, without `client_secret` to keep it.
 export function buildSsoRecoveryCurl({ apiUrl, apiKey }: { apiUrl: string | null; apiKey?: string }): string {
   const url = oidcConfigurationUrl(apiUrl);
 
@@ -64,12 +59,7 @@ export function buildSsoRecoveryCurl({ apiUrl, apiKey }: { apiUrl: string | null
   ].join('\n');
 }
 
-/**
- * Replaces the whole configuration with a recovery key. Values come from the saved configuration when
- * there is one, placeholders otherwise. The secret is never read back, so with a saved configuration the
- * body leaves `client_secret` out: the backend then keeps the stored secret, and the command run unedited
- * changes nothing. A new configuration requires it, so it is a placeholder there.
- */
+// The secret is never read back: a saved configuration's body leaves it out so the backend keeps it.
 export function buildSsoUpdateCurl({
   apiUrl,
   configuration,

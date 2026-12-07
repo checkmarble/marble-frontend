@@ -22,19 +22,13 @@ export type SsoTestState =
   | { status: 'success'; connection: SsoConnection; email: string; testedAt: string }
   | (Omit<FinishSsoTestFailure, 'error'> & { error: SsoTestError });
 
-/** The popup's landing page posts on this channel once the identity provider has redirected back. */
 export const SSO_TEST_CHANNEL = 'marble-sso-test';
 // Each poll goes through the auth middleware: the channel message is the fast path, polling the fallback.
 const POLL_INTERVAL_MS = 5000;
 // The server forgets the test after 5 minutes too.
 const TEST_TIMEOUT_MS = 5 * 60 * 1000;
 
-/**
- * Runs a test sign-in in a popup: the server starts it, the identity provider redirects the popup to
- * `/oidc/callback`, which stores the code and lands on the page that posts on `SSO_TEST_CHANNEL`; `finish`
- * then exchanges the code, right away on that message or on the next fallback poll.
- * `popup.closed` is never read: identity providers that set COOP make it true while the flow still runs.
- */
+// `popup.closed` is never read: identity providers that set COOP make it true while the flow still runs.
 export function useSsoTestSignIn() {
   const startTest = useServerFn(startSsoTestSignInFn);
   const finishTest = useServerFn(finishSsoTestSignInFn);

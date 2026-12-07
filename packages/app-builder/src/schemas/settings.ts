@@ -110,13 +110,10 @@ export const updateOrganizationSessionsPayloadSchema = z.object({
   sessionIdleTimeoutSeconds: z.number().int().min(SESSION_LIMITS.idleTimeoutMin).max(SESSION_LIMITS.max).nullable(),
 });
 
-// ---- SSO ----
-
 // Only the shape is checked here: the backend validates the values and its 400 message is shown to the user.
 export const saveSsoConfigurationPayloadSchema = z.object({
   issuer: z.string().trim(),
   clientId: z.string().trim(),
-  /** Empty keeps the stored secret. */
   clientSecret: z.string(),
   scopes: z.array(z.string().trim().min(1)),
   extraParams: z.record(z.string(), z.string()),

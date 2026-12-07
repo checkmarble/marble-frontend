@@ -1,6 +1,3 @@
-// OIDC scopes and extra authorization parameters are edited as text:
-// scopes separated by spaces or commas, extra parameters as one `key=value` per line.
-
 /** The scopes the backend saves, and its sign-in sends, when none are given. */
 export const DEFAULT_OIDC_SCOPES = ['openid', 'profile', 'email'];
 
@@ -8,7 +5,6 @@ export const parseScopes = (scopes: string) => scopes.split(/[\s,]+/).filter(Boo
 
 export const formatScopes = (scopes: string[]) => scopes.join(' ');
 
-/** Returns `null` when a non-blank line is not a `key=value` pair with a key. */
 export const parseExtraParams = (extraParams: string): Record<string, string> | null => {
   const params: Record<string, string> = {};
   for (const line of extraParams.split('\n')) {
