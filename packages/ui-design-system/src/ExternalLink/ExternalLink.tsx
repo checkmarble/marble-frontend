@@ -1,4 +1,4 @@
-import { cn } from 'ui-design-system';
+import { cn } from '../utils';
 
 export const linkClasses =
   'hover:text-purple-hover focus:text-purple-hover font-semibold lowercase text-purple-primary hover:underline focus:underline';
