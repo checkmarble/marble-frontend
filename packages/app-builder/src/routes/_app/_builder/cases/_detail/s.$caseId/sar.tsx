@@ -1,11 +1,13 @@
 import { SarTab, type SarTabSearch } from '@app-builder/components/CaseManager/Sar/SarTab';
-import { SAR_STEPS } from '@app-builder/models/sar';
+import { SAR_INPUTS_TABS, SAR_STEPS } from '@app-builder/models/sar';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { z } from 'zod/v4';
 
 const sarSearchSchema = z.object({
   step: z.enum(SAR_STEPS).catch('inputs').default('inputs'),
-  tab: z.string().max(200).optional().catch(undefined),
+  tab: z.enum(SAR_INPUTS_TABS).optional().catch(undefined),
+  table: z.string().max(200).optional().catch(undefined),
+  object: z.string().max(200).optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/sar')({
@@ -19,13 +21,14 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/sar
 });
 
 function RouteComponent() {
-  const { caseDetail, canEditSarFormatParameters } = Route.useRouteContext();
+  const { caseDetail, dataModel, canEditSarFormatParameters } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
     <SarTab
       caseId={caseDetail.id}
+      dataModel={dataModel}
       search={search}
       onSearchChange={(next: SarTabSearch) => navigate({ search: next })}
       canEditFormatParameters={canEditSarFormatParameters}

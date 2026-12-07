@@ -1,3 +1,4 @@
+import { type DataModel } from '@app-builder/models/data-model';
 import { isSarStepReachable, SAR_STEPS, type Sar, type SarStep } from '@app-builder/models/sar';
 import { useCurrentCaseSarQuery } from '@app-builder/queries/sar/case-sars';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
@@ -5,7 +6,7 @@ import { type ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'ui-design-system';
 import { SarGenerationStatus } from './SarGenerationStatus';
-import { SarInputsStep } from './SarInputsStep';
+import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 
 const sarStepLabelKey = {
   inputs: 'sar:steps.inputs',
@@ -13,16 +14,17 @@ const sarStepLabelKey = {
   review: 'sar:steps.review',
 } as const satisfies Record<SarStep, ParseKeys<['sar']>>;
 
-export type SarTabSearch = { step: SarStep; tab?: string };
+export type SarTabSearch = { step: SarStep } & SarInputsPlace;
 
 type SarTabProps = {
   caseId: string;
+  dataModel: DataModel;
   search: SarTabSearch;
   onSearchChange: (search: SarTabSearch) => void;
   canEditFormatParameters: boolean;
 };
 
-export function SarTab({ caseId, search, onSearchChange, canEditFormatParameters }: SarTabProps) {
+export function SarTab({ caseId, dataModel, search, onSearchChange, canEditFormatParameters }: SarTabProps) {
   const { t } = useTranslation(['sar', 'common']);
   const currentSarQuery = useCurrentCaseSarQuery(caseId);
 
@@ -33,6 +35,7 @@ export function SarTab({ caseId, search, onSearchChange, canEditFormatParameters
     <SarWorkspace
       sarId={currentSarQuery.data.id}
       caseId={caseId}
+      dataModel={dataModel}
       search={search}
       onSearchChange={onSearchChange}
       canEditFormatParameters={canEditFormatParameters}
@@ -63,6 +66,7 @@ function SarSkeleton() {
 function SarWorkspace({
   sarId,
   caseId,
+  dataModel,
   search,
   onSearchChange,
   canEditFormatParameters,
@@ -76,21 +80,28 @@ function SarWorkspace({
   const step = isSarStepReachable(sar, search.step) ? search.step : 'inputs';
 
   return (
-    <div className="flex flex-col gap-md">
-      <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange({ step: next })} />
+    <div className="border-grey-border bg-surface-card flex flex-col rounded-lg border">
+      <div className="border-grey-border border-b p-md">
+        <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange({ step: next })} />
+      </div>
       {step === 'inputs' ? (
         <SarInputsStep
           sar={sar}
           caseId={caseId}
-          table={search.tab}
-          onTableChange={(table) => onSearchChange({ step: 'inputs', tab: table })}
+          dataModel={dataModel}
+          place={{ tab: search.tab, table: search.table, object: search.object }}
+          onPlaceChange={(place) => onSearchChange({ step: 'inputs', ...place })}
           onGenerated={() => onSearchChange({ step: 'draft' })}
           onOpenDraft={() => onSearchChange({ step: 'draft' })}
           canEditFormatParameters={canEditFormatParameters}
         />
       ) : null}
-      {step === 'draft' ? <SarGenerationStatus sar={sar} /> : null}
-      {step === 'review' ? <p className="text-grey-secondary">{t('sar:review.empty')}</p> : null}
+      {step === 'draft' ? (
+        <div className="p-md">
+          <SarGenerationStatus sar={sar} />
+        </div>
+      ) : null}
+      {step === 'review' ? <p className="text-grey-secondary p-md">{t('sar:review.empty')}</p> : null}
     </div>
   );
 }

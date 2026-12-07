@@ -24,7 +24,7 @@ import {
 import { adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
 import { type SarErrorDto } from 'marble-api';
 
-export function sarRefusalOf(error: unknown): SarRefusal | null {
+function sarRefusalOf(error: unknown): SarRefusal | null {
   if (!isHttpError(error) || typeof error.data !== 'object' || error.data === null) return null;
   const data = error.data as Partial<SarErrorDto>;
   return typeof data.error_code === 'string' && typeof data.message === 'string'

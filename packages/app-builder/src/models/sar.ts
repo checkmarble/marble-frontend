@@ -17,7 +17,7 @@ import { type DataModelObjectValue } from './data-model';
 
 export type SarObjectData = Record<string, DataModelObjectValue>;
 
-export type SarFormatStatus = SarFormatDto['status'];
+type SarFormatStatus = SarFormatDto['status'];
 
 export type SarFormat = {
   key: string;
@@ -35,7 +35,7 @@ export function sarFormatFamily(formatKey: string): string {
   return formatKey.split(':')[0] ?? formatKey;
 }
 
-export type SarIssueSeverity = SarIssueDto['severity'];
+type SarIssueSeverity = SarIssueDto['severity'];
 
 export type SarIssue = {
   path: string;
@@ -45,7 +45,7 @@ export type SarIssue = {
   params: Record<string, string>;
 };
 
-export function adaptSarIssue(dto: SarIssueDto): SarIssue {
+function adaptSarIssue(dto: SarIssueDto): SarIssue {
   return { path: dto.path, code: dto.code, message: dto.message, severity: dto.severity, params: dto.params ?? {} };
 }
 
@@ -67,14 +67,14 @@ export function adaptSarFormatParameters(dto: SarFormatSettingsDto): SarFormatPa
   };
 }
 
-export type SarValueOrigin = SarValueDto['origin'];
-export type SarConfidence = NonNullable<SarValueDto['confidence']>;
+type SarValueOrigin = SarValueDto['origin'];
+type SarConfidence = NonNullable<SarValueDto['confidence']>;
 
 export type SarObjectRef = { table: string; objectId: string };
 
-export type SarSource = SarObjectRef & { field: string; rawValue: string };
+type SarSource = SarObjectRef & { field: string; rawValue: string };
 
-export type SarValue = {
+type SarValue = {
   value: string;
   origin: SarValueOrigin;
   sources: SarSource[];
@@ -103,10 +103,10 @@ function adaptSarValue(dto: SarValueDto): SarValue {
   };
 }
 
-export type SarTodoKind = SarTodoDto['kind'];
-export type SarTodoSeverity = SarTodoDto['severity'];
+type SarTodoKind = SarTodoDto['kind'];
+type SarTodoSeverity = SarTodoDto['severity'];
 
-export type SarTodo = {
+type SarTodo = {
   kind: SarTodoKind;
   severity: SarTodoSeverity;
   code: string | null;
@@ -128,7 +128,7 @@ function adaptSarTodo(dto: SarTodoDto): SarTodo {
   };
 }
 
-export type SarJobStatus = SarJobDto['status'];
+type SarJobStatus = SarJobDto['status'];
 
 export type SarGeneration = { status: SarJobStatus; jobId: string; error: string | null };
 
@@ -216,7 +216,7 @@ function adaptSarReachedFrom(dto: SarReachedFromDto | null | undefined): SarReac
   return dto ? { table: dto.table, objectId: dto.object_id, link: dto.link } : null;
 }
 
-export type SarLink = { name: string; kind: 'to_single' | 'to_many'; targetTable: string };
+type SarLink = { name: string; kind: 'to_single' | 'to_many'; targetTable: string };
 
 export type SarCandidateReason = SarCandidateDto['reason'];
 
@@ -274,17 +274,22 @@ export function sarObjectKey({ table, objectId }: SarObjectRef): string {
   return `${table}/${objectId}`;
 }
 
-export function groupSarObjectsByTable<T extends SarObjectRef>(objects: T[]): { table: string; objects: T[] }[] {
-  const groups = new Map<string, T[]>();
-  for (const object of objects) {
-    const group = groups.get(object.table);
-    if (group) group.push(object);
-    else groups.set(object.table, [object]);
-  }
-  return [...groups].map(([table, objects]) => ({ table, objects }));
+/** The Inputs sub-tabs: the alerts, one tab per data-model table (`table`), and the Input text. */
+export const SAR_INPUTS_TABS = ['alerts', 'table', 'input_text'] as const;
+export type SarInputsTab = (typeof SAR_INPUTS_TABS)[number];
+
+export type SarLinkSource = { from: SarObjectRef; link: string };
+
+/** The links that reach `table` from a candidate, so "Add" can follow them through navigate. */
+export function sarLinksTo(candidates: SarCandidate[], table: string): SarLinkSource[] {
+  return candidates.flatMap((candidate) =>
+    candidate.links
+      .filter((link) => link.targetTable === table)
+      .map((link) => ({ from: { table: candidate.table, objectId: candidate.objectId }, link: link.name })),
+  );
 }
 
-export type SarTask = { kind: string; targetPath: string; status: SarJobStatus; error: string | null };
+type SarTask = { kind: string; targetPath: string; status: SarJobStatus; error: string | null };
 
 export type SarJob = {
   id: string;
@@ -327,7 +332,7 @@ export function isSarJobStuck(job: SarJob, now: number): boolean {
 }
 
 /** The refusals the SAR tab explains; any other API error is unexpected. */
-export const SAR_REFUSAL_CODES = [
+const SAR_REFUSAL_CODES = [
   'sar_version_conflict',
   'sar_already_generated',
   'sar_selection_frozen',

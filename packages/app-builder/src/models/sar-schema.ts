@@ -1,9 +1,9 @@
 import { type SarCodeListDto, type SarSpecDto, type SarSpecNodeDto } from 'marble-api';
 
-export type SarFieldType = NonNullable<SarSpecNodeDto['type']>;
-export type SarFieldNature = NonNullable<SarSpecNodeDto['nature']>;
+type SarFieldType = NonNullable<SarSpecNodeDto['type']>;
+type SarFieldNature = NonNullable<SarSpecNodeDto['nature']>;
 
-export type SarCode = { code: string; label: string };
+type SarCode = { code: string; label: string };
 
 export type SarCodeList = {
   name: string;
@@ -31,7 +31,7 @@ export type SarSchemaField = {
   refTargets: string[];
 };
 
-export type SarSchemaGroup = {
+type SarSchemaGroup = {
   kind: 'group';
   name: string;
   template: string;
@@ -42,7 +42,7 @@ export type SarSchemaGroup = {
   children: SarSchemaNode[];
 };
 
-export type SarSchemaNode = SarSchemaField | SarSchemaGroup;
+type SarSchemaNode = SarSchemaField | SarSchemaGroup;
 
 export type SarSchema = {
   formatKey: string;

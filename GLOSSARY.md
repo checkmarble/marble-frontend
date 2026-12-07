@@ -40,7 +40,7 @@ The state of a SAR waiting for a validator. The validator files it or sends it b
 _Avoid_: In validation, waiting
 
 **Filed**:
-The state of a SAR the regulator has received, recorded with the regulator's receipt reference and the filing date. A Filed SAR cannot change.
+The state of a SAR the regulator has received, recorded with the regulator's receipt reference, the filing date and its acknowledgment of receipt. A Filed SAR is frozen as the version that was sent.
 _Avoid_: Sent, submitted, completed, done
 
 **Cancelled**:
@@ -52,7 +52,7 @@ A SAR that adds to a Filed SAR of the same case and refers to it by its receipt 
 _Avoid_: Amendment, correction, follow-up
 
 **Legacy SAR report**:
-The older, manual SAR feature, which SAR generation replaces.
+The older, manual SAR feature, which SAR generation replaces. Organizations with the Case Agent see "Create SAR" in its place.
 _Avoid_: SAR
 
 **Format**:
@@ -64,10 +64,18 @@ Values an organization sets once per format family, such as its regulator identi
 _Avoid_: SAR settings, org settings
 
 **Inputs**:
-The first step of a SAR: the case material selected for the report (alerts, related objects, documents) and the analyst's input text.
+The first step of a SAR: the case material selected for the report, the alerts first, then objects table by table, then documents. Inputs only select; missing values are filled in Draft & edit.
+_Avoid_: mapping, related objects
+
+**Pivot**:
+The object a case is about, usually a customer or an account. The Inputs offer it as a candidate and label it.
+
+**Context-only object**:
+An object the Case Agent reads to write the draft but that is not reported in the SAR, such as an object linked to a selected one. The analyst can move it into the report or remove it.
+_Avoid_: hidden object, background object
 
 **Input text**:
-The analyst's free-text account of what they saw and what the customer said. The Case Agent reads it when it writes the draft.
+The analyst's free-text account of what they saw and what the customer said, which today's Case Agent copies into the narrative. It is temporary: the Structured context replaces it.
 _Avoid_: analysis, free-text context, comments
 
 **Structured context**:
@@ -78,7 +86,7 @@ _Avoid_: narrative, exposé des faits, analyse
 The second step of a SAR: the Case Agent writes the draft from the inputs, then the analyst reviews and corrects it.
 
 **Review & file**:
-The third step of a SAR: the analyst checks the generated file, gives confidence ratings, and sends the SAR for validation or records that it was filed.
+The third step of a SAR: the analyst reads the generated file and its check against the format's schema, gives confidence ratings, and sends the SAR for validation or records that it was filed.
 _Avoid_: Validate & file
 
 **Draft**:

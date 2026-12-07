@@ -81,6 +81,7 @@ function GenerationJob({ sar, generation }: { sar: Sar; generation: SarGeneratio
         <Spinner className="size-4" />
         <span>{t('sar:generation.running')}</span>
       </div>
+      <p className="text-s text-grey-secondary">{t('sar:generation.running_hint')}</p>
       {job && job.total > 0 ? (
         <>
           <progress

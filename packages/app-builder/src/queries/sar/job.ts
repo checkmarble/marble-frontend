@@ -3,7 +3,7 @@ import { getSarJobFn } from '@app-builder/server-fns/sar';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 
-export const SAR_JOB_POLL_INTERVAL_MS = 2000;
+const SAR_JOB_POLL_INTERVAL_MS = 2000;
 
 export const sarJobQueryKey = (jobId: string) => ['sar', 'job', jobId] as const;
 

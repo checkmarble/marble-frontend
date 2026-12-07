@@ -1,5 +1,6 @@
 import { FormatContext } from '@app-builder/contexts/FormatContext';
 import { type DetailedCaseDecision } from '@app-builder/models/cases';
+import { type DataModel, type DataModelField, type TableModel } from '@app-builder/models/data-model';
 import {
   adaptSar,
   adaptSarCandidate,
@@ -19,6 +20,7 @@ import settingsCompleteDto from '@app-builder/models/sar-fixtures/settings.compl
 import specDto from '@app-builder/models/sar-fixtures/spec.trimmed.json';
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { listCaseDecisionsFn } from '@app-builder/server-fns/cases';
+import { getObjectDetailsFn } from '@app-builder/server-fns/data';
 import {
   createSarFn,
   generateSarFn,
@@ -30,10 +32,12 @@ import {
   listCaseSarsFn,
   listSarCandidatesFn,
   listSarFormatsFn,
+  navigateSarFn,
   updateSarInputTextFn,
+  updateSarSelectionFn,
 } from '@app-builder/server-fns/sar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
 import {
   type SarCandidateDto,
@@ -69,6 +73,7 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   updateSarSelectionFn: vi.fn(),
 }));
 vi.mock('@app-builder/server-fns/cases', () => ({ listCaseDecisionsFn: vi.fn() }));
+vi.mock('@app-builder/server-fns/data', () => ({ getObjectDetailsFn: vi.fn() }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
@@ -110,6 +115,57 @@ function alert(name: string, objectId: string): DetailedCaseDecision {
   };
 }
 
+function field(table: string, name: string): DataModelField {
+  return {
+    id: `${table}.${name}`,
+    dataType: 'String',
+    description: '',
+    isEnum: false,
+    name,
+    nullable: true,
+    tableId: table,
+    unicityConstraint: 'no_unicity_constraint',
+  };
+}
+
+function tableModel(name: string, fields: string[], links: { field: string; parent: string }[] = []): TableModel {
+  return {
+    id: name,
+    name,
+    description: '',
+    semanticType: null,
+    alias: name,
+    captionField: 'object_id',
+    fields: fields.map((f) => field(name, f)),
+    linksToSingle: links.map((l) => ({
+      id: `${name}.${l.field}`,
+      name: l.field,
+      parentTableName: l.parent,
+      parentTableId: l.parent,
+      parentFieldName: 'object_id',
+      parentFieldId: `${l.parent}.object_id`,
+      childTableName: name,
+      childTableId: name,
+      childFieldName: l.field,
+      childFieldId: `${name}.${l.field}`,
+      relationType: 'belongs_to',
+    })),
+    fieldOrder: fields,
+    lifecycle: { enabled: false },
+  };
+}
+
+/** Field order differs from the snapshots' alphabetical keys, so the test sees the data model's order. */
+const dataModel: DataModel = [
+  tableModel(
+    'transactions',
+    ['object_id', 'date', 'amount', 'currency', 'account_id'],
+    [{ field: 'account_id', parent: 'accounts' }],
+  ),
+  tableModel('accounts', ['object_id', 'iban', 'client_id'], [{ field: 'client_id', parent: 'clients' }]),
+  tableModel('clients', ['object_id', 'last_name', 'first_name']),
+];
+
 function summaryOf(sar: Sar) {
   return { id: sar.id, caseId: sar.caseId, formatKey: sar.formatKey, version: sar.version, createdAt: '2026-11-16' };
 }
@@ -128,6 +184,7 @@ beforeEach(() => {
     decisions: [alert('Large transfer', 'tx-1003'), alert('Velocity', 'tx-1001')],
     pagination: { hasMore: false, cursorId: null },
   } as never);
+  vi.mocked(getObjectDetailsFn).mockResolvedValue({ data: {} } as never);
   vi.mocked(listSarCandidatesFn).mockResolvedValue((candidatesDto as SarCandidateDto[]).map(adaptSarCandidate));
   vi.mocked(getSarSchemaFn).mockResolvedValue(schema);
   vi.mocked(getSarFormatParametersFn).mockResolvedValue(
@@ -145,24 +202,24 @@ afterEach(() => {
 function renderTab({
   sar = fresh,
   selected = selection,
-  step = 'inputs',
   canEditFormatParameters = true,
+  ...initialSearch
 }: {
   sar?: Sar | null;
   selected?: SarSelectedObject[];
-  step?: SarTabSearch['step'];
   canEditFormatParameters?: boolean;
-} = {}) {
+} & Partial<SarTabSearch> = {}) {
   vi.mocked(listCaseSarsFn).mockResolvedValue(sar ? [summaryOf(sar)] : []);
   if (sar) vi.mocked(getSarFn).mockResolvedValue(sar);
   vi.mocked(getSarSelectionFn).mockResolvedValue(selected);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   function Harness() {
-    const [search, setSearch] = useState<SarTabSearch>({ step });
+    const [search, setSearch] = useState<SarTabSearch>({ step: 'inputs', ...initialSearch });
     return (
       <>
         <SarTab
           caseId={fresh.caseId}
+          dataModel={dataModel}
           search={search}
           onSearchChange={(next) => {
             onSearchChange(next);
@@ -218,7 +275,7 @@ describe('SAR generation', () => {
     vi.mocked(updateSarInputTextFn).mockResolvedValue({ sar: { ...fresh, version: 2, inputText: 'Two transfers' } });
     vi.mocked(generateSarFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto as SarJobDto) });
     vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
-    renderTab();
+    renderTab({ tab: 'input_text' });
     const inputText = await screen.findByRole('textbox', { name: 'sar:inputs.input_text.title' });
     fireEvent.change(inputText, { target: { value: 'Two transfers' } });
     expect(await screen.findByText('sar:inputs.input_text.counter_max:13,23000')).toBeTruthy();
@@ -236,13 +293,14 @@ describe('SAR generation', () => {
       vi.mocked(generateSarFn).mock.invocationCallOrder[0]!,
     );
     expect(await screen.findByText('sar:generation.running')).toBeTruthy();
+    expect(screen.getByText('sar:generation.running_hint')).toBeTruthy();
     expect(await screen.findByText('sar:generation.progress:5,6', {}, { timeout: 3000 })).toBeTruthy();
   });
 });
 
 describe('SAR versions', () => {
   it('never lets an older response replace the SAR on screen', async () => {
-    const { queryClient } = renderTab();
+    const { queryClient } = renderTab({ tab: 'input_text' });
     const inputText = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:inputs.input_text.title' });
     const staleRead = Promise.withResolvers<Sar>();
     vi.mocked(getSarFn).mockReturnValueOnce(staleRead.promise);
@@ -257,5 +315,188 @@ describe('SAR versions', () => {
     await waitFor(() => expect(getSarFn).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(inputText.value).toBe('Saved text');
+  });
+});
+
+async function fieldsOf(table: string, id: string) {
+  const list = await waitFor(() => {
+    const dl = document.querySelector(`dl[aria-label="sar:inputs.table.fields:${table},${id}"]`);
+    expect(dl).not.toBeNull();
+    return dl;
+  });
+  return [...(list?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent);
+}
+
+describe('SAR inputs', () => {
+  it('shows one sub-tab per data-model table with its count, and selects an alert through its trigger object', async () => {
+    vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
+    renderTab();
+    await waitFor(() =>
+      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+        'sar:inputs.alerts.title',
+        'transactions3',
+        'accounts1',
+        'clients2',
+        'sar:inputs.input_text.title',
+      ]),
+    );
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'sar:inputs.alerts.select:Large transfer' }));
+    await waitFor(() =>
+      expect(updateSarSelectionFn).toHaveBeenCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: fresh.version,
+          add: [{ table: 'transactions', objectId: 'tx-1003', reachedFrom: undefined }],
+          remove: [],
+        },
+      }),
+    );
+  });
+
+  it('lists a table tab objects as chips, with the pivot, and their fields in the data model order', async () => {
+    renderTab({ tab: 'table', table: 'clients' });
+    expect(await screen.findByRole('tab', { name: 'sar:inputs.table.pivot:cl-42' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'transactions3' }));
+    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'inputs', tab: 'table', table: 'transactions' });
+    expect(await fieldsOf('transactions', 'tx-1001')).toEqual([
+      'object_id',
+      'date',
+      'amount',
+      'currency',
+      'account_id',
+    ]);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'tx-1002' }));
+    expect(await fieldsOf('transactions', 'tx-1002')).toEqual([
+      'object_id',
+      'date',
+      'amount',
+      'currency',
+      'account_id',
+    ]);
+    expect(screen.getByText('9800')).toBeTruthy();
+  });
+
+  it('goes from a reference field to the referenced object', async () => {
+    renderTab({ tab: 'table', table: 'transactions' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.go_to:accounts,acc-7' }));
+    expect(onSearchChange).toHaveBeenLastCalledWith({
+      step: 'inputs',
+      tab: 'table',
+      table: 'accounts',
+      object: 'acc-7',
+    });
+    expect(await fieldsOf('accounts', 'acc-7')).toEqual(['object_id', 'iban', 'client_id']);
+    expect(screen.getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' })).toBeTruthy();
+  });
+
+  it('adds a candidate and a linked object from "Add", storing reachedFrom', async () => {
+    vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
+    vi.mocked(navigateSarFn).mockResolvedValue({
+      objects: [
+        {
+          table: 'accounts',
+          objectId: 'acc-9',
+          reason: 'linked',
+          data: { object_id: 'acc-9', iban: 'FR7600000000000000000000009' },
+          links: [],
+          selected: false,
+          autoAdded: false,
+          contextOnly: false,
+          reachedFrom: null,
+        },
+      ],
+      nextCursor: null,
+    });
+    renderTab({ tab: 'table', table: 'transactions' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:transactions' }));
+    const menu = await screen.findByRole('dialog');
+    fireEvent.click(within(menu).getByRole('button', { name: 'sar:inputs.add.add_object:transactions,tx-1003' }));
+    await waitFor(() =>
+      expect(updateSarSelectionFn).toHaveBeenCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: fresh.version,
+          add: [{ table: 'transactions', objectId: 'tx-1003', reachedFrom: undefined }],
+          remove: [],
+        },
+      }),
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'accounts1' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:accounts' }));
+    const accountsMenu = await screen.findByRole('dialog');
+    fireEvent.click(
+      within(accountsMenu).getByRole('button', { name: 'sar:inputs.add.follow_link:accounts.client_id,clients,cl-42' }),
+    );
+    await waitFor(() =>
+      expect(navigateSarFn).toHaveBeenCalledWith({
+        data: { sarId: fresh.id, table: 'clients', objectId: 'cl-42', link: 'accounts.client_id', cursor: undefined },
+      }),
+    );
+    fireEvent.click(
+      await within(accountsMenu).findByRole('button', { name: 'sar:inputs.add.add_object:accounts,acc-9' }),
+    );
+    await waitFor(() =>
+      expect(updateSarSelectionFn).toHaveBeenLastCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: 2,
+          add: [
+            {
+              table: 'accounts',
+              objectId: 'acc-9',
+              reachedFrom: { table: 'clients', objectId: 'cl-42', link: 'accounts.client_id' },
+            },
+          ],
+          remove: [],
+        },
+      }),
+    );
+  });
+
+  it('removes the active object from the SAR and can add an unselected one', async () => {
+    vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
+    renderTab({ tab: 'table', table: 'transactions' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.remove_object' }));
+    await waitFor(() =>
+      expect(updateSarSelectionFn).toHaveBeenCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: fresh.version,
+          add: [],
+          remove: [{ table: 'transactions', objectId: 'tx-1001' }],
+        },
+      }),
+    );
+
+    cleanup();
+    renderTab({ tab: 'table', table: 'transactions', object: 'tx-1003' });
+    expect(await screen.findByText('sar:inputs.table.not_selected')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'sar:inputs.table.add_object' }));
+    await waitFor(() =>
+      expect(updateSarSelectionFn).toHaveBeenLastCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: fresh.version,
+          add: [{ table: 'transactions', objectId: 'tx-1003', reachedFrom: undefined }],
+          remove: [],
+        },
+      }),
+    );
+  });
+
+  it('keeps the selection read-only once the draft exists, and the input text editable', async () => {
+    renderTab({ sar: generating, tab: 'table', table: 'transactions' });
+    expect(await screen.findByRole('tab', { name: 'tx-1001' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.table.add:transactions' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.table.remove_object' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.generate' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.input_text.title' }));
+    const inputText = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'sar:inputs.input_text.title' });
+    expect(inputText.disabled).toBe(false);
   });
 });
