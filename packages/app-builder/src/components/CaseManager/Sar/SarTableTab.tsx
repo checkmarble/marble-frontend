@@ -1,4 +1,6 @@
 import { Callout } from '@app-builder/components/Callout';
+import { DataFieldValue } from '@app-builder/components/Data/DataVisualisation/DataField';
+import { resolveFieldCurrency } from '@app-builder/components/Data/DataVisualisation/DataFields';
 import { IngestedObjectDetailModal } from '@app-builder/components/Data/IngestedObjectDetailModal';
 import { Spinner } from '@app-builder/components/Spinner';
 import {
@@ -15,7 +17,6 @@ import {
   type SarSelectedObject,
 } from '@app-builder/models/sar';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
-import { useFormatDateTime } from '@app-builder/utils/format';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Tabs } from 'ui-design-system';
@@ -138,18 +139,9 @@ function ActiveObject({
   onGoTo,
 }: ActiveObjectProps) {
   const { t } = useTranslation(['sar', 'common']);
-  const formatDateTime = useFormatDateTime();
   const [preview, setPreview] = useState<SarObjectRef | null>(null);
   const detailsQuery = useObjectDetailsQuery(table.name, objectId, knownData === undefined);
   const data = knownData ?? detailsQuery.data?.data;
-
-  const displayValue = (field: DataModelField, value: DataModelObjectValue | undefined): string => {
-    if (value === null || value === undefined || value === '') return '—';
-    if (field.dataType === 'Timestamp' && typeof value === 'string') {
-      return formatDateTime(value, { dateStyle: 'short', timeStyle: 'short' });
-    }
-    return typeof value === 'object' ? JSON.stringify(value) : String(value);
-  };
 
   return (
     <div className="flex flex-col gap-sm">
@@ -190,9 +182,11 @@ function ActiveObject({
                   ) : null}
                 </dt>
                 <dd className="flex min-w-0 items-center gap-xs">
-                  <span className="bg-grey-background-light border-grey-border flex min-h-8 flex-1 items-center truncate rounded-md border px-sm text-s">
-                    {displayValue(field, value)}
-                  </span>
+                  <DataFieldValue
+                    field={field}
+                    value={toDataFieldValue(value)}
+                    currency={currencyOf(table, field, data)}
+                  />
                   {reference ? (
                     <>
                       <Button
@@ -223,7 +217,6 @@ function ActiveObject({
       )}
       {preview ? (
         <IngestedObjectDetailModal
-          dataModel={dataModel}
           tableName={preview.table}
           objectId={preview.objectId}
           onClose={() => setPreview(null)}
@@ -235,6 +228,21 @@ function ActiveObject({
 
 function nonEmptyData(data: SarObjectData | undefined): SarObjectData | undefined {
   return data && Object.keys(data).length > 0 ? data : undefined;
+}
+
+/** A primitive DataField can format. Objects stay readable as JSON. */
+function toDataFieldValue(value: DataModelObjectValue | undefined): string | number | boolean | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  if (typeof value === 'object') return JSON.stringify(value);
+  return value;
+}
+
+function currencyOf(table: TableModel, field: DataModelField, data: SarObjectData): string | undefined {
+  const linked = resolveFieldCurrency(field, table.fields, data);
+  if (linked) return linked;
+  const currencyField = table.fields.find((candidate) => candidate.semanticType === 'currency_code');
+  const raw = currencyField ? data[currencyField.name] : undefined;
+  return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
 }
 
 /** A field holding the `object_id` of another table's row, through a link of the data model. */

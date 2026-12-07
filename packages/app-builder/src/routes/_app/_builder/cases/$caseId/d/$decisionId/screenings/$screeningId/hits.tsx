@@ -72,7 +72,6 @@ function CaseSanctionsHitsPage() {
             />
             {objectLink ? (
               <IngestedObjectDetailModal
-                dataModel={dataModel}
                 tableName={objectLink.tableName}
                 objectId={objectLink.objectId}
                 onClose={() => setObjectLink(null)}

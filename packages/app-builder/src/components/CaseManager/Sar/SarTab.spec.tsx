@@ -115,7 +115,7 @@ function alert(name: string, objectId: string): DetailedCaseDecision {
   };
 }
 
-function field(table: string, name: string): DataModelField {
+function field(table: string, name: string, extra?: Partial<DataModelField>): DataModelField {
   return {
     id: `${table}.${name}`,
     dataType: 'String',
@@ -125,10 +125,15 @@ function field(table: string, name: string): DataModelField {
     nullable: true,
     tableId: table,
     unicityConstraint: 'no_unicity_constraint',
+    ...extra,
   };
 }
 
-function tableModel(name: string, fields: string[], links: { field: string; parent: string }[] = []): TableModel {
+function tableModel(
+  name: string,
+  fields: (string | ({ name: string } & Partial<DataModelField>))[],
+  links: { field: string; parent: string }[] = [],
+): TableModel {
   return {
     id: name,
     name,
@@ -136,7 +141,7 @@ function tableModel(name: string, fields: string[], links: { field: string; pare
     semanticType: null,
     alias: name,
     captionField: 'object_id',
-    fields: fields.map((f) => field(name, f)),
+    fields: fields.map((f) => (typeof f === 'string' ? field(name, f) : field(name, f.name, f))),
     linksToSingle: links.map((l) => ({
       id: `${name}.${l.field}`,
       name: l.field,
@@ -150,7 +155,7 @@ function tableModel(name: string, fields: string[], links: { field: string; pare
       childFieldId: `${name}.${l.field}`,
       relationType: 'belongs_to',
     })),
-    fieldOrder: fields,
+    fieldOrder: fields.map((f) => (typeof f === 'string' ? f : f.name)),
     lifecycle: { enabled: false },
   };
 }
@@ -159,7 +164,13 @@ function tableModel(name: string, fields: string[], links: { field: string; pare
 const dataModel: DataModel = [
   tableModel(
     'transactions',
-    ['object_id', 'date', 'amount', 'currency', 'account_id'],
+    [
+      'object_id',
+      { name: 'date', dataType: 'Timestamp', semanticType: 'timestamp' },
+      { name: 'amount', dataType: 'Float', semanticType: 'monetary_amount', decimalPrecision: 2 },
+      { name: 'currency', semanticType: 'currency_code' },
+      'account_id',
+    ],
     [{ field: 'account_id', parent: 'accounts' }],
   ),
   tableModel('accounts', ['object_id', 'iban', 'client_id'], [{ field: 'client_id', parent: 'clients' }]),
@@ -376,7 +387,10 @@ describe('SAR inputs', () => {
       'currency',
       'account_id',
     ]);
-    expect(screen.getByText('9800')).toBeTruthy();
+    expect(screen.getByText('9,800.00')).toBeTruthy();
+    expect(screen.getAllByText('EUR').length).toBeGreaterThan(0);
+    expect(screen.queryByText('2026-03-03')).toBeNull();
+    expect(screen.getAllByText(/2026/).length).toBeGreaterThan(0);
   });
 
   it('goes from a reference field to the referenced object', async () => {
