@@ -573,9 +573,12 @@ function emailFromMarbleToken(authSessionData: AuthSessionData) {
   return marbleTokenEmailClaimsSchema.parse(payload).credentials?.actor_identity?.email;
 }
 
-// The current session's organization, else the one last used in this browser.
 async function getPreferredOrganizationId(authSessionData: AuthSessionData): Promise<string | undefined> {
-  return organizationIdFromMarbleToken(authSessionData) ?? (await useLastOrganizationSession()).data.organizationId;
+  const sessionOrganizationId = organizationIdFromMarbleToken(authSessionData);
+  if (sessionOrganizationId) return sessionOrganizationId;
+
+  const lastOrganization = await useLastOrganizationSession();
+  return lastOrganization.data.organizationId;
 }
 
 function organizationIdFromMarbleToken(authSessionData?: AuthSessionData): string | undefined {
