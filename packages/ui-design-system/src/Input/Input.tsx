@@ -301,7 +301,7 @@ type NumberInputProps = Omit<InputProps, 'onChange' | 'value' | 'onEnterKeyDown'
   colorByValue?: NumberInputColorByValue;
 } & (
     | { nullable?: false; value: number; onChange: (value: number) => void }
-    /** `null` shows an empty field, and clearing the field calls `onChange(null)`. */
+    /** `null` shows an empty field, clearing the field calls `onChange(null)`, and text that is not a number is ignored. */
     | { nullable: true; value: number | null; onChange: (value: number | null) => void }
   );
 
@@ -478,6 +478,8 @@ export const NumberInput = function NumberInput({
           onChange(null);
           return;
         }
+        // Text that is not a number would leave a stale null (a reset) behind it, so it is ignored.
+        if (nullable && isNaN(parseNumberInputValue(inputValue, decimalPrecision))) return;
         if (!forceSign) {
           setInternalValue(inputValue);
           const inputNumberValue = parseNumberInputValue(inputValue, decimalPrecision);
