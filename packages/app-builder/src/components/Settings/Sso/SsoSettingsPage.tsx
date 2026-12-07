@@ -31,8 +31,7 @@ type SsoSettings = Awaited<ReturnType<typeof getSsoSettingsFn>>;
 
 export function SsoSettingsPage({ settings }: { settings: SsoSettings }) {
   const { t } = useTranslation(['settings']);
-  const { configuration, domains, recoveryKeys, callbackUrl, ssoLicensed, canCreateRecoveryKey, apiUrl, tenantId } =
-    settings;
+  const { configuration, domains, recoveryKeys, callbackUrl, ssoLicensed, canCreateRecoveryKey, apiUrl } = settings;
   // Only verified domains send users to the identity provider.
   const verifiedDomains = domains.filter((domain) => domain.verifiedAt !== null).map((domain) => domain.domain);
   const isActive = configuration?.ssoEnabled === true && verifiedDomains.length > 0;
@@ -77,12 +76,7 @@ export function SsoSettingsPage({ settings }: { settings: SsoSettings }) {
         />
 
         {canCreateRecoveryKey ? (
-          <SsoRecoveryKeyCard
-            apiUrl={apiUrl}
-            tenantId={tenantId}
-            configuration={configuration}
-            recoveryKeys={recoveryKeys}
-          />
+          <SsoRecoveryKeyCard apiUrl={apiUrl} configuration={configuration} recoveryKeys={recoveryKeys} />
         ) : null}
       </div>
     </Page.Content>
