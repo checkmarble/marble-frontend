@@ -1,6 +1,5 @@
 import { Callout, decisionsI18n, OutcomeBadge, scenarioI18n } from '@app-builder/components';
 import { ScoreOutcomeThresholds } from '@app-builder/components/Decisions/ScoreOutcomeThresholds';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { EvaluationErrors } from '@app-builder/components/Scenario/ScenarioValidationError';
 import { useDetectionScenarioIterationData } from '@app-builder/hooks/routes-layout-data';
@@ -20,6 +19,7 @@ import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import * as R from 'remeda';
 import { Button, Collapsible, Input } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import * as z from 'zod/v4';
 
 const MAX_THRESHOLD = 10000;

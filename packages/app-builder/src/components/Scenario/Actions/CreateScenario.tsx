@@ -1,5 +1,4 @@
 import { Callout } from '@app-builder/components';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { DataModel } from '@app-builder/models';
 import { useDataModelQuery } from '@app-builder/queries/data/get-data-model';
@@ -16,6 +15,7 @@ import * as React from 'react';
 import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import { Input, Modal, SelectV2, Tooltip } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 export function CreateScenario({ children }: { children: React.ReactElement }) {

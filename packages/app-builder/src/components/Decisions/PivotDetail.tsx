@@ -9,9 +9,9 @@ import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
 import { Collapsible, Table, Tooltip, useVirtualTable } from 'ui-design-system';
+import { ExternalLink, linkClasses } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { DataFields } from '../Data/DataVisualisation/DataFields';
 import { PivotType } from '../Data/PivotType';
-import { ExternalLink, linkClasses } from '../ExternalLink';
 
 interface PivotDetailProps {
   pivotValues: {

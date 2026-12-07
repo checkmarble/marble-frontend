@@ -1,7 +1,7 @@
 import { getCurrentBrowser } from '@app-builder/utils/browser';
 import { Trans, useTranslation } from 'react-i18next';
 
-import { ExternalLink } from '../ExternalLink';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 export function PopupBlockedError() {
   const { t } = useTranslation(['common']);

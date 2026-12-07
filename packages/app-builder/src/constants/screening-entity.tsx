@@ -6,7 +6,6 @@ import {
   StringEmailComponent,
   StringPhoneComponent,
 } from '@app-builder/components/Data/DataVisualisation/DataField';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { HighlightText } from '@app-builder/components/Screenings/HighlightText';
 import {
   cleanUrl,
@@ -16,6 +15,7 @@ import { FormatContext } from '@app-builder/contexts/FormatContext';
 import { type OpenSanctionEntitySchema } from '@app-builder/models/screening';
 import { formatDateTimeWithoutPresets } from '@app-builder/utils/format';
 import { match } from 'ts-pattern';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 export { BirthdDateAverage } from '@app-builder/components/Screenings/MatchCard/match-card-entity-components';
 

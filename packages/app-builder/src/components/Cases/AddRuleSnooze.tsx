@@ -1,5 +1,4 @@
 import { Callout } from '@app-builder/components';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
 import { adaptDateTimeFieldCodes, type DurationUnit } from '@app-builder/models/duration';
 import {
@@ -18,6 +17,7 @@ import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { Trans, useTranslation } from 'react-i18next';
 import { cn, Input, Modal, SelectV2, TextArea } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 export function AddRuleSnooze({
   decisionId,
