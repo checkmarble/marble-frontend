@@ -14,7 +14,7 @@ import { createFileRoute, redirect, useRouter } from '@tanstack/react-router';
 import { createServerFn, useServerFn } from '@tanstack/react-start';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Input } from 'ui-design-system';
+import { Button, Card, NumberInput } from 'ui-design-system';
 import { z } from 'zod/v4';
 
 const sessionsLoader = createServerFn()
@@ -119,15 +119,13 @@ function Sessions() {
                   {(field) => (
                     <div className="flex flex-col gap-sm">
                       <label htmlFor={field.name}>{label}</label>
-                      <Input
+                      <NumberInput
                         id={field.name}
-                        type="number"
-                        step="any"
-                        value={field.state.value ?? ''}
+                        nullable
+                        decimalPrecision={2}
+                        value={field.state.value}
                         placeholder={String(placeholder)}
-                        onChange={(e) =>
-                          field.handleChange(e.currentTarget.value === '' ? null : Number(e.currentTarget.value))
-                        }
+                        onChange={field.handleChange}
                         onBlur={field.handleBlur}
                         aria-invalid={field.state.meta.errors.length > 0 || undefined}
                         borderColor={field.state.meta.errors.length === 0 ? 'greyfigma-90' : 'redfigma-47'}
