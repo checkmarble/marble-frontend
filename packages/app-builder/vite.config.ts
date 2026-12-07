@@ -20,12 +20,20 @@ const externalNativeModules: PluginOption = {
   },
 };
 
+// TanStack Start reads the server fn ID from the URL up to the first `/`, so paths are dot-separated.
+const generateReadableServerFnId = ({ filename, functionName }: { filename: string; functionName: string }) =>
+  `${filename
+    .replace(/^src\//, '')
+    .replace(/\.[jt]sx?$/, '')
+    .replaceAll('/', '.')}--${functionName.replace('_createServerFn_handler', '')}`;
+
 const plugins = [
   ...(isTest
     ? []
     : [
         devtools(),
         tanstackStart({
+          serverFns: { generateFunctionId: generateReadableServerFnId },
           // Setting `client.files` replaces the default list, so `**/*.server.*` is restated.
           importProtection: { client: { files: ['**/*.server.*', '**/src/server/**'] } },
         }),
