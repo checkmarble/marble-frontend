@@ -177,7 +177,6 @@
   "ip_whitelisting.reset": "إعادة تعيين التغييرات",
   "ip_whitelisting.save": "حفظ التغييرات",
   "ip_whitelisting.save_confirm.content": "لقد حذفت بعض الشبكات. هل ترغب في حفظ التغييرات؟",
-  "llumberJack.domain_filter": "مرشح النطاق",
   "offline_mode_description": "سيتم تمييزك كغير متاح حتى التاريخ المحدد.",
   "offline_mode.title": "عيّن نفسك كغير متاح",
   "save-settings": "حفظ الإعدادات",

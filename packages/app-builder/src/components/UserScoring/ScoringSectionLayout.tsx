@@ -41,9 +41,7 @@ export function ScoringSectionLayout({
   const [panelOpen, setPanelOpen] = useState(false);
   const { data, isPending } = useListScoringRulesetsQuery();
   const matches = useMatches();
-  const showCreateButton = matches.some(
-    (m) => (m.staticData as { showCreateRulesetButton?: boolean })?.showCreateRulesetButton,
-  );
+  const showCreateButton = matches.some((m) => m.staticData.showCreateRulesetButton);
   const rulesets = data?.rulesets ?? [];
 
   return (

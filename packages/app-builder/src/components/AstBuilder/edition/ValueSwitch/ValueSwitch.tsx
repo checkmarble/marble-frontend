@@ -951,7 +951,7 @@ function DimensionSelect({
     optionsDataType: undefined,
     coerceDataType: [],
     excludeFields: undefined,
-    excludeFuntionsType: undefined,
+    excludeFunctionsType: undefined,
   });
 
   useEffect(() => {

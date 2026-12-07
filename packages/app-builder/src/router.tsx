@@ -1,3 +1,4 @@
+import { type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { ForbiddenPage } from '@app-builder/components/ForbiddenPage';
 import * as TanstackQuery from '@app-builder/integrations/tanstack-query/root-provider';
 import { isForbiddenError } from '@app-builder/models/http-errors';
@@ -7,7 +8,7 @@ import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query
 import { createIsomorphicFn } from '@tanstack/react-start';
 import i18next from 'i18next';
 import resourcesToBackend from 'i18next-resources-to-backend';
-import { ReactNode } from 'react';
+import { type FunctionComponent, ReactNode } from 'react';
 import { I18nextProvider, initReactI18next } from 'react-i18next';
 import { routeTree } from './routeTree.gen';
 import { ALL_NAMESPACES, Namespace } from './services/i18n/all-namespaces';
@@ -77,5 +78,11 @@ export function getRouter() {
 declare module '@tanstack/react-router' {
   interface Register {
     router: ReturnType<typeof getRouter>;
+  }
+  interface StaticDataRouteOption {
+    BreadCrumbs?: FunctionComponent<BreadCrumbProps<never>>[];
+    alignment?: 'reverse' | 'default';
+    hideTabs?: boolean;
+    showCreateRulesetButton?: boolean;
   }
 }

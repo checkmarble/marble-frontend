@@ -1,7 +1,0 @@
----
-description: Read before using any component, hook, or export — which ones are deprecated, what replaces them, and why a V2 suffix proves nothing
-globs: **/*.ts,**/*.tsx
-alwaysApply: false
----
-
-Before editing files matching this rule, read `.claude/rules/deprecations.md` and follow it.

@@ -1,0 +1,13 @@
+language js
+
+or {
+  `$schema.passthrough()` as $call where {
+    register_diagnostic(span=$call, message="Deprecated in zod v4: use z.looseObject().")
+  },
+  `z.uuidv4()` as $call where {
+    register_diagnostic(span=$call, message="Use z.uuid(): ids are not all v4 (AST nodes use v7).")
+  },
+  `z.string().uuid()` as $call where {
+    register_diagnostic(span=$call, message="Deprecated in zod v4: use z.uuid().")
+  }
+}

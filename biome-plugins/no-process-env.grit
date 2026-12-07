@@ -1,0 +1,15 @@
+language js
+
+or {
+  `process.env.$key` as $read where {
+    not $key <: or { `NODE_ENV`, `"NODE_ENV"`, `'NODE_ENV'` }
+  },
+  `process.env[$key]` as $read where {
+    not $key <: or { `"NODE_ENV"`, `'NODE_ENV'` }
+  },
+  `process.env` as $read where {
+    not $read <: within or { `process.env.$_`, `process.env[$_]` }
+  }
+} where {
+  register_diagnostic(span=$read, message="Read env vars through the package's env module: getServerEnv / getClientEnv (app-builder utils/environment.ts), env (backoffice src/env.ts).")
+}

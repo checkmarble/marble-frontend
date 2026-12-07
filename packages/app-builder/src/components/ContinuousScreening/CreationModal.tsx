@@ -1,4 +1,4 @@
-import { FormEvent, useState } from 'react';
+import { SubmitEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Input, Modal, TextArea } from 'ui-design-system';
 import { z } from 'zod/v4';
@@ -19,7 +19,7 @@ export const CreationModal = ({ open, onOpenChange, onSubmit }: CreationModalPro
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const isValid = basePayloadSchema.safeParse({ name, description }).success;
-  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (e: SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (isValid) {
       onSubmit({ name, description });

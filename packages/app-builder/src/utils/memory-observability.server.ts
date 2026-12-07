@@ -26,7 +26,9 @@ function emitMemorySample(): void {
       event: 'server_memory_sample',
       runtime: process.versions['bun'] ? 'bun' : 'node',
       process_instance_id: processInstanceId,
+      // biome-ignore lint/plugin/no-process-env: deployment metadata for logs, not app config
       revision: process.env['K_REVISION'],
+      // biome-ignore lint/plugin/no-process-env: deployment metadata for logs, not app config
       app_version: process.env['APP_VERSION'],
       pid: process.pid,
       uptime_seconds: Math.round(process.uptime()),

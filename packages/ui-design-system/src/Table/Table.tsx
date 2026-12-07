@@ -6,6 +6,7 @@ import {
   type Row,
   type RowData,
   type TableOptions,
+  // biome-ignore lint/style/noRestrictedImports: the design-system useTable wraps TanStack's
   useTable as useTanStackTable,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';

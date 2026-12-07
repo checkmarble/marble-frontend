@@ -1,25 +1,8 @@
 # ui-design-system
 
-This library regroup the Marble design system implementation.
+## Adding a component
 
-## Develop
-
-To develop locally, launch the Storybook :
-
-```sh
-bun -F ui-design-system storybook
-```
-
-You can start editing / add components in isolation
-
-### Add a new component
-
-> Build new components on Radix primitives (with `cmdk` for command/combobox lists)
-
-1. Create a folder following the convention (look at existing components)
-
-2. Create a story and visualize it in Storybook
-
-3. Iterate on the component until it's ready (don't forget to add tests)
-
-4. Export your component in `src/index.ts`
+- Build on Radix primitives. Use `cmdk` for command and combobox lists.
+- Give it a story, and develop it in Storybook.
+- Add tests.
+- Export it from `src/index.ts`.
