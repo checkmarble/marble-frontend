@@ -22,6 +22,7 @@ const {
   setOauth2Cookie,
   setToast,
   session,
+  updateLastOrganization,
   updateSession,
 } = vi.hoisted(() => {
   const session: {
@@ -30,12 +31,18 @@ const {
       authError?: unknown;
       authenticatedAt?: number;
       lastActivityAt?: number;
+      authToken?: unknown;
+      rememberedOrganizationId?: string;
       [key: string]: unknown;
     };
   } = { data: {} };
+  const lastOrganization = { data: {} as { organizationId?: string } };
   return {
     session,
-    lastOrganization: { data: {} as { organizationId?: string } },
+    lastOrganization,
+    updateLastOrganization: vi.fn(async (update: { organizationId?: string }) => {
+      Object.assign(lastOrganization.data, update);
+    }),
     listMyOrganizations: vi.fn(async () => ({ organizations: [] as { id: string; environment: string }[] })),
     updateSession: vi.fn(async (update: Record<string, unknown>) => {
       Object.assign(session.data, update);
@@ -54,7 +61,7 @@ const {
 vi.mock('@app-builder/services/auth/auth-session.server', () => ({
   useAuthSession: async () => ({ data: session.data, update: updateSession, clear: clearSession }),
   getInstanceSessionLimits: () => ({ maxAge: 604800, idleTimeout: 86400 }),
-  useLastOrganizationSession: async () => ({ data: lastOrganization.data, update: vi.fn() }),
+  useLastOrganizationSession: async () => ({ data: lastOrganization.data, update: updateLastOrganization }),
 }));
 vi.mock('@app-builder/services/toast.server', () => ({ setToast }));
 vi.mock('@app-builder/utils/csrf.server', () => ({ CsrfError: class extends Error {}, validateCsrf: vi.fn() }));
@@ -87,11 +94,12 @@ const buildAuthorizationUrl = vi.fn(async () => ({
 }));
 const makeOidcService = vi.fn(async (_config: unknown) => ({ buildAuthorizationUrl }));
 
-const marbleToken = (email: unknown) => ({
-  access_token: `h.${Buffer.from(JSON.stringify({ credentials: { actor_identity: { email } } })).toString('base64url')}.s`,
+const tokenWithCredentials = (credentials: object) => ({
+  access_token: `h.${Buffer.from(JSON.stringify({ credentials })).toString('base64url')}.s`,
   token_type: 'Bearer',
   expires_at: '2100-01-01T00:00:00Z',
 });
+const marbleToken = (email: unknown) => tokenWithCredentials({ actor_identity: { email } });
 
 const authService = () => import('./auth');
 
@@ -444,5 +452,33 @@ describe('remembered organization', () => {
       expect.objectContaining({ organizationId: PRODUCTION_ORG }),
       expect.anything(),
     );
+  });
+});
+
+describe('isAuthenticated', () => {
+  const PRODUCTION_ORG = '3a9e1d7c-5b2f-4c8a-9e61-0d4b7f2a8c35';
+  const STAGING_ORG = 'b6c2e8f4-1a7d-4f3b-8c59-2e0a9d6b4f17';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    lastOrganization.data = { organizationId: PRODUCTION_ORG };
+    session.data = { rememberedOrganizationId: PRODUCTION_ORG, lastActivityAt: Date.now() };
+  });
+
+  it.each([
+    { previous: 'the remembered organization', token: tokenWithCredentials({ organization_id: PRODUCTION_ORG }) },
+    { previous: 'the same new organization', token: tokenWithCredentials({ organization_id: STAGING_ORG }) },
+    { previous: 'no organization', token: marbleToken('ada@example.com') },
+  ])('writes the last organization once when a request with $previous precedes a switch', async ({ token }) => {
+    const { isAuthenticated } = await authService();
+
+    session.data.authToken = token;
+    await isAuthenticated(request);
+    session.data.authToken = tokenWithCredentials({ organization_id: STAGING_ORG });
+    await isAuthenticated(request);
+
+    expect(updateLastOrganization.mock.calls).toEqual([[{ organizationId: STAGING_ORG }]]);
+    expect(lastOrganization.data.organizationId).toBe(STAGING_ORG);
+    expect(session.data.rememberedOrganizationId).toBe(STAGING_ORG);
   });
 });
