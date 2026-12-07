@@ -91,12 +91,15 @@ function Sessions() {
       label: t('settings:sessions.max_age.label'),
       description: t('settings:sessions.max_age.description'),
       placeholder: instanceLimits.maxAge / HOUR,
+      // 4 decimals of an hour show a value saved in seconds to within a second.
+      decimalPrecision: 4,
     },
     {
       name: 'idleTimeoutMinutes',
       label: t('settings:sessions.idle_timeout.label'),
       description: t('settings:sessions.idle_timeout.description'),
       placeholder: instanceLimits.idleTimeout / MINUTE,
+      decimalPrecision: 2,
     },
   ] as const;
 
@@ -114,7 +117,7 @@ function Sessions() {
         <SettingCard title={t('settings:sessions')}>
           <Card className="p-md">
             <div className="flex flex-col gap-lg w-full lg:w-1/2">
-              {fields.map(({ name, label, description, placeholder }) => (
+              {fields.map(({ name, label, description, placeholder, decimalPrecision }) => (
                 <form.Field key={name} name={name}>
                   {(field) => (
                     <div className="flex flex-col gap-sm">
@@ -122,7 +125,7 @@ function Sessions() {
                       <NumberInput
                         id={field.name}
                         nullable
-                        decimalPrecision={2}
+                        decimalPrecision={decimalPrecision}
                         value={field.state.value}
                         placeholder={String(placeholder)}
                         onChange={field.handleChange}

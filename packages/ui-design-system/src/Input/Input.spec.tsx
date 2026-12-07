@@ -207,4 +207,16 @@ describe('NumberInput', () => {
     await user.clear(input);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('ignores text that is not a number when nullable', async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<NumberInput aria-label="number input" value={null} onChange={onChange} nullable />);
+    const input = screen.getByLabelText('number input');
+
+    await user.type(input, 'abc');
+
+    expect(input).toHaveValue('');
+    expect(onChange).not.toHaveBeenCalled();
+  });
 });
