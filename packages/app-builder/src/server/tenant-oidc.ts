@@ -8,7 +8,6 @@ import {
   type TenantOidcConfigurationInput,
 } from '@app-builder/models/tenant-oidc';
 
-/** `null` when the tenant has no OIDC configuration yet. */
 export async function getTenantOidcConfiguration(
   api: MarbleCoreApi,
   tenantId: string,

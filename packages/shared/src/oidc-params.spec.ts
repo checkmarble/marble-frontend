@@ -1,37 +1,33 @@
 import { describe, expect, it } from 'vitest';
 import { isClientSecretRequired, parseExtraParams, parseScopes } from './oidc-params';
 
-describe('parseScopes', () => {
-  it('splits on spaces and commas', () => {
-    expect(parseScopes(' openid,profile  email ')).toEqual(['openid', 'profile', 'email']);
-    expect(parseScopes('')).toEqual([]);
-  });
-});
-
-describe('parseExtraParams', () => {
-  it('reads one key=value per line, skipping blank lines', () => {
-    expect(parseExtraParams('prompt = login\n\nhd=example.com=x')).toEqual({ prompt: 'login', hd: 'example.com=x' });
-  });
-
-  it('rejects lines without a key', () => {
-    expect(parseExtraParams('prompt')).toBeNull();
-    expect(parseExtraParams('=login')).toBeNull();
-  });
-});
-
-describe('isClientSecretRequired', () => {
+describe('oidc-params', () => {
   const saved = { issuer: 'https://login.example.com', clientId: 'marble' };
 
-  it('requires a secret for a new configuration', () => {
-    expect(isClientSecretRequired(null, saved)).toBe(true);
-  });
-
-  it('keeps the stored secret while the trimmed issuer and client ID are unchanged', () => {
-    expect(isClientSecretRequired(saved, { issuer: ' https://login.example.com ', clientId: 'marble ' })).toBe(false);
-  });
-
-  it('requires the secret again when the issuer or client ID changes', () => {
-    expect(isClientSecretRequired(saved, { ...saved, issuer: 'https://other.example.com' })).toBe(true);
-    expect(isClientSecretRequired(saved, { ...saved, clientId: 'other' })).toBe(true);
+  const cases: [string, () => unknown, unknown][] = [
+    ['scopes split on spaces and commas', () => parseScopes(' openid,profile  email '), ['openid', 'profile', 'email']],
+    ['no scopes', () => parseScopes(''), []],
+    [
+      'extra params, one key=value per line',
+      () => parseExtraParams('prompt = login\n\nhd=example.com=x'),
+      { prompt: 'login', hd: 'example.com=x' },
+    ],
+    ['an extra param without a value', () => parseExtraParams('prompt'), null],
+    ['an extra param without a key', () => parseExtraParams('=login'), null],
+    ['a secret for a new configuration', () => isClientSecretRequired(null, saved), true],
+    [
+      'no secret while the trimmed issuer and client ID are unchanged',
+      () => isClientSecretRequired(saved, { issuer: ' https://login.example.com ', clientId: 'marble ' }),
+      false,
+    ],
+    [
+      'a secret for another issuer',
+      () => isClientSecretRequired(saved, { ...saved, issuer: 'https://other.example.com' }),
+      true,
+    ],
+    ['a secret for another client ID', () => isClientSecretRequired(saved, { ...saved, clientId: 'other' }), true],
+  ];
+  it.each(cases)('%s', (_, read, expected) => {
+    expect(read()).toEqual(expected);
   });
 });

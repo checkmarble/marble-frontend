@@ -434,8 +434,6 @@ function getHttpErrorMessage(error: Parameters<typeof isMarbleError>[0]) {
   }
 }
 
-// ---- SSO ----
-
 export const getSsoSettingsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware, appConfigMiddleware])
   .handler(async ({ context }) => {
@@ -502,7 +500,6 @@ export const saveSsoConfigurationFn = createServerFn({ method: 'POST' })
         };
       }
       if (isForbiddenHttpError(error)) {
-        // Saving needs the SSO licence, unlike reading the configuration.
         return {
           success: false as const,
           error: appConfig.features.sso ? ('forbidden' as const) : ('license' as const),
@@ -537,8 +534,6 @@ export const addSsoDomainFn = createServerFn({ method: 'POST' })
     }
   });
 
-// The recovery key can only read and change the tenant OIDC configuration, so it can turn SSO off
-// through the public API when a configuration change locks everyone out.
 export const createSsoRecoveryKeyFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware, appConfigMiddleware])
   .validator(createSsoRecoveryKeyPayloadSchema)

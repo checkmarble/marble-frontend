@@ -46,8 +46,5 @@ export const TENANT_OIDC_LICENSE_REQUIRED_ERROR = 'tenant_oidc_license_required'
  */
 export const TENANT_OIDC_NOT_FOUND_ERROR = 'tenant_oidc_not_found';
 
-/**
- * Error code thrown by `createTenantOidcDomainFn` and `updateTenantOidcDomainFn` when the backend
- * answers 409: the tenant already lists the domain, or another tenant has it verified.
- */
+/** Thrown on a 409: the tenant already lists the domain, or another tenant has it verified. */
 export const TENANT_OIDC_DOMAIN_CONFLICT_ERROR = 'tenant_oidc_domain_conflict';

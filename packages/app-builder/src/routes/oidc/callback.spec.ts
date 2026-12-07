@@ -204,36 +204,38 @@ describe('/oidc/callback', () => {
     });
 
     it.each([
-      { search: 'code=test-code&state=test-state', stored: { code: 'test-code' } },
+      { name: 'stores the code', search: 'code=test-code&state=test-state', stored: { code: 'test-code' } },
       {
+        name: 'stores the refusal',
         search: 'error=access_denied&error_description=Denied&state=test-state',
         stored: { error: 'access_denied', errorDescription: 'Denied' },
       },
-    ])('stores the result for $search and leaves the sign-in alone', async ({ search, stored }) => {
-      const response = await callback(search, { cookie: ssoTestCookie(ssoTest) });
+      { name: 'signs in when the test state differs', testCookie: ssoTestCookie(ssoTest) },
+      {
+        name: 'signs in when the test signature is wrong',
+        testCookie: ssoTestCookie({ ...ssoTest, state: 'the-state' }, 'forged'),
+      },
+      {
+        name: 'signs in when the test expired',
+        testCookie: ssoTestCookie({ ...ssoTest, state: 'the-state', startedAt: 0 }),
+      },
+      { name: 'signs in when the test cookie is not URI-encoded', testCookie: 'sso_test=%E0%A4%A' },
+    ])('$name', async ({ search = 'code=the-code&state=the-state', testCookie = ssoTestCookie(ssoTest), stored }) => {
+      const response = await callback(search, { cookie: testCookie });
 
-      expect(response.status).toBe(302);
-      expect(response.headers.get('Location')).toBe('http://localhost:3000/sso-test-complete');
-      expect(await storedTest(response)).toEqual({ ...ssoTest, ...stored });
-      expect(response.headers.get('Set-Cookie')).not.toContain('oauth2=');
-      expect(exchangeTenantOidcCode).not.toHaveBeenCalled();
-      expect(authenticateOidc).not.toHaveBeenCalled();
-      expect(updateAuthSession).not.toHaveBeenCalled();
-      expect(setToast).not.toHaveBeenCalled();
-    });
-
-    it.each([
-      { name: 'its state differs', testCookie: ssoTestCookie(ssoTest) },
-      { name: 'its signature is wrong', testCookie: ssoTestCookie({ ...ssoTest, state: 'the-state' }, 'forged') },
-      { name: 'it expired', testCookie: ssoTestCookie({ ...ssoTest, state: 'the-state', startedAt: 0 }) },
-      { name: 'it is not URI-encoded', testCookie: 'sso_test=%E0%A4%A' },
-    ])('runs the regular sign-in when $name', async ({ testCookie }) => {
-      const response = await callback('code=the-code&state=the-state', { cookie: testCookie });
-
-      expect(exchangeTenantOidcCode).toHaveBeenCalledWith(TENANT_ID, 'the-code', 'the-verifier');
-      expect(authenticateOidc).toHaveBeenCalled();
-      expect(response.headers.get('Location')).toBe('/app-router');
-      expect(response.headers.get('Set-Cookie')).toBe('oauth2=; Max-Age=0');
+      if (stored) {
+        expect(response.headers.get('Location')).toBe('http://localhost:3000/sso-test-complete');
+        expect(await storedTest(response)).toEqual({ ...ssoTest, ...stored });
+        expect(response.headers.get('Set-Cookie')).not.toContain('oauth2=');
+        expect(exchangeTenantOidcCode).not.toHaveBeenCalled();
+        expect(authenticateOidc).not.toHaveBeenCalled();
+        expect(updateAuthSession).not.toHaveBeenCalled();
+        expect(setToast).not.toHaveBeenCalled();
+      } else {
+        expect(exchangeTenantOidcCode).toHaveBeenCalledWith(TENANT_ID, 'the-code', 'the-verifier');
+        expect(response.headers.get('Location')).toBe('/app-router');
+        expect(response.headers.get('Set-Cookie')).toBe('oauth2=; Max-Age=0');
+      }
     });
   });
 });

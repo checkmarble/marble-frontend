@@ -6,7 +6,6 @@ import { type ComponentProps, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn, Input } from 'ui-design-system';
 
-/** The light purple card of the first step and of the recovery commands. */
 export const SSO_HIGHLIGHTED_CARD_CLASSNAME =
   'rounded-lg border border-purple-border-light bg-purple-background-light p-md dark:border-grey-border';
 
@@ -97,7 +96,6 @@ export function SsoTextField({
   );
 }
 
-/** Read-only values look like a filled input with no border. */
 export function SsoReadOnlyInput({ id, value }: { id: string; value: string }) {
   return (
     <Input
@@ -105,7 +103,6 @@ export function SsoReadOnlyInput({ id, value }: { id: string; value: string }) {
       value={value}
       readOnly
       size="medium"
-      // URLs and keys read left to right, translated values follow the locale.
       dir="auto"
       className="min-w-0 flex-1"
       inputClassName="border-transparent dark:border-transparent text-start"

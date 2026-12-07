@@ -27,7 +27,6 @@ import {
 type RecoveryKey = Pick<ApiKey, 'id' | 'description' | 'prefix' | 'createdAt'>;
 type CreatedKey = { key: string; description: string };
 
-/** The "Emergency access" card: existing recovery keys, key creation and the recovery commands. */
 export function SsoRecoveryKeyCard({
   apiUrl,
   configuration,
@@ -35,7 +34,6 @@ export function SsoRecoveryKeyCard({
 }: {
   apiUrl: string | null;
   configuration: TenantOidcConfiguration | null;
-  /** `null` when the list could not be read. */
   recoveryKeys: RecoveryKey[] | null;
 }) {
   const { t } = useTranslation(['settings']);
@@ -172,7 +170,6 @@ function CreateRecoveryKeyForm({ onCreated }: { onCreated: (created: CreatedKey)
               field={field}
               id="sso-recovery-key-name"
               label={t('settings:sso.recovery.key_name')}
-              // A free-text name follows the page direction, unlike the connection fields.
               dir={undefined}
             />
           )}
@@ -261,7 +258,7 @@ function RecoveryCommand({
   );
 }
 
-// Every field the PUT body accepts, in the command's order. Field names are API names: never translated.
+// Field names are API names: never translated.
 const UPDATE_FIELDS = [
   ['issuer', 'settings:sso.recovery.update_example.fields.issuer'],
   ['client_id', 'settings:sso.recovery.update_example.fields.client_id'],

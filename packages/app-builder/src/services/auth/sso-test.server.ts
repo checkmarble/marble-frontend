@@ -7,8 +7,7 @@ import { generateState } from 'arctic';
 import * as z from 'zod/v4';
 import { buildOidcAuthorizationUrl, isHttpsRequest } from './oidc.server';
 
-// The test sign-in mirrors the backend's tenant sign-in (marble-backend infra/oidc.go,
-// repositories/idp/oidc.go, usecases/auth/verifier.go): a test that passes here must not fail there.
+// Mirrors the backend's tenant sign-in (infra/oidc.go, repositories/idp/oidc.go, usecases/auth/verifier.go).
 
 const SSO_TEST_COOKIE = 'sso_test';
 const SSO_TEST_MAX_AGE = 60 * 5;
@@ -29,7 +28,6 @@ const SUPPORTED_SIGNING_ALGS = new Set([
   'EdDSA',
 ]);
 
-/** The only redirect URI the backend hands to identity providers, which the test reuses. */
 export const ssoCallbackUrl = (appConfig: AppConfig) => `${appConfig.urls.marble}/oidc/callback`;
 
 const ssoTestCookieSchema = z.object({
@@ -49,8 +47,7 @@ const ssoTestCookieSchema = z.object({
 });
 export type SsoTestCookieData = z.infer<typeof ssoTestCookieSchema>;
 
-/** Returns `null` for a missing, tampered, malformed or expired cookie. */
-export function parseSsoTestCookie(raw: string | null): SsoTestCookieData | null {
+function parseSsoTestCookie(raw: string | null): SsoTestCookieData | null {
   if (!raw) return null;
   try {
     const data = ssoTestCookieSchema.parse(JSON.parse(raw));
@@ -78,7 +75,6 @@ function getSsoTestCookie(request: Request) {
   });
 }
 
-/** Writes the `sso_test` cookie from a server function; `null` clears it. */
 export function setSsoTestCookie(request: Request, data: SsoTestCookieData | null) {
   const options = ssoTestCookieOptions(request);
   if (data) setCookie(SSO_TEST_COOKIE, sign(JSON.stringify(data), getServerEnv('SESSION_SECRET')), options);
@@ -93,10 +89,6 @@ export async function readSsoTestCookie(request: Request): Promise<SsoTestCookie
   return parseSsoTestCookie(raw);
 }
 
-/**
- * The test reuses the only redirect URI registered at the identity provider, `/oidc/callback`.
- * Returns the response for a test callback, or `null` when the request belongs to a real sign-in.
- */
 export async function handleSsoTestCallback(request: Request): Promise<Response | null> {
   const url = new URL(request.url);
   const data = await readSsoTestCookie(request);
@@ -195,11 +187,7 @@ export async function startSsoTest(
 ): Promise<{ result: StartSsoTestResult; cookie?: SsoTestCookieData }> {
   if (!isAllowedOidcUrl(input.issuer, allowHttp)) return { result: { success: false, error: 'insecure_url' } };
 
-  // ponytail: SSRF surface. The app server fetches the admin-supplied issuer, then the token and userinfo
-  // endpoints its discovery document names (https only, no redirects, 5 s timeouts, bodies capped at
-  // MAX_RESPONSE_BYTES), and returns the token endpoint's `error_description` or HTTP status to the admin.
-  // Private and internal addresses are not blocked; add an IP check before the fetches if admins must not
-  // reach the app's network.
+  // ponytail: SSRF surface, private addresses are not blocked; add an IP check before the fetches if needed.
   let response: Response;
   try {
     response = await idpFetch(`${input.issuer.replace(/\/$/, '')}/.well-known/openid-configuration`);
@@ -242,7 +230,6 @@ export async function startSsoTest(
   };
 }
 
-/** Decodes the JOSE header (segment 0) or the claims (segment 1) of a JWT, without checking its signature. */
 function decodeJwtSegment(jwt: string, segment: 0 | 1): Record<string, unknown> | null {
   try {
     const decoded: unknown = JSON.parse(Buffer.from(jwt.split('.')[segment] ?? '', 'base64url').toString('utf8'));
@@ -254,7 +241,6 @@ function decodeJwtSegment(jwt: string, segment: 0 | 1): Record<string, unknown> 
   }
 }
 
-/** Why the backend would reject a sign-in; the settings page translates it. */
 type SsoTestProblem = {
   reason:
     | 'not_jwt'
@@ -268,7 +254,6 @@ type SsoTestProblem = {
     | 'http_status'
     | 'claim_missing'
     | 'no_verified_email';
-  /** The algorithm, issuer, claim or HTTP status the message names. */
   value?: string;
 };
 
@@ -284,7 +269,6 @@ const TYPED_CLAIMS = {
 const findMistypedClaim = (claims: Record<string, unknown>) =>
   Object.entries(TYPED_CLAIMS).find(([claim, type]) => claims[claim] != null && typeof claims[claim] !== type)?.[0];
 
-/** Returns why the ID token would be rejected, or `null` when it is valid. */
 export function checkIdToken(
   header: Record<string, unknown> | null,
   claims: Record<string, unknown> | null,
@@ -330,7 +314,6 @@ function idpFetch(
   });
 }
 
-/** Parses a JSON body, or returns `null` when it is not JSON or is larger than `MAX_RESPONSE_BYTES`. */
 async function readJson(response: Response): Promise<unknown> {
   try {
     const reader = response.body?.getReader();
@@ -404,7 +387,6 @@ export type FinishSsoTestResult =
         | 'invalid_client'
         | 'invalid_id_token'
         | 'missing_email';
-      /** Shown as is: the identity provider's own description or OAuth error code. */
       detail?: string;
     } & Partial<SsoTestProblem>);
 
@@ -445,7 +427,6 @@ export async function finishSsoTest(
     const description = response.data?.['error_description'] ?? oauthError;
     if (typeof description === 'string')
       return { status: 'error', error: 'token_exchange_failed', detail: description };
-    // Status 0 is a network error or a timeout: there is no answer to name.
     return {
       status: 'error',
       error: 'token_exchange_failed',
