@@ -33,7 +33,7 @@ export type Sections = {
   case_manager: Section;
   audit: Section;
   ip_whitelisting: Section;
-  security: Section;
+  sso: Section;
   screening_providers: Section;
   sessions: Section;
 };
@@ -93,9 +93,9 @@ export function getSettingsAccess(
           : []),
       ],
     },
-    security: {
+    sso: {
       icon: 'lock',
-      settings: [...(canConfigureSso(user, appConfig) ? [{ title: 'security', to: '/settings/security' }] : [])],
+      settings: [...(canConfigureSso(user, appConfig) ? [{ title: 'oidc_sso', to: '/settings/sso' }] : [])],
     },
     screening_providers: {
       icon: 'search',

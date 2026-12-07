@@ -3,14 +3,12 @@ import { buildSsoRecoveryCurl, buildSsoUpdateCurl } from './tenant-oidc';
 
 describe('buildSsoRecoveryCurl', () => {
   it('never sends a client secret', () => {
-    expect(buildSsoRecoveryCurl({ apiUrl: 'https://api.example.com', tenantId: 'tenant-1' })).not.toContain(
-      'client_secret',
-    );
+    expect(buildSsoRecoveryCurl({ apiUrl: 'https://api.example.com' })).not.toContain('client_secret');
   });
 
   it('exports the key on the first line only when one is given', () => {
-    const withoutKey = buildSsoRecoveryCurl({ apiUrl: null, tenantId: 'tenant-1' });
-    const withKey = buildSsoRecoveryCurl({ apiUrl: null, tenantId: 'tenant-1', apiKey: 'key-1' });
+    const withoutKey = buildSsoRecoveryCurl({ apiUrl: null });
+    const withKey = buildSsoRecoveryCurl({ apiUrl: null, apiKey: 'key-1' });
 
     expect(withoutKey).not.toContain('export');
     expect(withKey.split('\n')[0]).toBe(`export MARBLE_API_KEY='key-1'`);
@@ -18,7 +16,7 @@ describe('buildSsoRecoveryCurl', () => {
   });
 
   it('single-quotes the key so the shell expands nothing in it', () => {
-    const curl = buildSsoRecoveryCurl({ apiUrl: null, tenantId: 'tenant-1', apiKey: `a'b$c` });
+    const curl = buildSsoRecoveryCurl({ apiUrl: null, apiKey: `a'b$c` });
 
     expect(curl.split('\n')[0]).toBe(`export MARBLE_API_KEY='a'\\''b$c'`);
   });
@@ -31,7 +29,6 @@ describe('buildSsoUpdateCurl', () => {
   it('writes the saved configuration back unchanged, sso_enabled explicit and client_secret left out to keep the stored one', () => {
     const curl = buildSsoUpdateCurl({
       apiUrl: 'https://api.example.com',
-      tenantId: 'tenant-1',
       configuration: {
         issuer: 'https://idp.example.com',
         clientId: `it's "a" \\client`,
@@ -53,7 +50,7 @@ describe('buildSsoUpdateCurl', () => {
   });
 
   it('falls back to placeholders and keeps SSO off without a saved configuration', () => {
-    const body = parseBody(buildSsoUpdateCurl({ apiUrl: null, tenantId: 'tenant-1', configuration: null }));
+    const body = parseBody(buildSsoUpdateCurl({ apiUrl: null, configuration: null }));
 
     expect(body).toEqual({
       issuer: 'https://your-idp.com/oauth2/default',

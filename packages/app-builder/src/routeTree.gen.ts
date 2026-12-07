@@ -68,8 +68,8 @@ import { Route as AppBuilderSettingsIpWhitelistingRouteImport } from './routes/_
 import { Route as AppBuilderSettingsRolesRouteImport } from './routes/_app/_builder/settings/roles'
 import { Route as AppBuilderSettingsScenariosRouteImport } from './routes/_app/_builder/settings/scenarios'
 import { Route as AppBuilderSettingsScreeningProvidersRouteImport } from './routes/_app/_builder/settings/screening-providers'
-import { Route as AppBuilderSettingsSecurityRouteImport } from './routes/_app/_builder/settings/security'
 import { Route as AppBuilderSettingsSessionsRouteImport } from './routes/_app/_builder/settings/sessions'
+import { Route as AppBuilderSettingsSsoRouteImport } from './routes/_app/_builder/settings/sso'
 import { Route as AppBuilderSettingsTagsRouteImport } from './routes/_app/_builder/settings/tags'
 import { Route as AppBuilderSettingsUsersRouteImport } from './routes/_app/_builder/settings/users'
 import { Route as AppBuilderSettingsWebhooksRouteImport } from './routes/_app/_builder/settings/webhooks'
@@ -445,18 +445,17 @@ const AppBuilderSettingsScreeningProvidersRoute =
     path: '/screening-providers',
     getParentRoute: () => AppBuilderSettingsRoute,
   } as any)
-const AppBuilderSettingsSecurityRoute =
-  AppBuilderSettingsSecurityRouteImport.update({
-    id: '/security',
-    path: '/security',
-    getParentRoute: () => AppBuilderSettingsRoute,
-  } as any)
 const AppBuilderSettingsSessionsRoute =
   AppBuilderSettingsSessionsRouteImport.update({
     id: '/sessions',
     path: '/sessions',
     getParentRoute: () => AppBuilderSettingsRoute,
   } as any)
+const AppBuilderSettingsSsoRoute = AppBuilderSettingsSsoRouteImport.update({
+  id: '/sso',
+  path: '/sso',
+  getParentRoute: () => AppBuilderSettingsRoute,
+} as any)
 const AppBuilderSettingsTagsRoute = AppBuilderSettingsTagsRouteImport.update({
   id: '/tags',
   path: '/tags',
@@ -881,8 +880,8 @@ export interface FileRoutesByFullPath {
   '/settings/roles': typeof AppBuilderSettingsRolesRoute
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
-  '/settings/security': typeof AppBuilderSettingsSecurityRoute
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
+  '/settings/sso': typeof AppBuilderSettingsSsoRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
   '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -986,8 +985,8 @@ export interface FileRoutesByTo {
   '/settings/roles': typeof AppBuilderSettingsRolesRoute
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
-  '/settings/security': typeof AppBuilderSettingsSecurityRoute
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
+  '/settings/sso': typeof AppBuilderSettingsSsoRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
   '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -1101,8 +1100,8 @@ export interface FileRoutesById {
   '/_app/_builder/settings/roles': typeof AppBuilderSettingsRolesRoute
   '/_app/_builder/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/_app/_builder/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
-  '/_app/_builder/settings/security': typeof AppBuilderSettingsSecurityRoute
   '/_app/_builder/settings/sessions': typeof AppBuilderSettingsSessionsRoute
+  '/_app/_builder/settings/sso': typeof AppBuilderSettingsSsoRoute
   '/_app/_builder/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/_app/_builder/settings/users': typeof AppBuilderSettingsUsersRoute
   '/_app/_builder/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -1222,8 +1221,8 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/settings/scenarios'
     | '/settings/screening-providers'
-    | '/settings/security'
     | '/settings/sessions'
+    | '/settings/sso'
     | '/settings/tags'
     | '/settings/users'
     | '/settings/webhooks'
@@ -1327,8 +1326,8 @@ export interface FileRouteTypes {
     | '/settings/roles'
     | '/settings/scenarios'
     | '/settings/screening-providers'
-    | '/settings/security'
     | '/settings/sessions'
+    | '/settings/sso'
     | '/settings/tags'
     | '/settings/users'
     | '/settings/webhooks'
@@ -1441,8 +1440,8 @@ export interface FileRouteTypes {
     | '/_app/_builder/settings/roles'
     | '/_app/_builder/settings/scenarios'
     | '/_app/_builder/settings/screening-providers'
-    | '/_app/_builder/settings/security'
     | '/_app/_builder/settings/sessions'
+    | '/_app/_builder/settings/sso'
     | '/_app/_builder/settings/tags'
     | '/_app/_builder/settings/users'
     | '/_app/_builder/settings/webhooks'
@@ -1947,18 +1946,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBuilderSettingsScreeningProvidersRouteImport
       parentRoute: typeof AppBuilderSettingsRoute
     }
-    '/_app/_builder/settings/security': {
-      id: '/_app/_builder/settings/security'
-      path: '/security'
-      fullPath: '/settings/security'
-      preLoaderRoute: typeof AppBuilderSettingsSecurityRouteImport
-      parentRoute: typeof AppBuilderSettingsRoute
-    }
     '/_app/_builder/settings/sessions': {
       id: '/_app/_builder/settings/sessions'
       path: '/sessions'
       fullPath: '/settings/sessions'
       preLoaderRoute: typeof AppBuilderSettingsSessionsRouteImport
+      parentRoute: typeof AppBuilderSettingsRoute
+    }
+    '/_app/_builder/settings/sso': {
+      id: '/_app/_builder/settings/sso'
+      path: '/sso'
+      fullPath: '/settings/sso'
+      preLoaderRoute: typeof AppBuilderSettingsSsoRouteImport
       parentRoute: typeof AppBuilderSettingsRoute
     }
     '/_app/_builder/settings/tags': {
@@ -2860,8 +2859,8 @@ interface AppBuilderSettingsRouteChildren {
   AppBuilderSettingsRolesRoute: typeof AppBuilderSettingsRolesRoute
   AppBuilderSettingsScenariosRoute: typeof AppBuilderSettingsScenariosRoute
   AppBuilderSettingsScreeningProvidersRoute: typeof AppBuilderSettingsScreeningProvidersRoute
-  AppBuilderSettingsSecurityRoute: typeof AppBuilderSettingsSecurityRoute
   AppBuilderSettingsSessionsRoute: typeof AppBuilderSettingsSessionsRoute
+  AppBuilderSettingsSsoRoute: typeof AppBuilderSettingsSsoRoute
   AppBuilderSettingsTagsRoute: typeof AppBuilderSettingsTagsRoute
   AppBuilderSettingsUsersRoute: typeof AppBuilderSettingsUsersRoute
   AppBuilderSettingsWebhooksRoute: typeof AppBuilderSettingsWebhooksRoute
@@ -2880,8 +2879,8 @@ const AppBuilderSettingsRouteChildren: AppBuilderSettingsRouteChildren = {
   AppBuilderSettingsScenariosRoute: AppBuilderSettingsScenariosRoute,
   AppBuilderSettingsScreeningProvidersRoute:
     AppBuilderSettingsScreeningProvidersRoute,
-  AppBuilderSettingsSecurityRoute: AppBuilderSettingsSecurityRoute,
   AppBuilderSettingsSessionsRoute: AppBuilderSettingsSessionsRoute,
+  AppBuilderSettingsSsoRoute: AppBuilderSettingsSsoRoute,
   AppBuilderSettingsTagsRoute: AppBuilderSettingsTagsRoute,
   AppBuilderSettingsUsersRoute: AppBuilderSettingsUsersRoute,
   AppBuilderSettingsWebhooksRoute: AppBuilderSettingsWebhooksRoute,

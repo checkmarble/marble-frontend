@@ -27,15 +27,13 @@ import {
 type RecoveryKey = Pick<ApiKey, 'id' | 'description' | 'prefix' | 'createdAt'>;
 type CreatedKey = { key: string; description: string };
 
-/** The "Emergency access" card with the existing keys, then the card that creates one. */
+/** The "Emergency access" card: existing recovery keys, key creation and the recovery commands. */
 export function SsoRecoveryKeyCard({
   apiUrl,
-  tenantId,
   configuration,
   recoveryKeys,
 }: {
   apiUrl: string | null;
-  tenantId: string;
   configuration: TenantOidcConfiguration | null;
   /** `null` when the list could not be read. */
   recoveryKeys: RecoveryKey[] | null;
@@ -48,51 +46,24 @@ export function SsoRecoveryKeyCard({
   const hasKey = hasCreatedKey || (recoveryKeys?.length ?? 0) > 0;
 
   return (
-    <>
-      <SsoSection
-        title={t('settings:sso.recovery.title')}
-        tag={
-          <Tag color={hasKey ? 'green' : 'orange'}>
-            {hasKey ? t('settings:sso.recovery.key_created') : t('settings:sso.recovery.recommended')}
-          </Tag>
-        }
-        description={t('settings:sso.recovery.description')}
-      >
-        {recoveryKeys && recoveryKeys.length > 0 ? <RecoveryKeyList recoveryKeys={recoveryKeys} /> : null}
-        {recoveryKeys?.length === 0 && !hasCreatedKey ? (
-          <Callout variant="outlined" color="orange" icon="warning" iconColor="orange">
-            {t('settings:sso.recovery.none')}
-          </Callout>
-        ) : null}
-      </SsoSection>
-
-      <SsoSection
-        title={t('settings:sso.recovery.create_card.title')}
-        description={t('settings:sso.recovery.create_card.description')}
-      >
-        {createdKey ? (
+    <SsoSection
+      title={t('settings:sso.recovery.title')}
+      tag={
+        <Tag color={hasKey ? 'green' : 'orange'}>
+          {hasKey ? t('settings:sso.recovery.key_created') : t('settings:sso.recovery.recommended')}
+        </Tag>
+      }
+      description={t('settings:sso.recovery.description')}
+    >
+      {recoveryKeys && recoveryKeys.length > 0 ? <RecoveryKeyList recoveryKeys={recoveryKeys} /> : null}
+      {recoveryKeys?.length === 0 && !hasCreatedKey ? (
+        <Callout variant="outlined" color="orange" icon="warning" iconColor="orange">
+          {t('settings:sso.recovery.none')}
+        </Callout>
+      ) : null}
+      {createdKey ? (
+        <>
           <CreatedRecoveryKey createdKey={createdKey} />
-        ) : (
-          <CreateRecoveryKeyForm
-            onCreated={(created) => {
-              setCreatedKey(created);
-              setHasCreatedKey(true);
-            }}
-          />
-        )}
-        <RecoveryCommand
-          title={t('settings:sso.recovery.example.title')}
-          description={t('settings:sso.recovery.example.description')}
-          curl={buildSsoRecoveryCurl({ apiUrl, tenantId, apiKey: createdKey?.key })}
-        />
-        <RecoveryCommand
-          title={t('settings:sso.recovery.update_example.title')}
-          description={t('settings:sso.recovery.update_example.description')}
-          curl={buildSsoUpdateCurl({ apiUrl, tenantId, configuration })}
-        >
-          <UpdateFields />
-        </RecoveryCommand>
-        {createdKey ? (
           <StoredKeyConfirmation
             onStored={() => {
               setCreatedKey(null);
@@ -100,9 +71,28 @@ export function SsoRecoveryKeyCard({
               void router.invalidate();
             }}
           />
-        ) : null}
-      </SsoSection>
-    </>
+        </>
+      ) : (
+        <CreateRecoveryKeyForm
+          onCreated={(created) => {
+            setCreatedKey(created);
+            setHasCreatedKey(true);
+          }}
+        />
+      )}
+      <RecoveryCommand
+        title={t('settings:sso.recovery.example.title')}
+        description={t('settings:sso.recovery.example.description')}
+        curl={buildSsoRecoveryCurl({ apiUrl, apiKey: createdKey?.key })}
+      />
+      <RecoveryCommand
+        title={t('settings:sso.recovery.update_example.title')}
+        description={t('settings:sso.recovery.update_example.description')}
+        curl={buildSsoUpdateCurl({ apiUrl, configuration })}
+      >
+        <UpdateFields />
+      </RecoveryCommand>
+    </SsoSection>
   );
 }
 
@@ -168,6 +158,7 @@ function CreateRecoveryKeyForm({ onCreated }: { onCreated: (created: CreatedKey)
 
   return (
     <form onSubmit={handleSubmit(form)} className="flex flex-col gap-md" noValidate>
+      <p className="text-xs text-grey-primary">{t('settings:sso.recovery.create_description')}</p>
       <div className="grid grid-cols-2 gap-md">
         <form.Field
           name="description"

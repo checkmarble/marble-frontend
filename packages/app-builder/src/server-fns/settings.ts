@@ -467,7 +467,6 @@ export const getSsoSettingsFn = createServerFn({ method: 'GET' })
         apiKeys
           ?.filter((key) => key.roles.some((binding) => binding.role === 'OIDC_CONFIG_EDITOR'))
           .map(({ id, description, prefix, createdAt }) => ({ id, description, prefix, createdAt })) ?? null,
-      tenantId,
       callbackUrl: ssoCallbackUrl(appConfig),
       apiUrl: appConfig.urls.api,
       ssoLicensed: appConfig.features.sso,

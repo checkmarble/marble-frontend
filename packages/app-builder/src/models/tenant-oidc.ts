@@ -38,32 +38,25 @@ export const adaptTenantDomain = (dto: TenantDomainDto): TenantDomain => ({
   verifiedAt: dto.verified_at,
 });
 
-const oidcConfigurationUrl = (apiUrl: string | null, tenantId: string) =>
-  `${apiUrl ? apiUrl.replace(/\/+$/, '') : '<MARBLE_API_URL>'}/tenants/${tenantId}/oidc-configuration`;
+// Public API route: the recovery key's tenant is the one configured, so the URL names none.
+const oidcConfigurationUrl = (apiUrl: string | null) =>
+  `${apiUrl ? apiUrl.replace(/\/+$/, '') : '<MARBLE_API_URL>'}/v1beta/oidc-configuration`;
 
 // Single quotes keep the shell from expanding anything; each `'` closes, escapes and reopens the string.
 const shellQuote = (value: string) => `'${value.replaceAll("'", `'\\''`)}'`;
 
 /**
  * Turns SSO sign-in off with a recovery key. The PUT is a full replace, so the command writes back the
- * configuration it reads at run time; without `client_secret` the backend keeps the stored secret.
- * With `apiKey`, the command starts by exporting it so it runs as pasted.
+ * configuration it reads at run time (the GET wraps it in `data`); without `client_secret` the backend
+ * keeps the stored secret. With `apiKey`, the command starts by exporting it so it runs as pasted.
  */
-export function buildSsoRecoveryCurl({
-  apiUrl,
-  tenantId,
-  apiKey,
-}: {
-  apiUrl: string | null;
-  tenantId: string;
-  apiKey?: string;
-}): string {
-  const url = oidcConfigurationUrl(apiUrl, tenantId);
+export function buildSsoRecoveryCurl({ apiUrl, apiKey }: { apiUrl: string | null; apiKey?: string }): string {
+  const url = oidcConfigurationUrl(apiUrl);
 
   return [
     ...(apiKey ? [`export MARBLE_API_KEY=${shellQuote(apiKey)}`] : []),
     `curl -sSf "${url}" -H "X-API-Key: $MARBLE_API_KEY" \\`,
-    `  | jq '.sso_enabled = false' \\`,
+    `  | jq '.data | .sso_enabled = false' \\`,
     `  | curl -X PUT "${url}" \\`,
     `    -H "X-API-Key: $MARBLE_API_KEY" \\`,
     `    -H "Content-Type: application/json" \\`,
@@ -79,11 +72,9 @@ export function buildSsoRecoveryCurl({
  */
 export function buildSsoUpdateCurl({
   apiUrl,
-  tenantId,
   configuration,
 }: {
   apiUrl: string | null;
-  tenantId: string;
   configuration: TenantOidcConfiguration | null;
 }): string {
   const body = {
@@ -97,7 +88,7 @@ export function buildSsoUpdateCurl({
   };
 
   return [
-    `curl -X PUT "${oidcConfigurationUrl(apiUrl, tenantId)}" \\`,
+    `curl -X PUT "${oidcConfigurationUrl(apiUrl)}" \\`,
     `  -H "X-API-Key: $MARBLE_API_KEY" \\`,
     `  -H "Content-Type: application/json" \\`,
     `  -d ${shellQuote(JSON.stringify(body, null, 2))}`,
