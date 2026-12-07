@@ -1,10 +1,10 @@
 import { Callout } from '@app-builder/components/Callout';
-import { ExternalLink, linkClasses } from '@app-builder/components/ExternalLink';
 import { pivotValuesDocHref } from '@app-builder/services/documentation-href';
 import { Link } from '@tanstack/react-router';
 import { type KeyboardEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Button, Input } from 'ui-design-system';
+import { ExternalLink, linkClasses } from 'ui-design-system/src/ExternalLink/ExternalLink';
 
 import { decisionsI18n } from '../../decisions-i18n';
 import { usePivotValueFilter } from '../DecisionFiltersContext';

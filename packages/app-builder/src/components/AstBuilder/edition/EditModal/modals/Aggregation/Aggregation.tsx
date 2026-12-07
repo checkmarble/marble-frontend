@@ -1,6 +1,5 @@
 import { AstBuilderDataSharpFactory } from '@app-builder/components/AstBuilder/Provider';
 import { Callout } from '@app-builder/components/Callout';
-import { ExternalLink } from '@app-builder/components/ExternalLink';
 import { aggregatorMetadata } from '@app-builder/models/aggregator-metadata';
 import { type AggregationAstNode } from '@app-builder/models/astNode/aggregation';
 import { NewConstantAstNode } from '@app-builder/models/astNode/constant';
@@ -16,6 +15,7 @@ import { computed } from '@preact/signals-react';
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Input, Modal, Tooltip } from 'ui-design-system';
+import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon, Logo } from 'ui-icons';
 import { EditionEvaluationErrors } from '../../../EvaluationErrors';
 import { AstBuilderNodeSharpFactory } from '../../../node-store';
