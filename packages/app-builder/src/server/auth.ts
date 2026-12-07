@@ -71,18 +71,32 @@ const oidcRefreshes = new Map<string, Promise<OidcTokens>>();
 // one, and so do requests sent before the browser stores the rotated one. Identity providers that
 // rotate refresh tokens accept each one once: the requests share one refresh and reuse its result
 // for a while. The map is per process, so several replicas need sticky sessions.
-function refreshOidcTokens(appConfig: AppConfig, refreshToken: string, tenantId: string | undefined) {
+async function refreshOidcTokens(
+  appConfig: AppConfig,
+  refreshToken: string,
+  tenantId: string | undefined,
+): Promise<OidcTokens> {
   const key = `${tenantId ?? ''}:${refreshToken}`;
-  const shared = oidcRefreshes.get(key);
-  if (shared) return shared;
+  let refresh = oidcRefreshes.get(key);
+  if (!refresh) {
+    refresh = requestOidcRefresh(appConfig, refreshToken, tenantId);
+    oidcRefreshes.set(key, refresh);
+    refresh.then(
+      () => setTimeout(() => oidcRefreshes.delete(key), OIDC_REFRESH_REUSE_MS).unref(),
+      () => oidcRefreshes.delete(key),
+    );
+  }
 
-  const refresh = requestOidcRefresh(appConfig, refreshToken, tenantId);
-  oidcRefreshes.set(key, refresh);
-  refresh.then(
-    () => setTimeout(() => oidcRefreshes.delete(key), OIDC_REFRESH_REUSE_MS).unref(),
-    () => oidcRefreshes.delete(key),
-  );
-  return refresh;
+  let tokens = await refresh;
+  // A later refresh may have spent the rotated token already: hand out its result, never the spent token.
+  const seen = new Set([refreshToken]);
+  for (let rotated = tokens.refreshToken; rotated && !seen.has(rotated); rotated = tokens.refreshToken) {
+    seen.add(rotated);
+    const newer = await oidcRefreshes.get(`${tenantId ?? ''}:${rotated}`)?.catch(() => undefined);
+    if (!newer) break;
+    tokens = newer.refreshToken ? newer : { ...newer, refreshToken: rotated };
+  }
+  return tokens;
 }
 
 async function requestOidcRefresh(

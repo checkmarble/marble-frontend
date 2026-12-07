@@ -159,6 +159,36 @@ describe('isAuthenticated with an expired Marble token', () => {
     expect(refreshTenantOidcToken).toHaveBeenCalledTimes(1);
     expect(session.data.refreshToken).toBe('rotated');
   });
+
+  it.each([
+    { switchRotates: true, newest: 'third' },
+    { switchRotates: false, newest: 'second' },
+  ])(
+    'gives a late request the newest refresh token (switch rotates: $switchRotates)',
+    async ({ switchRotates, newest }) => {
+      const tag = `:${switchRotates}`;
+      const rotations: Record<string, string | undefined> = {
+        [`first${tag}`]: `second${tag}`,
+        [`second${tag}`]: switchRotates ? `third${tag}` : undefined,
+      };
+      session.data.refreshToken = `first${tag}`;
+      refreshTenantOidcToken.mockImplementation(async (_tenantId: string, token: string) => ({
+        idToken: 'id',
+        accessToken: 'access',
+        refreshToken: rotations[token],
+      }));
+      const { isAuthenticated } = await authService();
+      const expiredSession = structuredClone(session.data);
+
+      await isAuthenticated(request);
+      await switchOrganization();
+      session.data = structuredClone(expiredSession);
+      await isAuthenticated(request);
+
+      expect(refreshTenantOidcToken).toHaveBeenCalledTimes(2);
+      expect(session.data.refreshToken).toBe(`${newest}${tag}`);
+    },
+  );
 });
 
 describe('changeOrganization', () => {
