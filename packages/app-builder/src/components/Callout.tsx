@@ -73,6 +73,7 @@ export function Callout({
   );
 }
 
+/** Only for the neutral purple tip aside. Callouts and banners use `Callout`, despite the name. */
 export function CalloutV2({ children, className, ...otherProps }: React.ComponentPropsWithoutRef<'aside'>) {
   if (!children) return null;
 

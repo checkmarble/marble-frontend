@@ -8,12 +8,8 @@ export type BreadCrumbProps<T = unknown> = {
   data: T;
 };
 
-type HandleWithBreadCrumbs = {
-  BreadCrumbs?: FunctionComponent<BreadCrumbProps>[];
-};
-
 type BreadCrumbEntry = {
-  Elements: FunctionComponent<BreadCrumbProps>[] | undefined;
+  Elements: FunctionComponent<BreadCrumbProps<never>>[] | undefined;
   pathname: string;
   data: unknown;
 };
@@ -52,10 +48,10 @@ export const BreadCrumbs = ({ back }: { back?: string }) => {
   const matches = useMatches();
   const links = useMemo<BreadCrumbEntry[]>(
     () =>
-      (matches as { staticData: unknown; pathname: string; loaderData: unknown }[])
-        .filter((match) => Boolean((match.staticData as HandleWithBreadCrumbs)?.BreadCrumbs))
+      matches
+        .filter((match) => Boolean(match.staticData.BreadCrumbs))
         .map((match) => ({
-          Elements: (match.staticData as HandleWithBreadCrumbs)?.BreadCrumbs?.filter(Boolean),
+          Elements: match.staticData.BreadCrumbs?.filter(Boolean),
           pathname: match.pathname,
           data: match.loaderData,
         })),
@@ -75,7 +71,7 @@ export const BreadCrumbs = ({ back }: { back?: string }) => {
 
                 return (
                   <Fragment key={`${pathname}-${elementIndex}`}>
-                    <Element key={pathname} isLast={isLastElement && isLastLink} data={data} />
+                    <Element key={pathname} isLast={isLastElement && isLastLink} data={data as never} />
                     {!(isLastElement && isLastLink) ? (
                       <span className="text-h2 text-grey-disabled font-semibold">/</span>
                     ) : null}
@@ -90,7 +86,7 @@ export const BreadCrumbs = ({ back }: { back?: string }) => {
 };
 
 type BackButtonEntry = {
-  Elements: FunctionComponent<BreadCrumbProps>[] | undefined;
+  Elements: FunctionComponent<BreadCrumbProps<never>>[] | undefined;
   pathname: string;
 };
 
@@ -98,10 +94,10 @@ export const BackButton = ({ back }: { back?: string }) => {
   const matches = useMatches();
   const links = useMemo<BackButtonEntry[]>(
     () =>
-      (matches as { staticData: unknown; pathname: string }[])
-        .filter((match) => Boolean((match.staticData as HandleWithBreadCrumbs)?.BreadCrumbs))
+      matches
+        .filter((match) => Boolean(match.staticData.BreadCrumbs))
         .map((match) => ({
-          Elements: (match.staticData as HandleWithBreadCrumbs)?.BreadCrumbs?.filter(Boolean),
+          Elements: match.staticData.BreadCrumbs?.filter(Boolean),
           pathname: match.pathname,
         })),
     [matches],

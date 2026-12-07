@@ -1,7 +1,7 @@
 import { OUTCOME_COLORS, outcomes } from '@app-builder/constants/analytics';
 import { DecisionsFilter, type Outcome } from '@app-builder/models/analytics';
 import { getOutcomeTranslationKey } from '@app-builder/utils/analytics';
-import { MutableRefObject, useEffect, useRef } from 'react';
+import { RefObject, useEffect, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -65,7 +65,7 @@ const FilterItem = ({
   checked: boolean;
   handleToggle: (outcome: Outcome) => void;
   highlight: boolean;
-  hasHighlightedRef: MutableRefObject<boolean>;
+  hasHighlightedRef: RefObject<boolean>;
 }) => (
   <div
     className={cn('flex items-center gap-sm cursor-pointer flex-1 min-w-fit', { 'opacity-50': !checked })}

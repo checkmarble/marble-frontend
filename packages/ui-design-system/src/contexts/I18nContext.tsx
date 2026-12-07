@@ -1,4 +1,5 @@
 import { createContext, useContext, useMemo, useSyncExternalStore } from 'react';
+// biome-ignore lint/style/noRestrictedImports: this context is the package's wrapper around react-i18next
 import { useTranslation } from 'react-i18next';
 
 interface I18nContextValue {

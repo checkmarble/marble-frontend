@@ -1,6 +1,6 @@
 import { type AnyFormApi } from '@tanstack/react-form';
 import { select } from 'radash';
-import type { FormEvent } from 'react';
+import type { SubmitEvent } from 'react';
 
 export const submitOnCtrlEnter: React.KeyboardEventHandler<HTMLTextAreaElement> = (e) => {
   if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
@@ -10,7 +10,7 @@ export const submitOnCtrlEnter: React.KeyboardEventHandler<HTMLTextAreaElement> 
 };
 
 export function handleSubmit(form: AnyFormApi) {
-  return (e: FormEvent) => {
+  return (e: SubmitEvent) => {
     e.preventDefault();
     e.stopPropagation();
     form.handleSubmit();

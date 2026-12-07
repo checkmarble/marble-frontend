@@ -1,7 +1,7 @@
 import { DataFields } from '@app-builder/components/Data/DataVisualisation/DataFields';
 import { Spinner } from '@app-builder/components/Spinner';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
-import { FormEvent, useEffect, useMemo, useRef, useState } from 'react';
+import { SubmitEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Input, Panel, Tag } from 'ui-design-system';
 
@@ -34,7 +34,7 @@ export function TableRecordPreviewDrawer({ open, onOpenChange, tableName }: Tabl
 
   const isLoading = query.isFetching;
 
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!trimmedObjectId) return;
     setSearchedObjectId(trimmedObjectId);

@@ -1,15 +1,13 @@
 # Triage labels
 
-| Canonical role | Linear label | Meaning |
-| --- | --- | --- |
-| bug | bug | Something is broken (category) |
-| enhancement | enhancement | New feature or improvement (category) |
-| needs-triage | needs-triage | Needs maintainer evaluation |
-| needs-info | needs-info | Waiting for more information |
-| ready-for-agent | ready-for-agent | Fully specified for agent implementation |
-| ready-for-human | ready-for-human | Requires human implementation |
-| wontfix | wontfix | Will not be actioned |
+Canonical triage roles in Linear team `MAR`. Roles marked "state" are workflow states, not labels.
 
-Use the mapped Linear label (team `MAR`) whenever a skill names a role.
-If a label doesn't exist yet, check `list_issue_labels` before creating it
-so you don't add a duplicate.
+| Role | In Linear |
+| --- | --- |
+| bug | label `Bug` |
+| enhancement | label `Feature` |
+| needs-triage | state `Triage` |
+| needs-info | no label: ask in a comment |
+| ready-for-agent | label `ready-for-agent` |
+| ready-for-human | no label: leave `ready-for-agent` off |
+| wontfix | state `Canceled` |

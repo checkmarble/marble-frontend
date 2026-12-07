@@ -5,10 +5,6 @@ import { cva } from 'class-variance-authority';
 import { useEffect } from 'react';
 import { Logo } from 'ui-icons';
 
-type AuthPageHandle = {
-  alignment?: 'reverse' | 'default';
-};
-
 const layoutClassName = cva('flex h-dvh bg-[#080525] relative isolate overflow-hidden', {
   variants: {
     alignment: {
@@ -30,7 +26,7 @@ export const Route = createFileRoute('/_app/_auth')({
 
 function AuthLayout() {
   const matches = useMatches();
-  const { alignment } = (matches[matches.length - 1]?.staticData as AuthPageHandle) ?? {};
+  const { alignment } = matches.at(-1)?.staticData ?? {};
   const queryClient = useQueryClient();
 
   useEffect(() => {
