@@ -46,7 +46,7 @@ export type FirebaseClientWrapper = {
  * popup on the "main" display. Patching `window.open` around the call lets us
  * position the popup on the same screen as the current window.
  */
-export function withPopupOnCurrentScreen<A extends unknown[], R>(
+function withPopupOnCurrentScreen<A extends unknown[], R>(
   fn: (...args: A) => R,
   popupUrlHost: string | undefined,
 ): (...args: A) => R {
