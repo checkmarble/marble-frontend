@@ -165,9 +165,11 @@ function CaseGroup({
       ? 'cases:screening_review.batch.deselect_customer_hits'
       : 'cases:screening_review.batch.select_customer_hits',
   );
+  // The header and the hits each draw their part of the card's border. A header pulled over the
+  // card's border by a negative margin overshoots it: the border snaps to whole device pixels.
+  const edge = cn('border-x bg-surface-card', active ? 'border-purple-primary' : 'border-grey-border');
   return (
-    <Card
-      as="li"
+    <li
       data-review-group={group.key}
       // A mouse shortcut: the keyboard moves the cursor with J and K, so the card takes no focus.
       onClick={(event) => {
@@ -177,16 +179,11 @@ function CaseGroup({
         if (control && event.currentTarget.contains(control)) return;
         onActivate();
       }}
-      className={cn(
-        'flex min-w-0 flex-col gap-sm p-3',
-        ready && onActivate && 'cursor-pointer',
-        active && 'border-purple-primary',
-      )}
+      className={cn('flex min-w-0 flex-col', ready && onActivate && 'cursor-pointer')}
     >
       <div
         data-review-group-header
-        // Covers the card's padding, so hits scrolling under the stuck header stay hidden.
-        className="sticky top-0 z-10 -mx-3 -mt-3 flex flex-col gap-xs rounded-t-md bg-surface-card px-3 pt-3"
+        className={cn('sticky top-0 z-10 flex flex-col gap-xs rounded-t-md border-t px-3 pt-3', edge)}
       >
         <Typo as="h2" variant="subtitle2" className={cn('min-w-0', active && 'text-purple-primary')}>
           <bdi>{group.customer.name}</bdi>
@@ -247,8 +244,8 @@ function CaseGroup({
           ) : null}
         </p>
       </div>
-      <ul className="flex flex-col gap-xs">{children}</ul>
-    </Card>
+      <ul className={cn('flex flex-col gap-xs rounded-b-md border-b px-3 pt-sm pb-3', edge)}>{children}</ul>
+    </li>
   );
 }
 

@@ -413,7 +413,9 @@ describe('screening review keyboard navigation', () => {
     renderPage();
     await waitFor(() => expect(activeCard()).not.toBeNull());
     const [alice] = groups();
-    expect(alice!.querySelector('[data-review-group-header]')?.className).toContain('sticky');
+    const headerClass = alice!.querySelector('[data-review-group-header]')?.className ?? '';
+    expect(headerClass).toContain('sticky');
+    expect(headerClass).toContain('border-t');
     press('j', 'KeyJ');
     press('j', 'KeyJ');
     await waitFor(() => expect(activeCard()?.textContent).toContain('List record B'));
