@@ -51,6 +51,7 @@
   "client_detail.search_results.metadata_not_found": "Could not find metadata for table {{table}}",
   "customer_kpis.actions.configure": "Configure KPIs",
   "customer_kpis.actions.create": "Create indicator",
+  "customer_kpis.actions.see_table": "See {{tableName}}",
   "customer_kpis.card.add_description": "You can add an indicator to better analyse your client",
   "customer_kpis.card.empty_description": "You haven't configured any key indicators yet",
   "customer_kpis.configuration.customer_scope.label": "For {{objectType}} = <code/>",

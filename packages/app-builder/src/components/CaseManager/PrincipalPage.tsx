@@ -8,6 +8,7 @@ import { DataModelExplorerProvider } from '@app-builder/components/DataModelExpl
 import { pageLayoutGutter } from '@app-builder/components/Page/page-layout';
 import { DataModel } from '@app-builder/models';
 import { type CaseClient, CaseDetail, getCaseClients, PivotObject } from '@app-builder/models/cases';
+import { isDecisionPendingReview, isRuleExecutionHit } from '@app-builder/models/decision';
 import { FeatureAccesses } from '@app-builder/models/feature-access';
 import { Inbox } from '@app-builder/models/inbox';
 import { editTagsPayloadSchema, useEditTagsMutation } from '@app-builder/queries/cases/edit-tags';
@@ -63,9 +64,9 @@ export function CaseManagerPrincipalPage({
   const pivotClients = caseClients.filter((c) => c.kind === 'pivot');
   const entityClients = caseClients.filter((c) => c.kind === 'entity');
   const caseDecisionsQuery = useCaseDecisionsQuery(caseDetail.id);
-  const hasRuleHits = caseDecisionsQuery.data?.pages.some((page) =>
-    page?.decisions?.some((d) => d.rules?.some((r) => r.outcome === 'hit')),
-  );
+  const caseDecisions = caseDecisionsQuery.data?.pages.flatMap((page) => page?.decisions ?? []) ?? [];
+  const hasRuleHits = caseDecisions.some((d) => d.rules?.some(isRuleExecutionHit));
+  const needsActionCount = caseDecisions.filter(isDecisionPendingReview).length;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const editTagsMutation = useEditTagsMutation();
@@ -109,7 +110,7 @@ export function CaseManagerPrincipalPage({
   const handleDisplaySnoozePanel = () => setSnoozePanelOpen(true);
 
   return (
-    <>
+    <DataModelExplorerProvider>
       <div className={cn('grid grid-cols-1 lg:grid-cols-2', pageLayoutGutter.gap)}>
         <div className="flex flex-col gap-lg">
           <Card className="flex flex-col gap-sm text-small">
@@ -149,10 +150,26 @@ export function CaseManagerPrincipalPage({
           <AiReviewCard caseId={caseDetail.id} canManuallyReview={caseInbox?.caseReviewManual ?? false} />
 
           <div className="flex flex-col justify-start gap-sm">
-            <div className="flex items-center justify-between px-2xs font-medium">
-              <Typo variant="subtitle1">{t('cases:alerts')}</Typo>
+            <div className="flex items-center gap-sm px-2xs">
+              <Typo variant="subtitle1" className="font-medium">
+                {t('cases:alerts')}
+              </Typo>
+              {/* Counts of a partially loaded list would read as totals. */}
+              {caseDecisions.length > 0 && !caseDecisionsQuery.hasNextPage ? (
+                <span className="text-grey-secondary text-small">
+                  {t('cases:case_detail.alerts.count', { count: caseDecisions.length })}
+                  {needsActionCount > 0
+                    ? ` · ${t('cases:case_detail.alerts.needs_action_count', { count: needsActionCount })}`
+                    : null}
+                </span>
+              ) : null}
               {hasRuleHits && canReadRuleSnoozes(currentUser) ? (
-                <Button variant="secondary" onClick={() => handleDisplaySnoozePanel()}>
+                <Button
+                  variant="secondary"
+                  appearance="link"
+                  className="ms-auto"
+                  onClick={() => handleDisplaySnoozePanel()}
+                >
                   <Icon icon="snooze" className="size-3.5" />
                   {t('cases:decisions.snooze_rules')}
                 </Button>
@@ -260,7 +277,8 @@ export function CaseManagerPrincipalPage({
           </Panel.Content>
         </Panel.Container>
       </Panel.Root>
-    </>
+      <DataExplorerPanel caseId={caseDetail.id} dataModel={dataModel} />
+    </DataModelExplorerProvider>
   );
 }
 
@@ -279,7 +297,6 @@ function ClientCard({ caseId, client, dataModel, client360Tables, userScoringEnt
   const client360Table = client360Tables.find((table) => table.name === client.tableName);
   const entityName = client360Table?.alias || client360Table?.name || client.tableName;
   const clientName = getObjectName(dataModel, client.tableName, client.object.data, client.objectId ?? '');
-  const [explorationOpen, setExplorationOpen] = useState(false);
 
   return (
     <Card className="flex flex-col gap-sm text-small">
@@ -320,22 +337,7 @@ function ClientCard({ caseId, client, dataModel, client360Tables, userScoringEnt
           table={client.tableName}
         />
         {currentTable ? (
-          <DataModelExplorerProvider>
-            <NavigationOptions
-              currentUser={currentUser}
-              client={client}
-              table={currentTable}
-              dataModel={dataModel}
-              onExplore={() => setExplorationOpen(true)}
-            />
-            <DataExplorerPanel
-              caseId={caseId}
-              client={client.objectId ? { objectType: client.tableName, objectId: client.objectId } : undefined}
-              dataModel={dataModel}
-              open={explorationOpen}
-              onOpenChange={setExplorationOpen}
-            />
-          </DataModelExplorerProvider>
+          <NavigationOptions currentUser={currentUser} client={client} table={currentTable} dataModel={dataModel} />
         ) : null}
       </div>
     </Card>

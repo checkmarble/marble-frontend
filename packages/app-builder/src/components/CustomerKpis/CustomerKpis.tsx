@@ -1,14 +1,18 @@
+import { DataModelExplorerContext, getExplorationNavigation } from '@app-builder/components/DataModelExplorer/Provider';
 import { CurrentUser } from '@app-builder/models';
+import { getKpiExploration } from '@app-builder/models/aggregate-exploration';
 import { useCustomerAggregatesQuery } from '@app-builder/queries/customer-aggregates/get-customer-aggregates';
+import { useDataModel } from '@app-builder/services/data/data-model';
 import { canEditCustomerKpi } from '@app-builder/services/permissions';
 import { useFormatLanguage } from '@app-builder/utils/format';
 import { type CustomerAggregateDto, type CustomerAggregateResultDto } from 'marble-api';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import { Button, Card, cn, MenuCommand, Popover } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { CustomerKpisConfigurationPopover } from './CustomerKpisConfigurationPopover';
+import { getCustomerKpiAggregation } from './customer-kpis-ast';
 
 type CustomerKpisProps = {
   currentUser: CurrentUser;
@@ -21,7 +25,7 @@ type CustomerKpiCardProps = {
   aggregate: CustomerAggregateDto;
   language: string;
   onEdit: () => void;
-};
+} & Omit<CustomerKpiExploreButtonProps, 'aggregate' | 'className'>;
 
 export function CustomerKpis({ currentUser, objectId, objectType }: CustomerKpisProps) {
   const { t } = useTranslation(['common', 'client360']);
@@ -50,7 +54,7 @@ export function CustomerKpis({ currentUser, objectId, objectType }: CustomerKpis
         </Button>
       </Card>
     ))
-    .with({ isSuccess: true }, ({ data }) => (
+    .with({ isSuccess: true }, ({ data, dataUpdatedAt }) => (
       <Popover.Root
         open={open}
         onOpenChange={(nextOpen) => {
@@ -74,6 +78,9 @@ export function CustomerKpis({ currentUser, objectId, objectType }: CustomerKpis
                     key={aggregate.id}
                     currentUser={currentUser}
                     aggregate={aggregate}
+                    objectId={objectId}
+                    objectType={objectType}
+                    computedAt={dataUpdatedAt}
                     language={language}
                     onEdit={() => {
                       setEditingAggregate(aggregate);
@@ -111,7 +118,7 @@ export function CustomerKpis({ currentUser, objectId, objectType }: CustomerKpis
     .exhaustive();
 }
 
-function CustomerKpiCard({ currentUser, aggregate, language, onEdit }: CustomerKpiCardProps) {
+function CustomerKpiCard({ currentUser, aggregate, language, onEdit, ...exploreProps }: CustomerKpiCardProps) {
   const { t } = useTranslation(['common', 'client360']);
   const metrics = getAggregateMetrics(aggregate.results);
 
@@ -147,7 +154,59 @@ function CustomerKpiCard({ currentUser, aggregate, language, onEdit }: CustomerK
           <span className="text-small text-grey-secondary">{t('client360:customer_kpis.status.unavailable')}</span>
         )}
       </div>
+      <CustomerKpiExploreButton aggregate={aggregate} className="self-center" {...exploreProps} />
     </Card>
+  );
+}
+
+type CustomerKpiExploreButtonProps = {
+  aggregate: CustomerAggregateDto;
+  objectId: string;
+  objectType: string;
+  computedAt: number;
+  className?: string;
+};
+
+export function CustomerKpiExploreButton({
+  aggregate,
+  objectId,
+  objectType,
+  computedAt,
+  className,
+}: CustomerKpiExploreButtonProps) {
+  const { t } = useTranslation(['client360', 'cases']);
+  const dataModel = useDataModel();
+  const { startNavigation } = DataModelExplorerContext.useValue();
+  const exploration = useMemo(
+    () =>
+      getKpiExploration({
+        expression: getCustomerKpiAggregation(aggregate),
+        timeSlice: aggregate.time_slice,
+        objectId,
+        objectType,
+        dataModel,
+        // The backend anchors the window at compute time; the fetch time is the closest we know.
+        now: new Date(computedAt),
+        currentValue: getAggregateMetrics(aggregate.results)?.current,
+      }),
+    [aggregate, objectId, objectType, dataModel, computedAt],
+  );
+  if (!exploration) return null;
+
+  return (
+    <Button
+      variant="secondary"
+      appearance="link"
+      size="small"
+      className={className}
+      onClick={() => {
+        const label = t('cases:data_explorer.origin.kpi', { label: exploration.label });
+        startNavigation(getExplorationNavigation(exploration, label)[0], { objectType, objectId });
+      }}
+    >
+      <Icon aria-hidden="true" icon="eye" className="size-4" />
+      {t('client360:customer_kpis.actions.see_table', { tableName: exploration.option.targetTableName })}
+    </Button>
   );
 }
 

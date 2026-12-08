@@ -1,26 +1,30 @@
+import { getRuleAggregateExploration, type RuleAggregate } from '@app-builder/models/aggregate-exploration';
 import { type DetailedCaseDecision } from '@app-builder/models/cases';
 import { DataModel, getTriggerObjectFields } from '@app-builder/models/data-model';
-import { type ReviewStatus } from '@app-builder/models/decision';
+import { isDecisionPendingReview, isRuleExecutionHit, type ReviewStatus } from '@app-builder/models/decision';
 import { type Outcome } from '@app-builder/models/outcome';
-import { type ScreeningStatus } from '@app-builder/models/screening';
+import { type ScreeningMatchStatus, type ScreeningStatus } from '@app-builder/models/screening';
+import { useDetailDecisionQuery } from '@app-builder/queries/decisions/detail-decision';
+import { useScenarioIterationRules } from '@app-builder/queries/scenarios/scenario-iteration-rules';
 import { useScreeningDetailQuery } from '@app-builder/queries/screening/get-screening-detail';
-import { useFormatDateTime } from '@app-builder/utils/format';
+import { useFormatConstant } from '@app-builder/services/ast-node/formatConstant';
+import { formatNumber, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
 import { parseUnknownData } from '@app-builder/utils/parse';
 import { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
-import { MouseEvent, useState } from 'react';
+import { Fragment, type KeyboardEvent, type MouseEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { map, pipe, take } from 'remeda';
+import * as R from 'remeda';
 import { match } from 'ts-pattern';
-import { Button, Card, cn, ExpandableGroupTagLine, Panel, Tooltip } from 'ui-design-system';
+import { Button, Card, cn, Panel, Tag, tagClassName } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { ReviewStatusTag } from '../Decisions/ReviewStatusTag';
+import { DataModelExplorerContext, getExplorationNavigation } from '../DataModelExplorer/Provider';
 import { FormatData } from '../FormatData';
 import { ScreeningHitsPanel } from '../Screenings/ScreeningPanel/ScreeningHitsPanel';
 import { Spinner } from '../Spinner';
 import { casesI18n } from './cases-i18n';
 import { DecisionPanel } from './DecisionPanel/DecisionPanel';
 
-const MAX_RULES_DISPLAYED = 3;
+const TRIGGER_SUMMARY_FIELDS = 4;
 
 type CaseAlertsProps = {
   caseDecisionsQuery: UseInfiniteQueryResult<
@@ -57,18 +61,14 @@ export const CaseAlerts = ({ caseDecisionsQuery, dataModel }: CaseAlertsProps) =
       return decisions.length ? (
         <>
           <div className="flex flex-col gap-sm">
-            {decisions.map((decision) => {
-              const triggerObjectFields = getTriggerObjectFields(dataModel, decision.triggerObjectType);
-
-              return (
-                <AlertCard
-                  key={decision.id}
-                  dataModel={dataModel}
-                  decision={decision}
-                  triggerObjectFields={triggerObjectFields}
-                />
-              );
-            })}
+            {decisions.map((decision) => (
+              <AlertCard
+                key={decision.id}
+                dataModel={dataModel}
+                decision={decision}
+                defaultExpanded={decisions.length === 1 || isDecisionPendingReview(decision)}
+              />
+            ))}
           </div>
           {query.hasNextPage ? (
             <Button variant="secondary" onClick={() => query.fetchNextPage()}>
@@ -82,17 +82,45 @@ export const CaseAlerts = ({ caseDecisionsQuery, dataModel }: CaseAlertsProps) =
     });
 };
 
+/** The aggregate shown for the rule: its first explorable one, else its first one. Fetched only once `enabled`. */
+function usePrimaryAggregate(
+  decision: DetailedCaseDecision,
+  ruleId: string | undefined,
+  dataModel: DataModel,
+  enabled: boolean,
+) {
+  // A decision's evaluations and its iteration's rules never change: no refetch on focus or remount.
+  const options = { enabled: enabled && !!ruleId, staleTime: Number.POSITIVE_INFINITY };
+  const detailQuery = useDetailDecisionQuery(decision.id, options);
+  const rulesQuery = useScenarioIterationRules(decision.scenario.scenarioIterationId, options);
+
+  return useMemo(() => {
+    const evaluation = detailQuery.data?.decision.rules.find((r) => r.ruleId === ruleId)?.evaluation;
+    const formula = rulesQuery.data?.rules.find((r) => r.id === ruleId)?.formula;
+    if (!evaluation || !formula || rulesQuery.data?.archived) return null;
+    const aggregates = getRuleAggregateExploration({
+      formula,
+      evaluation,
+      dataModel,
+      decisionCreatedAt: decision.createdAt,
+    });
+    return aggregates.find((a) => a.exploration) ?? aggregates[0] ?? null;
+  }, [detailQuery.data, rulesQuery.data, ruleId, dataModel, decision.createdAt]);
+}
+
 const AlertCard = ({
   dataModel,
   decision,
-  triggerObjectFields,
+  defaultExpanded,
 }: {
   dataModel: DataModel;
   decision: DetailedCaseDecision;
-  triggerObjectFields: { id: string; name: string }[];
+  defaultExpanded: boolean;
 }) => {
   const { t } = useTranslation(casesI18n);
   const formatDateTime = useFormatDateTime();
+  const { formatValue, operatorName } = useFormatConstant();
+  const [expanded, setExpanded] = useState(defaultExpanded);
   const [panelScreeningId, setPanelScreeningId] = useState<string | null>(null);
   const [openDetails, setOpenDetails] = useState<{ withReview: boolean } | null>(null);
 
@@ -100,140 +128,110 @@ const AlertCard = ({
   // TanStack Query with `screenings` missing, which would crash every .find()/
   // .map()/.length read below.
   const screenings = decision.screenings ?? [];
-  const hitRules = decision.rules.filter((r) => r.outcome === 'hit');
-
-  const isPendingReview = decision.outcome === 'block_and_review' && decision.reviewStatus === 'pending';
+  const hitRules = decision.rules.filter(isRuleExecutionHit);
+  const primaryRule = R.firstBy(hitRules, [(rule) => rule.scoreModifier, 'desc']);
+  const aggregate = usePrimaryAggregate(decision, primaryRule?.ruleId, dataModel, expanded);
+  const objectId = decision.triggerObject['object_id'];
 
   const openScreening = screenings.find((s) => s.id === panelScreeningId);
-  const onSelect = () => {
-    setOpenDetails({ withReview: false });
-  };
-  const onReview = (e: MouseEvent<HTMLButtonElement>) => {
+  const openPanel = (withReview: boolean) => (e: MouseEvent) => {
     e.stopPropagation();
-    setOpenDetails({ withReview: true });
+    setOpenDetails({ withReview });
   };
-  const handleOpenChange = (state: boolean) => {
-    if (!state) {
-      setOpenDetails(null);
-    }
-  };
+  const expand = () => setExpanded(true);
+
+  const summary = [
+    primaryRule?.name ?? screenings[0]?.name,
+    aggregate && aggregate.observed !== null
+      ? aggregate.threshold !== undefined && aggregate.comparison
+        ? `${formatValue(aggregate.observed)} ${operatorName(aggregate.comparison)} ${formatValue(aggregate.threshold)}`
+        : formatValue(aggregate.observed)
+      : null,
+    typeof objectId === 'string' ? t('cases:case_detail.alerts.on_object', { objectId }) : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <>
       <div
-        tabIndex={0}
-        role="button"
         className={cn(
-          'border-grey-border bg-surface-card flex flex-col gap-xs rounded-lg border p-md transition-colors cursor-pointer hover:bg-purple-background-light',
-          { 'bg-purple-background-light': openDetails },
+          'border-grey-border bg-surface-card flex flex-col rounded-lg border',
+          expanded ? 'gap-md p-md' : 'gap-xs px-md py-sm cursor-pointer hover:bg-grey-background-light',
         )}
-        onClick={() => {
-          onSelect();
-        }}
+        {...(expanded
+          ? {}
+          : {
+              role: 'button',
+              tabIndex: 0,
+              'aria-expanded': false,
+              onClick: expand,
+              onKeyDown: (e: KeyboardEvent) => {
+                if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  expand();
+                }
+              },
+            })}
       >
-        {/* Row 1: Header — outcome, scenario, score, actions */}
-        <div className="flex items-center justify-between gap-sm">
-          <div className="flex items-center gap-sm overflow-hidden">
-            <AlertOutcomeIcon outcome={decision.outcome} reviewStatus={decision.reviewStatus} />
-            <span className="truncate text-xs font-normal">{decision.scenario.name}</span>
-            {decision.rules.length > 0 ? (
-              <span className="border-grey-placeholder text-grey-placeholder inline-flex shrink-0 items-center gap-xs rounded-full border px-xs py-0.5 text-xs font-normal">
-                {decision.score >= 0 ? '+' : ''}
-                {decision.score}
-              </span>
-            ) : null}
-          </div>
-          <div className="flex gap-sm">
-            {decision.reviewStatus === 'approve' ? (
-              <ReviewStatusTag reviewStatus={decision.reviewStatus} />
-            ) : isPendingReview ? (
-              <Button variant="primary" appearance="stroked" size="small" onClick={onReview}>
-                {t('cases:decisions.approve_or_decline')}
-              </Button>
-            ) : null}
-            <Button variant="secondary" size="small" appearance="stroked" mode="icon" onClick={onSelect}>
-              <Icon icon="eye" className="size-4" />
+        <div className="flex items-center gap-sm">
+          {expanded ? (
+            <Button
+              variant="secondary"
+              appearance="link"
+              mode="icon"
+              aria-label={t('common:collapse')}
+              aria-expanded
+              onClick={() => setExpanded(false)}
+            >
+              <Icon icon="caret-down" className="size-4" />
             </Button>
-          </div>
-        </div>
-
-        {/* Row 2: Date */}
-        <div className="flex h-6 items-center">
-          <span className="text-grey-secondary text-xs font-normal">
-            {formatDateTime(decision.createdAt, { dateStyle: 'short' })}
+          ) : null}
+          <span className="text-s truncate font-medium">{decision.scenario.name}</span>
+          <AlertOutcomeIcon outcome={decision.outcome} reviewStatus={decision.reviewStatus} />
+          <span className="text-grey-secondary ms-auto shrink-0 text-small">
+            {formatDateTime(decision.createdAt, { day: 'numeric', month: 'short' })}
           </span>
+          {isDecisionPendingReview(decision) ? (
+            <button
+              type="button"
+              className={cn(tagClassName({ size: 'xs', color: 'purple' }), 'shrink-0 hover:bg-purple-background-light')}
+              onClick={openPanel(true)}
+            >
+              {t('cases:case_detail.alerts.needs_action')}
+            </button>
+          ) : null}
+          <Button variant="secondary" size="small" appearance="stroked" mode="icon" onClick={openPanel(false)}>
+            <Icon icon="eye" className="size-4" />
+          </Button>
         </div>
 
-        {/* Row 3: Trigger objects */}
-        {triggerObjectFields.length > 0 ? (
-          <TriggerFieldsRow fields={triggerObjectFields} triggerObject={decision.triggerObject} />
-        ) : null}
-
-        {/* Row 4: Rules hit */}
-        {hitRules.length > 0 ? (
-          <div className="flex flex-wrap items-center gap-xs text-xs">
-            <span className="text-grey-secondary shrink-0">{t('cases:decisions.rule_hits')}</span>
-            {pipe(
-              hitRules,
-              take(MAX_RULES_DISPLAYED),
-              map((r) => (
-                <span
-                  key={r.ruleId || r.name}
-                  className="border-grey-border truncate rounded-sm border px-xs py-2xs text-xs font-normal"
-                >
-                  {r.scoreModifier > 0 ? '+' : ''}
-                  {r.scoreModifier} {r.name}
-                </span>
-              )),
-            )}
-            {hitRules.length > MAX_RULES_DISPLAYED ? (
-              <span className="border-grey-border rounded-sm border px-xs py-2xs text-xs font-medium">
-                +{hitRules.length - MAX_RULES_DISPLAYED}
-              </span>
+        {expanded ? (
+          <>
+            <TriggeredBy dataModel={dataModel} decision={decision} onOpen={openPanel(false)} />
+            {primaryRule ? (
+              <RuleMatch
+                ruleName={primaryRule.name}
+                aggregate={aggregate}
+                otherRuleNames={hitRules.filter((r) => r !== primaryRule).map((r) => r.name)}
+                onSeeAllRules={openPanel(false)}
+              />
             ) : null}
-          </div>
-        ) : null}
-
-        {/* Row 5: Status on hits (screenings) */}
-        {screenings.length > 0 ? (
-          <div className="flex flex-col gap-xs">
-            <span className="text-grey-secondary text-xs">{t('cases:decisions.status_on_hits')}</span>
-            <div className="flex flex-col gap-sm">
-              {screenings.map((screening) => {
-                return (
-                  <div key={screening.id} className="flex items-center gap-sm">
-                    <span className="text-grey-placeholder text-xs font-medium">&bull;</span>
-                    <span className="text-grey-placeholder text-xs font-medium">{screening.name}</span>
-                    <div
-                      role="button"
-                      tabIndex={0}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setPanelScreeningId(screening.id);
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          e.stopPropagation();
-                          setPanelScreeningId(screening.id);
-                        }
-                      }}
-                    >
-                      <ScreeningStatusBadge
-                        status={screening.status}
-                        decisionId={decision.id}
-                        screeningId={screening.id}
-                        nbHits={screening.count}
-                      />
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+            {screenings.map((screening) => (
+              <ScreeningMatch
+                key={screening.id}
+                decisionId={decision.id}
+                screening={screening}
+                onReview={() => setPanelScreeningId(screening.id)}
+              />
+            ))}
+          </>
+        ) : summary ? (
+          <span className="text-grey-secondary truncate text-small">{summary}</span>
         ) : null}
       </div>
       {openDetails ? (
-        <Panel.Root open onOpenChange={handleOpenChange}>
+        <Panel.Root open onOpenChange={(open) => !open && setOpenDetails(null)}>
           <Panel.Container size="medium">
             <DecisionPanel
               dataModel={dataModel}
@@ -260,47 +258,191 @@ const AlertCard = ({
   );
 };
 
-/**
- * Renders trigger object fields responsively — shows as many fields as fit
- * on one line, with a "+N" badge for overflow. Uses ResizeObserver to
- * recalculate when the container width changes.
- */
-
-const TriggerFieldsRow = ({
-  fields,
-  triggerObject,
+const TriggeredBy = ({
+  dataModel,
+  decision,
+  onOpen,
 }: {
-  fields: { id: string; name: string }[];
-  triggerObject: Record<string, unknown>;
+  dataModel: DataModel;
+  decision: DetailedCaseDecision;
+  onOpen: (e: MouseEvent) => void;
 }) => {
   const { t } = useTranslation(casesI18n);
-  const renderField = (field: { id: string; name: string }, index: number) => (
-    <span key={field.id} data-field-item className="inline-flex shrink-0 items-baseline gap-xs">
-      {index > 0 ? <span className="text-grey-placeholder">&middot;</span> : null}
-      <span className="font-medium">{field.name}:</span>
-      <span className="max-w-30 truncate">
-        <FormatData data={parseUnknownData(triggerObject[field.name])} />
-      </span>
-    </span>
-  );
+  const formatDateTime = useFormatDateTime();
+  const fieldNames = getTriggerObjectFields(dataModel, decision.triggerObjectType).map((f) => f.name);
+  const values = ['object_id', ...fieldNames.filter((name) => name !== 'object_id')]
+    .map((name) => ({ name, value: decision.triggerObject[name] }))
+    .filter(({ value }) => (typeof value === 'string' && value !== '') || typeof value === 'number')
+    .slice(0, TRIGGER_SUMMARY_FIELDS);
 
   return (
-    <div className="relative text-xs">
-      <div className="flex items-baseline gap-sm">
-        <span className="text-grey-secondary shrink-0">{t('cases:decisions.trigger_objects')}</span>
-        <ExpandableGroupTagLine
-          items={fields.map(renderField)}
-          moreButton={(overflow) => (
-            <Tooltip.Default content={<div className="flex flex-wrap w-min text-xs">{fields.map(renderField)}</div>}>
-              <span className="border-grey-border ms-xs inline-flex shrink-0 rounded-sm border px-xs py-2xs text-xs font-medium">
-                +{overflow}
-              </span>
-            </Tooltip.Default>
-          )}
-          overflowTagWidth={40}
-          classname="gap-xs"
-        />
+    <div className="bg-grey-background-light flex items-center gap-sm rounded-lg py-sm ps-md pe-sm text-small">
+      <span className="text-grey-secondary shrink-0">{t('cases:case_detail.alerts.triggered_by')}</span>
+      <Tag size="xs" color="grey" className="shrink-0">
+        {decision.triggerObjectType}
+      </Tag>
+      <span className="min-w-0 truncate font-medium">
+        {values.map(({ name, value }, index) => (
+          <Fragment key={name}>
+            {index > 0 ? ' · ' : null}
+            <FormatData data={parseUnknownData(value)} />
+          </Fragment>
+        ))}
+      </span>
+      <span className="text-grey-secondary shrink-0">
+        {formatDateTime(decision.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+      </span>
+      <Button variant="primary" appearance="link" className="ms-auto shrink-0 text-small" onClick={onOpen}>
+        {t('common:open')}
+        <Icon icon="arrow-right" className="size-4 rtl:rotate-180" />
+      </Button>
+    </div>
+  );
+};
+
+const RuleMatch = ({
+  ruleName,
+  aggregate,
+  otherRuleNames,
+  onSeeAllRules,
+}: {
+  ruleName: string;
+  aggregate: RuleAggregate | null;
+  otherRuleNames: string[];
+  onSeeAllRules: (e: MouseEvent) => void;
+}) => {
+  const { t } = useTranslation(casesI18n);
+  const language = useFormatLanguage();
+  const { formatValue } = useFormatConstant();
+  const { startNavigation } = DataModelExplorerContext.useValue();
+  const exploration = aggregate?.exploration;
+  const { observed, threshold } = aggregate ?? {};
+  const delta =
+    typeof observed === 'number' && typeof threshold === 'number' && threshold !== 0
+      ? Math.round(((observed - threshold) / Math.abs(threshold)) * 100)
+      : null;
+
+  return (
+    <div className="border-grey-border flex flex-col gap-sm rounded-lg border px-md py-sm">
+      <div className="flex items-center gap-sm">
+        <span className="truncate text-small font-medium">{ruleName}</span>
+        <Tag size="xs" color="grey" className="shrink-0">
+          {t('cases:case_detail.alerts.rule_triggered')}
+        </Tag>
+        {exploration ? (
+          <Button
+            variant="primary"
+            appearance="stroked"
+            size="small"
+            className="ms-auto shrink-0"
+            onClick={() =>
+              startNavigation(
+                ...getExplorationNavigation(
+                  exploration,
+                  t('cases:data_explorer.origin.rule', { label: exploration.label }),
+                ),
+              )
+            }
+          >
+            {exploration.rowCount !== null
+              ? t('cases:case_detail.alerts.see_table_count', {
+                  tableName: exploration.option.targetTableName,
+                  rowCount: exploration.rowCount,
+                })
+              : t('cases:case_detail.alerts.see_table', { tableName: exploration.option.targetTableName })}
+          </Button>
+        ) : null}
       </div>
+      {aggregate && observed !== null && observed !== undefined ? (
+        <div className="bg-grey-background-light flex items-center gap-sm rounded-lg p-sm text-small">
+          <span className="shrink-0 font-semibold">{formatValue(observed)}</span>
+          <span className="text-grey-secondary truncate">
+            {aggregate.label}
+            {threshold !== undefined
+              ? ` · ${t('cases:case_detail.alerts.limit', { threshold: formatValue(threshold) })}`
+              : null}
+          </span>
+          {delta !== null ? (
+            <Tag size="xs" color="red" className="shrink-0">
+              {formatNumber(delta / 100, { language, style: 'percent', signDisplay: 'always' })}
+            </Tag>
+          ) : null}
+        </div>
+      ) : null}
+      <div className="flex items-center gap-sm">
+        <span className="text-grey-secondary min-w-0 flex-1 truncate text-small">
+          {otherRuleNames.length > 0
+            ? t('cases:case_detail.alerts.also_hit', { names: otherRuleNames.join(' · ') })
+            : null}
+        </span>
+        <Button variant="secondary" appearance="link" className="shrink-0 text-small" onClick={onSeeAllRules}>
+          {t('cases:case_detail.alerts.see_all_rules')}
+        </Button>
+      </div>
+    </div>
+  );
+};
+
+const ScreeningMatch = ({
+  decisionId,
+  screening,
+  onReview,
+}: {
+  decisionId: string;
+  screening: DetailedCaseDecision['screenings'][number];
+  onReview: () => void;
+}) => {
+  const { t } = useTranslation(casesI18n);
+  // Same query (and cache entry) as the ScreeningStatusBadge below.
+  const { data: detail } = useScreeningDetailQuery(decisionId, screening.id, true);
+  const screened = (detail?.initialQuery ?? []).flatMap((query) =>
+    Object.entries(query.properties).map(([property, values]) => `${property} · ${values.join(', ')}`),
+  );
+  const countMatches = (status: ScreeningMatchStatus) => detail?.matches.filter((m) => m.status === status).length ?? 0;
+
+  return (
+    <div className="border-grey-border flex flex-col gap-sm rounded-lg border px-md py-sm">
+      <div className="flex items-center gap-sm">
+        <span className="truncate text-small font-medium">{screening.name}</span>
+        <Tag size="xs" color="grey" className="shrink-0">
+          {t('cases:case_detail.alerts.screening_match')}
+        </Tag>
+        <div
+          role="button"
+          tabIndex={0}
+          className="ms-auto shrink-0"
+          onClick={onReview}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' || e.key === ' ') onReview();
+          }}
+        >
+          <ScreeningStatusBadge
+            status={screening.status}
+            decisionId={decisionId}
+            screeningId={screening.id}
+            nbHits={screening.count}
+          />
+        </div>
+      </div>
+      {screened.length > 0 ? (
+        <div className="bg-grey-background-light flex flex-wrap items-center gap-sm rounded-lg p-sm text-small">
+          <span className="font-medium">{t('cases:case_detail.alerts.screened')}</span>
+          {screened.map((label) => (
+            <Tag key={label} size="xs" color="grey" className="max-w-full">
+              <span className="truncate">{label}</span>
+            </Tag>
+          ))}
+        </div>
+      ) : null}
+      {detail && detail.matches.length > 0 ? (
+        <span className="text-grey-secondary self-end text-small">
+          {t('cases:case_detail.alerts.screening_status', {
+            toReview: countMatches('pending'),
+            matched: countMatches('confirmed_hit'),
+            cleared: countMatches('no_hit'),
+          })}
+        </span>
+      ) : null}
     </div>
   );
 };

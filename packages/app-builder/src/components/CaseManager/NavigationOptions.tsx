@@ -15,10 +15,9 @@ type NavigationOptionsProps = {
   client: CaseClient;
   table: TableModel;
   dataModel: DataModel;
-  onExplore: () => void;
 };
 
-export function NavigationOptions({ currentUser, client, table, dataModel, onExplore }: NavigationOptionsProps) {
+export function NavigationOptions({ currentUser, client, table, dataModel }: NavigationOptionsProps) {
   const { t } = useTranslation(['cases']);
   const linksToTable = useMemo(() => {
     return R.pipe(
@@ -58,17 +57,21 @@ export function NavigationOptions({ currentUser, client, table, dataModel, onExp
                 className="shrink-0"
                 disabled={navOption.status === 'pending'}
                 onClick={() => {
-                  dataModelExplorerContext.startNavigation({
-                    pivotObject: getExplorerPivotObject(client),
-                    sourceObject: client.object.data,
-                    navigationOptionId: navOption.id,
-                    sourceTableName: table.name,
-                    sourceFieldName: navOption.sourceFieldName,
-                    targetTableName: navOption.targetTableName,
-                    filterFieldName: navOption.filterFieldName,
-                    orderingFieldName: navOption.orderingFieldName,
-                  });
-                  onExplore();
+                  dataModelExplorerContext.startNavigation(
+                    {
+                      pivotObject: getExplorerPivotObject(client),
+                      sourceObject: client.object.data,
+                      navigationOptionId: navOption.id,
+                      sourceTableName: table.name,
+                      sourceFieldName: navOption.sourceFieldName,
+                      targetTableName: navOption.targetTableName,
+                      filterFieldName: navOption.filterFieldName,
+                      orderingFieldName: navOption.orderingFieldName,
+                    },
+                    client.isIngested && client.objectId
+                      ? { objectType: client.tableName, objectId: client.objectId }
+                      : undefined,
+                  );
                 }}
               >
                 <span>

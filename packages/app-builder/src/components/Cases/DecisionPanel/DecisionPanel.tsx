@@ -16,6 +16,7 @@ import { ScoreModifier } from '@app-builder/components/Scenario/Rules/ScoreModif
 import { Spinner } from '@app-builder/components/Spinner';
 import { DataModel } from '@app-builder/models';
 import { type DetailedCaseDecision } from '@app-builder/models/cases';
+import { isDecisionPendingReview } from '@app-builder/models/decision';
 import { useDetailDecisionQuery } from '@app-builder/queries/decisions/detail-decision';
 import { useScenarioIterationRules } from '@app-builder/queries/scenarios/scenario-iteration-rules';
 import { useMemo, useState } from 'react';
@@ -47,7 +48,7 @@ export function DecisionPanel({
     objectId: string;
   } | null>(null);
 
-  const isPendingReview = decision.outcome === 'block_and_review' && decision.reviewStatus === 'pending';
+  const isPendingReview = isDecisionPendingReview(decision);
 
   const scenarioIterationRules = useScenarioIterationRules(
     detailDecisionQuery.data?.decision.scenario.scenarioIterationId ?? '',

@@ -70,7 +70,10 @@ export function DataTableRender({
   }, [filters]);
   // Memoized: relative date filters resolve against the current time, which must not change the
   // query on every render.
-  const explorationFilters = useMemo(() => toExplorationFilters(appliedFilters), [appliedFilters]);
+  const explorationFilters = useMemo(
+    () => [...(item.origin?.filters ?? []), ...toExplorationFilters(appliedFilters)],
+    [item.origin, appliedFilters],
+  );
 
   const dataListQuery = useClientObjectListQuery({
     tableName: item.targetTableName,

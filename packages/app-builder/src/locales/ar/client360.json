@@ -51,6 +51,7 @@
   "client_detail.search_results.metadata_not_found": "تعذر العثور على البيانات الوصفية للجدول {{table}}",
   "customer_kpis.actions.configure": "إعداد المؤشرات",
   "customer_kpis.actions.create": "إنشاء مؤشر",
+  "customer_kpis.actions.see_table": "عرض {{tableName}}",
   "customer_kpis.card.add_description": "أضف مؤشرًا لمتابعة نشاط هذا العميل بشكل أفضل",
   "customer_kpis.card.empty_description": "لم يتم إعداد أي مؤشرات بعد",
   "customer_kpis.configuration.customer_scope.label": "لـ <Scope>{{objectType}} = <code/></Scope>",
