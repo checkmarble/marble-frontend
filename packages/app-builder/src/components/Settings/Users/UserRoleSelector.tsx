@@ -57,28 +57,39 @@ export function UserRoleSelector({
           <Nudge content={t('settings:users.role.nudge')} className="size-6" kind={entitlement} />
         )}
       </div>
-      <div role="group" aria-labelledby={`${id}-label`} className="flex flex-col gap-md">
-        {roles.map((binding, index) => (
-          <RoleBindingRow
-            key={getKey(binding)}
-            binding={binding}
-            options={options}
-            entitlement={entitlement}
-            timeZone={org.defaultScenarioTimezone ?? 'UTC'}
-            selectedLabel={roleLabels?.get(binding.role)}
-            locked={!!binding.role && !options.some(({ value }) => value === binding.role)}
-            canDelete={roles.length > 1}
-            onDelete={() => onChange(roles.filter((_, itemIndex) => itemIndex !== index))}
-            onChange={(next) => {
-              keys.current.set(next, getKey(binding));
-              onChange(roles.map((item, itemIndex) => (itemIndex === index ? next : item)));
-            }}
-          />
-        ))}
+      <div className="flex flex-col gap-md">
+        <div role="group" aria-labelledby={`${id}-label`} className="flex flex-col gap-md">
+          {roles.map((binding, index) => (
+            <RoleBindingRow
+              key={getKey(binding)}
+              binding={binding}
+              options={options}
+              entitlement={entitlement}
+              timeZone={org.defaultScenarioTimezone ?? 'UTC'}
+              selectedLabel={roleLabels?.get(binding.role)}
+              locked={!!binding.role && !options.some(({ value }) => value === binding.role)}
+              canDelete={roles.length > 1}
+              onDelete={() => onChange(roles.filter((_, itemIndex) => itemIndex !== index))}
+              onChange={(next) => {
+                keys.current.set(next, getKey(binding));
+                onChange(roles.map((item, itemIndex) => (itemIndex === index ? next : item)));
+              }}
+            />
+          ))}
+        </div>
+        <Button
+          type="button"
+          variant="secondary"
+          appearance="stroked"
+          size="medium"
+          className="self-start"
+          disabled={!isEntitled(entitlement)}
+          onClick={() => onChange([...roles, { role: '' }])}
+        >
+          <Icon icon="plus" className="size-4" />
+          {t('settings:users.role.add')}
+        </Button>
       </div>
-      {/* <Button type="button" onClick={() => onChange([...roles, { role: '' }])}>
-        {t('settings:users.role.add')}
-      </Button> */}
     </div>
   );
 }

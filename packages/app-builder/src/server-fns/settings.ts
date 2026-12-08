@@ -546,7 +546,11 @@ export const updateOrganizationUserFn = createServerFn({ method: 'POST' })
       assertNotOwnAccess(user, data.userId);
       const [users, customRoles] = await Promise.all([
         listUsers(api, user.organizationId),
-        context.api.listCustomRoles(),
+        // The custom roles API answers 404 when the CUSTOM_ROLES feature flag is off: no custom role is grantable.
+        context.api.listCustomRoles().catch((error: unknown) => {
+          if (isNotFoundHttpError(error)) return [];
+          throw error;
+        }),
       ]);
       const target = users.find((candidate) => candidate.userId.toLowerCase() === data.userId.toLowerCase());
       if (!target || target.roles.length === 0) {
