@@ -43,6 +43,16 @@ function TestForm({ initial, onChange }: { initial: RoleBinding[]; onChange: (ro
   );
 }
 
+describe('role bindings', () => {
+  it('adds an empty binding after the existing ones', async () => {
+    const onChange = vi.fn();
+    render(<TestForm initial={[{ role: 'ADMIN' }]} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'settings:users.role.add' }));
+    expect(onChange).toHaveBeenCalledWith([{ role: 'ADMIN' }, { role: '' }]);
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+  });
+});
+
 describe('role conditions panel', () => {
   it('counts condition types rather than individual values', () => {
     render(
