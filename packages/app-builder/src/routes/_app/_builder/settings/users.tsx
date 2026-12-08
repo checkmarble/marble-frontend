@@ -190,6 +190,8 @@ function Users() {
                 const orgUser = cell.row.original;
                 // Admins cannot change or revoke their own access
                 if (orgUser.userId === user.actorIdentity.userId) return null;
+                // Marble staff accounts are managed outside the organization's settings
+                if (orgUser.roles.some(({ role }) => role === 'MARBLE_ADMIN')) return null;
 
                 return (
                   <div className="flex gap-sm">
