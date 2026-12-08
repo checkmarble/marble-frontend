@@ -63,6 +63,14 @@ export type LicenseDto = {
     description: string;
     license_entitlements: LicenseEntitlementsDto;
 };
+export type FeatureFlagsDto = {
+    /** Feature flag values keyed by flag name. A value is an empty string (disabled), "all"
+    (enabled for every organization), or a comma-separated list of organization IDs.
+     */
+    flags: {
+        [key: string]: string;
+    };
+};
 /**
  * Retrieve an organization data model
  */
@@ -308,5 +316,44 @@ export function updateLicense(licenseId: string, body: {
         ...opts,
         method: "PATCH",
         body
+    })));
+}
+/**
+ * Retrieve the feature flags
+ */
+export function getFeatureFlags(opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FeatureFlagsDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    }>("/feature-flags", {
+        ...opts
+    }));
+}
+/**
+ * Replace the feature flags
+ */
+export function replaceFeatureFlags(featureFlagsDto: FeatureFlagsDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: FeatureFlagsDto;
+    } | {
+        status: 400;
+        data: string;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    }>("/feature-flags", oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: featureFlagsDto
     })));
 }
