@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
-import { CtaV2ClassName } from 'ui-design-system';
+import { CtaV2ClassName, cn } from 'ui-design-system';
 
 export function SignInFirstConnection({
   isSignInHomepage,
@@ -14,24 +14,20 @@ export function SignInFirstConnection({
   return (
     <>
       <Link
-        className={CtaV2ClassName({
-          variant: 'primary',
-          appearance: 'stroked',
-          size: 'large',
-          className: 'mx-auto h-auto min-h-10 py-sm',
-        })}
+        className={cn(
+          CtaV2ClassName({ variant: 'primary', appearance: 'stroked', size: 'large' }),
+          'w-full justify-center h-auto min-h-10 py-sm',
+        )}
         to="/create-password"
       >
         {t(isSignInHomepage ? 'auth:sign_up.set_password_sign_in' : 'auth:sign_up.set_password_sign_in_email')}
       </Link>
       {showAskDemoButton ? (
         <a
-          className={CtaV2ClassName({
-            variant: 'primary',
-            appearance: 'stroked',
-            size: 'large',
-            className: 'mx-auto h-auto min-h-10 py-sm',
-          })}
+          className={cn(
+            CtaV2ClassName({ variant: 'primary', appearance: 'stroked', size: 'large' }),
+            'w-full justify-center h-auto min-h-10 py-sm',
+          )}
           href="https://www.checkmarble.com/demo-fraud"
           target="_blank"
           rel="noopener noreferrer"
