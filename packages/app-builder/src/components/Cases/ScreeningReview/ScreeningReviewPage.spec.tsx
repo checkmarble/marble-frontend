@@ -1996,20 +1996,26 @@ describe('screening review queue tools', () => {
     screen.getByRole('tab', { name: new RegExp(`screening_review\\.filter\\.${filter}`) });
   const searchBox = () => screen.getByRole('textbox', { name: 'cases:screening_review.search.label' });
 
-  it('counts each filter among the loaded hits, with + where more may exist', async () => {
-    vi.mocked(listScreeningReviewPageFn).mockResolvedValue({
-      items: [...initialItems, ...closedItems],
-      nextCursor: null,
-      failed: false,
-    });
-    renderPage();
-    await waitFor(() => expect(activeCard()).not.toBeNull());
-    expect(filterTab('to_review').textContent).toMatch(/4$/);
-    // To review never reads closed cases, so the other filters may hold more.
-    expect(filterTab('validated').textContent).toMatch(/2\+$/);
-    expect(filterTab('all').textContent).toBe('cases:screening_review.filter.all');
-    expect(filterTab('to_review').getAttribute('data-status')).toBe('active');
-  });
+  it.each([
+    { filter: 'to_review', nextCursor: null, toReview: /4$/, validated: /filter\.validated$/ },
+    { filter: 'to_review', nextCursor: pageTwoCursor, toReview: /4\+$/, validated: /filter\.validated$/ },
+    { filter: 'all', nextCursor: null, toReview: /4$/, validated: /2$/ },
+    { filter: 'all', nextCursor: pageTwoCursor, toReview: /filter\.to_review$/, validated: /filter\.validated$/ },
+  ] as const)(
+    'under $filter with next page $nextCursor, counts only what is fully loaded',
+    async ({ filter, nextCursor, toReview, validated }) => {
+      vi.mocked(listScreeningReviewPageFn).mockResolvedValue({
+        items: [...initialItems, ...closedItems],
+        nextCursor,
+        failed: false,
+      });
+      renderPage({ filter });
+      await waitFor(() => expect(activeCard()).not.toBeNull());
+      expect(filterTab('to_review').textContent).toMatch(toReview);
+      expect(filterTab('validated').textContent).toMatch(validated);
+      expect(filterTab('all').textContent).toBe('cases:screening_review.filter.all');
+    },
+  );
 
   it('says nothing is loaded yet, not that the search is empty, while more cases remain to read', async () => {
     vi.mocked(listScreeningReviewPageFn).mockResolvedValue({ items: [], nextCursor: pageTwoCursor, failed: false });
@@ -2024,18 +2030,6 @@ describe('screening review queue tools', () => {
     renderPage();
     await waitFor(() => expect(activeCard()).not.toBeNull());
     expect(searchBox().getAttribute('maxLength')).toBe(String(SCREENING_REVIEW_SEARCH_MAX));
-  });
-
-  it('shows + on every count while more cases remain to load', async () => {
-    vi.mocked(listScreeningReviewPageFn).mockResolvedValue({
-      items: [...initialItems, ...closedItems],
-      nextCursor: pageTwoCursor,
-      failed: false,
-    });
-    renderPage({ filter: 'all' });
-    await waitFor(() => expect(activeCard()).not.toBeNull());
-    expect(filterTab('to_review').textContent).toMatch(/4\+$/);
-    expect(filterTab('validated').textContent).toMatch(/2\+$/);
   });
 
   it('switches to Validated through the search, then lists decided hits read-only', async () => {

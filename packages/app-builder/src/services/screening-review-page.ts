@@ -46,8 +46,7 @@ interface ScreeningReviewPageOptions {
 
 /**
  * Loads one page of screening review hits from the batch endpoint, keeping whole cases so offsets
- * never fall inside mutable screenings. Every hit of a returned case is included so the page can
- * count the other filters from what it loaded.
+ * never fall inside mutable screenings.
  */
 export async function readScreeningReviewPage(
   api: MarbleCoreApi,
