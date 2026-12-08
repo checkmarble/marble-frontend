@@ -9,7 +9,6 @@ import { SearchInput, Tabs } from 'ui-design-system';
 
 const SEARCH_DELAY_MS = 300;
 
-/** Search by name, then the filters with the hits counted for each. */
 export function QueueFilters({
   filter,
   counts,
@@ -19,9 +18,7 @@ export function QueueFilters({
   onQueryChange,
 }: {
   filter: ScreeningReviewFilter;
-  /** A filter without a count shows none, rather than a number that changes with the selection. */
   counts: Partial<Record<ScreeningReviewFilter, number>>;
-  /** More hits wait to load, so the counts are lower bounds. */
   partial: boolean;
   query: string | undefined;
   onFilterChange: (filter: ScreeningReviewFilter) => void;

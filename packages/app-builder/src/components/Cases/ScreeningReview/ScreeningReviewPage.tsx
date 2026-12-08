@@ -314,10 +314,10 @@ function ReviewStream({
     ).filter((group) => !isSettledScreeningReviewGroup(group, session));
   }, [reviewItems, hasMore, session, search.filter]);
   const loadedCounts = useMemo(() => countScreeningReviewFilters(reviewItems), [reviewItems]);
-  // The loaded hits are the selected filter's, plus whatever else their cases hold: they count that
-  // filter, or every filter under All, and say nothing reliable about the others.
+  // Pages fill the selected filter in case order, so the loaded hits count no other filter until
+  // All has loaded every page: a partial All page can hold only validated hits.
   const counts: Partial<Record<ScreeningReviewFilter, number>> =
-    search.filter === 'all' ? loadedCounts : { [search.filter]: loadedCounts[search.filter] };
+    search.filter !== 'all' ? { [search.filter]: loadedCounts[search.filter] } : hasMore ? {} : loadedCounts;
   const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const active = items.find((item) => item.id === search.hit) ?? items.find(isPendingReviewItem) ?? items[0];
   const selectedItems = items.filter((item) => selection.has(item.id) && isPendingReviewItem(item));
