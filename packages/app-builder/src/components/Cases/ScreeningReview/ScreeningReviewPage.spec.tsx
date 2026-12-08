@@ -41,6 +41,18 @@ vi.mock('@app-builder/server-fns/screening-review', () => ({
   submitScreeningReviewTentativeReviewFn: vi.fn(),
   escalateScreeningReviewCaseFn: vi.fn(),
 }));
+// Counts which groups render their cards. A plain wrapper: `vi.resetAllMocks` would clear a `vi.fn`.
+const renderedCardGroups = vi.hoisted(() => [] as string[]);
+vi.mock('@app-builder/models/screening-review', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@app-builder/models/screening-review')>();
+  return {
+    ...actual,
+    screeningReviewCards: (...args: Parameters<typeof actual.screeningReviewCards>) => {
+      renderedCardGroups.push(args[0].key);
+      return actual.screeningReviewCards(...args);
+    },
+  };
+});
 vi.mock('@app-builder/server-fns/continuous-screening', () => ({ loadMoreContinuousScreeningMatchesFn: vi.fn() }));
 vi.mock('@app-builder/services/organization/organization-detail', () => ({
   useOrganizationDetails: () => ({ currentUser: { actorIdentity: { userId: 'user-1' }, roles: [] } }),
@@ -2322,6 +2334,19 @@ describe('screening review case groups', () => {
     await waitFor(() => expect(onSearchChange.mock.lastCall?.[0].hit).toBe(`${one}:one:one-low`));
     press('J', 'KeyJ', true);
     await waitFor(() => expect(onSearchChange.mock.lastCall?.[0].hit).toBe(`${two}:two:two-high`));
+  });
+
+  it('re-renders only the group under the cursor when the cursor moves inside it', async () => {
+    renderPage();
+    await waitFor(() => expect(activeCard()?.textContent).toContain('List record A'));
+    const [first, second] = [...document.querySelectorAll('[data-review-group]')].map((group) =>
+      group.getAttribute('data-review-group'),
+    );
+    renderedCardGroups.length = 0;
+    press('j', 'KeyJ');
+    await waitFor(() => expect(activeCard()?.textContent).toContain('List record B'));
+    expect(renderedCardGroups).toContain(first);
+    expect(renderedCardGroups).not.toContain(second);
   });
 
   it('moves the cursor to a case’s first hit on a click on its card, and leaves hits and Select all their own click', async () => {

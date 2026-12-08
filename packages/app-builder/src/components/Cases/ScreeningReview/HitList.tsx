@@ -5,14 +5,13 @@ import {
 import { SCREENING_HIT_TYPE_T_KEYS, type ScreeningCategory } from '@app-builder/models/screening';
 import {
   isPendingReviewItem,
-  type ScreeningReviewCard,
   type ScreeningReviewGroup,
   type ScreeningReviewItem,
   screeningReviewCardLead,
   screeningReviewCards,
   screeningReviewTopicFamilies,
 } from '@app-builder/models/screening-review';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { memo, useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Card, Checkbox, cn, Tag, Typo } from 'ui-design-system';
 import { DecisionTag } from './ActionDock';
@@ -56,41 +55,21 @@ export function HitList({
     if (nav) shownGroup.current = revealActiveHit(nav, shownGroup.current);
   }, [activeId, groups, expanded]);
 
-  const card = (group: ScreeningReviewGroup, entry: ScreeningReviewCard, noHitCount: number) => {
-    if (entry.kind === 'no_hit_stack') {
-      const item = entry.items.find((member) => member.id === activeId) ?? screeningReviewCardLead(entry);
-      return (
-        <NoHitStackCard
-          key={entry.key}
-          size={entry.items.length}
-          active={item.id === activeId}
-          ready={ready}
-          onActivate={() => onActivate(item)}
-          onUnstack={() => onToggleNoHitStack(group.key)}
-        />
-      );
-    }
-    const { item } = entry;
-    return (
-      <HitCard
-        key={entry.key}
-        item={item}
-        active={item.id === activeId}
-        ready={ready}
-        selectable={isPendingReviewItem(item)}
-        selected={selection.has(item.id)}
-        mappedProperties={mappedProperties}
-        restackSize={item.status === 'no_hit' && noHitCount > 1 ? noHitCount : undefined}
-        onActivate={() => onActivate(item)}
-        onToggle={() =>
-          onSelectionChange((current) =>
-            selection.has(item.id) ? withoutSelected(current, [item.id]) : withSelected(current, [item.id]),
-          )
-        }
-        onRestack={() => onToggleNoHitStack(group.key)}
-      />
-    );
-  };
+  // Moving the cursor must re-render only the groups it leaves and enters: a group gets the active id
+  // only when it holds it, and handlers that never change.
+  const latest = useRef({ onActivate, onSelectionChange, onToggleNoHitStack });
+  useLayoutEffect(() => {
+    latest.current = { onActivate, onSelectionChange, onToggleNoHitStack };
+  });
+  const handlers = useMemo<HitListHandlers>(
+    () => ({
+      activate: (item) => latest.current.onActivate(item),
+      changeSelection: (update) => latest.current.onSelectionChange(update),
+      toggleNoHitStack: (groupKey) => latest.current.onToggleNoHitStack(groupKey),
+    }),
+    [],
+  );
+
   return (
     <nav
       ref={navRef}
@@ -106,59 +85,65 @@ export function HitList({
       }}
     >
       <ul className="flex flex-col gap-sm">
-        {groups.map((group) => {
-          const cards = screeningReviewCards(group, expanded);
-          const noHitCount = group.items.filter((member) => member.status === 'no_hit').length;
-          const first = cards[0];
-          const firstHit = first && (first.kind === 'no_hit_stack' ? screeningReviewCardLead(first) : first.item);
-          return (
-            <CaseGroup
-              key={group.key}
-              group={group}
-              active={group.items.some((item) => item.id === activeId)}
-              ready={ready}
-              selection={selection}
-              onSelectionChange={onSelectionChange}
-              onActivate={firstHit ? () => onActivate(firstHit) : undefined}
-            >
-              {cards.map((entry) => card(group, entry, noHitCount))}
-            </CaseGroup>
-          );
-        })}
+        {groups.map((group) => (
+          <CaseGroup
+            key={group.key}
+            group={group}
+            activeId={group.items.some((item) => item.id === activeId) ? activeId : undefined}
+            ready={ready}
+            // A string, so typing the batch comment, which rewrites the selection, re-renders no group.
+            selectedIds={group.items
+              .filter((item) => selection.has(item.id))
+              .map((item) => item.id)
+              .join('\n')}
+            expanded={expanded.has(group.key)}
+            mappedProperties={mappedProperties}
+            handlers={handlers}
+          />
+        ))}
       </ul>
       {footer}
     </nav>
   );
 }
 
+interface HitListHandlers {
+  activate: (item: ScreeningReviewItem) => void;
+  changeSelection: SelectionUpdate;
+  toggleNoHitStack: (groupKey: string) => void;
+}
+
 /**
  * One customer's hits in one case. Its header sticks to the top of the list while its hits scroll.
  * A click on the card outside its hits and controls moves the cursor to its first hit.
  */
-function CaseGroup({
+const CaseGroup = memo(function CaseGroup({
   group,
-  active,
+  activeId,
   ready,
-  selection,
-  onSelectionChange,
-  onActivate,
-  children,
+  selectedIds,
+  expanded,
+  mappedProperties,
+  handlers,
 }: {
   group: ScreeningReviewGroup;
-  /** Holds the hit under the cursor. */
-  active: boolean;
+  activeId: string | undefined;
   ready: boolean;
-  selection: BatchSelection;
-  onSelectionChange: SelectionUpdate;
-  /** Moves the cursor to the group's first hit. */
-  onActivate: (() => void) | undefined;
-  children: React.ReactNode;
+  selectedIds: string;
+  expanded: boolean;
+  mappedProperties: MappedProperties;
+  handlers: HitListHandlers;
 }) {
   const { t } = useTranslation(['cases']);
   const selectionId = useId();
+  const active = activeId !== undefined;
+  const selected = new Set(selectedIds ? selectedIds.split('\n') : []);
+  const cards = screeningReviewCards(group, expanded ? new Set([group.key]) : undefined);
+  const noHitCount = group.items.filter((member) => member.status === 'no_hit').length;
+  const first = cards[0];
+  const firstHit = first && screeningReviewCardLead(first);
   const pendingIds = group.items.filter(isPendingReviewItem).map((item) => item.id);
-  const selectedCount = pendingIds.filter((id) => selection.has(id)).length;
-  const hasSelected = selectedCount > 0;
+  const hasSelected = pendingIds.some((id) => selected.has(id));
   // One hit: its own checkbox selects it, and the counter would only say 1 / 1, or 1 / 1+.
   const single = group.total === 1;
   const selectionLabel = t(
@@ -174,13 +159,13 @@ function CaseGroup({
       data-review-group={group.key}
       // A mouse shortcut: the keyboard moves the cursor with J and K, so the card takes no focus.
       onClick={(event) => {
-        if (!ready || !onActivate) return;
+        if (!ready || !firstHit) return;
         // Hits, Select all and the stack tags keep their own click.
         const control = event.target instanceof Element ? event.target.closest('button, label, a, input') : null;
         if (control && event.currentTarget.contains(control)) return;
-        onActivate();
+        handlers.activate(firstHit);
       }}
-      className={cn('flex min-w-0 flex-col', ready && onActivate && 'cursor-pointer')}
+      className={cn('flex min-w-0 flex-col', ready && firstHit && 'cursor-pointer')}
     >
       <div
         data-review-group-header
@@ -206,7 +191,7 @@ function CaseGroup({
                 disabled={!ready}
                 aria-label={selectionLabel}
                 onCheckedChange={() =>
-                  onSelectionChange((current) =>
+                  handlers.changeSelection((current) =>
                     hasSelected
                       ? withoutSelected(
                           current,
@@ -245,27 +230,61 @@ function CaseGroup({
           ) : null}
         </p>
       </div>
-      <ul className={cn('flex flex-col gap-xs rounded-b-md border-b px-3 pt-sm pb-3', edge)}>{children}</ul>
+      <ul className={cn('flex flex-col gap-xs rounded-b-md border-b px-3 pt-sm pb-3', edge)}>
+        {cards.map((entry) => {
+          if (entry.kind === 'no_hit_stack') {
+            const item = entry.items.find((member) => member.id === activeId) ?? screeningReviewCardLead(entry);
+            return (
+              <NoHitStackCard
+                key={entry.key}
+                item={item}
+                groupKey={group.key}
+                size={entry.items.length}
+                active={item.id === activeId}
+                ready={ready}
+                handlers={handlers}
+              />
+            );
+          }
+          const { item } = entry;
+          return (
+            <HitCard
+              key={entry.key}
+              item={item}
+              groupKey={group.key}
+              active={item.id === activeId}
+              ready={ready}
+              selectable={isPendingReviewItem(item)}
+              selected={selected.has(item.id)}
+              mappedProperties={mappedProperties}
+              restackSize={item.status === 'no_hit' && noHitCount > 1 ? noHitCount : undefined}
+              handlers={handlers}
+            />
+          );
+        })}
+      </ul>
     </li>
   );
-}
+});
 
 /**
  * Several No hit hits stacked as one small card, with the cards behind it peeking out. It names no
  * hit: its tag shows them one by one.
  */
-function NoHitStackCard({
+const NoHitStackCard = memo(function NoHitStackCard({
+  item,
+  groupKey,
   size,
   active,
   ready,
-  onActivate,
-  onUnstack,
+  handlers,
 }: {
+  item: ScreeningReviewItem;
+  groupKey: string;
   size: number;
   active: boolean;
   ready: boolean;
-  onActivate: () => void;
-  onUnstack: () => void;
+  handlers: HitListHandlers;
 }) {
   const { t } = useTranslation(['cases']);
   const layered = size > 2;
@@ -282,7 +301,7 @@ function NoHitStackCard({
           aria-current={active ? 'true' : undefined}
           aria-label={t('cases:screening_review.stack.label', { count: size })}
           disabled={!ready}
-          onClick={onActivate}
+          onClick={() => handlers.activate(item)}
           className={cn(
             'flex w-full min-w-0 cursor-pointer items-center gap-xs px-3 py-1.5 text-start focus-visible:outline-2 focus-visible:outline-purple-primary',
             active && 'border-purple-primary bg-purple-background-light',
@@ -300,7 +319,7 @@ function NoHitStackCard({
           aria-keyshortcuts="+"
           aria-label={unstackLabel}
           title={unstackLabel}
-          onClick={onUnstack}
+          onClick={() => handlers.toggleNoHitStack(groupKey)}
           className="absolute inset-y-0 end-3 my-auto h-fit cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-purple-primary"
         >
           <Tag size="xs" className="tabular-nums">
@@ -310,22 +329,22 @@ function NoHitStackCard({
       </div>
     </li>
   );
-}
+});
 
 /** One hit. A hit of a shown No hit stack has a − tag that stacks the group's No hit hits again. */
-function HitCard({
+const HitCard = memo(function HitCard({
   item,
+  groupKey,
   active,
   ready,
   selectable,
   selected,
   mappedProperties,
   restackSize,
-  onActivate,
-  onToggle,
-  onRestack,
+  handlers,
 }: {
   item: ScreeningReviewItem;
+  groupKey: string;
   active: boolean;
   ready: boolean;
   selectable: boolean;
@@ -333,9 +352,7 @@ function HitCard({
   mappedProperties: MappedProperties;
   /** How many No hit hits the group stacks again, on one of them. */
   restackSize: number | undefined;
-  onActivate: () => void;
-  onToggle: () => void;
-  onRestack: () => void;
+  handlers: HitListHandlers;
 }) {
   const { t } = useTranslation(['cases']);
   const restackLabel =
@@ -348,7 +365,7 @@ function HitCard({
         data-review-hit-card
         aria-current={active ? 'true' : undefined}
         disabled={!ready}
-        onClick={onActivate}
+        onClick={() => handlers.activate(item)}
         className={cn(
           'relative flex w-full min-w-0 cursor-pointer flex-col gap-xs px-3 py-2.5 text-start text-small focus-visible:outline-2 focus-visible:outline-purple-primary',
           active && 'border-purple-primary bg-purple-background-light',
@@ -394,7 +411,7 @@ function HitCard({
           aria-keyshortcuts="+ -"
           aria-label={restackLabel}
           title={restackLabel}
-          onClick={onRestack}
+          onClick={() => handlers.toggleNoHitStack(groupKey)}
           className="absolute end-3 bottom-2.5 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:outline-purple-primary"
         >
           <Tag size="xs">−</Tag>
@@ -407,7 +424,11 @@ function HitCard({
           className="absolute -start-1.5 top-2.5 opacity-0 transition-opacity group-hover/hit:opacity-100 group-has-[:focus-visible]/hit:opacity-100 radix-state-checked:opacity-100"
           checked={selected}
           disabled={!ready}
-          onCheckedChange={onToggle}
+          onCheckedChange={() =>
+            handlers.changeSelection((current) =>
+              current.has(item.id) ? withoutSelected(current, [item.id]) : withSelected(current, [item.id]),
+            )
+          }
           aria-label={t('cases:screening_review.batch.select_hit', {
             name: item.listRecord.caption || item.listRecord.id,
           })}
@@ -415,7 +436,7 @@ function HitCard({
       ) : null}
     </li>
   );
-}
+});
 
 /** A card edge behind a stacked card. */
 function StackLayer({ className }: { className: string }) {
