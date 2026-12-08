@@ -16,7 +16,7 @@ export function SignInFirstConnection({
       <Link
         className={cn(
           CtaV2ClassName({ variant: 'primary', appearance: 'stroked', size: 'large' }),
-          'w-full justify-center h-auto min-h-10 py-sm',
+          'w-full justify-center text-center h-auto min-h-10 py-sm',
         )}
         to="/create-password"
       >
@@ -26,7 +26,7 @@ export function SignInFirstConnection({
         <a
           className={cn(
             CtaV2ClassName({ variant: 'primary', appearance: 'stroked', size: 'large' }),
-            'w-full justify-center h-auto min-h-10 py-sm',
+            'w-full justify-center text-center h-auto min-h-10 py-sm',
           )}
           href="https://www.checkmarble.com/demo-fraud"
           target="_blank"
