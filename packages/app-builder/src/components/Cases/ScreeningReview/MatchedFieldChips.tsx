@@ -5,7 +5,7 @@ import {
   screeningReviewChipFields,
 } from '@app-builder/models/screening-review';
 import { useDataModelQuery } from '@app-builder/queries/data/get-data-model';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag } from 'ui-design-system';
 
@@ -15,7 +15,7 @@ export type MappedProperties = (objectType: string) => readonly string[] | undef
 export function useMappedProperties(): MappedProperties {
   const dataModelQuery = useDataModelQuery();
   const byTable = useMemo(() => mappedPropertiesByTable(dataModelQuery.data?.dataModel), [dataModelQuery.data]);
-  return (objectType) => byTable.get(objectType);
+  return useCallback((objectType: string) => byTable.get(objectType), [byTable]);
 }
 
 function mappedPropertiesByTable(dataModel: DataModel | undefined) {
@@ -35,8 +35,10 @@ export function MatchedFieldChips({
   mappedProperties: MappedProperties;
 }) {
   const { t } = useTranslation(['cases']);
-  const fields = screeningReviewChipFields(
-    compareScreeningReviewFields(item, mappedProperties(item.customer.objectType)),
+  const tableMappedProperties = mappedProperties(item.customer.objectType);
+  const fields = useMemo(
+    () => screeningReviewChipFields(compareScreeningReviewFields(item, tableMappedProperties)),
+    [item, tableMappedProperties],
   );
   if (!fields.length) return null;
   return (

@@ -469,10 +469,21 @@ export async function isAuthenticated(request: Request): Promise<AuthContext | n
   let user: CurrentUser;
   let entitlements: FeatureAccesses;
   try {
-    user = adaptCurrentUser(await api.getCredentials());
-    entitlements = user.organizationId
-      ? adaptFeatureAccesses((await featureAccessApi.getEntitlements()).feature_access)
-      : emptyFeatureAccesses();
+    if (organizationIdFromMarbleToken({ authToken: marbleToken })) {
+      const [credentialsDto, entitlementsDto] = await Promise.all([
+        api.getCredentials(),
+        featureAccessApi.getEntitlements(),
+      ]);
+      user = adaptCurrentUser(credentialsDto);
+      entitlements = user.organizationId
+        ? adaptFeatureAccesses(entitlementsDto.feature_access)
+        : emptyFeatureAccesses();
+    } else {
+      user = adaptCurrentUser(await api.getCredentials());
+      entitlements = user.organizationId
+        ? adaptFeatureAccesses((await featureAccessApi.getEntitlements()).feature_access)
+        : emptyFeatureAccesses();
+    }
   } catch (err) {
     if (err instanceof BackendGlobalError) {
       const t = await getFixedT(request, ['common']);

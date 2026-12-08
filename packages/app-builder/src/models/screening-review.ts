@@ -5,7 +5,7 @@ import {
 } from '@app-builder/components/Screenings/TopicsDisplay';
 import { FTM_ENTITIES_PROPERTIES } from '@app-builder/constants/ftm-entities';
 import * as countryCatalog from 'country-flag-emojis/flags';
-import type { CaseDetail, CaseStatus } from './cases';
+import type { CaseStatus, ScreeningReviewCase } from './cases';
 import type { ContinuousScreening, OpenSanctionEntityPayload } from './continuous-screening';
 import {
   getCategoryForTopic,
@@ -98,7 +98,7 @@ function activeTentativeReview(match: {
 }
 
 /** The only review-stream code that interprets the two screening directions. */
-export function buildScreeningReviewItems(cases: readonly CaseDetail[]): ScreeningReviewItem[] {
+export function buildScreeningReviewItems(cases: readonly ScreeningReviewCase[]): ScreeningReviewItem[] {
   return cases.flatMap((caseDetail) => {
     if (caseDetail.type !== 'continuous_screening') return [];
     return caseDetail.continuousScreenings.flatMap((screening) => {
@@ -1044,7 +1044,7 @@ export function canEscalateScreeningReviewCase(items: readonly ScreeningReviewIt
 }
 
 /** Every screening ended at `no_hit` but the case is still open, after a failed closure. */
-export function needsFalsePositiveClosure(caseDetail: CaseDetail) {
+export function needsFalsePositiveClosure(caseDetail: ScreeningReviewCase) {
   return (
     caseDetail.type === 'continuous_screening' &&
     caseDetail.status !== 'closed' &&
@@ -1056,7 +1056,10 @@ export function needsFalsePositiveClosure(caseDetail: CaseDetail) {
 type ScreeningReviewCaseFollowUp = 'close' | 'escalate' | 'none';
 
 /** Escalating unassigns the case, so only a write by its assignee escalates it. */
-export function screeningReviewCaseFollowUp(caseDetail: CaseDetail, userId: string): ScreeningReviewCaseFollowUp {
+export function screeningReviewCaseFollowUp(
+  caseDetail: ScreeningReviewCase,
+  userId: string,
+): ScreeningReviewCaseFollowUp {
   if (needsFalsePositiveClosure(caseDetail)) return 'close';
   if (caseDetail.type !== 'continuous_screening' || caseDetail.status === 'closed' || caseDetail.assignedTo !== userId)
     return 'none';

@@ -5,6 +5,7 @@ import {
   adaptCaseDetail,
   adaptCaseObjectReferences,
   adaptDetailedCaseDecision,
+  adaptScreeningReviewCase,
   adaptUpdateCaseBodyDto,
   type Case,
   type CaseDetail,
@@ -13,9 +14,11 @@ import {
   type CaseUpdateBody,
   DEFAULT_CASE_PAGINATION_SIZE,
   type DetailedCaseDecision,
+  type ScreeningReviewCase,
 } from '@app-builder/models/cases';
 import { type ReviewStatus } from '@app-builder/models/decision';
 import { adaptPagination, type PaginatedResponse } from '@app-builder/models/pagination';
+import { type ScreeningReviewFilter } from '@app-builder/models/screening-review';
 import { resolveDateRange } from '@app-builder/utils/schema/filterSchema';
 
 export async function listCases(
@@ -41,6 +44,37 @@ export async function listCases(
   return {
     items: items.map(adaptCase),
     ...adaptPagination(pagination),
+  };
+}
+
+export async function listScreeningReviewCases(
+  api: MarbleCoreApi,
+  params: {
+    inboxIds?: string[];
+    assigneeId?: string;
+    filter?: ScreeningReviewFilter;
+    name?: string;
+    offsetId?: string;
+    limit?: number;
+  },
+): Promise<{
+  items: ScreeningReviewCase[];
+  hasNextPage: boolean;
+  nextCursor: string | null;
+}> {
+  const { items, has_next_page, next_cursor } = await api.listScreeningReviewCases({
+    inboxId: params.inboxIds,
+    assigneeId: params.assigneeId,
+    filter: params.filter,
+    name: params.name,
+    offsetId: params.offsetId,
+    limit: params.limit,
+  });
+
+  return {
+    items: items.map(adaptScreeningReviewCase),
+    hasNextPage: has_next_page,
+    nextCursor: next_cursor ?? null,
   };
 }
 

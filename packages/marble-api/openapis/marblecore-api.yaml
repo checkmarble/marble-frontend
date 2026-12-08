@@ -319,6 +319,8 @@ paths:
     $ref: ./marblecore-api/continuous-screenings.yml#/~1continuous-screenings~1matches~1review
   /continuous-screenings:
     $ref: ./marblecore-api/continuous-screenings.yml#/~1continuous-screenings
+  /continuous-screenings/review-cases:
+    $ref: ./marblecore-api/continuous-screenings.yml#/~1continuous-screenings~1review-cases
   /continuous-screenings/{id}/dismiss:
     $ref: ./marblecore-api/continuous-screenings.yml#/~1continuous-screenings~1{id}~1dismiss
   /continuous-screenings/{id}/load-more:

@@ -5,7 +5,7 @@ import {
   withMatchStatus,
   withTentativeReview,
 } from '@app-builder/models/screening-review.test-helpers';
-import { escalateCase, getCase, listCases, updateCase } from '@app-builder/server/cases';
+import { escalateCase, getCase, listScreeningReviewCases, updateCase } from '@app-builder/server/cases';
 import {
   commentMatch,
   dismiss,
@@ -26,7 +26,7 @@ import {
 import { readScreeningReviewPage } from './screening-review-page';
 
 vi.mock('@app-builder/server/cases', () => ({
-  listCases: vi.fn(),
+  listScreeningReviewCases: vi.fn(),
   getCase: vi.fn(),
   updateCase: vi.fn(),
   escalateCase: vi.fn(),
@@ -40,7 +40,7 @@ vi.mock('@app-builder/server/continuous-screening', () => ({
 
 type WithoutApi<F> = F extends (api: MarbleCoreApi, ...args: infer A) => infer R ? (...args: A) => R : never;
 type CaseHelpers = {
-  listCases: WithoutApi<typeof listCases>;
+  listScreeningReviewCases: WithoutApi<typeof listScreeningReviewCases>;
   getCase: WithoutApi<typeof getCase>;
   updateCase: WithoutApi<typeof updateCase>;
   escalateCase: WithoutApi<typeof escalateCase>;
@@ -62,10 +62,11 @@ function apiFor({
   cases: Partial<CaseHelpers>;
   continuousScreening?: Partial<ContinuousScreeningHelpers>;
 }): MarbleCoreApi {
-  for (const helper of [listCases, getCase, updateCase, escalateCase]) vi.mocked(helper).mockReset();
+  for (const helper of [listScreeningReviewCases, getCase, updateCase, escalateCase]) vi.mocked(helper).mockReset();
   for (const helper of [updateContinuousScreeningMatchStatus, reviewMatches, commentMatch, dismiss])
     vi.mocked(helper).mockReset();
-  if (cases.listCases) vi.mocked(listCases).mockImplementation((_api, filters) => cases.listCases!(filters));
+  if (cases.listScreeningReviewCases)
+    vi.mocked(listScreeningReviewCases).mockImplementation((_api, params) => cases.listScreeningReviewCases!(params));
   if (cases.getCase) vi.mocked(getCase).mockImplementation((_api, args) => cases.getCase!(args));
   if (cases.updateCase) vi.mocked(updateCase).mockImplementation((_api, args) => cases.updateCase!(args));
   if (cases.escalateCase) vi.mocked(escalateCase).mockImplementation((_api, args) => cases.escalateCase!(args));
@@ -372,7 +373,9 @@ describe('closure recovery on load', () => {
   it('closes a no_hit case left open by a failed closure and lists none of its hits', async () => {
     const leftOpen = finished('no_hit');
     const repository = {
-      listCases: vi.fn<CaseHelpers['listCases']>().mockResolvedValue({ items: [leftOpen], hasNextPage: false }),
+      listScreeningReviewCases: vi
+        .fn<CaseHelpers['listScreeningReviewCases']>()
+        .mockResolvedValue({ items: [leftOpen], hasNextPage: false, nextCursor: null }),
       getCase: vi.fn<CaseHelpers['getCase']>().mockResolvedValue(leftOpen),
       escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
       updateCase: vi.fn<CaseHelpers['updateCase']>().mockRejectedValue(new Error('still failing')),
@@ -632,7 +635,9 @@ describe('escalation recovery on load', () => {
     'retries an escalation left undone, and lists the case only if it fails: %s',
     async (escalation, error, listed) => {
       const repository = {
-        listCases: vi.fn<CaseHelpers['listCases']>().mockResolvedValue({ items: [leftAssigned], hasNextPage: false }),
+        listScreeningReviewCases: vi
+          .fn<CaseHelpers['listScreeningReviewCases']>()
+          .mockResolvedValue({ items: [leftAssigned], hasNextPage: false, nextCursor: null }),
         getCase: vi.fn<CaseHelpers['getCase']>().mockResolvedValue(leftAssigned),
         escalateCase: vi.fn<CaseHelpers['escalateCase']>(async () => {
           if (error) throw error;
@@ -649,11 +654,10 @@ describe('escalation recovery on load', () => {
 
   it('does not escalate a case that left the inbox the page read', async () => {
     const repository = {
-      listCases: vi.fn<CaseHelpers['listCases']>().mockResolvedValue({ items: [leftAssigned], hasNextPage: false }),
-      getCase: vi
-        .fn<CaseHelpers['getCase']>()
-        .mockResolvedValueOnce(leftAssigned)
-        .mockResolvedValueOnce({ ...leftAssigned, inboxId: 'second-review' }),
+      listScreeningReviewCases: vi
+        .fn<CaseHelpers['listScreeningReviewCases']>()
+        .mockResolvedValue({ items: [leftAssigned], hasNextPage: false, nextCursor: null }),
+      getCase: vi.fn<CaseHelpers['getCase']>().mockResolvedValue({ ...leftAssigned, inboxId: 'second-review' }),
       escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
       updateCase: vi.fn<CaseHelpers['updateCase']>(),
     };

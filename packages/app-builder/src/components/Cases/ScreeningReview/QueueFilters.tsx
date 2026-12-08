@@ -9,19 +9,20 @@ import { SearchInput, Tabs } from 'ui-design-system';
 
 const SEARCH_DELAY_MS = 300;
 
-/** Search by name, then the filters with what each holds among the loaded hits. */
+/** Search by name, then the filters with the hits counted for each. */
 export function QueueFilters({
   filter,
   counts,
-  isCountPartial,
+  partial,
   query,
   onFilterChange,
   onQueryChange,
 }: {
   filter: ScreeningReviewFilter;
-  counts: Record<ScreeningReviewFilter, number>;
-  /** The loaded hits may not hold every hit of this filter. */
-  isCountPartial: (filter: ScreeningReviewFilter) => boolean;
+  /** A filter without a count shows none, rather than a number that changes with the selection. */
+  counts: Partial<Record<ScreeningReviewFilter, number>>;
+  /** More hits wait to load, so the counts are lower bounds. */
+  partial: boolean;
   query: string | undefined;
   onFilterChange: (filter: ScreeningReviewFilter) => void;
   onQueryChange: (query: string | undefined) => void;
@@ -42,10 +43,10 @@ export function QueueFilters({
           <Tabs.Button key={value} value={value}>
             {t(`cases:screening_review.filter.${value}`)}
             {/* All needs no count: it's the sum of the others. */}
-            {value !== 'all' ? (
+            {value !== 'all' && counts[value] !== undefined ? (
               <Tabs.Count>
                 {counts[value]}
-                {isCountPartial(value) ? '+' : ''}
+                {partial ? '+' : ''}
               </Tabs.Count>
             ) : null}
           </Tabs.Button>

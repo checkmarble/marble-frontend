@@ -701,6 +701,10 @@ ContinuousScreeningScreeningEntityToMarbleDto:
   $ref: continuous-screenings.yml#/components/schemas/ContinuousScreeningScreeningEntityToMarbleDto
 ContinuousScreeningMatchPayloadDto:
   $ref: continuous-screenings.yml#/components/schemas/ContinuousScreeningMatchPayloadDto
+ScreeningReviewCaseDto:
+  $ref: continuous-screenings.yml#/components/schemas/ScreeningReviewCaseDto
+ScreeningReviewCasesPageDto:
+  $ref: continuous-screenings.yml#/components/schemas/ScreeningReviewCasesPageDto
 
 # SCORING
 

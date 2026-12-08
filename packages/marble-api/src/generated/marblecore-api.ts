@@ -1586,6 +1586,24 @@ export type CreateScreeningMatchCommentDto = {
         status: ScreeningMatchTentativeReviewStatusDto;
     };
 };
+export type ScreeningReviewCaseDto = {
+    id: string;
+    "type": "decision" | "continuous_screening";
+    created_at: string;
+    name: string;
+    status: CaseStatusDto;
+    outcome: Outcome;
+    inbox_id: string;
+    assigned_to?: string;
+    snoozed_until?: string;
+    boost?: string;
+    continuous_screenings: ContinuousScreeningDto[];
+};
+export type ScreeningReviewCasesPageDto = {
+    items: ScreeningReviewCaseDto[];
+    has_next_page: boolean;
+    next_cursor?: string;
+};
 export type PublicationAction = "publish" | "unpublish";
 export type ScenarioPublication = {
     id: string;
@@ -5654,6 +5672,37 @@ export function listContinuousScreenings({ limit, order, sortBy }: {
         limit,
         order,
         sort_by: sortBy
+    }))}`, {
+        ...opts
+    }));
+}
+/**
+ * List continuous screening cases with hydrated screenings and matches for screening review
+ */
+export function listScreeningReviewCases({ inboxId, assigneeId, filter, name, offsetId, limit }: {
+    inboxId?: string[];
+    assigneeId?: string;
+    filter?: "to_review" | "all" | "validated";
+    name?: string;
+    offsetId?: string;
+    limit?: number;
+} = {}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: ScreeningReviewCasesPageDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    }>(`/continuous-screenings/review-cases${QS.query(QS.explode({
+        "inbox_id[]": inboxId,
+        assignee_id: assigneeId,
+        filter,
+        name,
+        offset_id: offsetId,
+        limit
     }))}`, {
         ...opts
     }));

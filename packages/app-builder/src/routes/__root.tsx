@@ -15,6 +15,7 @@ import { NonceProvider } from '@app-builder/utils/nonce';
 import * as Sentry from '@sentry/react';
 import { TanStackDevtools } from '@tanstack/react-devtools';
 import { formDevtoolsPlugin } from '@tanstack/react-form-devtools';
+import { type QueryClient } from '@tanstack/react-query';
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
 import { ClientOnly, createRootRouteWithContext, HeadContent, Scripts, useMatch } from '@tanstack/react-router';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
@@ -26,6 +27,7 @@ import { iconsSVGSpriteHref, logosSVGSpriteHref } from 'ui-icons';
 
 interface RouterContext {
   i18n: i18n;
+  queryClient: QueryClient;
 }
 
 export const Route = createRootRouteWithContext<RouterContext>()({

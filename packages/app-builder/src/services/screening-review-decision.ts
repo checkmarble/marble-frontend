@@ -1,5 +1,5 @@
 import { type MarbleCoreApi } from '@app-builder/infra/marblecore-api';
-import type { CaseDetail } from '@app-builder/models/cases';
+import type { CaseDetail, ScreeningReviewCase } from '@app-builder/models/cases';
 import type { ContinuousScreening } from '@app-builder/models/continuous-screening';
 import {
   isForbiddenHttpError,
@@ -137,7 +137,7 @@ export function rethrowRedirect(error: unknown) {
 }
 
 /** Closes a case whose screenings all ended at `no_hit`. Returns whether the case is closed. */
-export async function closeFalsePositiveCase(api: MarbleCoreApi, caseDetail: CaseDetail): Promise<boolean> {
+export async function closeFalsePositiveCase(api: MarbleCoreApi, caseDetail: ScreeningReviewCase): Promise<boolean> {
   if (!needsFalsePositiveClosure(caseDetail)) return caseDetail.status === 'closed';
   try {
     await updateCase(api, { caseId: caseDetail.id, body: { status: 'closed', outcome: 'false_positive' } });
@@ -199,7 +199,7 @@ async function escalateFromInbox(
   });
 }
 
-export async function followUpScreeningReviewCase(api: MarbleCoreApi, caseDetail: CaseDetail, userId: string) {
+export async function followUpScreeningReviewCase(api: MarbleCoreApi, caseDetail: ScreeningReviewCase, userId: string) {
   switch (screeningReviewCaseFollowUp(caseDetail, userId)) {
     case 'close':
       return { caseClosed: await closeFalsePositiveCase(api, caseDetail) };

@@ -263,6 +263,54 @@
               items:
                 $ref: '#/components/schemas/ContinuousScreeningDto'
 
+/continuous-screenings/review-cases:
+  get:
+    summary: List continuous screening cases with hydrated screenings and matches for screening review
+    operationId: listScreeningReviewCases
+    tags:
+      - Continuous Screenings
+    parameters:
+      - name: inbox_id[]
+        in: query
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+      - name: assignee_id
+        in: query
+        required: false
+        schema:
+          type: string
+      - name: filter
+        in: query
+        required: false
+        schema:
+          type: string
+          enum:
+            - to_review
+            - all
+            - validated
+      - name: name
+        in: query
+        required: false
+        schema:
+          type: string
+      - $ref: '_common.yml#/parameters/offset_id'
+      - $ref: '_common.yml#/parameters/limit'
+    responses:
+      '200':
+        description: Paginated continuous screening cases with hydrated screenings and matches
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScreeningReviewCasesPageDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+
 /continuous-screenings/{id}/dismiss:
   patch:
     summary: Dismiss a continuous screening
@@ -1056,3 +1104,63 @@ components:
                 type: string
             target:
               type: boolean
+
+    ScreeningReviewCaseDto:
+      type: object
+      required:
+        - id
+        - type
+        - created_at
+        - name
+        - status
+        - outcome
+        - inbox_id
+        - continuous_screenings
+      properties:
+        id:
+          type: string
+          format: uuid
+        type:
+          type: string
+          enum:
+            - decision
+            - continuous_screening
+        created_at:
+          type: string
+          format: date-time
+        name:
+          type: string
+        status:
+          $ref: 'cases.yml#/components/schemas/CaseStatusDto'
+        outcome:
+          $ref: 'cases.yml#/components/schemas/CaseOutcomeDto'
+        inbox_id:
+          type: string
+          format: uuid
+        assigned_to:
+          type: string
+        snoozed_until:
+          type: string
+          format: date-time
+        boost:
+          type: string
+        continuous_screenings:
+          type: array
+          items:
+            $ref: '#/components/schemas/ContinuousScreeningDto'
+
+    ScreeningReviewCasesPageDto:
+      type: object
+      required:
+        - items
+        - has_next_page
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/ScreeningReviewCaseDto'
+        has_next_page:
+          type: boolean
+        next_cursor:
+          type: string
+          format: uuid
