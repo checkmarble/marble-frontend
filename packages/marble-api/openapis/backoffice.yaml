@@ -286,8 +286,70 @@ paths:
         "403":
           $ref: "#/components/responses/403"
 
+  /feature-flags:
+    get:
+      summary: Retrieve the feature flags
+      description: |
+        Returns every feature flag that can be set from the database, with its stored value.
+        Requires the FEATURE_FLAGS_READ permission.
+      operationId: getFeatureFlags
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Feature flags response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagsDto"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+    put:
+      summary: Replace the feature flags
+      description: |
+        Replaces the whole set of stored feature flags: a flag missing from the payload, or set to an
+        empty string, is disabled. Only known flags are accepted. Values are read by the backend when it
+        starts, so a change applies once the API and workers restart. Requires the FEATURE_FLAGS_WRITE permission.
+      operationId: replaceFeatureFlags
+      security:
+        - bearerAuth: []
+      requestBody:
+        description: The feature flags to store
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FeatureFlagsDto"
+      responses:
+        "200":
+          description: Feature flags response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FeatureFlagsDto"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+
 components:
   schemas:
+    FeatureFlagsDto:
+      type: object
+      properties:
+        flags:
+          type: object
+          description: |
+            Feature flag values keyed by flag name. A value is an empty string (disabled), "all"
+            (enabled for every organization), or a comma-separated list of organization IDs.
+          additionalProperties:
+            type: string
+      required:
+        - flags
     FeatureAccessDto:
       $ref: "feature-access-api.yaml#/components/schemas/FeatureAccessDto"
     LicenseEntitlementsDto:
@@ -375,6 +437,13 @@ components:
         - license_entitlements
 
   responses:
+    "400":
+      description: Bad request
+      content:
+        application/json:
+          schema:
+            type: string
+            example: Bad request
     "401":
       description: Unauthorized
       content:

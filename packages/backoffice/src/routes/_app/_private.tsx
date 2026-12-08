@@ -69,6 +69,9 @@ function RouteComponent() {
               <Link to="/tenants" className={navLinkClassName}>
                 Tenants
               </Link>
+              <Link to="/feature-flags" className={navLinkClassName}>
+                Feature flags
+              </Link>
             </nav>
             <div className="flex items-center gap-sm ml-auto">
               <div className="flex gap-xs h-6 items-center">
