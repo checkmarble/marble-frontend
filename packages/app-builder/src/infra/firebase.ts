@@ -48,7 +48,7 @@ export type FirebaseClientWrapper = {
  */
 function withPopupOnCurrentScreen<A extends unknown[], R>(
   fn: (...args: A) => R,
-  popupUrlHost: string | undefined,
+  popupUrlHosts: (string | undefined)[],
 ): (...args: A) => R {
   return (...args: A): R => {
     if (typeof window === 'undefined') return fn(...args);
@@ -59,9 +59,12 @@ function withPopupOnCurrentScreen<A extends unknown[], R>(
     const patchedOpen = (url?: string | URL, target?: string, features?: string) => {
       // Only reposition Firebase's own auth popup; leave any other window.open
       // (e.g. release-notes links) untouched while the patch is installed.
+      // Compare on `host` (not `hostname`) so emulator URLs with a port
+      // (e.g. localhost:9099) still match.
+      const hosts = new Set(popupUrlHosts.filter((h): h is string => h != null));
       let isFirebasePopup = false;
       try {
-        isFirebasePopup = popupUrlHost != null && typeof url === 'string' && new URL(url).hostname === popupUrlHost;
+        isFirebasePopup = typeof url === 'string' && hosts.has(new URL(url).host);
       } catch {
         isFirebasePopup = false;
       }
@@ -122,13 +125,17 @@ export function initializeFirebaseClient(config: AppConfig['auth']['firebase']):
 
   const microsoftAuthProvider = new OAuthProvider('microsoft.com');
 
+  // In emulator mode the auth popup is served from the emulator URL, not the
+  // authDomain, so both hosts must be recognized as Firebase popups.
+  const popupUrlHosts = [config.authDomain, config.emulatorUrl ? new URL(config.emulatorUrl).host : undefined];
+
   return {
     app,
     clientAuth,
     isFirebaseEmulator: config.isEmulator,
     googleAuthProvider,
     microsoftAuthProvider,
-    signInWithOAuth: withPopupOnCurrentScreen(signInWithPopup, config.authDomain),
+    signInWithOAuth: withPopupOnCurrentScreen(signInWithPopup, popupUrlHosts),
     signInWithEmailAndPassword: signInWithEmailAndPassword,
     createUserWithEmailAndPassword: createUserWithEmailAndPassword,
     sendEmailVerification: sendEmailVerification,
@@ -139,6 +146,6 @@ export function initializeFirebaseClient(config: AppConfig['auth']['firebase']):
     getMultiFactorResolver: getMultiFactorResolver,
     EmailAuthProvider: EmailAuthProvider,
     reauthenticateWithCredential: reauthenticateWithCredential,
-    reauthenticateWithPopup: withPopupOnCurrentScreen(reauthenticateWithPopup, config.authDomain),
+    reauthenticateWithPopup: withPopupOnCurrentScreen(reauthenticateWithPopup, popupUrlHosts),
   };
 }
