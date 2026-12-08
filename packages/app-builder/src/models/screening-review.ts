@@ -744,7 +744,7 @@ export function isSettledScreeningReviewGroup(group: ScreeningReviewGroup, sessi
 }
 
 /** A card of the hit list: one hit, or a group's No hit hits stacked behind one another. */
-export type ScreeningReviewCard =
+type ScreeningReviewCard =
   | { kind: 'hit'; key: string; item: ScreeningReviewItem }
   | { kind: 'no_hit_stack'; key: string; items: ScreeningReviewItem[] };
 
