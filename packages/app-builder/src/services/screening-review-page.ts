@@ -1,6 +1,5 @@
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import { type MarbleCoreApi } from '@app-builder/infra/marblecore-api';
-import type { CaseStatus } from '@app-builder/models/cases';
 import {
   buildScreeningReviewItems,
   matchesScreeningReviewFilter,
@@ -9,7 +8,7 @@ import {
   type ScreeningReviewItem,
   screeningReviewCaseFollowUp,
 } from '@app-builder/models/screening-review';
-import { getCase, listCases } from '@app-builder/server/cases';
+import { listScreeningReviewCases } from '@app-builder/server/cases';
 import { followUpScreeningReviewCase, rethrowRedirect } from './screening-review-decision';
 
 export interface ScreeningReviewPage {
@@ -19,6 +18,8 @@ export interface ScreeningReviewPage {
   /** Cases this read closed, after a closure that failed on write. To review leaves them out of `items`. */
   closedCaseIds?: string[];
   escalations?: ScreeningReviewRetriedEscalation[];
+  /** True when `skipFollowUp` skipped a pending closure/escalation retry (used during hover preload). */
+  needsFollowUp?: boolean;
 }
 
 export interface ScreeningReviewRetriedEscalation {
@@ -39,31 +40,33 @@ interface ScreeningReviewPageOptions {
   filter?: ScreeningReviewFilter;
   /** Matched against case names, which hold the customer's name. */
   name?: string;
+  /** Skips side-effecting closure/escalation retries (e.g. during hover preload). */
+  skipFollowUp?: boolean;
 }
 
-const OPEN_CASE_STATUSES: CaseStatus[] = ['pending', 'investigating', 'waiting_for_action'];
-
 /**
- * Whole case batches may overflow the hit target, avoiding offsets inside mutable screenings.
- * The target counts the hits that match the filter. Every hit of a read case is returned, so the
- * page can count the other filters from what it loaded.
+ * Loads one page of screening review hits from the batch endpoint, keeping whole cases so offsets
+ * never fall inside mutable screenings. Every hit of a returned case is included so the page can
+ * count the other filters from what it loaded.
  */
 export async function readScreeningReviewPage(
   api: MarbleCoreApi,
   userId: string,
   limit: number,
   cursor: string | null,
-  { inboxId = MY_INBOX_ID, filter = 'to_review', name }: ScreeningReviewPageOptions = {},
+  { inboxId = MY_INBOX_ID, filter = 'to_review', name, skipFollowUp = false }: ScreeningReviewPageOptions = {},
 ): Promise<ScreeningReviewPage> {
   const items: ScreeningReviewItem[] = [];
   const closedCaseIds: string[] = [];
   const escalations: ScreeningReviewRetriedEscalation[] = [];
+  let needsFollowUp = false;
   const pageResult = (nextCursor: string | null, failed: boolean): ScreeningReviewPage => ({
     items,
     nextCursor,
     failed,
     closedCaseIds,
     escalations,
+    ...(needsFollowUp ? { needsFollowUp: true } : {}),
   });
   // Closed cases pile up over time, so To review never reads them.
   const includeClosed = filter !== 'to_review';
@@ -73,72 +76,73 @@ export async function readScreeningReviewPage(
   while (true) {
     let page;
     try {
-      page = await listCases(api, {
+      page = await listScreeningReviewCases(api, {
         assigneeId: userId,
         ...(inboxId !== MY_INBOX_ID ? { inboxIds: [inboxId] } : {}),
-        statuses: includeClosed ? [...OPEN_CASE_STATUSES, 'closed'] : OPEN_CASE_STATUSES,
+        filter,
         ...(name ? { name } : {}),
-        snoozed: false,
         limit,
-        // Oldest first, so cases created since the last read come at the end.
-        order: 'ASC',
         ...(offsetId ? { offsetId } : {}),
-        type: ['continuous_screening'],
       });
-    } catch {
+    } catch (error) {
+      rethrowRedirect(error);
       return pageResult(null, true);
     }
     if (page.items.length === 0) return pageResult(null, false);
-    if (page.items.at(-1)?.id === offsetId) throw new Error('Case pagination did not advance');
+    const pageLastId = page.nextCursor ?? page.items.at(-1)?.id ?? null;
+    if (!pageLastId || pageLastId === offsetId) throw new Error('Case pagination did not advance');
 
-    // Fetch at most four case details concurrently, preserving the API's cursor order.
-    for (let index = 0; index < page.items.length; index += 4) {
-      const batch = page.items.slice(index, index + 4);
-      const results = await Promise.allSettled(
-        batch.map(async (summary) => {
-          // Backends that predate the `type[]` filter ignore it and still return other case types.
-          if (summary.type !== 'continuous_screening') return [];
-          const detail = await getCase(api, { caseId: summary.id });
-          if (
-            detail.assignedTo !== userId ||
-            (inboxId !== MY_INBOX_ID && detail.inboxId !== inboxId) ||
-            (detail.status === 'closed' && !includeClosed) ||
-            detail.status === 'snoozed' ||
-            (detail.snoozedUntil && Date.parse(detail.snoozedUntil) > Date.now())
-          )
-            return [];
-          // A closure or an escalation that failed after the last review is retried here.
-          const followUp = screeningReviewCaseFollowUp(detail, userId);
-          if (followUp === 'none') return buildScreeningReviewItems([detail]);
-          const { caseClosed, escalation } = await followUpScreeningReviewCase(api, detail, userId);
-          if (escalation) {
-            escalations.push({ caseId: detail.id, inboxId: detail.inboxId, escalation });
-            // An escalated case is no longer assigned to the user.
-            return escalation === 'escalated' ? [] : buildScreeningReviewItems([detail]);
+    for (let index = 0; index < page.items.length; index += 1) {
+      const detail = page.items[index]!;
+      scannedCount += 1;
+      offsetId = detail.id;
+
+      if (
+        detail.type === 'continuous_screening' &&
+        detail.assignedTo === userId &&
+        (inboxId === MY_INBOX_ID || detail.inboxId === inboxId) &&
+        (includeClosed || detail.status !== 'closed') &&
+        detail.status !== 'snoozed' &&
+        !(detail.snoozedUntil && Date.parse(detail.snoozedUntil) > Date.now())
+      ) {
+        const followUp = screeningReviewCaseFollowUp(detail, userId);
+        let caseItems: ScreeningReviewItem[];
+        if (followUp === 'none') {
+          caseItems = buildScreeningReviewItems([detail]);
+        } else if (skipFollowUp) {
+          needsFollowUp = true;
+          caseItems = buildScreeningReviewItems([detail]);
+        } else {
+          try {
+            const { caseClosed, escalation } = await followUpScreeningReviewCase(api, detail, userId);
+            if (escalation) {
+              escalations.push({ caseId: detail.id, inboxId: detail.inboxId, escalation });
+              // An escalated case is no longer assigned to the user.
+              caseItems = escalation === 'escalated' ? [] : buildScreeningReviewItems([detail]);
+            } else {
+              // The hits of a case to close are done either way.
+              if (caseClosed) closedCaseIds.push(detail.id);
+              caseItems = includeClosed
+                ? buildScreeningReviewItems([caseClosed ? { ...detail, status: 'closed' } : detail])
+                : [];
+            }
+          } catch (error) {
+            rethrowRedirect(error);
+            return pageResult(null, true);
           }
-          // The hits of a case to close are done either way.
-          if (caseClosed) closedCaseIds.push(detail.id);
-          return includeClosed
-            ? buildScreeningReviewItems([caseClosed ? { ...detail, status: 'closed' } : detail])
-            : [];
-        }),
-      );
-      for (const result of results) if (result.status === 'rejected') rethrowRedirect(result.reason);
-      for (const result of results) {
-        // Retry the same page on failure. Never advance a cursor beyond missing data.
-        if (result.status === 'rejected') return pageResult(null, true);
-        items.push(...result.value);
-        matchingCount += result.value.filter((item) => matchesScreeningReviewFilter(item, filter)).length;
+        }
+        items.push(...caseItems);
+        matchingCount += caseItems.filter((item) => matchesScreeningReviewFilter(item, filter)).length;
       }
-      const last = batch.at(-1);
-      if (!last || last.id === offsetId) throw new Error('Case pagination did not advance');
-      offsetId = last.id;
-      scannedCount += batch.length;
+
       if (matchingCount >= limit || scannedCount >= MAX_SCANNED_CASES) {
-        const more = index + batch.length < page.items.length || page.hasNextPage;
-        return pageResult(more ? offsetId : null, false);
+        const more = index + 1 < page.items.length || page.hasNextPage;
+        const next = index + 1 < page.items.length ? offsetId : pageLastId;
+        return pageResult(more ? next : null, false);
       }
     }
+
+    offsetId = pageLastId;
     if (!page.hasNextPage) return pageResult(null, false);
   }
 }

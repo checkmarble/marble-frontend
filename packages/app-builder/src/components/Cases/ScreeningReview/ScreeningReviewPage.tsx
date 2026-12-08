@@ -313,10 +313,11 @@ function ReviewStream({
       (item) => isListedInScreeningReviewSession(item, session) || escalationDue.has(item.caseId),
     ).filter((group) => !isSettledScreeningReviewGroup(group, session));
   }, [reviewItems, hasMore, session, search.filter]);
-  const counts = useMemo(() => countScreeningReviewFilters(reviewItems), [reviewItems]);
-  // Counts cover the loaded hits only, and To review never reads closed cases.
-  const isCountPartial = (filter: ScreeningReviewFilter) =>
-    hasMore || (search.filter === 'to_review' && filter !== 'to_review');
+  const loadedCounts = useMemo(() => countScreeningReviewFilters(reviewItems), [reviewItems]);
+  // The loaded hits are the selected filter's, plus whatever else their cases hold: they count that
+  // filter, or every filter under All, and say nothing reliable about the others.
+  const counts: Partial<Record<ScreeningReviewFilter, number>> =
+    search.filter === 'all' ? loadedCounts : { [search.filter]: loadedCounts[search.filter] };
   const items = useMemo(() => groups.flatMap((group) => group.items), [groups]);
   const active = items.find((item) => item.id === search.hit) ?? items.find(isPendingReviewItem) ?? items[0];
   const selectedItems = items.filter((item) => selection.has(item.id) && isPendingReviewItem(item));
@@ -325,7 +326,11 @@ function ReviewStream({
   const draftId = active?.id;
   // The end of the queue: nothing left to decide, and nothing left to load.
   const allReviewed =
-    ready && !hasMore && search.filter !== 'validated' && !counts.to_review && !reviewItems.some(awaitsMoreMatches);
+    ready &&
+    !hasMore &&
+    search.filter !== 'validated' &&
+    !loadedCounts.to_review &&
+    !reviewItems.some(awaitsMoreMatches);
   const activeDraft = decisions.draftFor(draftId);
 
   useEffect(() => {
@@ -601,8 +606,8 @@ function ReviewStream({
             <div className="relative min-h-0 min-w-0">
               <ListRail
                 listId={listId}
-                remaining={counts.to_review}
-                partial={isCountPartial('to_review')}
+                remaining={counts.to_review ?? 0}
+                partial={hasMore}
                 onOpen={toggleList}
                 className={cn(!listCollapsed && '@min-[1044px]/review:hidden')}
               />
@@ -637,7 +642,7 @@ function ReviewStream({
                   <QueueFilters
                     filter={search.filter}
                     counts={counts}
-                    isCountPartial={isCountPartial}
+                    partial={hasMore}
                     query={search.q}
                     onFilterChange={(filter) => changeSearch({ filter })}
                     onQueryChange={(q) => changeSearch({ q })}
@@ -656,6 +661,7 @@ function ReviewStream({
                     expanded={expanded}
                     onToggleNoHitStack={toggleNoHitStack}
                     onActivate={select}
+                    mappedProperties={mappedProperties}
                     footer={
                       ready && query.hasNextPage ? (
                         <LoadMoreCases

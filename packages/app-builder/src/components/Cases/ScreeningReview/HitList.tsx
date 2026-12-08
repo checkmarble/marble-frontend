@@ -17,7 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Card, Checkbox, cn, Tag, Typo } from 'ui-design-system';
 import { DecisionTag } from './ActionDock';
 import { type BatchSelection, withoutSelected, withSelected } from './batch-selection';
-import { type MappedProperties, MatchedFieldChips, useMappedProperties } from './MatchedFieldChips';
+import { type MappedProperties, MatchedFieldChips } from './MatchedFieldChips';
 import { CustomerTypeTag, SimilarityScore } from './ScreeningReviewHit';
 import { ShortcutKeys } from './ShortcutHelp';
 
@@ -33,6 +33,7 @@ export function HitList({
   expanded,
   onToggleNoHitStack,
   onActivate,
+  mappedProperties,
   footer,
 }: {
   groups: readonly ScreeningReviewGroup[];
@@ -43,10 +44,10 @@ export function HitList({
   expanded: ReadonlySet<string>;
   onToggleNoHitStack: (groupKey: string) => void;
   onActivate: (item: ScreeningReviewItem) => void;
+  mappedProperties: MappedProperties;
   footer?: React.ReactNode;
 }) {
   const { t } = useTranslation(['cases']);
-  const mappedProperties = useMappedProperties();
   const navRef = useRef<HTMLElement>(null);
   const shownGroup = useRef<string | null>(null);
 
@@ -55,7 +56,7 @@ export function HitList({
     if (nav) shownGroup.current = revealActiveHit(nav, shownGroup.current);
   }, [activeId, groups, expanded]);
 
-  const card = (group: ScreeningReviewGroup, entry: ScreeningReviewCard) => {
+  const card = (group: ScreeningReviewGroup, entry: ScreeningReviewCard, noHitCount: number) => {
     if (entry.kind === 'no_hit_stack') {
       const item = entry.items.find((member) => member.id === activeId) ?? screeningReviewCardLead(entry);
       return (
@@ -70,7 +71,6 @@ export function HitList({
       );
     }
     const { item } = entry;
-    const noHitCount = group.items.filter((member) => member.status === 'no_hit').length;
     return (
       <HitCard
         key={entry.key}
@@ -108,6 +108,7 @@ export function HitList({
       <ul className="flex flex-col gap-sm">
         {groups.map((group) => {
           const cards = screeningReviewCards(group, expanded);
+          const noHitCount = group.items.filter((member) => member.status === 'no_hit').length;
           const first = cards[0];
           const firstHit = first && (first.kind === 'no_hit_stack' ? screeningReviewCardLead(first) : first.item);
           return (
@@ -120,7 +121,7 @@ export function HitList({
               onSelectionChange={onSelectionChange}
               onActivate={firstHit ? () => onActivate(firstHit) : undefined}
             >
-              {cards.map((entry) => card(group, entry))}
+              {cards.map((entry) => card(group, entry, noHitCount))}
             </CaseGroup>
           );
         })}

@@ -24,6 +24,7 @@ import {
   type FileEntityAnnotationDto,
   type Outcome,
   type PivotObjectDto,
+  type ScreeningReviewCaseDto,
   type SuspiciousActivityReportDto,
   type TagEntityAnnotationDto,
   type UpdateCaseBodyDto,
@@ -567,6 +568,34 @@ function adaptCaseEntity(dto: CaseEntityDto): CaseEntity {
     tableName: dto.table_name,
     objectId: dto.object_id,
     data: dto.data,
+  };
+}
+
+export interface ScreeningReviewCase {
+  id: string;
+  type: CaseDto['type'];
+  createdAt: string;
+  name: string;
+  status: CaseStatus;
+  outcome: CaseOutcome;
+  inboxId: string;
+  snoozedUntil?: string;
+  assignedTo?: string;
+  continuousScreenings: ContinuousScreening[];
+}
+
+export function adaptScreeningReviewCase(dto: ScreeningReviewCaseDto): ScreeningReviewCase {
+  return {
+    id: dto.id,
+    type: dto.type,
+    createdAt: dto.created_at,
+    name: dto.name,
+    status: dto.status,
+    outcome: dto.outcome,
+    inboxId: dto.inbox_id,
+    snoozedUntil: dto.snoozed_until,
+    assignedTo: dto.assigned_to,
+    continuousScreenings: dto.continuous_screenings.map(adaptContinuousScreening),
   };
 }
 
