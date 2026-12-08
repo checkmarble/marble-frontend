@@ -29,22 +29,3 @@ export function serializeFeatureFlagScope(scope: FeatureFlagScope): string {
       return scope.organizationIds.join(',');
   }
 }
-
-type FeatureFlagDescription = { label: string; description: string };
-
-const FEATURE_FLAG_DESCRIPTIONS: Record<string, FeatureFlagDescription> = {
-  ASYNC_DECISION_STORAGE: {
-    label: 'Async decision storage',
-    description:
-      'Decisions created with async storage requested are written in the background instead of in the request transaction.',
-  },
-  MCP: {
-    label: 'MCP server',
-    description:
-      'Experimental MCP server exposing analytics on POST /mcp, authenticated with an API key. The route only exists if the flag is on for at least one organization when the API starts.',
-  },
-};
-
-export function describeFeatureFlag(flag: string): FeatureFlagDescription {
-  return FEATURE_FLAG_DESCRIPTIONS[flag] ?? { label: flag, description: '' };
-}
