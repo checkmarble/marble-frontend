@@ -3,7 +3,6 @@ import { SuspenseQuery } from '@bo/components/core/SuspenseQuery';
 import { listFeatureFlagsQueryOptions, replaceFeatureFlags } from '@bo/data/feature-flags';
 import { listOrganizationsQueryOptions } from '@bo/data/organization';
 import {
-  describeFeatureFlag,
   type FeatureFlagScope,
   type FeatureFlagScopeKind,
   parseFeatureFlagValue,
@@ -121,7 +120,6 @@ function FeatureFlagCard({
   organizations: OrganizationDto[];
   organizationsById: Map<string, OrganizationDto>;
 }) {
-  const { label, description } = describeFeatureFlag(flag);
   const storedScope = parseFeatureFlagValue(value);
   const storedIds = storedScope.kind === 'organizations' ? storedScope.organizationIds : [];
 
@@ -154,11 +152,11 @@ function FeatureFlagCard({
       {
         onSuccess: (savedFlags) => {
           queryClient.setQueryData(queryKey, savedFlags);
-          toast.success(`${label} saved. Restart the API and workers to apply it.`);
+          toast.success(`${flag} saved. Restart the API and workers to apply it.`);
         },
         onError: (error) => {
           if (isRedirect(error)) return;
-          toast.error(`Could not save ${label}.`);
+          toast.error(`Could not save ${flag}.`);
         },
       },
     );
@@ -169,16 +167,8 @@ function FeatureFlagCard({
 
   return (
     <li className="bg-surface-card border-grey-border flex flex-col gap-md rounded-lg border p-md">
-      <div className="flex flex-wrap items-start justify-between gap-md">
-        <div className="flex min-w-0 flex-col gap-xs">
-          <div className="flex flex-wrap items-center gap-sm">
-            <span className="text-grey-primary text-s font-medium">{label}</span>
-            <Tag size="small" color="grey" appearance="monospace">
-              {flag}
-            </Tag>
-          </div>
-          {description ? <p className="text-grey-secondary max-w-180 text-xs">{description}</p> : null}
-        </div>
+      <div className="flex items-center justify-between gap-md">
+        <span className="text-grey-primary min-w-0 break-all font-mono text-s font-medium">{flag}</span>
         <ScopeTag scope={storedScope} />
       </div>
 
@@ -187,7 +177,7 @@ function FeatureFlagCard({
         onValueChange={(next) => {
           if (isScopeKind(next)) setKind(next);
         }}
-        aria-label={`${label} scope`}
+        aria-label={`${flag} scope`}
       >
         {SCOPE_KINDS.map((scopeKind) => (
           <RadioGroupItem key={scopeKind} value={scopeKind}>
@@ -324,9 +314,9 @@ function FeatureFlagsSkeleton() {
     <ul className="flex flex-col gap-md">
       {Array.from({ length: 2 }).map((_, index) => (
         <li key={index} className="bg-surface-card border-grey-border flex flex-col gap-md rounded-lg border p-md">
-          <div className="flex flex-col gap-xs">
+          <div className="flex items-center justify-between gap-md">
             <div className="bg-grey-background-light h-3.5 w-48 animate-pulse rounded" />
-            <div className="bg-grey-background-light h-2.5 w-96 max-w-full animate-pulse rounded" />
+            <div className="bg-grey-background-light h-5 w-16 animate-pulse rounded-full" />
           </div>
           <div className="bg-grey-background-light h-8 w-80 max-w-full animate-pulse rounded-lg" />
         </li>
