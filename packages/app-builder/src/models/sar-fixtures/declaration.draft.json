@@ -1,0 +1,1480 @@
+{
+  "id": "5a700000-0000-4000-8000-000000000001",
+  "case_id": "5a700000-0000-4000-8000-000000000002",
+  "format_key": "tracfin:FR:1.4.0",
+  "format_status": "active",
+  "version": 8,
+  "analysis": "Le client a reçu deux virements de la société Beta SARL (19 300 EUR) aussitôt retransférés vers la société Gamma SAS, sans rapport avec son activité déclarée de salarié.",
+  "extra_info": "",
+  "exports_count": 0,
+  "last_export_at": null,
+  "active_job_id": null,
+  "generation": {
+    "status": "done",
+    "job_id": "5a700000-0000-4000-8000-000000000005",
+    "error": null
+  },
+  "document": {
+    "values": {
+      "analyse": {
+        "value": "Le client a reçu deux virements de la société Beta SARL (19 300 EUR) aussitôt retransférés vers la société Gamma SAS, sans rapport avec son activité déclarée de salarié.",
+        "origin": "manual",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "context.general.estPrecisionSignalement": {
+        "value": "false",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "context.general.estRequisitionJudiciaire": {
+        "value": "false",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "context.general.refInterne": {
+        "value": "5a700000-0000-4000-8000-000000000002",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.courriel": {
+        "value": "jean.dupont@banque.fr",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.nom": {
+        "value": "Dupont",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.prenom": {
+        "value": "Jean",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.tel": {
+        "value": "+33 1 23 45 67 89",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "operations.dateDebut": {
+        "value": "2026-03-01",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "operations.dateFin": {
+        "value": "2026-03-09",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].beneficiaireTypeBeneficiaire": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].emetteurTypeEmetteur": {
+        "value": "Société Beta SARL",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].montantTotal": {
+        "value": "19300",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].nombreOperations": {
+        "value": "2",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1]", "work.transactions[transactions-2]"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].paysArriveeFonds": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].paysOrigineFonds": {
+        "value": "BE",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].refFinanciereEmission": {
+        "value": "FR7612345987650123456789014",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].refFinanciereReception": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-1].typeOperation": {
+        "value": "OT10",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].beneficiaireTypeBeneficiaire": {
+        "value": "Société Gamma SAS",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].emetteurTypeEmetteur": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].montantTotal": {
+        "value": "19100",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].nombreOperations": {
+        "value": "3",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3]",
+            "work.transactions[transactions-4]",
+            "work.transactions[transactions-5]"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].paysArriveeFonds": {
+        "value": "DE",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].paysOrigineFonds": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].refFinanciereEmission": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].refFinanciereReception": {
+        "value": "FR7630004000031234567890143",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "operations.operation[operation-2].typeOperation": {
+        "value": "OT10",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "organisme.adresse.codePostal": {
+        "value": "75002",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.nomVoie": {
+        "value": "Rue de la Paix",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.pays": {
+        "value": "FR",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.tel": {
+        "value": "+33 1 40 00 00 00",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.ville": {
+        "value": "Paris",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.libelle": {
+        "value": "Banque Exemple SA",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.numIdPro": {
+        "value": "123456789",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.profession": {
+        "value": "TPI1",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "personnes.pp[pp-1].etatCivil.dateNaissance": {
+        "value": "1980-04-01",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "clients",
+            "object_id": "cl-42",
+            "field": "birth_date",
+            "raw_value": "1980-04-01"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000006",
+        "cleared": false
+      },
+      "personnes.pp[pp-1].etatCivil.lieuNaissance": {
+        "value": "Lyon",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "clients",
+            "object_id": "cl-42",
+            "field": "birth_place",
+            "raw_value": "Lyon"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000006",
+        "cleared": false
+      },
+      "personnes.pp[pp-1].etatCivil.nomNaissance": {
+        "value": "Martin",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "clients",
+            "object_id": "cl-42",
+            "field": "last_name",
+            "raw_value": "Martin"
+          }
+        ],
+        "reviewed": true,
+        "task_id": "5a700000-0000-4000-8000-000000000006",
+        "cleared": false
+      },
+      "personnes.pp[pp-1].etatCivil.prenom[prenom-1]": {
+        "value": "Paul",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "clients",
+            "object_id": "cl-42",
+            "field": "first_name",
+            "raw_value": "Paul"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000006",
+        "cleared": false
+      },
+      "personnes.pp[pp-1].etatCivil.sexe": {
+        "value": "SEX1",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "clients",
+            "object_id": "cl-42",
+            "field": "first_name",
+            "raw_value": "Paul"
+          }
+        ],
+        "justification": "prénom usuellement masculin",
+        "confidence": "low",
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000006",
+        "cleared": false
+      },
+      "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1].iban": {
+        "value": "FR7630006000011234567890189",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "accounts",
+            "object_id": "acc-7",
+            "field": "iban",
+            "raw_value": "FR7630006000011234567890189"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000006",
+        "cleared": false
+      },
+      "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1].lien": {
+        "value": "Titulaire",
+        "origin": "llm",
+        "sources": [],
+        "confidence": "medium",
+        "reviewed": false,
+        "cleared": false
+      },
+      "work.montantCredits": {
+        "value": "19300",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": ["work.transactions[transactions-1].montant", "work.transactions[transactions-2].montant"]
+        },
+        "cleared": false
+      },
+      "work.montantDebits": {
+        "value": "19100",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": [
+            "work.transactions[transactions-3].montant",
+            "work.transactions[transactions-4].montant",
+            "work.transactions[transactions-5].montant"
+          ]
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-1].beneficiairePersonne": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "account_id",
+            "raw_value": "acc-7"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].date": {
+        "value": "2026-03-01",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "date",
+            "raw_value": "2026-03-01"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].devise": {
+        "value": "EUR",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "currency",
+            "raw_value": "EUR"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].emetteurLibre": {
+        "value": "Société Beta SARL",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "counterparty",
+            "raw_value": "Société Beta SARL"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].montant": {
+        "value": "9500",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "amount",
+            "raw_value": "9500"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].paysArrivee": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-1].paysOrigine": {
+        "value": "BE",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "country_from",
+            "raw_value": "BE"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].refEmission": {
+        "value": "FR7612345987650123456789014",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "counterparty_iban",
+            "raw_value": "FR7612345987650123456789014"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].refReception": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-1].sens": {
+        "value": "credit",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "direction",
+            "raw_value": "credit"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-1].typeOperation": {
+        "value": "OT10",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1001",
+            "field": "type_label",
+            "raw_value": "virement reçu"
+          }
+        ],
+        "justification": "un virement est le code OT10",
+        "confidence": "high",
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].beneficiairePersonne": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "account_id",
+            "raw_value": "acc-7"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].date": {
+        "value": "2026-03-03",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "date",
+            "raw_value": "2026-03-03"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].devise": {
+        "value": "EUR",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "currency",
+            "raw_value": "EUR"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].emetteurLibre": {
+        "value": "Société Beta SARL",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "counterparty",
+            "raw_value": "Société Beta SARL"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].montant": {
+        "value": "9800",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "amount",
+            "raw_value": "9800"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].paysArrivee": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-2].paysOrigine": {
+        "value": "BE",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "country_from",
+            "raw_value": "BE"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].refEmission": {
+        "value": "FR7612345987650123456789014",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "counterparty_iban",
+            "raw_value": "FR7612345987650123456789014"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].refReception": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-2].sens": {
+        "value": "credit",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "direction",
+            "raw_value": "credit"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-2].typeOperation": {
+        "value": "OT10",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1002",
+            "field": "type_label",
+            "raw_value": "virement reçu"
+          }
+        ],
+        "justification": "un virement est le code OT10",
+        "confidence": "high",
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].beneficiaireLibre": {
+        "value": "Société Gamma SAS",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "counterparty",
+            "raw_value": "Société Gamma SAS"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].date": {
+        "value": "2026-03-04",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "date",
+            "raw_value": "2026-03-04"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].devise": {
+        "value": "EUR",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "currency",
+            "raw_value": "EUR"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].emetteurPersonne": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "account_id",
+            "raw_value": "acc-7"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].montant": {
+        "value": "9000",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "amount",
+            "raw_value": "9000"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].paysArrivee": {
+        "value": "DE",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "country_to",
+            "raw_value": "DE"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].paysOrigine": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-3].refEmission": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-3].refReception": {
+        "value": "FR7630004000031234567890143",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "counterparty_iban",
+            "raw_value": "FR7630004000031234567890143"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].sens": {
+        "value": "debit",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "direction",
+            "raw_value": "debit"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-3].typeOperation": {
+        "value": "OT10",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1003",
+            "field": "type_label",
+            "raw_value": "virement émis"
+          }
+        ],
+        "justification": "un virement est le code OT10",
+        "confidence": "high",
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].beneficiaireLibre": {
+        "value": "Société Gamma SAS",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "counterparty",
+            "raw_value": "Société Gamma SAS"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].date": {
+        "value": "2026-03-06",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "date",
+            "raw_value": "2026-03-06"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].devise": {
+        "value": "EUR",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "currency",
+            "raw_value": "EUR"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].emetteurPersonne": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "account_id",
+            "raw_value": "acc-7"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].montant": {
+        "value": "9700",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "amount",
+            "raw_value": "9700"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].paysArrivee": {
+        "value": "DE",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "country_to",
+            "raw_value": "DE"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].paysOrigine": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-4].refEmission": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-4].refReception": {
+        "value": "FR7630004000031234567890143",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "counterparty_iban",
+            "raw_value": "FR7630004000031234567890143"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].sens": {
+        "value": "debit",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "direction",
+            "raw_value": "debit"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-4].typeOperation": {
+        "value": "OT10",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1004",
+            "field": "type_label",
+            "raw_value": "virement émis"
+          }
+        ],
+        "justification": "un virement est le code OT10",
+        "confidence": "high",
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].beneficiaireLibre": {
+        "value": "Société Gamma SAS",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "counterparty",
+            "raw_value": "Société Gamma SAS"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].date": {
+        "value": "2026-03-09",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "date",
+            "raw_value": "2026-03-09"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].devise": {
+        "value": "EUR",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "currency",
+            "raw_value": "EUR"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].emetteurPersonne": {
+        "value": "personnes.pp[pp-1]",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "account_id",
+            "raw_value": "acc-7"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].montant": {
+        "value": "400",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "amount",
+            "raw_value": "400"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].paysArrivee": {
+        "value": "DE",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "country_to",
+            "raw_value": "DE"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].paysOrigine": {
+        "value": "FR",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-5].refEmission": {
+        "value": "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "computation": {
+          "name": "operations_from_transactions",
+          "inputs": []
+        },
+        "cleared": false
+      },
+      "work.transactions[transactions-5].refReception": {
+        "value": "FR7630004000031234567890143",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "counterparty_iban",
+            "raw_value": "FR7630004000031234567890143"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].sens": {
+        "value": "debit",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "direction",
+            "raw_value": "debit"
+          }
+        ],
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      },
+      "work.transactions[transactions-5].typeOperation": {
+        "value": "OT10",
+        "origin": "llm",
+        "sources": [
+          {
+            "table": "transactions",
+            "object_id": "tx-1005",
+            "field": "type_label",
+            "raw_value": "virement émis"
+          }
+        ],
+        "justification": "un virement est le code OT10",
+        "confidence": "high",
+        "reviewed": false,
+        "task_id": "5a700000-0000-4000-8000-000000000007",
+        "cleared": false
+      }
+    },
+    "items": {
+      "operations.operation": ["operation-1", "operation-2"],
+      "personnes.pp": ["pp-1"],
+      "personnes.pp[pp-1].etatCivil.prenom": ["prenom-1"],
+      "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban": ["referenceFinanciereIban-1"],
+      "work.transactions": ["transactions-1", "transactions-2", "transactions-3", "transactions-4", "transactions-5"]
+    },
+    "item_sources": {
+      "personnes.pp[pp-1]": [
+        {
+          "table": "clients",
+          "object_id": "cl-42"
+        }
+      ],
+      "personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]": [
+        {
+          "table": "accounts",
+          "object_id": "acc-7"
+        }
+      ],
+      "work.transactions[transactions-1]": [
+        {
+          "table": "transactions",
+          "object_id": "tx-1001"
+        },
+        {
+          "table": "accounts",
+          "object_id": "acc-7"
+        }
+      ],
+      "work.transactions[transactions-2]": [
+        {
+          "table": "transactions",
+          "object_id": "tx-1002"
+        },
+        {
+          "table": "accounts",
+          "object_id": "acc-7"
+        }
+      ],
+      "work.transactions[transactions-3]": [
+        {
+          "table": "transactions",
+          "object_id": "tx-1003"
+        },
+        {
+          "table": "accounts",
+          "object_id": "acc-7"
+        }
+      ],
+      "work.transactions[transactions-4]": [
+        {
+          "table": "transactions",
+          "object_id": "tx-1004"
+        },
+        {
+          "table": "accounts",
+          "object_id": "acc-7"
+        }
+      ],
+      "work.transactions[transactions-5]": [
+        {
+          "table": "transactions",
+          "object_id": "tx-1005"
+        },
+        {
+          "table": "accounts",
+          "object_id": "acc-7"
+        }
+      ]
+    }
+  },
+  "issues": [
+    {
+      "path": "context.information.correspondanceBancaire",
+      "code": "rule:banque_correspondance_requise",
+      "message": "The « correspondance bancaire » indication is required for the profession « Banque, établissement de crédit » (TPI1).",
+      "severity": "blocking",
+      "rule_id": "banque_correspondance_requise"
+    },
+    {
+      "path": "context.information.gestionFortuneBanquePrivee",
+      "code": "rule:banque_gestion_fortune_requise",
+      "message": "The « gestion de fortune / banque privée » indication is required for the profession « Banque, établissement de crédit » (TPI1).",
+      "severity": "blocking",
+      "rule_id": "banque_gestion_fortune_requise"
+    },
+    {
+      "path": "context.natureSoupcon.cadreLegal",
+      "code": "too_few_items",
+      "message": "at least 1 item(s) (0 present)",
+      "severity": "blocking",
+      "params": {
+        "min": "1",
+        "present": "0"
+      }
+    },
+    {
+      "path": "operations.montantTotal",
+      "code": "required",
+      "message": "required value",
+      "severity": "blocking"
+    },
+    {
+      "path": "personnes.pp[pp-1].implication",
+      "code": "required",
+      "message": "required value",
+      "severity": "blocking"
+    },
+    {
+      "path": "personnes.pp[pp-1].etatCivil.lieuNaissance",
+      "code": "free_text",
+      "message": "lieu de naissance non normalisé",
+      "severity": "warning"
+    }
+  ],
+  "todo": [
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "rule:banque_correspondance_requise",
+      "paths": ["context.information.correspondanceBancaire"],
+      "message": "The « correspondance bancaire » indication is required for the profession « Banque, établissement de crédit » (TPI1)."
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "rule:banque_gestion_fortune_requise",
+      "paths": ["context.information.gestionFortuneBanquePrivee"],
+      "message": "The « gestion de fortune / banque privée » indication is required for the profession « Banque, établissement de crédit » (TPI1)."
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "too_few_items",
+      "paths": ["context.natureSoupcon.cadreLegal"],
+      "message": "at least 1 item(s) (0 present)",
+      "params": {
+        "min": "1",
+        "present": "0"
+      }
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "required",
+      "paths": ["operations.montantTotal"],
+      "message": "required value"
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "required",
+      "paths": ["personnes.pp[pp-1].implication"],
+      "message": "required value"
+    },
+    {
+      "kind": "low_confidence",
+      "severity": "review",
+      "code": "low_confidence",
+      "paths": ["personnes.pp[pp-1].etatCivil.sexe"],
+      "message": "low-confidence value, to review"
+    },
+    {
+      "kind": "question",
+      "severity": "warning",
+      "paths": ["personnes.pp[pp-1].etatCivil.nationalite"],
+      "message": "La nationalité de Paul Martin n'apparaît pas dans les données. Laquelle déclarer ?",
+      "ref_id": "5a700000-0000-4000-8000-000000000008"
+    }
+  ]
+}

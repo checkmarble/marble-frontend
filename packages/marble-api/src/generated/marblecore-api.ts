@@ -877,6 +877,8 @@ export type SarSpecNodeDto = {
     ref_targets?: string[];
     ref_or_text?: boolean;
     code_or_text?: boolean;
+    /** On a code field whose code list has other codes, the template of the field that takes the free-text precision when one of them is chosen. */
+    other_precision?: string;
     label?: string;
     description?: string;
     children?: SarSpecNodeDto[];

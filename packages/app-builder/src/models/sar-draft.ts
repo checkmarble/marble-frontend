@@ -1,0 +1,328 @@
+import { isSarJobRunning, type Sar, type SarIssue, type SarObjectRef, type SarTodo, type SarValue } from './sar';
+import { type SarSchema, type SarSchemaField, type SarSchemaGroup, type SarSchemaNode } from './sar-schema';
+
+/**
+ * The Draft as Draft & edit shows it: the schema walked over the SAR's items, every node at its
+ * concrete path (`personnes.pp[pp-1].etatCivil.sexe`), with its value, issues and To-review state.
+ */
+
+/** A path with every `[key]` emptied to `[]`: the template of its schema node. */
+function sarTemplateOf(path: string): string {
+  return path.replace(/\[[^\]]*\]/g, '[]');
+}
+
+/** A template at the concrete path of a node sharing its items: each `[]` takes the next key of `path`. */
+function sarPathFromTemplate(template: string, path: string): string {
+  const keys = [...path.matchAll(/\[([^\]]*)\]/g)].map((match) => match[1] ?? '');
+  let index = 0;
+  return template.replace(/\[\]/g, () => `[${keys[index++] ?? ''}]`);
+}
+
+function joinPath(parent: string, name: string): string {
+  return parent ? `${parent}.${name}` : name;
+}
+
+export type SarValueStatus = 'case_agent' | 'accepted' | 'human' | 'from_settings' | 'computed' | 'cleared' | 'empty';
+
+export function sarValueStatus(value: SarValue | null): SarValueStatus {
+  if (!value) return 'empty';
+  if (value.cleared && value.value === '') return 'cleared';
+  if (value.value === '') return 'empty';
+  if (value.origin === 'manual') return 'human';
+  if (value.reviewed) return 'accepted';
+  if (value.origin === 'org_setting') return 'from_settings';
+  if (value.origin === 'computed') return 'computed';
+  return 'case_agent';
+}
+
+/** A value the Case Agent wrote that no one has accepted, edited or rejected yet. */
+export function isSarValueUnreviewed(value: SarValue | null): boolean {
+  return sarValueStatus(value) === 'case_agent';
+}
+
+export type SarDraftRow = {
+  kind: 'row';
+  field: SarSchemaField;
+  path: string;
+  item: string | null;
+  value: SarValue | null;
+  /** The path of the free-text precision of an "other" code, and its value. */
+  precision: { field: SarSchemaField; path: string; value: SarValue | null } | null;
+  issues: SarIssue[];
+  todos: SarTodo[];
+  toReview: boolean;
+};
+
+export type SarDraftField = {
+  kind: 'field';
+  field: SarSchemaField;
+  /** The container path of a repeatable field, the value path otherwise. */
+  path: string;
+  rows: SarDraftRow[];
+  /** Issues and todos on the container of a repeatable field (too few values, a question…). */
+  issues: SarIssue[];
+  todos: SarTodo[];
+};
+
+type SarDraftGroup = {
+  kind: 'group';
+  group: SarSchemaGroup;
+  path: string;
+  children: SarDraftNode[];
+  issues: SarIssue[];
+  todos: SarTodo[];
+};
+
+export type SarDraftItem = {
+  path: string;
+  index: number;
+  sources: SarObjectRef[];
+  /** The items the computed values of this item come from, e.g. the transactions of an operation line. */
+  computedFrom: string[];
+  children: SarDraftNode[];
+  issues: SarIssue[];
+  todos: SarTodo[];
+};
+
+export type SarDraftList = {
+  kind: 'list';
+  group: SarSchemaGroup;
+  path: string;
+  items: SarDraftItem[];
+  issues: SarIssue[];
+  todos: SarTodo[];
+};
+
+export type SarDraftNode = SarDraftField | SarDraftGroup | SarDraftList;
+
+export type SarDraftSection = {
+  node: SarDraftNode;
+  label: string;
+  toReview: number;
+  blocking: number;
+  warnings: number;
+};
+
+export type SarDraft = {
+  sections: SarDraftSection[];
+  rows: SarDraftRow[];
+  /** Issues on a path no node of the Draft shows. */
+  otherIssues: SarIssue[];
+  toReview: number;
+  blocking: number;
+  warnings: number;
+};
+
+export function buildSarDraft(schema: SarSchema, sar: Sar): SarDraft {
+  const issuesByPath = groupByPath(sar.issues.map((issue) => [issue.path, issue]));
+  // Issue todos repeat the issues, which the Draft shows already.
+  const todosByPath = groupByPath(
+    sar.todos.filter((todo) => todo.kind !== 'issue').flatMap((todo) => todo.paths.map((p) => [p, todo] as const)),
+  );
+  const shownPaths = new Set<string>();
+  const rows: SarDraftRow[] = [];
+
+  const todosAt = (path: string) => todosByPath.get(path) ?? [];
+  const issuesAt = (path: string) => {
+    shownPaths.add(path);
+    return issuesByPath.get(path) ?? [];
+  };
+
+  // The precision may sit higher than its code field (`…numeroIdentification.type` → `…nomAutreTypeRegistre`).
+  const precisionOf = (field: SarSchemaField, fieldPath: string) => {
+    const precisionField = field.otherPrecision ? schema.nodes[field.otherPrecision] : undefined;
+    return precisionField?.kind === 'field'
+      ? { field: precisionField, path: sarPathFromTemplate(precisionField.template, fieldPath) }
+      : null;
+  };
+
+  // A repeatable code field shares one precision between its values: its issues go on the field, once.
+  function row(field: SarSchemaField, path: string, item: string | null): SarDraftRow {
+    const value = sar.values[path] ?? null;
+    const precision = precisionOf(field, path);
+    const ownsPrecision = precision !== null && !field.repeatable;
+    const issues = [...issuesAt(path), ...(ownsPrecision ? issuesAt(precision.path) : [])];
+    const todos = [...todosAt(path), ...(ownsPrecision ? todosAt(precision.path) : [])];
+    const draftRow: SarDraftRow = {
+      kind: 'row',
+      field,
+      path,
+      item,
+      value,
+      precision: precision ? { ...precision, value: sar.values[precision.path] ?? null } : null,
+      issues,
+      todos,
+      toReview: issues.length > 0 || todos.length > 0 || isSarValueUnreviewed(value),
+    };
+    rows.push(draftRow);
+    return draftRow;
+  }
+
+  function walk(node: SarSchemaNode, parentPath: string): SarDraftNode | null {
+    if (node.kind === 'field' && node.precisionOf) return null;
+    const path = joinPath(parentPath, node.name);
+    if (node.kind === 'field') {
+      const fieldRows = node.repeatable
+        ? (sar.items[path] ?? []).map((key) => row(node, `${path}[${key}]`, `${path}[${key}]`))
+        : [row(node, path, null)];
+      const precisionPath = node.repeatable ? precisionOf(node, path)?.path : undefined;
+      return {
+        kind: 'field',
+        field: node,
+        path,
+        rows: fieldRows,
+        issues: node.repeatable ? [...issuesAt(path), ...(precisionPath ? issuesAt(precisionPath) : [])] : [],
+        todos: node.repeatable ? [...todosAt(path), ...(precisionPath ? todosAt(precisionPath) : [])] : [],
+      };
+    }
+    if (node.repeatable) {
+      const items = (sar.items[path] ?? []).map((key, index) => {
+        const itemPath = `${path}[${key}]`;
+        return {
+          path: itemPath,
+          index,
+          sources: sar.itemSources[itemPath] ?? [],
+          computedFrom: computedFromOf(sar, itemPath),
+          issues: issuesAt(itemPath),
+          todos: todosAt(itemPath),
+          children: walkChildren(node, itemPath),
+        };
+      });
+      return { kind: 'list', group: node, path, items, issues: issuesAt(path), todos: todosAt(path) };
+    }
+    return {
+      kind: 'group',
+      group: node,
+      path,
+      issues: issuesAt(path),
+      todos: todosAt(path),
+      children: walkChildren(node, path),
+    };
+  }
+
+  function walkChildren(group: SarSchemaGroup, path: string): SarDraftNode[] {
+    return group.children.map((child) => walk(child, path)).filter((n): n is SarDraftNode => n !== null);
+  }
+
+  const sections = schema.sections
+    .map((section) => walk(section, ''))
+    .filter((n): n is SarDraftNode => n !== null)
+    .map((node) => {
+      const nodeRows = rowsOf(node);
+      const nodeIssues = issuesOf(node);
+      return {
+        node,
+        label: node.kind === 'field' ? node.field.label : node.group.label,
+        toReview: nodeRows.filter((r) => r.toReview).length + containerFlagCount(node),
+        blocking: nodeIssues.filter((i) => i.severity === 'blocking').length,
+        warnings: nodeIssues.filter((i) => i.severity === 'warning').length,
+      };
+    });
+
+  return {
+    sections,
+    rows,
+    otherIssues: sar.issues.filter((issue) => !shownPaths.has(issue.path)),
+    toReview: sections.reduce((sum, s) => sum + s.toReview, 0),
+    blocking: sar.issues.filter((i) => i.severity === 'blocking').length,
+    warnings: sar.issues.filter((i) => i.severity === 'warning').length,
+  };
+}
+
+function computedFromOf(sar: Sar, itemPath: string): string[] {
+  const inputs = Object.entries(sar.values)
+    .filter(([path]) => path.startsWith(`${itemPath}.`))
+    .flatMap(([, value]) => value.computation?.inputs ?? []);
+  const items = inputs.map((input) => input.slice(0, input.lastIndexOf(']') + 1)).filter((item) => item !== '');
+  return [...new Set(items)];
+}
+
+function groupByPath<T>(entries: (readonly [string, T])[]): Map<string, T[]> {
+  const map = new Map<string, T[]>();
+  for (const [path, entry] of entries) map.set(path, [...(map.get(path) ?? []), entry]);
+  return map;
+}
+
+function rowsOf(node: SarDraftNode): SarDraftRow[] {
+  if (node.kind === 'field') return node.rows;
+  if (node.kind === 'group') return node.children.flatMap(rowsOf);
+  return node.items.flatMap((item) => item.children.flatMap(rowsOf));
+}
+
+function issuesOf(node: SarDraftNode): SarIssue[] {
+  if (node.kind === 'field') return [...node.issues, ...node.rows.flatMap((r) => r.issues)];
+  if (node.kind === 'group') return [...node.issues, ...node.children.flatMap(issuesOf)];
+  return [...node.issues, ...node.items.flatMap((item) => [...item.issues, ...item.children.flatMap(issuesOf)])];
+}
+
+/** Issues and todos on a group, a list, an item or a repeatable field (too few items…), not on one of its values. */
+function containerFlagCount(node: SarDraftNode): number {
+  if (node.kind === 'field') return node.issues.length + node.todos.length;
+  if (node.kind === 'group') {
+    return (
+      node.issues.length + node.todos.length + node.children.reduce((sum, child) => sum + containerFlagCount(child), 0)
+    );
+  }
+  return (
+    node.issues.length +
+    node.todos.length +
+    node.items.reduce(
+      (sum, item) =>
+        sum +
+        item.issues.length +
+        item.todos.length +
+        item.children.reduce((s, child) => s + containerFlagCount(child), 0),
+      0,
+    )
+  );
+}
+
+export function hasSarDraftToReview(node: SarDraftNode): boolean {
+  return rowsOf(node).some((r) => r.toReview) || containerFlagCount(node) > 0;
+}
+
+export function sarItemHasToReview(item: SarDraftItem): boolean {
+  return item.issues.length > 0 || item.todos.length > 0 || item.children.some(hasSarDraftToReview);
+}
+
+/** While a generation or re-check job runs, Draft & edit is read-only. */
+export function isSarDraftReadOnly(sar: Sar): boolean {
+  return sar.activeJobId !== null || (sar.generation !== null && isSarJobRunning(sar.generation.status));
+}
+
+export function sarRefOptions(sar: Sar, targets: string[]): string[] {
+  return Object.entries(sar.items).flatMap(([container, keys]) =>
+    targets.includes(`${sarTemplateOf(container)}[]`) ? keys.map((key) => `${container}[${key}]`) : [],
+  );
+}
+
+/** The label of an item: its group's label and its rank, e.g. "Personne physique 1". */
+export function sarItemLabel(schema: SarSchema, sar: Sar, itemPath: string): string | null {
+  const match = /^(.*)\[([^\]]*)\]$/.exec(itemPath);
+  if (!match) return null;
+  const [, container = '', key = ''] = match;
+  const group = schema.nodes[`${sarTemplateOf(container)}[]`];
+  const index = (sar.items[container] ?? []).indexOf(key);
+  if (!group || index < 0) return null;
+  return `${group.label} ${index + 1}`;
+}
+
+export function findSarDraftRows(rows: SarDraftRow[], query: string): SarDraftRow[] {
+  const q = query.trim().toLowerCase();
+  if (q === '') return [];
+  return rows.filter(
+    (r) =>
+      r.field.label.toLowerCase().includes(q) ||
+      r.field.name.toLowerCase().includes(q) ||
+      r.path.toLowerCase().includes(q),
+  );
+}
+
+export function sarDraftSectionOf(draft: SarDraft, path: string): number {
+  return draft.sections.findIndex(
+    (section) =>
+      path === section.node.path ||
+      path.startsWith(`${section.node.path}.`) ||
+      path.startsWith(`${section.node.path}[`),
+  );
+}

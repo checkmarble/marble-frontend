@@ -8,6 +8,7 @@ import {
   type SarIssueDto,
   type SarJobDto,
   type SarNavigateResponseDto,
+  type SarQuestionDto,
   type SarReachedFromDto,
   type SarSelectedObjectDto,
   type SarTodoDto,
@@ -74,7 +75,7 @@ export type SarObjectRef = { table: string; objectId: string };
 
 type SarSource = SarObjectRef & { field: string; rawValue: string };
 
-type SarValue = {
+export type SarValue = {
   value: string;
   origin: SarValueOrigin;
   sources: SarSource[];
@@ -106,7 +107,7 @@ function adaptSarValue(dto: SarValueDto): SarValue {
 type SarTodoKind = SarTodoDto['kind'];
 type SarTodoSeverity = SarTodoDto['severity'];
 
-type SarTodo = {
+export type SarTodo = {
   kind: SarTodoKind;
   severity: SarTodoSeverity;
   code: string | null;
@@ -125,6 +126,25 @@ function adaptSarTodo(dto: SarTodoDto): SarTodo {
     message: dto.message,
     params: dto.params ?? {},
     questionId: dto.ref_id ?? null,
+  };
+}
+
+/** A Case Agent Question; the analyst answers it by choosing one of its options. */
+export type SarQuestion = {
+  id: string;
+  status: SarQuestionDto['status'];
+  blocking: boolean;
+  text: string;
+  options: { label: string }[];
+};
+
+export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
+  return {
+    id: dto.id,
+    status: dto.status,
+    blocking: dto.severity === 'blocking',
+    text: dto.text,
+    options: (dto.options ?? []).map((option) => ({ label: option.label })),
   };
 }
 
@@ -339,6 +359,8 @@ const SAR_REFUSAL_CODES = [
   'sar_generation_preconditions',
   'sar_generation_in_progress',
   'sar_invalid_settings',
+  'sar_invalid_field',
+  'sar_invalid_request',
 ] as const;
 export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
 

@@ -931,6 +931,9 @@ components:
           type: boolean
         code_or_text:
           type: boolean
+        other_precision:
+          type: string
+          description: On a code field whose code list has other codes, the template of the field that takes the free-text precision when one of them is chosen.
         label:
           type: string
         description:

@@ -13,41 +13,50 @@ export type SarCodeList = {
   otherCodes: string[];
 };
 
-export type SarSchemaField = {
-  kind: 'field';
-  name: string;
-  template: string;
-  label: string;
-  description: string | null;
-  type: SarFieldType;
-  nature: SarFieldNature;
-  required: boolean;
-  repeatable: boolean;
-  minLength: number | null;
-  maxLength: number | null;
-  codeList: SarCodeList | null;
-  codeOrText: boolean;
-  refOrText: boolean;
-  refTargets: string[];
-};
-
-type SarSchemaGroup = {
-  kind: 'group';
+type SarSchemaNodeBase = {
   name: string;
   template: string;
   label: string;
   required: boolean;
   repeatable: boolean;
   maxItems: number | null;
+  /** False for working data the regulator's file never holds. */
+  exported: boolean;
+};
+
+export type SarSchemaField = SarSchemaNodeBase & {
+  kind: 'field';
+  description: string | null;
+  type: SarFieldType;
+  nature: SarFieldNature;
+  /** A person may write the value: not the narrative, nor a computed line of a list item. */
+  editable: boolean;
+  minLength: number | null;
+  maxLength: number | null;
+  codeList: SarCodeList | null;
+  codeOrText: boolean;
+  refOrText: boolean;
+  refTargets: string[];
+  /** The template of the field that takes the free-text precision of an "other" code. */
+  otherPrecision: string | null;
+  /** On a precision field, the template of the code field it details. */
+  precisionOf: string | null;
+};
+
+export type SarSchemaGroup = SarSchemaNodeBase & {
+  kind: 'group';
+  /** The analyst may add and remove items: a repeatable group the backend does not compute. */
+  itemsEditable: boolean;
   children: SarSchemaNode[];
 };
 
-type SarSchemaNode = SarSchemaField | SarSchemaGroup;
+export type SarSchemaNode = SarSchemaField | SarSchemaGroup;
 
 export type SarSchema = {
   formatKey: string;
   sections: SarSchemaNode[];
   fields: SarSchemaField[];
+  nodes: Record<string, SarSchemaNode>;
 };
 
 function adaptCodeList(dto: SarCodeListDto): SarCodeList {
@@ -65,19 +74,47 @@ function isRepeatable(node: SarSpecNodeDto): boolean {
   return node.max < 0 || node.max > 1;
 }
 
+function natureOf(node: SarSpecNodeDto): SarFieldNature {
+  return node.nature ?? 'copied';
+}
+
+/** A group whose every field is computed: the backend builds its items. */
+function isOnlyComputed(node: SarSpecNodeDto): boolean {
+  let found = false;
+  const walk = (n: SarSpecNodeDto): boolean => {
+    if (n.kind === 'field') {
+      if (n.export_id) return true;
+      found = true;
+      return natureOf(n) === 'computed';
+    }
+    return (n.children ?? []).every(walk);
+  };
+  return walk(node) && found;
+}
+
+function acceptsManualValue(node: SarSpecNodeDto): boolean {
+  const nature = natureOf(node);
+  if (nature === 'analyst') return false;
+  if (nature === 'computed') return !node.template.includes('[]');
+  return true;
+}
+
 /** The format spec as the generic schema the SAR components render; identifier nodes are left out. */
 export function adaptSarSchema(dto: SarSpecDto): SarSchema {
   const codeLists = new Map(Object.entries(dto.code_lists).map(([name, list]) => [name, adaptCodeList(list)]));
   const fields: SarSchemaField[] = [];
+  const nodes: Record<string, SarSchemaNode> = {};
 
   function adaptNode(node: SarSpecNodeDto): SarSchemaNode | null {
     if (node.export_id) return null;
-    const base = {
+    const base: SarSchemaNodeBase = {
       name: node.name,
       template: node.template,
       label: node.label || node.name,
       required: node.min > 0,
       repeatable: isRepeatable(node),
+      maxItems: node.max < 0 ? null : node.max,
+      exported: node.export,
     };
     if (node.kind === 'field') {
       const field: SarSchemaField = {
@@ -85,23 +122,29 @@ export function adaptSarSchema(dto: SarSpecDto): SarSchema {
         kind: 'field',
         description: node.description || null,
         type: node.type ?? 'string',
-        nature: node.nature ?? 'copied',
+        nature: natureOf(node),
+        editable: acceptsManualValue(node),
         minLength: node.min_length || null,
         maxLength: node.max_length || null,
         codeList: (node.code_list && codeLists.get(node.code_list)) || null,
         codeOrText: node.code_or_text ?? false,
         refOrText: node.ref_or_text ?? false,
         refTargets: node.ref_targets ?? [],
+        otherPrecision: node.other_precision || null,
+        precisionOf: null,
       };
       fields.push(field);
+      nodes[field.template] = field;
       return field;
     }
-    return {
+    const group: SarSchemaGroup = {
       ...base,
       kind: 'group',
-      maxItems: node.max < 0 ? null : node.max,
+      itemsEditable: base.repeatable && !isOnlyComputed(node),
       children: adaptChildren(node.children),
     };
+    nodes[group.template] = group;
+    return group;
   }
 
   function adaptChildren(children: SarSpecNodeDto[] | undefined): SarSchemaNode[] {
@@ -109,7 +152,11 @@ export function adaptSarSchema(dto: SarSpecDto): SarSchema {
   }
 
   const sections = adaptChildren(dto.root.children);
-  return { formatKey: dto.format_key, sections, fields };
+  for (const field of fields) {
+    const precision = field.otherPrecision ? nodes[field.otherPrecision] : undefined;
+    if (precision?.kind === 'field') precision.precisionOf = field.template;
+  }
+  return { formatKey: dto.format_key, sections, fields, nodes };
 }
 
 export function sarInputTextField(schema: SarSchema): SarSchemaField | null {
@@ -127,4 +174,5 @@ function settingFieldsOf(node: SarSchemaNode): SarSchemaField[] {
   return node.children.flatMap(settingFieldsOf);
 }
 
-export const SAR_RADIO_CODE_LIST_MAX = 10;
+/** From this many codes on, a code select gets a search box. */
+export const SAR_SEARCHABLE_CODE_LIST_MIN = 10;

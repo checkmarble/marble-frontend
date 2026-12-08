@@ -5,7 +5,7 @@ import { useSarQuery } from '@app-builder/queries/sar/sar';
 import { type ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'ui-design-system';
-import { SarGenerationStatus } from './SarGenerationStatus';
+import { SarDraftStep } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 
 const sarStepLabelKey = {
@@ -96,11 +96,7 @@ function SarWorkspace({
           canEditFormatParameters={canEditFormatParameters}
         />
       ) : null}
-      {step === 'draft' ? (
-        <div className="p-md">
-          <SarGenerationStatus sar={sar} />
-        </div>
-      ) : null}
+      {step === 'draft' ? <SarDraftStep sar={sar} /> : null}
       {step === 'review' ? <p className="text-grey-secondary p-md">{t('sar:review.empty')}</p> : null}
     </div>
   );
