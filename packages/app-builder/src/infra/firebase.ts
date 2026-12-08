@@ -46,11 +46,26 @@ export type FirebaseClientWrapper = {
  * popup on the "main" display. Patching `window.open` around the call lets us
  * position the popup on the same screen as the current window.
  */
-function withPopupOnCurrentScreen<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
+export function withPopupOnCurrentScreen<A extends unknown[], R>(
+  fn: (...args: A) => R,
+  popupUrlHost: string | undefined,
+): (...args: A) => R {
   return (...args: A): R => {
     if (typeof window === 'undefined') return fn(...args);
-    const originalOpen = window.open.bind(window);
-    window.open = (url?: string | URL, target?: string, features?: string) => {
+    const originalOpen = window.open;
+    // Firebase only calls `window.open` after several awaits inside
+    // signInWithPopup/reauthenticateWithPopup, so the patch must stay installed
+    // until the returned promise settles, not just for the synchronous call.
+    const patchedOpen = (url?: string | URL, target?: string, features?: string) => {
+      // Only reposition Firebase's own auth popup; leave any other window.open
+      // (e.g. release-notes links) untouched while the patch is installed.
+      let isFirebasePopup = false;
+      try {
+        isFirebasePopup = popupUrlHost != null && typeof url === 'string' && new URL(url).hostname === popupUrlHost;
+      } catch {
+        isFirebasePopup = false;
+      }
+      if (!isFirebasePopup) return originalOpen.call(window, url, target, features);
       const width = 500;
       const height = 650;
       // `availLeft`/`availTop` (screen origin in the global desktop coordinate space)
@@ -58,14 +73,32 @@ function withPopupOnCurrentScreen<A extends unknown[], R>(fn: (...args: A) => R)
       const screenOrigin = window.screen as Screen & { availLeft?: number; availTop?: number };
       const left = Math.round((screenOrigin.availLeft || 0) + window.screenX + (window.outerWidth - width) / 2);
       const top = Math.round((screenOrigin.availTop || 0) + window.screenY + (window.outerHeight - height) / 2);
-      const positioned = `${features ? `${features},` : ''}width=${width},height=${height},left=${left},top=${top}`;
-      return originalOpen(url, target, positioned);
+      // Firebase passes its own left/top/width/height (computed against the
+      // primary display, which is why the popup lands on the wrong screen).
+      // Per spec the first occurrence of a window feature wins, so strip them
+      // to let our values take effect.
+      const kept = (features ?? '')
+        .split(',')
+        .filter((f) => !/^(left|top|screenx|screeny|width|height)\s*=/i.test(f.trim()))
+        .join(',');
+      const positioned = `${kept ? `${kept},` : ''}width=${width},height=${height},left=${left},top=${top}`;
+      return originalOpen.call(window, url, target, positioned);
     };
-    try {
-      return fn(...args);
-    } finally {
-      window.open = originalOpen;
+    // defineProperty rather than plain assignment: `window.open` is non-writable
+    // in some environments (e.g. jsdom), where `window.open = ...` silently no-ops.
+    Object.defineProperty(window, 'open', { value: patchedOpen, writable: true, configurable: true });
+    const restore = () => {
+      if (window.open === patchedOpen) {
+        Object.defineProperty(window, 'open', { value: originalOpen, writable: true, configurable: true });
+      }
+    };
+    const result = fn(...args);
+    if (result instanceof Promise) {
+      result.then(restore, restore);
+      return result;
     }
+    restore();
+    return result;
   };
 }
 
@@ -95,7 +128,7 @@ export function initializeFirebaseClient(config: AppConfig['auth']['firebase']):
     isFirebaseEmulator: config.isEmulator,
     googleAuthProvider,
     microsoftAuthProvider,
-    signInWithOAuth: withPopupOnCurrentScreen(signInWithPopup),
+    signInWithOAuth: withPopupOnCurrentScreen(signInWithPopup, config.authDomain),
     signInWithEmailAndPassword: signInWithEmailAndPassword,
     createUserWithEmailAndPassword: createUserWithEmailAndPassword,
     sendEmailVerification: sendEmailVerification,
@@ -106,6 +139,6 @@ export function initializeFirebaseClient(config: AppConfig['auth']['firebase']):
     getMultiFactorResolver: getMultiFactorResolver,
     EmailAuthProvider: EmailAuthProvider,
     reauthenticateWithCredential: reauthenticateWithCredential,
-    reauthenticateWithPopup: withPopupOnCurrentScreen(reauthenticateWithPopup),
+    reauthenticateWithPopup: withPopupOnCurrentScreen(reauthenticateWithPopup, config.authDomain),
   };
 }
