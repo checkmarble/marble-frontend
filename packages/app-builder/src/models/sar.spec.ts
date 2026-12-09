@@ -2,6 +2,7 @@ import { type SarFormatSettingsDto, type SarJobDto } from 'marble-api';
 import { describe, expect, it } from 'vitest';
 import {
   adaptSarFormatParameters,
+  adaptSarInputMappings,
   adaptSarJob,
   generateDraftBlockers,
   isSarJobStuck,
@@ -27,12 +28,52 @@ describe('generateDraftBlockers', () => {
   const complete = { ...incomplete, complete: true };
 
   it.each([
-    ['nothing missing', 'text', 1, complete, []],
-    ['blank input text', '  ', 1, complete, ['input_text_empty']],
-    ['unreadable settings', 'text', 1, null, []],
-    ['everything missing', '', 0, incomplete, ['input_text_empty', 'nothing_selected', 'format_parameters_incomplete']],
-  ])('%s', (_, inputText, selectionCount, formatParameters, reasons) => {
-    const blockers = generateDraftBlockers({ inputText, selectionCount, formatParameters });
+    ['nothing missing', 1, complete, []],
+    ['unreadable settings', 1, null, []],
+    ['everything missing', 0, incomplete, ['nothing_selected', 'format_parameters_incomplete']],
+  ])('%s', (_, selectionCount, formatParameters, reasons) => {
+    const blockers = generateDraftBlockers({ selectionCount, formatParameters });
     expect(blockers.map((b) => b.reason)).toEqual(reasons);
+  });
+});
+
+describe('adaptSarInputMappings', () => {
+  it('ranks mapped fields in SAR order, required only under required groups, and drops unmapped facts', () => {
+    const fact = (template: string, fact_path: string, required: boolean) =>
+      ({ kind: 'fact', template, min: 0, required, item_kind: 'account', fact_path }) as const;
+    const mappings = adaptSarInputMappings(
+      {
+        tables: [
+          {
+            table: 'accounts',
+            item_kind: 'account',
+            fields: [
+              { field: 'iban', item_kind: 'account', fact_path: 'iban' },
+              { field: 'label', item_kind: 'account', fact_path: 'label' },
+              { field: 'bic', item_kind: 'account', fact_path: 'bic' },
+              { field: 'unknown', item_kind: 'account', fact_path: 'missing' },
+            ],
+          },
+        ],
+      },
+      {
+        sections: [
+          { kind: 'group', template: 'compte', min: 1, children: [fact('compte.iban', 'iban', true)] },
+          {
+            kind: 'group',
+            template: 'autres',
+            min: 0,
+            children: [fact('autres.label', 'label', true), fact('autres.bic', 'bic', false)],
+          },
+        ],
+      },
+    );
+    expect(mappings).toEqual({
+      accounts: {
+        iban: { template: 'compte.iban', required: true, order: 0 },
+        label: { template: 'autres.label', required: false, order: 1 },
+        bic: { template: 'autres.bic', required: false, order: 2 },
+      },
+    });
   });
 });

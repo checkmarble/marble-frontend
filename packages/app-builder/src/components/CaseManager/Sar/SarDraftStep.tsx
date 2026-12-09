@@ -1,7 +1,7 @@
 import { Callout } from '@app-builder/components/Callout';
 import { IngestedObjectDetailModal } from '@app-builder/components/Data/IngestedObjectDetailModal';
 import { Spinner } from '@app-builder/components/Spinner';
-import { type Sar, type SarObjectRef } from '@app-builder/models/sar';
+import { type Sar, type SarDraftTab, type SarObjectRef } from '@app-builder/models/sar';
 import {
   buildSarDraft,
   findSarDraftRows,
@@ -11,7 +11,7 @@ import {
   type SarDraftSection,
   sarDraftSectionOf,
 } from '@app-builder/models/sar-draft';
-import { type SarSchema } from '@app-builder/models/sar-schema';
+import { type SarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
 import {
   useAddSarItemMutation,
   useChooseSarQuestionOptionMutation,
@@ -25,18 +25,57 @@ import { type SarFieldWrite } from '@app-builder/server/sar';
 import { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, Input, Switch, Tag } from 'ui-design-system';
+import { Button, cn, Input, Switch, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { type SarDraftActions, SarDraftContext, sarDraftDomId } from './SarDraftContext';
 import { SarDraftNodeView } from './SarDraftNodes';
 import { SarGenerationStatus } from './SarGenerationStatus';
+import { SarStructuredContext } from './SarStructuredContext';
 
-export function SarDraftStep({ sar }: { sar: Sar }) {
-  const { t } = useTranslation(['common']);
+type DraftStepProps = {
+  sar: Sar;
+  tab: SarDraftTab;
+  onTabChange: (tab: SarDraftTab) => void;
+  onBack: () => void;
+};
+
+export function SarDraftStep({ sar, tab, onTabChange, onBack }: DraftStepProps) {
+  const { t } = useTranslation(['sar', 'common']);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   if (schemaQuery.isPending) return <Spinner className="m-md size-6" />;
   if (schemaQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
-  return <SarDraftEditor sar={sar} schema={schemaQuery.data} />;
+  const narrative = sarInputTextField(schemaQuery.data);
+  const showContext = tab === 'context' && narrative !== null;
+  return (
+    <>
+      {narrative ? (
+        <div className="px-md pt-md">
+          <Tabs
+            variant="pills"
+            value={showContext ? 'context' : 'facts'}
+            onValueChange={(next) => onTabChange(next === 'context' ? 'context' : 'facts')}
+          >
+            <Tabs.Button value="facts">{t('sar:draft.facts')}</Tabs.Button>
+            <Tabs.Button value="context">{t('sar:draft.context')}</Tabs.Button>
+          </Tabs>
+        </div>
+      ) : null}
+      {sar.generation && sar.generation.status !== 'done' ? <SarGenerationStatus sar={sar} /> : null}
+      <div hidden={showContext}>
+        <SarDraftEditor sar={sar} schema={schemaQuery.data} />
+      </div>
+      {narrative ? (
+        <div hidden={!showContext}>
+          <SarStructuredContext sar={sar} field={narrative} />
+        </div>
+      ) : null}
+      <footer className="flex justify-end border-t border-grey-border px-md py-sm">
+        <Button variant="secondary" onClick={onBack}>
+          {t('sar:draft.back')}
+        </Button>
+      </footer>
+    </>
+  );
 }
 
 function SarDraftEditor({ sar, schema }: { sar: Sar; schema: SarSchema }) {
@@ -44,7 +83,11 @@ function SarDraftEditor({ sar, schema }: { sar: Sar; schema: SarSchema }) {
   const draft = useMemo(() => buildSarDraft(schema, sar), [schema, sar]);
   const readOnly = isSarDraftReadOnly(sar);
   const [toReviewOnly, setToReviewOnly] = useState(false);
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set());
+  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => {
+    const first =
+      draft.sections.find((s) => s.blocking > 0) ?? draft.sections.find((s) => s.toReview > 0) ?? draft.sections[0];
+    return new Set(draft.sections.filter((section) => section !== first).map((section) => section.node.path));
+  });
   const [history, setHistory] = useState<ReadonlyMap<string, string>>(new Map());
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
   const [jumpTarget, setJumpTarget] = useState<string | null>(null);
@@ -137,7 +180,6 @@ function SarDraftEditor({ sar, schema }: { sar: Sar; schema: SarSchema }) {
   return (
     <SarDraftContext.Provider value={actions}>
       <div className="flex flex-col gap-md p-md">
-        {sar.generation && sar.generation.status !== 'done' ? <SarGenerationStatus sar={sar} /> : null}
         {readOnly ? (
           <Callout color="purple" icon="lock" bordered>
             {t('sar:draft.read_only')}
@@ -212,7 +254,7 @@ function DraftToolbar({
   const matches = findSarDraftRows(draft.rows, query).slice(0, 10);
 
   return (
-    <div className="border-grey-border flex flex-col gap-sm rounded-md border p-sm">
+    <div className="border-purple-background bg-purple-background-light flex flex-col gap-sm rounded-lg border p-md">
       <div className="flex flex-wrap items-center gap-md">
         <span className="text-s text-purple-primary font-medium">
           {t('sar:draft.summary', { toReview: draft.toReview, blocking: draft.blocking, warnings: draft.warnings })}
@@ -285,6 +327,7 @@ function DraftSectionCard({
         type="button"
         aria-expanded={open}
         aria-controls={contentId}
+        id={`${contentId}-toggle`}
         className="flex w-full items-center gap-sm p-md text-start"
         onClick={() => onOpenChange(!open)}
       >
@@ -302,7 +345,9 @@ function DraftSectionCard({
             </Tag>
           ) : null}
           <Tag color={section.toReview > 0 ? 'purple' : 'green'} size="small">
-            {t('sar:draft.section.to_review', { count: section.toReview })}
+            {section.toReview
+              ? t('sar:draft.section.to_review', { count: section.toReview })
+              : t('sar:draft.section.ready')}
           </Tag>
         </span>
       </button>

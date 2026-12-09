@@ -25,6 +25,8 @@ export function CreateSarPopover({ caseId, caseName, inboxName, onCreated }: Cre
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const formatKey = chosenKey ?? formats.find((f) => f.status === 'active')?.key ?? formats[0]?.key ?? null;
 
+  const format = formats.find((entry) => entry.key === formatKey);
+
   const start = () => {
     if (!formatKey) return;
     createSar
@@ -74,6 +76,20 @@ export function CreateSarPopover({ caseId, caseName, inboxName, onCreated }: Cre
               options={formats.map((format) => ({ value: format.key, label: sarFormatLabel(format) }))}
             />
           )}
+          {format ? (
+            <dl className="grid grid-cols-[auto_1fr] gap-x-md gap-y-xs text-xs">
+              <dt className="text-grey-secondary">{t('sar:create.destination')}</dt>
+              <dd>
+                {format.family.toUpperCase()} · {format.country}
+              </dd>
+              {format.family === 'tracfin' ? (
+                <>
+                  <dt className="text-grey-secondary">{t('sar:create.output')}</dt>
+                  <dd>{t('sar:create.tracfin_output')}</dd>
+                </>
+              ) : null}
+            </dl>
+          ) : null}
         </div>
         <div className="flex justify-end gap-sm">
           <ShortcutButton tone="neutral" hotkeys={['Escape']} onClick={() => setOpen(false)}>

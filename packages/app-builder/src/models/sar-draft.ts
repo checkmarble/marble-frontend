@@ -161,6 +161,11 @@ export function buildSarDraft(schema: SarSchema, sar: Sar): SarDraft {
   function walk(node: SarSchemaNode, parentPath: string): SarDraftNode | null {
     if (node.kind === 'field' && node.precisionOf) return null;
     const path = joinPath(parentPath, node.name);
+    // The narrative and its validation messages live on the Structured context tab.
+    if (node.kind === 'field' && node.nature === 'analyst') {
+      shownPaths.add(path);
+      return null;
+    }
     if (node.kind === 'field') {
       const fieldRows = node.repeatable
         ? (sar.items[path] ?? []).map((key) => row(node, `${path}[${key}]`, `${path}[${key}]`))

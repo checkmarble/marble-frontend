@@ -1,10 +1,12 @@
 import { type DataModel } from '@app-builder/models/data-model';
-import { isSarStepReachable, SAR_STEPS, type Sar, type SarStep } from '@app-builder/models/sar';
+import { isSarStepReachable, SAR_STEPS, type Sar, type SarDraftTab, type SarStep } from '@app-builder/models/sar';
 import { useCurrentCaseSarQuery } from '@app-builder/queries/sar/case-sars';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
+import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
 import { type ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'ui-design-system';
+import { Icon } from 'ui-icons';
 import { SarDraftStep } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 
@@ -14,7 +16,7 @@ const sarStepLabelKey = {
   review: 'sar:steps.review',
 } as const satisfies Record<SarStep, ParseKeys<['sar']>>;
 
-export type SarTabSearch = { step: SarStep } & SarInputsPlace;
+export type SarTabSearch = { step: SarStep; tab?: SarDraftTab } & SarInputsPlace;
 
 type SarTabProps = {
   caseId: string;
@@ -34,7 +36,6 @@ export function SarTab({ caseId, dataModel, search, onSearchChange, canEditForma
   return (
     <SarWorkspace
       sarId={currentSarQuery.data.id}
-      caseId={caseId}
       dataModel={dataModel}
       search={search}
       onSearchChange={onSearchChange}
@@ -65,12 +66,11 @@ function SarSkeleton() {
 
 function SarWorkspace({
   sarId,
-  caseId,
   dataModel,
   search,
   onSearchChange,
   canEditFormatParameters,
-}: SarTabProps & { sarId: string }) {
+}: Omit<SarTabProps, 'caseId'> & { sarId: string }) {
   const { t } = useTranslation(['sar', 'common']);
   const sarQuery = useSarQuery(sarId);
 
@@ -81,22 +81,28 @@ function SarWorkspace({
 
   return (
     <div className="border-grey-border bg-surface-card flex flex-col rounded-lg border">
-      <div className="border-grey-border border-b p-md">
+      <div className="px-md pt-md">
         <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange({ step: next })} />
       </div>
       {step === 'inputs' ? (
         <SarInputsStep
           sar={sar}
-          caseId={caseId}
           dataModel={dataModel}
-          place={{ tab: search.tab, table: search.table, object: search.object }}
+          place={{ table: search.table, object: search.object }}
           onPlaceChange={(place) => onSearchChange({ step: 'inputs', ...place })}
           onGenerated={() => onSearchChange({ step: 'draft' })}
           onOpenDraft={() => onSearchChange({ step: 'draft' })}
           canEditFormatParameters={canEditFormatParameters}
         />
       ) : null}
-      {step === 'draft' ? <SarDraftStep sar={sar} /> : null}
+      {step === 'draft' ? (
+        <SarDraftStep
+          sar={sar}
+          tab={search.tab ?? 'facts'}
+          onTabChange={(tab) => onSearchChange({ step: 'draft', tab })}
+          onBack={() => onSearchChange({ step: 'inputs' })}
+        />
+      ) : null}
       {step === 'review' ? <p className="text-grey-secondary p-md">{t('sar:review.empty')}</p> : null}
     </div>
   );
@@ -104,11 +110,13 @@ function SarWorkspace({
 
 function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onStepChange: (step: SarStep) => void }) {
   const { t } = useTranslation(['sar']);
+  const selection = useSarSelectionQuery(sar.id).data;
   return (
     <nav aria-label={t('sar:steps.label')}>
-      <ol className="flex items-center gap-sm text-s">
+      <ol className="flex flex-wrap items-center gap-sm text-s">
         {SAR_STEPS.map((s, index) => {
           const current = s === step;
+          const complete = index < SAR_STEPS.indexOf(step);
           return (
             <li key={s} className="flex items-center gap-sm">
               {index > 0 ? <span aria-hidden className="h-px w-6 border-b border-dashed border-grey-border" /> : null}
@@ -125,12 +133,26 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
                 <span
                   className={cn(
                     'flex size-5 items-center justify-center rounded-full text-xs',
-                    current ? 'bg-purple-primary text-white' : 'bg-purple-background',
+                    current
+                      ? 'bg-purple-primary text-white'
+                      : complete
+                        ? 'bg-green-primary text-white'
+                        : 'border border-grey-border',
                   )}
                 >
-                  {index + 1}
+                  {complete ? <Icon icon="tick" className="size-3" /> : index + 1}
                 </span>
-                {t(sarStepLabelKey[s])}
+                <span className="flex flex-col items-start">
+                  {t(sarStepLabelKey[s])}
+                  {s === 'inputs' && selection ? (
+                    <span className="text-2xs font-normal text-grey-secondary">
+                      {t('sar:steps.selection', {
+                        tables: new Set(selection.map((obj) => obj.table)).size,
+                        objects: selection.length,
+                      })}
+                    </span>
+                  ) : null}
+                </span>
               </button>
             </li>
           );

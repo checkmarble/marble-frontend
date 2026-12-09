@@ -6,6 +6,7 @@ import {
   generateSar,
   getSar,
   getSarFormatParameters,
+  getSarInputMappings,
   getSarJob,
   getSarSchema,
   getSarSelection,
@@ -51,6 +52,14 @@ export const getSarSchemaFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarSchema(context.api, data.formatKey);
+  });
+
+export const getSarInputMappingsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ formatKey: z.string().min(1) }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return getSarInputMappings(context.api, data.formatKey);
   });
 
 export const getSarFormatParametersFn = createServerFn({ method: 'GET' })

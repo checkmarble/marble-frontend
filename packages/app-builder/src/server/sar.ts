@@ -5,6 +5,7 @@ import {
   adaptSarCandidate,
   adaptSarFormat,
   adaptSarFormatParameters,
+  adaptSarInputMappings,
   adaptSarJob,
   adaptSarNavigatePage,
   adaptSarQuestion,
@@ -15,6 +16,7 @@ import {
   type SarCandidate,
   type SarFormat,
   type SarFormatParameters,
+  type SarInputMappings,
   type SarJob,
   type SarNavigatePage,
   type SarQuestion,
@@ -169,4 +171,9 @@ export async function chooseSarQuestionOption(
   { questionId, version, optionIndex }: { questionId: string; version: number; optionIndex: number },
 ): Promise<Sar> {
   return adaptSar(await api.chooseSarQuestionOption(questionId, { version, option_index: optionIndex }));
+}
+
+export async function getSarInputMappings(api: MarbleCoreApi, formatKey: string): Promise<SarInputMappings> {
+  const [mappings, schema] = await Promise.all([api.getSarDataModelMappings(), api.getSarFactSchema(formatKey)]);
+  return adaptSarInputMappings(mappings, schema);
 }

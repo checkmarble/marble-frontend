@@ -3,10 +3,13 @@ import {
   type SarDeclarationDto,
   type SarDeclarationSummaryDto,
   type SarErrorDto,
+  type SarFactNodeDto,
+  type SarFactSchemaDto,
   type SarFormatDto,
   type SarFormatSettingsDto,
   type SarIssueDto,
   type SarJobDto,
+  type SarMappingsDto,
   type SarNavigateResponseDto,
   type SarQuestionDto,
   type SarReachedFromDto,
@@ -158,6 +161,7 @@ export type Sar = {
   formatKey: string;
   version: number;
   inputText: string;
+  narrativeDraft: string;
   extraInfo: string;
   exportsCount: number;
   lastExportAt: string | null;
@@ -177,6 +181,7 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     formatKey: dto.format_key,
     version: dto.version,
     inputText: dto.analysis,
+    narrativeDraft: dto.narrative_draft ?? '',
     extraInfo: dto.extra_info,
     exportsCount: dto.exports_count,
     lastExportAt: dto.last_export_at,
@@ -294,9 +299,49 @@ export function sarObjectKey({ table, objectId }: SarObjectRef): string {
   return `${table}/${objectId}`;
 }
 
-/** The Inputs sub-tabs: the alerts, one tab per data-model table (`table`), and the Input text. */
-export const SAR_INPUTS_TABS = ['alerts', 'table', 'input_text'] as const;
-export type SarInputsTab = (typeof SAR_INPUTS_TABS)[number];
+/** The Draft & edit sub-tabs: the facts, and the Structured context. */
+export const SAR_DRAFT_TABS = ['facts', 'context'] as const;
+export type SarDraftTab = (typeof SAR_DRAFT_TABS)[number];
+
+/** Where a data-model field lands in the SAR: its fact, whether the format requires it, and its rank in SAR order. */
+export type SarFieldTarget = { template: string; required: boolean; order: number };
+
+/** Per data-model table, its mapped fields by field name. A field missing here is context only. */
+export type SarInputMappings = Record<string, Record<string, SarFieldTarget>>;
+
+/**
+ * Match the organization's field mappings to a format's facts, in SAR order. A fact is required when the format
+ * requires it and every group above it is required or backed by a selected object. A fact reached twice keeps its first
+ * rank and is required only if both places require it.
+ */
+export function adaptSarInputMappings(mappings: SarMappingsDto, schema: SarFactSchemaDto): SarInputMappings {
+  const targets = new Map<string, SarFieldTarget>();
+  function visit(nodes: SarFactNodeDto[], requiredGroup: boolean) {
+    for (const node of nodes) {
+      if (node.kind === 'group') {
+        visit(node.children ?? [], node.object_backed === true || (requiredGroup && node.min > 0));
+      } else if (node.item_kind && node.fact_path) {
+        const key = `${node.item_kind}/${node.fact_path}`;
+        const required = requiredGroup && node.required === true;
+        const previous = targets.get(key);
+        if (previous) previous.required &&= required;
+        else targets.set(key, { template: node.template, required, order: targets.size });
+      }
+    }
+  }
+  visit(schema.sections, true);
+  return Object.fromEntries(
+    mappings.tables.map((table) => [
+      table.table,
+      Object.fromEntries(
+        table.fields.flatMap((field) => {
+          const target = targets.get(`${field.item_kind}/${field.fact_path}`);
+          return target ? [[field.field, target] as const] : [];
+        }),
+      ),
+    ]),
+  );
+}
 
 export type SarLinkSource = { from: SarObjectRef; link: string };
 
@@ -371,23 +416,17 @@ export function adaptSarRefusal(dto: SarErrorDto): SarRefusal | null {
   return code ? { error: code, issues: (dto.details?.issues ?? []).map(adaptSarIssue) } : null;
 }
 
-export type GenerateDraftBlocker =
-  | { reason: 'input_text_empty' }
-  | { reason: 'nothing_selected' }
-  | { reason: 'format_parameters_incomplete' };
+export type GenerateDraftBlocker = { reason: 'nothing_selected' } | { reason: 'format_parameters_incomplete' };
 
 /** Format parameters that could not be read do not block: the backend checks them again on generate. */
 export function generateDraftBlockers({
-  inputText,
   selectionCount,
   formatParameters,
 }: {
-  inputText: string;
   selectionCount: number;
   formatParameters: SarFormatParameters | null;
 }): GenerateDraftBlocker[] {
   const blockers: GenerateDraftBlocker[] = [];
-  if (inputText.trim() === '') blockers.push({ reason: 'input_text_empty' });
   if (selectionCount === 0) blockers.push({ reason: 'nothing_selected' });
   if (formatParameters && !formatParameters.complete) blockers.push({ reason: 'format_parameters_incomplete' });
   return blockers;

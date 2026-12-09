@@ -1,5 +1,4 @@
 import { FormatContext } from '@app-builder/contexts/FormatContext';
-import { type DetailedCaseDecision } from '@app-builder/models/cases';
 import { type DataModel, type DataModelField, type TableModel } from '@app-builder/models/data-model';
 import {
   adaptSar,
@@ -20,7 +19,6 @@ import selectionDto from '@app-builder/models/sar-fixtures/selection.json';
 import settingsCompleteDto from '@app-builder/models/sar-fixtures/settings.complete.json';
 import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
-import { listCaseDecisionsFn } from '@app-builder/server-fns/cases';
 import { getObjectDetailsFn } from '@app-builder/server-fns/data';
 import {
   addSarItemFn,
@@ -29,6 +27,7 @@ import {
   generateSarFn,
   getSarFn,
   getSarFormatParametersFn,
+  getSarInputMappingsFn,
   getSarJobFn,
   getSarSchemaFn,
   getSarSelectionFn,
@@ -72,6 +71,7 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   generateSarFn: vi.fn(),
   getSarFn: vi.fn(),
   getSarFormatParametersFn: vi.fn(),
+  getSarInputMappingsFn: vi.fn(),
   getSarJobFn: vi.fn(),
   getSarSchemaFn: vi.fn(),
   getSarSelectionFn: vi.fn(),
@@ -87,7 +87,6 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   updateSarInputTextFn: vi.fn(),
   updateSarSelectionFn: vi.fn(),
 }));
-vi.mock('@app-builder/server-fns/cases', () => ({ listCaseDecisionsFn: vi.fn() }));
 vi.mock('@app-builder/server-fns/data', () => ({ getObjectDetailsFn: vi.fn() }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@tanstack/react-router', () => ({
@@ -115,21 +114,6 @@ const tracfin = {
   version: '1.4.0',
   status: 'active' as const,
 };
-
-function alert(name: string, objectId: string): DetailedCaseDecision {
-  return {
-    id: `decision-${objectId}`,
-    createdAt: '2026-11-16T10:00:00Z',
-    triggerObject: { object_id: objectId },
-    triggerObjectType: 'transactions',
-    outcome: 'decline',
-    pivotValues: [],
-    scenario: { id: 's', name, scenarioIterationId: 'i', version: 1 },
-    score: 10,
-    rules: [],
-    screenings: [],
-  };
-}
 
 function field(table: string, name: string, extra?: Partial<DataModelField>): DataModelField {
   return {
@@ -224,10 +208,13 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
-  vi.mocked(listCaseDecisionsFn).mockResolvedValue({
-    decisions: [alert('Large transfer', 'tx-1003'), alert('Velocity', 'tx-1001')],
-    pagination: { hasMore: false, cursorId: null },
-  } as never);
+  vi.mocked(getSarInputMappingsFn).mockResolvedValue({
+    accounts: { iban: { required: true, template: 'account.iban', order: 0 } },
+    transactions: {
+      date: { required: true, template: 'transaction.date', order: 1 },
+      amount: { required: false, template: 'transaction.amount', order: 0 },
+    },
+  });
   vi.mocked(getObjectDetailsFn).mockResolvedValue({ data: {} } as never);
   vi.mocked(listSarQuestionsFn).mockResolvedValue([
     {
@@ -325,28 +312,19 @@ describe('SAR creation', () => {
 });
 
 describe('SAR generation', () => {
-  it('saves the input text, generates the draft and shows its progress', async () => {
+  it('generates the draft from objects alone and shows its progress', async () => {
     vi.setSystemTime(new Date(jobRunningDto.updated_at));
-    vi.mocked(updateSarInputTextFn).mockResolvedValue({ sar: { ...fresh, version: 2, inputText: 'Two transfers' } });
     vi.mocked(generateSarFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto as SarJobDto) });
     vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
-    renderTab({ tab: 'input_text' });
-    const inputText = await screen.findByRole('textbox', { name: 'sar:inputs.input_text.title' });
-    fireEvent.change(inputText, { target: { value: 'Two transfers' } });
-    expect(await screen.findByText('sar:inputs.input_text.counter_max:13,23000')).toBeTruthy();
+    renderTab();
 
-    vi.mocked(getSarFn).mockResolvedValue(generating);
-    const generate = screen.getByRole<HTMLButtonElement>('button', { name: 'sar:inputs.generate' });
+    const generate = await screen.findByRole<HTMLButtonElement>('button', { name: 'sar:inputs.generate' });
     await waitFor(() => expect(generate.disabled).toBe(false));
+    vi.mocked(getSarFn).mockResolvedValue(generating);
     fireEvent.click(generate);
 
     await waitFor(() => expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'draft' }));
-    expect(updateSarInputTextFn).toHaveBeenCalledWith({
-      data: { sarId: fresh.id, version: 1, inputText: 'Two transfers', extraInfo: '' },
-    });
-    expect(vi.mocked(updateSarInputTextFn).mock.invocationCallOrder[0]).toBeLessThan(
-      vi.mocked(generateSarFn).mock.invocationCallOrder[0]!,
-    );
+    expect(updateSarInputTextFn).not.toHaveBeenCalled();
     expect(await screen.findByText('sar:generation.running')).toBeTruthy();
     expect(screen.getByText('sar:generation.running_hint')).toBeTruthy();
     expect(await screen.findByText('sar:generation.progress:5,6', {}, { timeout: 3000 })).toBeTruthy();
@@ -355,18 +333,22 @@ describe('SAR generation', () => {
 
 describe('SAR versions', () => {
   it('never lets an older response replace the SAR on screen', async () => {
-    const { queryClient } = renderTab({ tab: 'input_text' });
-    const inputText = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:inputs.input_text.title' });
+    const { queryClient } = renderTab({ sar: draft, step: 'draft', tab: 'context' });
+    const inputText = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    expect(inputText.value).toBe(draft.inputText);
+    expect(screen.getByText('sar:draft.status.human')).toBeTruthy();
     const staleRead = Promise.withResolvers<Sar>();
     vi.mocked(getSarFn).mockReturnValueOnce(staleRead.promise);
-    void queryClient.invalidateQueries({ queryKey: ['sar', 'declaration', fresh.id] });
+    void queryClient.invalidateQueries({ queryKey: ['sar', 'declaration', draft.id] });
 
-    vi.mocked(updateSarInputTextFn).mockResolvedValue({ sar: { ...fresh, version: 2, inputText: 'Saved text' } });
+    vi.mocked(updateSarInputTextFn).mockResolvedValue({
+      sar: { ...draft, version: draft.version + 1, inputText: 'Saved text' },
+    });
     fireEvent.change(inputText, { target: { value: 'Saved text' } });
-    fireEvent.blur(inputText);
+    fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
     await waitFor(() => expect(updateSarInputTextFn).toHaveBeenCalled());
 
-    staleRead.resolve(fresh);
+    staleRead.resolve(draft);
     await waitFor(() => expect(getSarFn).toHaveBeenCalledTimes(2));
     await waitFor(() => expect(queryClient.isFetching()).toBe(0));
     expect(inputText.value).toBe('Saved text');
@@ -375,28 +357,26 @@ describe('SAR versions', () => {
 
 async function fieldsOf(table: string, id: string) {
   const list = await waitFor(() => {
-    const dl = document.querySelector(`dl[aria-label="sar:inputs.table.fields:${table},${id}"]`);
-    expect(dl).not.toBeNull();
-    return dl;
+    const groups = document.querySelectorAll(`dl[aria-label="sar:inputs.table.fields:${table},${id}"]`);
+    expect(groups.length).toBeGreaterThan(0);
+    return groups;
   });
-  return [...(list?.querySelectorAll('dt') ?? [])].map((dt) => dt.textContent);
+  return [...list].flatMap((dl) => [...dl.querySelectorAll('dt > span:first-child')].map((dt) => dt.textContent));
 }
 
 describe('SAR inputs', () => {
-  it('shows one sub-tab per data-model table with its count, and selects an alert through its trigger object', async () => {
+  it('shows table tabs and selects candidate objects directly in the table', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
     renderTab();
-    await waitFor(() =>
-      expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
-        'sar:inputs.alerts.title',
-        'transactions3',
-        'accounts1',
-        'clients2',
-        'sar:inputs.input_text.title',
-      ]),
-    );
-
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'sar:inputs.alerts.select:Large transfer' }));
+    const checkbox = await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1003' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'transactions3',
+      'accounts1',
+      'clients2',
+      'sar:inputs.table.all:4',
+      'sar:inputs.table.selected:3',
+    ]);
+    fireEvent.click(checkbox);
     await waitFor(() =>
       expect(updateSarSelectionFn).toHaveBeenCalledWith({
         data: {
@@ -409,44 +389,57 @@ describe('SAR inputs', () => {
     );
   });
 
-  it('lists a table tab objects as chips, with the pivot, and their fields in the data model order', async () => {
-    renderTab({ tab: 'table', table: 'clients' });
-    expect(await screen.findByRole('tab', { name: 'sar:inputs.table.pivot:cl-42' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'transactions3' }));
-    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'inputs', tab: 'table', table: 'transactions' });
-    expect(await fieldsOf('transactions', 'tx-1001')).toEqual([
-      'object_id',
-      'date',
-      'amount',
-      'currency',
-      'account_id',
-    ]);
-
-    fireEvent.click(screen.getByRole('tab', { name: 'tx-1002' }));
+  it('orders object fields by report mappings and formats their values', async () => {
+    renderTab({ table: 'transactions' });
+    fireEvent.click(await screen.findByRole('button', { name: 'tx-1002' }));
     expect(await fieldsOf('transactions', 'tx-1002')).toEqual([
-      'object_id',
       'date',
       'amount',
+      'object_id',
       'currency',
       'account_id',
     ]);
     expect(screen.getByText('9,800.00')).toBeTruthy();
-    expect(screen.getAllByText('EUR').length).toBeGreaterThan(0);
     expect(screen.queryByText('2026-03-03')).toBeNull();
-    expect(screen.getAllByText(/2026/).length).toBeGreaterThan(0);
+    expect(screen.getByText('transaction.amount')).toBeTruthy();
+  });
+
+  it('labels the pivot in the object table', async () => {
+    renderTab({ table: 'clients' });
+    expect(await screen.findByRole('button', { name: 'sar:inputs.table.pivot:cl-42' })).toBeTruthy();
+  });
+
+  it('promotes an auto-added context object without removing it', async () => {
+    vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
+    renderTab({ table: 'accounts' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.declare' }));
+    await waitFor(() =>
+      expect(updateSarSelectionFn).toHaveBeenCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: fresh.version,
+          add: [
+            {
+              table: 'accounts',
+              objectId: 'acc-7',
+              reachedFrom: { table: 'transactions', objectId: 'tx-1001', link: 'account' },
+            },
+          ],
+          remove: [],
+        },
+      }),
+    );
   });
 
   it('goes from a reference field to the referenced object', async () => {
-    renderTab({ tab: 'table', table: 'transactions' });
+    renderTab({ table: 'transactions', object: 'tx-1001' });
     fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.go_to:accounts,acc-7' }));
     expect(onSearchChange).toHaveBeenLastCalledWith({
       step: 'inputs',
-      tab: 'table',
       table: 'accounts',
       object: 'acc-7',
     });
-    expect(await fieldsOf('accounts', 'acc-7')).toEqual(['object_id', 'iban', 'client_id']);
+    expect(await fieldsOf('accounts', 'acc-7')).toEqual(['iban', 'object_id', 'client_id']);
     expect(screen.getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' })).toBeTruthy();
   });
 
@@ -468,7 +461,7 @@ describe('SAR inputs', () => {
       ],
       nextCursor: null,
     });
-    renderTab({ tab: 'table', table: 'transactions' });
+    renderTab({ table: 'transactions' });
     fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:transactions' }));
     const menu = await screen.findByRole('dialog');
     fireEvent.click(within(menu).getByRole('button', { name: 'sar:inputs.add.add_object:transactions,tx-1003' }));
@@ -517,7 +510,7 @@ describe('SAR inputs', () => {
 
   it('removes the active object from the SAR and can add an unselected one', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
-    renderTab({ tab: 'table', table: 'transactions' });
+    renderTab({ table: 'transactions', object: 'tx-1001' });
     fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.remove_object' }));
     await waitFor(() =>
       expect(updateSarSelectionFn).toHaveBeenCalledWith({
@@ -531,7 +524,7 @@ describe('SAR inputs', () => {
     );
 
     cleanup();
-    renderTab({ tab: 'table', table: 'transactions', object: 'tx-1003' });
+    renderTab({ table: 'transactions', object: 'tx-1003' });
     expect(await screen.findByText('sar:inputs.table.not_selected')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'sar:inputs.table.add_object' }));
     await waitFor(() =>
@@ -546,16 +539,12 @@ describe('SAR inputs', () => {
     );
   });
 
-  it('keeps the selection read-only once the draft exists, and the input text editable', async () => {
-    renderTab({ sar: generating, tab: 'table', table: 'transactions' });
-    expect(await screen.findByRole('tab', { name: 'tx-1001' })).toBeTruthy();
+  it('keeps the selection read-only once the draft exists', async () => {
+    renderTab({ sar: generating, table: 'transactions' });
+    const checkbox = await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1001' });
+    expect(checkbox.hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: 'sar:inputs.table.add:transactions' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'sar:inputs.table.remove_object' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'sar:inputs.generate' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.input_text.title' }));
-    const inputText = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'sar:inputs.input_text.title' });
-    expect(inputText.disabled).toBe(false);
   });
 });
 
@@ -579,6 +568,9 @@ function written(sar: Sar, patch: Record<string, Partial<Sar['values'][string]>>
 }
 
 function rowOf(path: string): HTMLElement {
+  const sectionName = path.split('.')[0];
+  const toggle = document.getElementById(`sar-node-${sectionName}-content-toggle`);
+  if (toggle?.getAttribute('aria-expanded') === 'false') fireEvent.click(toggle);
   const row = document.getElementById(`sar-node-${path}`);
   if (!row) throw new Error(`no row for ${path}`);
   return row;
@@ -595,6 +587,31 @@ const NOM_NAISSANCE = 'personnes.pp[pp-1].etatCivil.nomNaissance';
 const NATIONALITY_QUESTION = '5a700000-0000-4000-8000-000000000008';
 
 describe('Draft & edit', () => {
+  it('accepts the generated summary with its version and preserves its origin', async () => {
+    const sar = written(
+      draft,
+      { analyse: { value: 'Generated summary', origin: 'llm', reviewed: false } },
+      { inputText: '', narrativeDraft: 'Generated summary' },
+    );
+    vi.mocked(markSarReviewedFn).mockResolvedValue({ sar: written(sar, { analyse: { reviewed: true } }) });
+    renderTab({ sar, step: 'draft', tab: 'context' });
+    expect((await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' })).value).toBe(
+      'Generated summary',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'sar:draft.value.accept' }));
+    await waitFor(() =>
+      expect(markSarReviewedFn).toHaveBeenCalledWith({
+        data: { sarId: sar.id, version: sar.version, paths: ['analyse'] },
+      }),
+    );
+    expect(
+      await within(screen.getByRole('textbox', { name: 'sar:draft.analysis' }).closest('section')!).findByText(
+        'sar:draft.status.accepted',
+      ),
+    ).toBeTruthy();
+    expect(updateSarInputTextFn).not.toHaveBeenCalled();
+  });
+
   it("shows each value's origin, AI confidence, sources and justification, its Blocking issues and Warnings, and answers a Question", async () => {
     renderTab({ sar: draft, step: 'draft' });
     const typeOperation = await findRow(TYPE_OPERATION);
@@ -612,7 +629,6 @@ describe('Draft & edit', () => {
     expect(within(rowOf('declarant.coordonnees.nom')).getByText('sar:draft.status.from_settings')).toBeTruthy();
     expect(within(rowOf('operations.dateDebut')).getByText('sar:draft.status.computed')).toBeTruthy();
     expect(within(rowOf(NOM_NAISSANCE)).getByText('sar:draft.status.accepted')).toBeTruthy();
-    expect(within(rowOf('analyse')).getByText('sar:draft.status.human')).toBeTruthy();
 
     const implication = await findRow('personnes.pp[pp-1].implication');
     expect(within(implication).getByText('sar:draft.issue.blocking')).toBeTruthy();
@@ -836,6 +852,7 @@ describe('Draft & edit', () => {
     );
     vi.mocked(addSarItemFn).mockResolvedValueOnce({ sar: withLink });
     renderTab({ sar: draft, step: 'draft' });
+    await findRow('personnes');
     const person = await screen.findByRole('region', { name: 'Personne physique 1' });
     fireEvent.click(within(person).getByRole('button', { name: 'sar:draft.list.add:lienAutrePp' }));
     await waitFor(() =>
@@ -900,6 +917,9 @@ describe('Draft & edit', () => {
       ),
     );
 
+    fireEvent.keyDown(await screen.findByRole('dialog'), { key: 'Escape' });
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    rowOf('operations');
     const operation = screen.getByRole('region', { name: 'Opération 1' });
     expect(
       within(rowOf('operations.operation[operation-1].montantTotal')).getByText('sar:draft.computed.hint'),
@@ -928,6 +948,7 @@ describe('Draft & edit', () => {
 
   it('filters the values to review, counts them per section, and finds a field the filter hides', async () => {
     renderTab({ sar: draft, step: 'draft' });
+    await findRow('personnes');
     const persons = await screen.findByRole('region', { name: 'Personnes' });
     expect(within(persons).getAllByText('sar:draft.section.to_review:8')).toHaveLength(1);
     expect(screen.getByText('sar:draft.section.to_review:3')).toBeTruthy();

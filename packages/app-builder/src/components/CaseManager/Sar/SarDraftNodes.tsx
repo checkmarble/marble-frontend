@@ -253,9 +253,6 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
       {showDetails && value ? <ValueDetails value={value} /> : null}
       <IssueList issues={row.issues} />
       <TodoList todos={row.todos} />
-      {field.nature === 'analyst' ? (
-        <span className="text-2xs text-grey-secondary">{t('sar:draft.value.analyst_hint')}</span>
-      ) : null}
       {field.nature === 'computed' && !field.editable ? (
         <span className="text-2xs text-grey-secondary">{t('sar:draft.computed.hint')}</span>
       ) : null}
