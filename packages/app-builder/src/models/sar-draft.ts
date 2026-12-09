@@ -238,8 +238,24 @@ function computedFromOf(sar: Sar, itemPath: string): string[] {
   const inputs = Object.entries(sar.values)
     .filter(([path]) => path.startsWith(`${itemPath}.`))
     .flatMap(([, value]) => value.computation?.inputs ?? []);
-  const items = inputs.map((input) => input.slice(0, input.lastIndexOf(']') + 1)).filter((item) => item !== '');
-  return [...new Set(items)];
+  return [...new Set(inputs.map(enclosingItemOf).filter((item) => item !== null))];
+}
+
+function enclosingItemOf(path: string): string | null {
+  const end = path.lastIndexOf(']');
+  return end < 0 ? null : path.slice(0, end + 1);
+}
+
+// The backend stores no value, so no inputs, for an empty computed field: fall back on its item's sources.
+export function sarComputedSourcesOf(sar: Sar, row: SarDraftRow): string[] {
+  const inputs = row.value?.computation?.inputs ?? [];
+  if (inputs.length > 0) return [...new Set(inputs.map((input) => enclosingItemOf(input) ?? input))];
+  const item = enclosingItemOf(row.path);
+  return item !== null && item !== row.path ? computedFromOf(sar, item) : [];
+}
+
+export function sarPathLabel(schema: SarSchema, sar: Sar, path: string): string {
+  return sarItemLabel(schema, sar, path) ?? schema.nodes[sarTemplateOf(path)]?.label ?? path;
 }
 
 function groupByPath<T>(entries: (readonly [string, T])[]): Map<string, T[]> {

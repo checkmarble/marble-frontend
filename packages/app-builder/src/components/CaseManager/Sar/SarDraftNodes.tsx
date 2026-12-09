@@ -8,8 +8,10 @@ import {
   type SarDraftNode,
   type SarDraftRow,
   type SarValueStatus,
+  sarComputedSourcesOf,
   sarItemHasToReview,
   sarItemLabel,
+  sarPathLabel,
   sarRefOptions,
   sarValueStatus,
 } from '@app-builder/models/sar-draft';
@@ -251,7 +253,10 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
       }
     >
       {showDetails && value ? <ValueDetails value={value} /> : null}
-      <IssueList issues={row.issues} />
+      <IssueList
+        issues={row.issues}
+        editAt={field.nature === 'computed' && !field.editable ? sarComputedSourcesOf(draft.sar, row) : []}
+      />
       <TodoList todos={row.todos} />
       {field.nature === 'computed' && !field.editable ? (
         <span className="text-2xs text-grey-secondary">{t('sar:draft.computed.hint')}</span>
@@ -619,8 +624,9 @@ function ValueDetails({ value }: { value: SarValue }) {
   );
 }
 
-function IssueList({ issues }: { issues: SarIssue[] }) {
+function IssueList({ issues, editAt = [] }: { issues: SarIssue[]; editAt?: string[] }) {
   const { t } = useTranslation(['sar']);
+  const { schema, sar, jumpTo } = useSarDraft();
   if (issues.length === 0) return null;
   return (
     <ul className="flex flex-col gap-xs">
@@ -633,6 +639,25 @@ function IssueList({ issues }: { issues: SarIssue[] }) {
             {issue.severity === 'blocking' ? t('sar:draft.issue.blocking') : t('sar:draft.issue.warning')}
           </span>{' '}
           {issue.message}
+          {editAt.length > 0 ? (
+            <span className="ms-xs inline-flex flex-wrap items-center gap-x-xs">
+              <span className="text-grey-secondary">{t('sar:draft.issue.edit_in')}</span>
+              {editAt.map((path) => {
+                const label = sarPathLabel(schema, sar, path);
+                return (
+                  <button
+                    key={path}
+                    type="button"
+                    className="font-medium text-purple-primary hover:underline"
+                    aria-label={t('sar:draft.reference.go_to', { label })}
+                    onClick={() => jumpTo(path)}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>

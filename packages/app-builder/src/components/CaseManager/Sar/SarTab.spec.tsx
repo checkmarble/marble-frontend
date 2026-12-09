@@ -934,6 +934,32 @@ describe('Draft & edit', () => {
     );
   });
 
+  it('links an issue on an empty computed value to the items it is computed from', async () => {
+    const path = 'operations.operation[operation-1].paysOrigineFonds';
+    const { [path]: _removed, ...values } = draft.values;
+    const missingCountry: Sar = {
+      ...draft,
+      values,
+      issues: [
+        ...draft.issues,
+        { path, code: 'required', message: 'The country of origin is required.', severity: 'blocking', params: {} },
+      ],
+    };
+    renderTab({ sar: missingCountry, step: 'draft' });
+    await findRow('operations');
+    const country = rowOf(path);
+    expect(within(country).getByText('sar:draft.issue.edit_in')).toBeTruthy();
+    expect(
+      within(country).getByRole('button', { name: 'sar:draft.reference.go_to:Transactions retenues 1' }),
+    ).toBeTruthy();
+    fireEvent.click(within(country).getByRole('button', { name: 'sar:draft.reference.go_to:Transactions retenues 2' }));
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
+        rowOf('work.transactions[transactions-2]'),
+      ),
+    );
+  });
+
   it('keeps the draft read-only while a job runs', async () => {
     vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
     renderTab({ sar: generating, step: 'draft' });

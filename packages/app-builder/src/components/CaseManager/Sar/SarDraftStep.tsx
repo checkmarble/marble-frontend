@@ -48,8 +48,8 @@ export function SarDraftStep({ sar, tab, onTabChange, onBack }: DraftStepProps) 
   const showContext = tab === 'context' && narrative !== null;
   return (
     <>
-      {narrative ? (
-        <div className="px-md pt-md">
+      <div className="px-md pt-md">
+        {narrative ? (
           <Tabs
             variant="pills"
             value={showContext ? 'context' : 'facts'}
@@ -58,9 +58,9 @@ export function SarDraftStep({ sar, tab, onTabChange, onBack }: DraftStepProps) 
             <Tabs.Button value="facts">{t('sar:draft.facts')}</Tabs.Button>
             <Tabs.Button value="context">{t('sar:draft.context')}</Tabs.Button>
           </Tabs>
-        </div>
-      ) : null}
-      {sar.generation && sar.generation.status !== 'done' ? <SarGenerationStatus sar={sar} /> : null}
+        ) : null}
+        {sar.generation && sar.generation.status !== 'done' ? <SarGenerationStatus sar={sar} /> : null}
+      </div>
       <div hidden={showContext}>
         <SarDraftEditor sar={sar} schema={schemaQuery.data} />
       </div>

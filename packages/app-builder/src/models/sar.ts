@@ -406,6 +406,8 @@ const SAR_REFUSAL_CODES = [
   'sar_invalid_settings',
   'sar_invalid_field',
   'sar_invalid_request',
+  'sar_ai_unavailable',
+  'sar_ai_not_configured',
 ] as const;
 export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
 

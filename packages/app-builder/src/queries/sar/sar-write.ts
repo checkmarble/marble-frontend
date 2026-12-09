@@ -16,6 +16,8 @@ export const sarRefusalMessageKey = {
   sar_invalid_settings: 'sar:refusal.sar_invalid_settings',
   sar_invalid_field: 'sar:refusal.sar_invalid_field',
   sar_invalid_request: 'sar:refusal.sar_invalid_request',
+  sar_ai_unavailable: 'sar:refusal.sar_ai_unavailable',
+  sar_ai_not_configured: 'sar:refusal.sar_ai_not_configured',
 } as const satisfies Record<SarRefusalCode, ParseKeys<['sar']>>;
 
 export function isSarRefusal(result: object): result is SarRefusal {
