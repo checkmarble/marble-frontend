@@ -272,13 +272,18 @@ export function sarPathLabel(schema: SarSchema, sar: Sar, path: string): string 
   return sarItemLabel(schema, sar, path) ?? schema.nodes[sarTemplateOf(path)]?.label ?? path;
 }
 
+export function sarFieldAtPath(schema: SarSchema | undefined, path: string): SarSchemaField | null {
+  const node = schema?.nodes[sarTemplateOf(path)];
+  return node?.kind === 'field' ? node : null;
+}
+
 /** Paths of a Question that target a concrete, editable field and can therefore take a free-text answer. */
 export function sarQuestionAnswerablePaths(schema: SarSchema | undefined, paths: string[]): string[] {
   if (paths.length === 0) return [];
   if (!schema) return paths;
   return paths.filter((path) => {
-    const node = schema.nodes[sarTemplateOf(path)];
-    return node?.kind === 'field' && node.editable && !node.repeatable;
+    const field = sarFieldAtPath(schema, path);
+    return field !== null && field.editable && !field.repeatable;
   });
 }
 
@@ -335,10 +340,16 @@ export function isSarDraftReadOnly(sar: Sar): boolean {
   return sar.activeJobId !== null || (sar.generation !== null && isSarJobRunning(sar.generation.status));
 }
 
-export function sarRefOptions(sar: Sar, targets: string[]): string[] {
-  return Object.entries(sar.items).flatMap(([container, keys]) =>
-    targets.includes(`${sarTemplateOf(container)}[]`) ? keys.map((key) => `${container}[${key}]`) : [],
-  );
+export function sarRefSelectOptions(
+  schema: SarSchema,
+  sar: Sar,
+  targets: string[],
+): { value: string; label: string }[] {
+  return Object.entries(sar.items)
+    .flatMap(([container, keys]) =>
+      targets.includes(`${sarTemplateOf(container)}[]`) ? keys.map((key) => `${container}[${key}]`) : [],
+    )
+    .map((item) => ({ value: item, label: sarItemLabel(schema, sar, item) ?? item }));
 }
 
 /** The label of an item: its group's label and its rank, e.g. "Personne physique 1". */

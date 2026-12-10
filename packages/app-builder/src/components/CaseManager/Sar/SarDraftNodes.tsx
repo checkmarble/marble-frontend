@@ -12,7 +12,7 @@ import {
   sarItemHasToReview,
   sarItemLabel,
   sarPathLabel,
-  sarRefOptions,
+  sarRefSelectOptions,
   sarValueStatus,
 } from '@app-builder/models/sar-draft';
 import { type SarCodeList } from '@app-builder/models/sar-schema';
@@ -491,14 +491,7 @@ function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
             invalid={badDate || row.issues.some((i) => i.severity === 'blocking')}
             disabled={!editable}
             placeholder={field.required ? t('sar:field.missing_placeholder') : undefined}
-            refOptions={
-              field.type === 'ref'
-                ? sarRefOptions(sar, field.refTargets).map((item) => ({
-                    value: item,
-                    label: sarItemLabel(schema, sar, item) ?? item,
-                  }))
-                : undefined
-            }
+            refOptions={field.type === 'ref' ? sarRefSelectOptions(schema, sar, field.refTargets) : undefined}
             onChange={choosesOnChange ? commitChoice : setText}
             onCommit={() => {
               if (text !== current && !badDate) void write([{ path: row.path, value: text }]);

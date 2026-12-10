@@ -5,7 +5,13 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel, getObjectName } from '@app-builder/models/data-model';
 import { type Sar, type SarObjectRef, type SarQuestion } from '@app-builder/models/sar';
-import { isSarDraftReadOnly, sarPathLabel, sarQuestionAnswerablePaths } from '@app-builder/models/sar-draft';
+import {
+  isSarDraftReadOnly,
+  sarFieldAtPath,
+  sarPathLabel,
+  sarQuestionAnswerablePaths,
+  sarRefSelectOptions,
+} from '@app-builder/models/sar-draft';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import {
   useAnswerSarQuestionMutation,
@@ -24,6 +30,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Input, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarFieldInput } from './SarFieldInput';
 
 export type SarSidePanelTab = 'questions' | 'case';
 
@@ -328,6 +335,7 @@ function PanelQuestionCard({
   const [dismissError, setDismissError] = useState<string | null>(null);
   const busy = readOnly || chooseOption.isPending || answerQuestion.isPending || dismissQuestion.isPending;
   const targetPath = selectedPath && answerablePaths.includes(selectedPath) ? selectedPath : answerablePaths[0];
+  const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
 
   const failed = () => toast.error(t('common:errors.unknown'));
 
@@ -473,7 +481,10 @@ function PanelQuestionCard({
               aria-label={t('sar:panel.questions.fields')}
               value={targetPath ?? ''}
               disabled={busy}
-              onChange={(event) => setSelectedPath(event.target.value)}
+              onChange={(event) => {
+                setSelectedPath(event.target.value);
+                setAnswer('');
+              }}
               className="border-grey-border bg-surface-card text-grey-primary h-7 rounded-md border px-2 text-xs outline-none focus:border-purple-primary"
             >
               {answerablePaths.map((path) => (
@@ -484,15 +495,35 @@ function PanelQuestionCard({
             </select>
           ) : null}
           <div className="flex items-center gap-1.5">
-            <Input
-              size="medium"
-              className="min-w-0 flex-1"
-              aria-label={t('sar:panel.questions.answer_input')}
-              placeholder={t('sar:panel.questions.answer_placeholder')}
-              value={answer}
-              disabled={busy}
-              onChange={(event) => setAnswer(event.target.value)}
-            />
+            <div className="min-w-0 flex-1">
+              {targetField ? (
+                <SarFieldInput
+                  id={`sar-question-answer-${question.id}`}
+                  field={targetField}
+                  value={answer}
+                  invalid={false}
+                  disabled={busy}
+                  size="medium"
+                  ariaLabel={t('sar:panel.questions.answer_input')}
+                  placeholder={t('sar:panel.questions.answer_placeholder')}
+                  refOptions={
+                    targetField.type === 'ref' && schema
+                      ? sarRefSelectOptions(schema, sar, targetField.refTargets)
+                      : undefined
+                  }
+                  onChange={setAnswer}
+                />
+              ) : (
+                <Input
+                  size="medium"
+                  aria-label={t('sar:panel.questions.answer_input')}
+                  placeholder={t('sar:panel.questions.answer_placeholder')}
+                  value={answer}
+                  disabled={busy}
+                  onChange={(event) => setAnswer(event.target.value)}
+                />
+              )}
+            </div>
             <Button
               type="submit"
               variant="primary"

@@ -1142,10 +1142,21 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       text: 'operation line not created: transactions/txn_009025 for Paul Martin (cl-42) on acc-7',
       options: [],
     };
+    const beneficiaryQuestion: SarQuestion = {
+      id: '5a700000-0000-4000-8000-00000000009a',
+      kind: 'review_finding',
+      status: 'open',
+      blocking: false,
+      severity: 'important',
+      paths: ['work.transactions[tx-1].beneficiairePersonne', 'work.transactions[tx-1].beneficiaireLibre'],
+      text: 'Confirm the beneficiary of the card debit.',
+      options: [],
+    };
     vi.mocked(listSarQuestionsFn).mockResolvedValue([
       blockingQuestion,
       optionalQuestion,
       contextNoteQuestion,
+      beneficiaryQuestion,
       closedQuestion,
     ]);
 
@@ -1224,6 +1235,15 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     expect((await within(blockingCard).findByRole('alert')).textContent).toBe(
       'sar:panel.questions.dismiss_blocking_refused',
     );
+
+    // A multi-field question uses the typed field input (ref select for ref fields, text input after switching to a string field).
+    const beneficiaryCard = within(reopened).getByRole('article', { name: beneficiaryQuestion.text });
+    expect(within(beneficiaryCard).queryByRole('textbox', { name: 'sar:panel.questions.answer_input' })).toBeNull();
+    expect(within(beneficiaryCard).getByRole('button', { name: 'sar:panel.questions.answer_input' })).toBeTruthy();
+    fireEvent.change(within(beneficiaryCard).getByRole('combobox', { name: 'sar:panel.questions.fields' }), {
+      target: { value: 'work.transactions[tx-1].beneficiaireLibre' },
+    });
+    expect(within(beneficiaryCard).getByRole('textbox', { name: 'sar:panel.questions.answer_input' })).toBeTruthy();
 
     // Typing a free-text answer updates the SAR and refreshes the field on the main page.
     const afterAnswer = written(draft, { [LIEU_NAISSANCE]: { value: 'Marseille', origin: 'manual' } });
