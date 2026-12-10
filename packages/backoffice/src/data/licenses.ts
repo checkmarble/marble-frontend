@@ -1,7 +1,10 @@
 import {
+  type CreateOfflineLicenseInput,
   createLicenseFn,
+  createOfflineLicenseFn,
   getLicensesFn,
   type LicensePayload,
+  listOfflineLicensesFn,
   type UpdateLicenseInput,
   updateLicenseFn,
 } from '@bo/server-fns/licenses';
@@ -13,6 +16,12 @@ export const listLicensesQueryOptions = () =>
   queryOptions({
     queryKey: ['licenses'],
     queryFn: getLicensesFn,
+  });
+
+export const listOfflineLicensesQueryOptions = (licenseId: string) =>
+  queryOptions({
+    queryKey: ['licenses', licenseId, 'offline'],
+    queryFn: () => listOfflineLicensesFn({ data: { licenseId } }),
   });
 
 // -------- Mutations --------
@@ -30,5 +39,13 @@ export const updateLicense = () =>
     mutationFn: (payload: UpdateLicenseInput) => updateLicenseFn({ data: payload }),
     meta: {
       invalidates: () => [['licenses']],
+    },
+  });
+
+export const createOfflineLicense = () =>
+  mutationOptions({
+    mutationFn: (payload: CreateOfflineLicenseInput) => createOfflineLicenseFn({ data: payload }),
+    meta: {
+      invalidates: ({ licenseId }: CreateOfflineLicenseInput) => [['licenses', licenseId, 'offline']],
     },
   });
