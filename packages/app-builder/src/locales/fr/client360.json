@@ -51,6 +51,7 @@
   "client_detail.search_results.metadata_not_found": "Impossible de trouver les métadonnées pour la table {{table}}",
   "customer_kpis.actions.configure": "Configurer les indicateurs",
   "customer_kpis.actions.create": "Créer un indicateur",
+  "customer_kpis.actions.see_table": "Voir {{tableName}}",
   "customer_kpis.card.add_description": "Ajoutez un indicateur pour mieux suivre l'activité de ce client",
   "customer_kpis.card.empty_description": "Aucun indicateur n'est encore configuré",
   "customer_kpis.configuration.customer_scope.label": "Pour {{objectType}} = <code/>",
