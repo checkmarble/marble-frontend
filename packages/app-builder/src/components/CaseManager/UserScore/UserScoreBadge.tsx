@@ -47,6 +47,7 @@ export function UserScoreBadge({ objectType, objectId, userScoringEntitlement }:
         open={panelOpen}
         onOpenChange={setPanelOpen}
         objectType={objectType}
+        objectId={objectId}
         activeScore={score}
         scoringSettings={settings}
       />
