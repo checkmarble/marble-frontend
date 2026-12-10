@@ -3,6 +3,7 @@ import {
   type SarDeclarationDto,
   type SarDeclarationSummaryDto,
   type SarErrorDto,
+  type SarExportDto,
   type SarFactNodeDto,
   type SarFactSchemaDto,
   type SarFormatDto,
@@ -132,11 +133,14 @@ function adaptSarTodo(dto: SarTodoDto): SarTodo {
   };
 }
 
-/** A Case Agent Question; the analyst answers it by choosing one of its options. */
+/** A Case Agent Question or Re-check finding; the analyst picks an option, types an answer, or dismisses it. */
 export type SarQuestion = {
   id: string;
+  kind: SarQuestionDto['kind'];
   status: SarQuestionDto['status'];
   blocking: boolean;
+  severity: string | null;
+  paths: string[];
   text: string;
   options: { label: string }[];
 };
@@ -144,10 +148,29 @@ export type SarQuestion = {
 export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
   return {
     id: dto.id,
+    kind: dto.kind,
     status: dto.status,
     blocking: dto.severity === 'blocking',
+    severity: dto.severity ?? null,
+    paths: dto.paths ?? [],
     text: dto.text,
     options: (dto.options ?? []).map((option) => ({ label: option.label })),
+  };
+}
+
+export type SarExport = {
+  id: string;
+  sarId: string;
+  version: number;
+  createdAt: string;
+};
+
+export function adaptSarExport(dto: SarExportDto): SarExport {
+  return {
+    id: dto.id,
+    sarId: dto.declaration_id,
+    version: dto.declaration_version,
+    createdAt: dto.created_at,
   };
 }
 
@@ -406,16 +429,20 @@ const SAR_REFUSAL_CODES = [
   'sar_invalid_settings',
   'sar_invalid_field',
   'sar_invalid_request',
+  'sar_export_blocked',
+  'sar_question_blocking',
   'sar_ai_unavailable',
   'sar_ai_not_configured',
 ] as const;
 export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
 
-export type SarRefusal = { error: SarRefusalCode; issues: SarIssue[] };
+export type SarRefusal = { error: SarRefusalCode; message?: string; issues: SarIssue[] };
 
 export function adaptSarRefusal(dto: SarErrorDto): SarRefusal | null {
   const code = SAR_REFUSAL_CODES.find((c) => c === dto.error_code);
-  return code ? { error: code, issues: (dto.details?.issues ?? []).map(adaptSarIssue) } : null;
+  if (!code) return null;
+  const message = dto.message?.trim() || undefined;
+  return { error: code, ...(message ? { message } : {}), issues: (dto.details?.issues ?? []).map(adaptSarIssue) };
 }
 
 export type GenerateDraftBlocker = { reason: 'nothing_selected' } | { reason: 'format_parameters_incomplete' };

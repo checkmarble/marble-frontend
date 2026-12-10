@@ -1,6 +1,7 @@
-import { type SarFormatSettingsDto, type SarJobDto } from 'marble-api';
+import { type SarDeclarationDto, type SarFormatSettingsDto, type SarJobDto, type SarSpecDto } from 'marble-api';
 import { describe, expect, it } from 'vitest';
 import {
+  adaptSar,
   adaptSarFormatParameters,
   adaptSarInputMappings,
   adaptSarJob,
@@ -8,9 +9,13 @@ import {
   isSarJobStuck,
   SAR_JOB_STUCK_AFTER_MS,
 } from './sar';
+import { buildSarDraft, groupSarExportBlockers } from './sar-draft';
+import draftDto from './sar-fixtures/declaration.draft.json';
 import jobFailedDto from './sar-fixtures/job.failed.json';
 import jobRunningDto from './sar-fixtures/job.running.json';
 import settingsIncompleteDto from './sar-fixtures/settings.incomplete.json';
+import specDto from './sar-fixtures/spec.tracfin.json';
+import { adaptSarSchema } from './sar-schema';
 
 describe('isSarJobStuck', () => {
   it('flags a running job without activity as stuck, never a failed one', () => {
@@ -75,5 +80,50 @@ describe('adaptSarInputMappings', () => {
         bic: { template: 'autres.bic', required: false, order: 2 },
       },
     });
+  });
+});
+
+describe('groupSarExportBlockers', () => {
+  it('groups blocking issues and open blocking questions by draft section and deduplicates', () => {
+    const schema = adaptSarSchema(specDto as SarSpecDto);
+    const sar = adaptSar(draftDto as SarDeclarationDto);
+    const draft = buildSarDraft(schema, sar);
+    const groups = groupSarExportBlockers({
+      draft,
+      schema,
+      sar,
+      refusalIssues: sar.issues.filter((i) => i.severity === 'blocking').slice(0, 1),
+      questions: [
+        {
+          id: 'q-block',
+          kind: 'question',
+          status: 'open',
+          blocking: true,
+          severity: 'blocking',
+          paths: ['personnes.pp[pp-1].etatCivil.lieuNaissance'],
+          text: 'Confirm place of birth',
+          options: [],
+        },
+        {
+          id: 'q-non-blocking',
+          kind: 'question',
+          status: 'open',
+          blocking: false,
+          severity: 'warning',
+          paths: ['personnes.pp[pp-1].etatCivil.nationalite'],
+          text: 'Optional question',
+          options: [],
+        },
+      ],
+    });
+    const personsGroup = groups.find((g) => g.key === 'personnes');
+    expect(personsGroup?.blockers.some((b) => b.kind === 'question' && b.questionId === 'q-block')).toBe(true);
+    expect(personsGroup?.blockers.some((b) => b.kind === 'question' && b.questionId === 'q-non-blocking')).toBe(false);
+    const contextGroup = groups.find((g) => g.key === 'context');
+    expect(
+      contextGroup?.blockers.filter(
+        (b) => b.kind === 'issue' && b.path === 'context.information.correspondanceBancaire',
+      ),
+    ).toHaveLength(1);
   });
 });

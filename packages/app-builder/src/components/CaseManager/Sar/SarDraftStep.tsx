@@ -1,10 +1,11 @@
 import { Callout } from '@app-builder/components/Callout';
 import { IngestedObjectDetailModal } from '@app-builder/components/Data/IngestedObjectDetailModal';
 import { Spinner } from '@app-builder/components/Spinner';
-import { type Sar, type SarDraftTab, type SarObjectRef } from '@app-builder/models/sar';
+import { type Sar, type SarDraftTab, type SarIssue, type SarObjectRef } from '@app-builder/models/sar';
 import {
   buildSarDraft,
   findSarDraftRows,
+  groupSarExportBlockers,
   isSarDraftReadOnly,
   isSarValueUnreviewed,
   type SarDraft,
@@ -20,15 +21,18 @@ import {
   useSarQuestionsQuery,
   useUpdateSarFieldsMutation,
 } from '@app-builder/queries/sar/draft';
+import { useCreateSarExportMutation } from '@app-builder/queries/sar/exports';
+import { useStartSarReviewCheckMutation } from '@app-builder/queries/sar/generate';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { type SarFieldWrite } from '@app-builder/server/sar';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Input, Switch, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { type SarDraftActions, SarDraftContext, sarDraftDomId } from './SarDraftContext';
 import { SarDraftNodeView } from './SarDraftNodes';
+import { SarExportBlockedCard } from './SarExportBlockedCard';
 import { SarGenerationStatus } from './SarGenerationStatus';
 import { SarStructuredContext } from './SarStructuredContext';
 
@@ -37,50 +41,221 @@ type DraftStepProps = {
   tab: SarDraftTab;
   onTabChange: (tab: SarDraftTab) => void;
   onBack: () => void;
+  onExported: () => void;
+  onFixQuestion: (questionId: string) => void;
+  pendingFieldJump: { path: string; nonce: number } | null;
+  onFieldJumpHandled: () => void;
 };
 
-export function SarDraftStep({ sar, tab, onTabChange, onBack }: DraftStepProps) {
+export function SarDraftStep({
+  sar,
+  tab,
+  onTabChange,
+  onBack,
+  onExported,
+  onFixQuestion,
+  pendingFieldJump,
+  onFieldJumpHandled,
+}: DraftStepProps) {
   const { t } = useTranslation(['sar', 'common']);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   if (schemaQuery.isPending) return <Spinner className="m-md size-6" />;
   if (schemaQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
-  const narrative = sarInputTextField(schemaQuery.data);
-  const showContext = tab === 'context' && narrative !== null;
   return (
-    <>
-      <div className="px-md pt-md">
-        {narrative ? (
-          <Tabs
-            variant="pills"
-            value={showContext ? 'context' : 'facts'}
-            onValueChange={(next) => onTabChange(next === 'context' ? 'context' : 'facts')}
-          >
-            <Tabs.Button value="facts">{t('sar:draft.facts')}</Tabs.Button>
-            <Tabs.Button value="context">{t('sar:draft.context')}</Tabs.Button>
-          </Tabs>
-        ) : null}
-        {sar.generation && sar.generation.status !== 'done' ? <SarGenerationStatus sar={sar} /> : null}
-      </div>
-      <div hidden={showContext}>
-        <SarDraftEditor sar={sar} schema={schemaQuery.data} />
-      </div>
-      {narrative ? (
-        <div hidden={!showContext}>
-          <SarStructuredContext sar={sar} field={narrative} />
-        </div>
-      ) : null}
-      <footer className="flex justify-end border-t border-grey-border px-md py-sm">
-        <Button variant="secondary" onClick={onBack}>
-          {t('sar:draft.back')}
-        </Button>
-      </footer>
-    </>
+    <SarDraftStepReady
+      sar={sar}
+      schema={schemaQuery.data}
+      tab={tab}
+      onTabChange={onTabChange}
+      onBack={onBack}
+      onExported={onExported}
+      onFixQuestion={onFixQuestion}
+      pendingFieldJump={pendingFieldJump}
+      onFieldJumpHandled={onFieldJumpHandled}
+    />
   );
 }
 
-function SarDraftEditor({ sar, schema }: { sar: Sar; schema: SarSchema }) {
+function SarDraftStepReady({
+  sar,
+  schema,
+  tab,
+  onTabChange,
+  onBack,
+  onExported,
+  onFixQuestion,
+  pendingFieldJump,
+  onFieldJumpHandled,
+}: DraftStepProps & { schema: SarSchema }) {
   const { t } = useTranslation(['sar', 'common']);
   const draft = useMemo(() => buildSarDraft(schema, sar), [schema, sar]);
+  const narrative = sarInputTextField(schema);
+  const showContext = tab === 'context' && narrative !== null;
+  const readOnly = isSarDraftReadOnly(sar);
+  const [reviewJobId, setReviewJobId] = useState<string | null>(null);
+  const [exportBlocked, setExportBlocked] = useState<{ version: number; issues: SarIssue[] } | null>(null);
+  const [localJump, setLocalJump] = useState<{ path: string; nonce: number } | null>(null);
+
+  const startReviewCheck = useStartSarReviewCheckMutation(sar);
+  const createExport = useCreateSarExportMutation(sar);
+  const questionsQuery = useSarQuestionsQuery(sar);
+
+  const activeJobId =
+    sar.activeJobId ??
+    reviewJobId ??
+    (sar.generation && sar.generation.status !== 'done' ? sar.generation.jobId : null);
+
+  const effectiveJump = pendingFieldJump ?? localJump;
+
+  useEffect(() => {
+    if (!effectiveJump || !narrative || effectiveJump.path !== narrative.template) return;
+    if (tab !== 'context') {
+      onTabChange('context');
+      return;
+    }
+    const textarea = document.getElementById('sar-summary');
+    if (textarea) {
+      textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
+      textarea.focus();
+    }
+    if (pendingFieldJump) onFieldJumpHandled();
+    else setLocalJump(null);
+  }, [effectiveJump, narrative, onFieldJumpHandled, onTabChange, pendingFieldJump, tab]);
+
+  const handleRecheck = async () => {
+    try {
+      const job = await startReviewCheck.mutateAsync();
+      if (job) setReviewJobId(job.id);
+    } catch {
+      toast.error(t('common:errors.unknown'));
+    }
+  };
+
+  const handleGenerateReport = async () => {
+    try {
+      const result = await createExport.mutateAsync();
+      if (!result) return;
+      if (result.kind === 'blocked') {
+        setExportBlocked({ version: sar.version, issues: result.issues });
+        return;
+      }
+      setExportBlocked(null);
+      onExported();
+    } catch {
+      toast.error(t('common:errors.unknown'));
+    }
+  };
+
+  const handleFixField = useCallback(
+    (path: string) => {
+      if (narrative && path === narrative.template) {
+        onTabChange('context');
+      } else if (tab !== 'facts') {
+        onTabChange('facts');
+      }
+      setLocalJump({ path, nonce: Date.now() });
+    },
+    [narrative, onTabChange, tab],
+  );
+
+  const blockerGroups = useMemo(
+    () =>
+      exportBlocked
+        ? groupSarExportBlockers({
+            draft,
+            schema,
+            sar,
+            refusalIssues: exportBlocked.version === sar.version ? exportBlocked.issues : [],
+            questions: questionsQuery.data ?? [],
+          })
+        : [],
+    [draft, exportBlocked, questionsQuery.data, sar, schema],
+  );
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <div className="flex flex-col gap-md px-md pt-md">
+          {narrative ? (
+            <Tabs
+              variant="pills"
+              value={showContext ? 'context' : 'facts'}
+              onValueChange={(next) => onTabChange(next === 'context' ? 'context' : 'facts')}
+            >
+              <Tabs.Button value="facts">{t('sar:draft.facts')}</Tabs.Button>
+              <Tabs.Button value="context">{t('sar:draft.context')}</Tabs.Button>
+            </Tabs>
+          ) : null}
+          {activeJobId ? <SarGenerationStatus sar={sar} jobId={activeJobId} /> : null}
+          {exportBlocked ? (
+            <SarExportBlockedCard
+              groups={blockerGroups}
+              onFixField={handleFixField}
+              onFixQuestion={onFixQuestion}
+              onDismiss={() => setExportBlocked(null)}
+            />
+          ) : null}
+        </div>
+        <div hidden={showContext}>
+          <SarDraftEditor
+            sar={sar}
+            schema={schema}
+            draft={draft}
+            pendingJump={
+              effectiveJump && (!narrative || effectiveJump.path !== narrative.template) ? effectiveJump : null
+            }
+            onJumpHandled={() => {
+              if (pendingFieldJump) onFieldJumpHandled();
+              else setLocalJump(null);
+            }}
+          />
+        </div>
+        {narrative ? (
+          <div hidden={!showContext}>
+            <SarStructuredContext sar={sar} field={narrative} />
+          </div>
+        ) : null}
+      </div>
+      <footer className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-t px-md py-sm">
+        <Button variant="secondary" onClick={onBack}>
+          {t('sar:draft.back')}
+        </Button>
+        <div className="flex flex-wrap items-center gap-sm">
+          <Button
+            variant="secondary"
+            disabled={readOnly || startReviewCheck.isPending}
+            onClick={() => void handleRecheck()}
+          >
+            <Icon icon="ai-review" className="size-4" />
+            {t('sar:recheck.button')}
+          </Button>
+          <Button
+            variant="primary"
+            disabled={readOnly || createExport.isPending}
+            onClick={() => void handleGenerateReport()}
+          >
+            {t('sar:export.generate')}
+          </Button>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function SarDraftEditor({
+  sar,
+  schema,
+  draft,
+  pendingJump,
+  onJumpHandled,
+}: {
+  sar: Sar;
+  schema: SarSchema;
+  draft: SarDraft;
+  pendingJump: { path: string; nonce: number } | null;
+  onJumpHandled: () => void;
+}) {
+  const { t } = useTranslation(['sar', 'common']);
   const readOnly = isSarDraftReadOnly(sar);
   const [toReviewOnly, setToReviewOnly] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => {
@@ -103,12 +278,31 @@ function SarDraftEditor({ sar, schema }: { sar: Sar; schema: SarSchema }) {
     [questionsQuery.data],
   );
 
+  const jumpTo = useCallback(
+    (path: string) => {
+      const row = draft.rows.find((r) => r.path === path);
+      if (toReviewOnly && !row?.toReview) setToReviewOnly(false);
+      const section = draft.sections[sarDraftSectionOf(draft, path)];
+      if (section) setCollapsed((paths) => new Set([...paths].filter((p) => p !== section.node.path)));
+      setJumpTarget(path);
+    },
+    [draft, toReviewOnly],
+  );
+
+  useEffect(() => {
+    if (!pendingJump) return;
+    jumpTo(pendingJump.path);
+    onJumpHandled();
+  }, [jumpTo, onJumpHandled, pendingJump]);
+
   useEffect(() => {
     if (!jumpTarget) return;
     const element = document.getElementById(sarDraftDomId(jumpTarget));
     if (element) {
-      element.scrollIntoView({ block: 'center', behavior: 'smooth' });
-      element.querySelector<HTMLElement>('input, button[aria-haspopup], button[role="radio"]')?.focus();
+      element.scrollIntoView({ block: element.tagName === 'SECTION' ? 'start' : 'center', behavior: 'smooth' });
+      element
+        .querySelector<HTMLElement>('input, button[aria-haspopup], button[role="radio"]')
+        ?.focus({ preventScroll: true });
     }
     setJumpTarget(null);
   }, [jumpTarget]);
@@ -165,13 +359,7 @@ function SarDraftEditor({ sar, schema }: { sar: Sar; schema: SarSchema }) {
     chooseOption: async (questionId, optionIndex) => {
       await chooseQuestionOption.mutateAsync({ questionId, optionIndex }).catch(failed);
     },
-    jumpTo: (path) => {
-      const row = draft.rows.find((r) => r.path === path);
-      if (toReviewOnly && !row?.toReview) setToReviewOnly(false);
-      const section = draft.sections[sarDraftSectionOf(draft, path)];
-      if (section) setCollapsed((paths) => new Set([...paths].filter((p) => p !== section.node.path)));
-      setJumpTarget(path);
-    },
+    jumpTo,
     preview: setPreviewed,
   };
 

@@ -3,6 +3,7 @@ import { isHttpError } from '@app-builder/models/http-errors';
 import {
   adaptSar,
   adaptSarCandidate,
+  adaptSarExport,
   adaptSarFormat,
   adaptSarFormatParameters,
   adaptSarInputMappings,
@@ -14,6 +15,7 @@ import {
   adaptSarSummary,
   type Sar,
   type SarCandidate,
+  type SarExport,
   type SarFormat,
   type SarFormatParameters,
   type SarInputMappings,
@@ -26,7 +28,8 @@ import {
   type SarSummary,
 } from '@app-builder/models/sar';
 import { adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
-import { type SarErrorDto } from 'marble-api';
+import { getServerEnv } from '@app-builder/utils/environment';
+import { createFetchWithAuthMiddleware, type SarErrorDto, type TokenService } from 'marble-api';
 
 function sarRefusalOf(error: unknown): SarRefusal | null {
   if (!isHttpError(error) || typeof error.data !== 'object' || error.data === null) return null;
@@ -171,6 +174,73 @@ export async function chooseSarQuestionOption(
   { questionId, version, optionIndex }: { questionId: string; version: number; optionIndex: number },
 ): Promise<Sar> {
   return adaptSar(await api.chooseSarQuestionOption(questionId, { version, option_index: optionIndex }));
+}
+
+export async function answerSarQuestion(
+  api: MarbleCoreApi,
+  { questionId, version, value, path }: { questionId: string; version: number; value: string; path?: string },
+): Promise<Sar> {
+  return adaptSar(await api.answerSarQuestion(questionId, { version, value, ...(path ? { path } : {}) }));
+}
+
+export async function dismissSarQuestion(api: MarbleCoreApi, questionId: string): Promise<void> {
+  await api.dismissSarQuestion(questionId);
+}
+
+export async function startSarReviewCheck(api: MarbleCoreApi, sarId: string): Promise<SarJob> {
+  return adaptSarJob(await api.startSarReviewCheck(sarId));
+}
+
+export async function listSarExports(api: MarbleCoreApi, sarId: string): Promise<SarExport[]> {
+  return (await api.listSarExports(sarId)).map(adaptSarExport);
+}
+
+export async function createSarExport(
+  api: MarbleCoreApi,
+  { sarId, version }: { sarId: string; version: number },
+): Promise<SarExport> {
+  return adaptSarExport(await api.createSarExport(sarId, { version }));
+}
+
+export async function getSarExportContent(api: MarbleCoreApi, sarId: string, exportId: string): Promise<string> {
+  const content: string | Blob = await api.downloadSarExport(sarId, exportId, {
+    headers: { Accept: 'application/xml' },
+  });
+  return typeof content === 'string' ? content : content.text();
+}
+
+export async function proxySarExportDownload({
+  request,
+  tokenService,
+  sarId,
+  exportId,
+}: {
+  request: Request;
+  tokenService: TokenService<string>;
+  sarId: string;
+  exportId: string;
+}): Promise<Response> {
+  const authFetch = createFetchWithAuthMiddleware({
+    request,
+    tokenService,
+    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
+  });
+  const url = `${getServerEnv('MARBLE_API_URL')}/sar-declarations/${encodeURIComponent(sarId)}/exports/${encodeURIComponent(exportId)}/download`;
+  const upstream = await authFetch(url, { headers: { Accept: 'application/xml' } });
+  if (!upstream.ok) {
+    return new Response(upstream.body, {
+      status: upstream.status,
+      headers: { 'Content-Type': upstream.headers.get('Content-Type') ?? 'application/json' },
+    });
+  }
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      'Content-Type': upstream.headers.get('Content-Type') ?? 'application/xml',
+      'Content-Disposition':
+        upstream.headers.get('Content-Disposition') ?? `attachment; filename="sar-export-${exportId}.xml"`,
+    },
+  });
 }
 
 export async function getSarInputMappings(api: MarbleCoreApi, formatKey: string): Promise<SarInputMappings> {

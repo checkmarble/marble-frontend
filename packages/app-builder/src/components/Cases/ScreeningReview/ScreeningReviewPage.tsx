@@ -156,9 +156,6 @@ function listPlacement(listCollapsed: boolean, overlayOpen: boolean) {
   );
 }
 
-const PANEL_PLACEMENT =
-  'absolute inset-y-0 end-0 z-10 w-[min(480px,100%)] shadow-lg @min-[1594px]/review:static @min-[1594px]/review:w-auto @min-[1594px]/review:shadow-none';
-
 /** The collapsed list: a button that opens it, with the hits left to review. */
 function ListRail({
   listId,
@@ -782,7 +779,7 @@ function ReviewStream({
                 inboxes={inboxes}
                 onTabChange={setPanelTab}
                 onClose={() => setPanelTab(undefined)}
-                className={PANEL_PLACEMENT}
+                placement="review"
               />
             ) : null}
           </div>

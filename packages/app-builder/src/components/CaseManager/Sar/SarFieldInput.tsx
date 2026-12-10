@@ -12,6 +12,8 @@ type SarFieldInputProps = {
   value: string;
   invalid: boolean;
   disabled?: boolean;
+  size?: 'medium' | 'large';
+  ariaLabel?: string;
   placeholder?: string;
   refOptions?: SarRefOption[];
   onChange: (value: string) => void;
@@ -25,6 +27,8 @@ export function SarFieldInput({
   value,
   invalid,
   disabled = false,
+  size = 'large',
+  ariaLabel,
   placeholder,
   refOptions,
   onChange,
@@ -35,10 +39,11 @@ export function SarFieldInput({
     return (
       <SarSelect
         id={id}
-        label={field.label}
+        label={ariaLabel ?? field.label}
         value={value}
         invalid={invalid}
         disabled={disabled}
+        size={size}
         searchable={field.codeList.codes.length >= SAR_SEARCHABLE_CODE_LIST_MIN}
         onChange={onChange}
         options={codeOptions(field.codeList, (label) => t('sar:field.unknown', { label }))}
@@ -49,10 +54,11 @@ export function SarFieldInput({
     return (
       <SarSelect
         id={id}
-        label={field.label}
+        label={ariaLabel ?? field.label}
         value={value}
         invalid={invalid}
         disabled={disabled}
+        size={size}
         placeholder={t('sar:field.select_reference')}
         searchable={refOptions.length >= SAR_SEARCHABLE_CODE_LIST_MIN}
         onChange={onChange}
@@ -67,9 +73,9 @@ export function SarFieldInput({
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        aria-label={field.label}
+        aria-label={ariaLabel ?? field.label}
         aria-invalid={invalid}
-        className="h-10 flex-row items-center gap-md"
+        className={cn(size === 'medium' ? 'h-8' : 'h-10', 'flex-row items-center gap-md')}
       >
         <Radio.Item value="true" className="gap-sm">
           {t('sar:field.yes')}
@@ -83,6 +89,8 @@ export function SarFieldInput({
   return (
     <Input
       id={id}
+      size={size}
+      aria-label={ariaLabel}
       inputMode={field.type === 'decimal' || field.type === 'integer' ? 'decimal' : undefined}
       value={value}
       disabled={disabled}
@@ -118,6 +126,7 @@ type SarSelectProps = {
   value: string;
   invalid: boolean;
   disabled: boolean;
+  size: 'medium' | 'large';
   searchable: boolean;
   placeholder?: string;
   options: SarSelectOption[];
@@ -130,6 +139,7 @@ function SarSelect({
   value,
   invalid,
   disabled,
+  size,
   searchable,
   placeholder,
   options,
@@ -146,6 +156,7 @@ function SarSelect({
           id={id}
           aria-label={label}
           disabled={disabled}
+          size={size}
           hasError={invalid}
           className={cn('w-full', invalid && 'border-red-primary')}
         >

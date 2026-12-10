@@ -21,13 +21,15 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/sar
 });
 
 function RouteComponent() {
-  const { caseDetail, dataModel, canEditSarFormatParameters } = Route.useRouteContext();
+  const { caseDetail, caseClients, dataModel, canEditSarFormatParameters } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
 
   return (
     <SarTab
       caseId={caseDetail.id}
+      caseDetail={caseDetail}
+      caseClients={caseClients}
       dataModel={dataModel}
       search={search}
       onSearchChange={(next: SarTabSearch) => navigate({ search: next })}

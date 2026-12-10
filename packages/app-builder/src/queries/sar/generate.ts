@@ -1,5 +1,5 @@
 import { type Sar, type SarJob, type SarRefusal } from '@app-builder/models/sar';
-import { generateSarFn, resumeSarJobFn } from '@app-builder/server-fns/sar';
+import { generateSarFn, resumeSarJobFn, startSarReviewCheckFn } from '@app-builder/server-fns/sar';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { sarJobQueryKey } from './job';
@@ -37,5 +37,14 @@ export function useResumeSarJobMutation(sar: Sar) {
   return useMutation({
     mutationKey: ['sar', 'resume-job', sar.id],
     mutationFn: async (jobId: string) => settle(await resumeSarJob({ data: { jobId } })),
+  });
+}
+
+export function useStartSarReviewCheckMutation(sar: Sar) {
+  const startSarReviewCheck = useServerFn(startSarReviewCheckFn);
+  const settle = useSettleSarJobWrite(sar);
+  return useMutation({
+    mutationKey: ['sar', 'review-check', sar.id],
+    mutationFn: async () => settle(await startSarReviewCheck({ data: { sarId: sar.id } })),
   });
 }
