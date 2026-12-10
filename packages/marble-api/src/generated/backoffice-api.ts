@@ -63,6 +63,16 @@ export type LicenseDto = {
     description: string;
     license_entitlements: LicenseEntitlementsDto;
 };
+export type OfflineLicenseDto = {
+    id: string;
+    license_id: string;
+    kid: string;
+    signed_at: string;
+    expiration_date: string;
+    signed_by: string;
+    entitlements: LicenseEntitlementsDto;
+    token: string;
+};
 export type FeatureFlagsDto = {
     /** Feature flag values keyed by flag name. A value is an empty string (disabled), "all"
     (enabled for every organization), or a comma-separated list of organization IDs.
@@ -315,6 +325,56 @@ export function updateLicense(licenseId: string, body: {
     }>(`/licenses/${encodeURIComponent(licenseId)}`, oazapfts.json({
         ...opts,
         method: "PATCH",
+        body
+    })));
+}
+/**
+ * Retrieve offline licenses
+ */
+export function listOfflineLicenses(licenseId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: OfflineLicenseDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: string;
+    }>(`/licenses/${encodeURIComponent(licenseId)}/offline`, {
+        ...opts
+    }));
+}
+/**
+ * Sign an offline license
+ */
+export function createOfflineLicense(licenseId: string, body: {
+    expiration_date?: string;
+    entitlements?: LicenseEntitlementsDto;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 201;
+        data: OfflineLicenseDto;
+    } | {
+        status: 400;
+        data: string;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: string;
+    } | {
+        status: 501;
+    }>(`/licenses/${encodeURIComponent(licenseId)}/offline`, oazapfts.json({
+        ...opts,
+        method: "POST",
         body
     })));
 }
