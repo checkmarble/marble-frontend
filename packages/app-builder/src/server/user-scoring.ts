@@ -5,10 +5,12 @@ import {
   type ScenarioPublicationStatus,
 } from '@app-builder/models/scenario/publication';
 import {
+  adaptRiskLevelHistoryEntry,
   adaptScoringDryRun,
   adaptScoringRuleset,
   adaptScoringRulesetWithRules,
   adaptScoringSettings,
+  type RiskLevelHistoryEntry,
   type ScoringDryRunResult,
   type ScoringRuleset,
   type ScoringRulesetWithRules,
@@ -121,6 +123,22 @@ export async function getScoreLatestWithEvaluation(
   } catch (err) {
     if (isNotFoundHttpError(err)) {
       return null;
+    }
+    throw err;
+  }
+}
+
+/** Every risk level recorded for an entity. An entity that was never scored has an empty history. */
+export async function getRiskLevelHistory(
+  api: MarbleCoreApi,
+  recordType: string,
+  recordId: string,
+): Promise<RiskLevelHistoryEntry[]> {
+  try {
+    return (await api.getScoreHistory(recordType, recordId)).map(adaptRiskLevelHistoryEntry);
+  } catch (err) {
+    if (isNotFoundHttpError(err)) {
+      return [];
     }
     throw err;
   }

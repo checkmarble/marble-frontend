@@ -6,6 +6,7 @@ import {
   updateScoringSettingsPayloadSchema,
 } from '@app-builder/schemas/user-scoring';
 import {
+  getRiskLevelHistory,
   getRulesetWithRules,
   getScoreLatest,
   getScoreLatestWithEvaluation,
@@ -152,6 +153,14 @@ export const getScoreLatestFn = createServerFn({ method: 'GET' })
       }
       throw error;
     }
+  });
+
+export const getRiskLevelHistoryFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ objectType: z.string(), objectId: z.string() }))
+  .handler(async ({ context, data }) => {
+    const history = await getRiskLevelHistory(context.api, data.objectType, data.objectId);
+    return { history };
   });
 
 /** The latest risk level only, without the evaluation. Never fails: no access, no score or an error give `null`. */
