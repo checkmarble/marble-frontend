@@ -13,8 +13,10 @@ import { getDataModelPermissions } from '@app-builder/services/data/data-model-p
 import { fromSUUIDtoUUID } from '@app-builder/utils/short-uuid';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { z } from 'zod/v4';
+
+type InvestigatedClient = { objectId: string; objectType: string };
 
 const beforeLoadFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
@@ -57,8 +59,14 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId')({
 
 function RouteComponent() {
   const routeContext = Route.useRouteContext();
-  const [currentlyInvestigated, setCurrentlyInvestigated] = useState<{ objectId: string; objectType: string } | null>(
-    null,
+  const caseId = routeContext.caseDetail.id;
+  // The route stays mounted when only $caseId changes, so the investigated client is
+  // stored with the case it was opened on and dropped as soon as another case is shown.
+  const [investigated, setInvestigated] = useState<{ caseId: string; info: InvestigatedClient } | null>(null);
+  const currentlyInvestigated = investigated?.caseId === caseId ? investigated.info : null;
+  const setCurrentlyInvestigated = useCallback(
+    (info: InvestigatedClient | null) => setInvestigated(info ? { caseId, info } : null),
+    [caseId],
   );
 
   return (
