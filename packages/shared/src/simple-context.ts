@@ -31,5 +31,10 @@ export function createSimpleContext<ContextType>(name: string) {
     return value;
   }
 
-  return { Provider: Context.Provider, useValue, useOptionalValue };
+  function useValueIfProvided() {
+    const value = React.useContext(Context);
+    return value === defaultValue ? null : value;
+  }
+
+  return { Provider: Context.Provider, useValue, useOptionalValue, useValueIfProvided };
 }

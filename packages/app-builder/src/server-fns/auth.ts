@@ -1,7 +1,9 @@
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { rateLimitIpFunctionMiddleware } from '@app-builder/middlewares/rate-limit';
+import { isForbiddenHttpError } from '@app-builder/models';
 import { authenticate, changeOrganization, logout, refresh } from '@app-builder/server/auth';
+import { getCurrentOrganization, listMyOrganizations } from '@app-builder/server/organization';
 import {
   discoverTenantOidc,
   makeOidcService,
@@ -111,6 +113,25 @@ export const getSessionIdentityFn = createServerFn({ method: 'GET' })
     organizationId: context.user.organizationId,
     email: context.user.actorIdentity.email ?? null,
   }));
+
+export const getOrganizationSwitchContextFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async ({ context }) => {
+    const [currentOrganization, organizations] = await Promise.all([
+      getCurrentOrganization(context.api, context.user.organizationId).catch((error: unknown) => {
+        if (isForbiddenHttpError(error)) return null;
+        throw error;
+      }),
+      listMyOrganizations(context.api),
+    ]);
+    return {
+      currentOrganizationId: context.user.organizationId,
+      currentOrganization,
+      organizations,
+      currentUserEmail: context.user.actorIdentity.email,
+      authProvider: context.provider,
+    };
+  });
 
 export const changeOrganizationId = createServerFn({ method: 'POST' })
   .validator(z.object({ idToken: z.string().optional(), csrf: z.string(), newOrganizationId: z.uuid() }))
