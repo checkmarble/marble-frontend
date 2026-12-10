@@ -426,6 +426,7 @@ export const ClientDetailPage = ({
           open={showScorePanel}
           onOpenChange={setShowScorePanel}
           objectType={objectType}
+          objectId={objectId}
           activeScore={scoreForPanel}
           scoringSettings={scoringSettings}
         />

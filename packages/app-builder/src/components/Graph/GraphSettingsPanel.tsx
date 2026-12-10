@@ -124,6 +124,7 @@ function ScoreDetailFetchPanel({
         open={open}
         onOpenChange={onOpenChange}
         objectType={objectType}
+        objectId={objectId}
         activeScore={score}
         scoringSettings={scoringSettings}
       />

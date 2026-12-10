@@ -3,6 +3,7 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { SwitchNodeView } from '@app-builder/components/UserScoring/SwitchNode/SwitchNodeView';
 import { type CustomList } from '@app-builder/models/custom-list';
 import {
+  adaptRiskLevelHistoryEntry,
   computeScoreFromMatchedRules,
   getMatchedRuleFloor,
   getMatchedRuleModifier,
@@ -24,11 +25,13 @@ import { type ScoringScore } from 'marble-api';
 import { useTranslation } from 'react-i18next';
 import { match, P } from 'ts-pattern';
 import { Panel, Tag, Typo } from 'ui-design-system';
+import { RiskLevelEvolution } from './RiskLevelEvolution';
 
 interface ScoreDetailPanelProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   objectType: string;
+  objectId: string;
   activeScore: ScoringScore;
   scoringSettings: ScoringSettings;
 }
@@ -37,6 +40,7 @@ export function ScoreDetailPanel({
   open,
   onOpenChange,
   objectType,
+  objectId,
   activeScore,
   scoringSettings,
 }: ScoreDetailPanelProps) {
@@ -105,6 +109,12 @@ export function ScoreDetailPanel({
           {activeScore.source === 'ruleset' && activeScore.evaluations && activeScore.evaluations.length > 0 ? (
             <ScoreEvaluationBreakdown activeScore={activeScore} objectType={objectType} maxRiskLevel={maxRiskLevel} />
           ) : null}
+          <RiskLevelEvolution
+            objectType={objectType}
+            objectId={objectId}
+            maxRiskLevel={maxRiskLevel}
+            currentEntry={adaptRiskLevelHistoryEntry(activeScore)}
+          />
         </Panel.Content>
       </Panel.Container>
     </Panel.Root>
