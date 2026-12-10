@@ -68,9 +68,15 @@ function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }
         <SarDraftItemView key={item.path} list={node} item={item} depth={depth} />
       ))}
       {canAdd ? (
-        <Button variant="secondary" size="small" className="self-start" onClick={() => void addItem(node.path)}>
-          <Icon icon="plus" className="size-4" />
-          {t('sar:draft.list.add', { label: group.label })}
+        <Button
+          variant="secondary"
+          size="small"
+          className="max-w-full min-w-0 self-start"
+          title={t('sar:draft.list.add', { label: group.label })}
+          onClick={() => void addItem(node.path)}
+        >
+          <Icon icon="plus" className="size-4 shrink-0" />
+          <span className="truncate">{t('sar:draft.list.add', { label: group.label })}</span>
         </Button>
       ) : null}
     </div>
@@ -106,10 +112,11 @@ function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: Sar
             variant="secondary"
             appearance="link"
             size="small"
-            className="ms-auto"
+            className="ms-auto max-w-full min-w-0"
+            title={t('sar:draft.list.remove', { label })}
             onClick={() => void removeItem(item.path)}
           >
-            {t('sar:draft.list.remove', { label })}
+            <span className="truncate">{t('sar:draft.list.remove', { label })}</span>
           </Button>
         ) : null}
       </div>
@@ -161,9 +168,15 @@ function SarDraftFieldView({ node }: { node: SarDraftField }) {
         <SarDraftRowView key={row.path} row={row} />
       ))}
       {canAdd ? (
-        <Button variant="secondary" size="small" className="self-start" onClick={() => void addItem(node.path)}>
-          <Icon icon="plus" className="size-4" />
-          {t('sar:draft.list.add_value', { label: field.label })}
+        <Button
+          variant="secondary"
+          size="small"
+          className="max-w-full min-w-0 self-start"
+          title={t('sar:draft.list.add_value', { label: field.label })}
+          onClick={() => void addItem(node.path)}
+        >
+          <Icon icon="plus" className="size-4 shrink-0" />
+          <span className="truncate">{t('sar:draft.list.add_value', { label: field.label })}</span>
         </Button>
       ) : null}
     </div>
@@ -711,15 +724,18 @@ function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string 
           {question.options.map((option, index) => (
             <Button
               key={option.label}
-              variant={index === 0 ? 'primary' : 'secondary'}
+              variant="primary"
+              appearance="stroked"
               size="small"
               disabled={readOnly || choosing}
+              className="max-w-full min-w-0"
+              title={option.label}
               onClick={() => {
                 setChoosing(true);
                 void chooseOption(questionId, index).finally(() => setChoosing(false));
               }}
             >
-              {option.label}
+              <span className="truncate">{option.label}</span>
             </Button>
           ))}
         </div>

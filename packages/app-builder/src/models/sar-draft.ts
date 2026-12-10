@@ -1,5 +1,19 @@
-import { isSarJobRunning, type Sar, type SarIssue, type SarObjectRef, type SarTodo, type SarValue } from './sar';
-import { type SarSchema, type SarSchemaField, type SarSchemaGroup, type SarSchemaNode } from './sar-schema';
+import {
+  isSarJobRunning,
+  type Sar,
+  type SarIssue,
+  type SarObjectRef,
+  type SarQuestion,
+  type SarTodo,
+  type SarValue,
+} from './sar';
+import {
+  type SarSchema,
+  type SarSchemaField,
+  type SarSchemaGroup,
+  type SarSchemaNode,
+  sarInputTextField,
+} from './sar-schema';
 
 /**
  * The Draft as Draft & edit shows it: the schema walked over the SAR's items, every node at its
@@ -258,6 +272,16 @@ export function sarPathLabel(schema: SarSchema, sar: Sar, path: string): string 
   return sarItemLabel(schema, sar, path) ?? schema.nodes[sarTemplateOf(path)]?.label ?? path;
 }
 
+/** Paths of a Question that target a concrete, editable field and can therefore take a free-text answer. */
+export function sarQuestionAnswerablePaths(schema: SarSchema | undefined, paths: string[]): string[] {
+  if (paths.length === 0) return [];
+  if (!schema) return paths;
+  return paths.filter((path) => {
+    const node = schema.nodes[sarTemplateOf(path)];
+    return node?.kind === 'field' && node.editable && !node.repeatable;
+  });
+}
+
 function groupByPath<T>(entries: (readonly [string, T])[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const [path, entry] of entries) map.set(path, [...(map.get(path) ?? []), entry]);
@@ -346,4 +370,98 @@ export function sarDraftSectionOf(draft: SarDraft, path: string): number {
       path.startsWith(`${section.node.path}.`) ||
       path.startsWith(`${section.node.path}[`),
   );
+}
+
+export type SarExportBlocker =
+  | { kind: 'issue'; key: string; path: string; label: string; message: string }
+  | { kind: 'question'; key: string; questionId: string; message: string };
+
+export type SarExportBlockerGroup = {
+  key: string;
+  label: string | null;
+  blockers: SarExportBlocker[];
+};
+
+/**
+ * Groups the SAR's blocking issues and open blocking Questions by draft section for the
+ * "Generation stopped" card. Issues on the analyst narrative field group under `context`;
+ * items without a matching section fall into a trailing `other` group (`label: null`).
+ */
+export function groupSarExportBlockers({
+  draft,
+  schema,
+  sar,
+  refusalIssues,
+  questions,
+}: {
+  draft: SarDraft;
+  schema: SarSchema;
+  sar: Sar;
+  refusalIssues: SarIssue[];
+  questions: SarQuestion[];
+}): SarExportBlockerGroup[] {
+  const narrative = sarInputTextField(schema);
+  const groups = new Map<string, SarExportBlockerGroup>();
+  const ensure = (key: string, label: string | null): SarExportBlockerGroup => {
+    const existing = groups.get(key);
+    if (existing) return existing;
+    const created: SarExportBlockerGroup = { key, label, blockers: [] };
+    groups.set(key, created);
+    return created;
+  };
+  const sectionFor = (path: string | undefined): { key: string; label: string | null } => {
+    if (!path) return { key: '__other__', label: null };
+    if (narrative && path === narrative.template) return { key: '__context__', label: narrative.label };
+    const sectionIndex = sarDraftSectionOf(draft, path);
+    const section = sectionIndex >= 0 ? draft.sections[sectionIndex] : undefined;
+    return section ? { key: section.node.path, label: section.label } : { key: '__other__', label: null };
+  };
+
+  const seenIssues = new Set<string>();
+  const blockingIssues = [...sar.issues, ...refusalIssues].filter((issue) => issue.severity === 'blocking');
+  for (const issue of blockingIssues) {
+    const dedupeKey = `${issue.path}/${issue.code}/${issue.message}`;
+    if (seenIssues.has(dedupeKey)) continue;
+    seenIssues.add(dedupeKey);
+    const target = sectionFor(issue.path);
+    ensure(target.key, target.label).blockers.push({
+      kind: 'issue',
+      key: `issue:${dedupeKey}`,
+      path: issue.path,
+      label: sarPathLabel(schema, sar, issue.path),
+      message: issue.message,
+    });
+  }
+
+  const seenQuestions = new Set<string>();
+  for (const question of questions) {
+    if (question.status !== 'open' || !question.blocking) continue;
+    seenQuestions.add(question.id);
+    const target = sectionFor(question.paths[0]);
+    ensure(target.key, target.label).blockers.push({
+      kind: 'question',
+      key: `question:${question.id}`,
+      questionId: question.id,
+      message: question.text,
+    });
+  }
+
+  for (const todo of sar.todos) {
+    if (todo.questionId === null || todo.severity !== 'blocking' || seenQuestions.has(todo.questionId)) continue;
+    seenQuestions.add(todo.questionId);
+    const target = sectionFor(todo.paths[0]);
+    ensure(target.key, target.label).blockers.push({
+      kind: 'question',
+      key: `question:${todo.questionId}`,
+      questionId: todo.questionId,
+      message: todo.message,
+    });
+  }
+
+  // Order groups to match the draft's section order, followed by context and other.
+  const orderedKeys = [...draft.sections.map((s) => s.node.path), '__context__', '__other__'];
+  return orderedKeys.flatMap((key) => {
+    const group = groups.get(key);
+    return group && group.blockers.length > 0 ? [group] : [];
+  });
 }

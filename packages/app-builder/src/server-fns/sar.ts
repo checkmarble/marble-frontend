@@ -1,10 +1,14 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import {
   addSarItem,
+  answerSarQuestion,
   chooseSarQuestionOption,
   createSar,
+  createSarExport,
+  dismissSarQuestion,
   generateSar,
   getSar,
+  getSarExportContent,
   getSarFormatParameters,
   getSarInputMappings,
   getSarJob,
@@ -12,6 +16,7 @@ import {
   getSarSelection,
   listCaseSars,
   listSarCandidates,
+  listSarExports,
   listSarFormats,
   listSarQuestions,
   markSarReviewed,
@@ -19,6 +24,7 @@ import {
   putSarFormatParameters,
   removeSarItem,
   resumeSarJob,
+  startSarReviewCheck,
   updateSarFields,
   updateSarInputText,
   updateSarSelection,
@@ -244,4 +250,61 @@ export const chooseSarQuestionOptionFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ sar: await chooseSarQuestionOption(context.api, data) }));
+  });
+
+export const answerSarQuestionFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    sarWriteSchema.omit({ sarId: true }).extend({
+      questionId: z.uuid(),
+      value: z.string().min(1).max(10000),
+      path: sarPathSchema.optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ sar: await answerSarQuestion(context.api, data) }));
+  });
+
+export const dismissSarQuestionFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(z.object({ questionId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => {
+      await dismissSarQuestion(context.api, data.questionId);
+      return { dismissed: true as const };
+    });
+  });
+
+export const startSarReviewCheckFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(z.object({ sarId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ job: await startSarReviewCheck(context.api, data.sarId) }));
+  });
+
+export const listSarExportsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ sarId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return listSarExports(context.api, data.sarId);
+  });
+
+export const createSarExportFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(sarWriteSchema)
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ export: await createSarExport(context.api, data) }));
+  });
+
+export const getSarExportContentFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ sarId: z.uuid(), exportId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return getSarExportContent(context.api, data.sarId, data.exportId);
   });

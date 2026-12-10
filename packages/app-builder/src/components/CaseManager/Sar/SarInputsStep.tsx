@@ -80,8 +80,8 @@ export function SarInputsStep({
   };
 
   return (
-    <div className="flex flex-col">
-      <div className="flex flex-col gap-md p-md">
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto overscroll-y-contain p-md">
         {frozen ? (
           <Callout color="purple" icon="lock" bordered>
             <div className="flex flex-1 items-center justify-between gap-md">
@@ -126,7 +126,7 @@ export function SarInputsStep({
         ) : null}
       </div>
       {frozen ? null : (
-        <footer className="border-grey-border flex items-center gap-md border-t px-md py-sm">
+        <footer className="border-grey-border flex shrink-0 items-center gap-md border-t px-md py-sm">
           <div className="flex-1">
             <SarGenerateBlockers blockers={blockers} canEditFormatParameters={canEditFormatParameters} />
           </div>

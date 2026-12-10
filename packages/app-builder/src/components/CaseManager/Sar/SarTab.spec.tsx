@@ -1,4 +1,5 @@
 import { FormatContext } from '@app-builder/contexts/FormatContext';
+import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel, type DataModelField, type TableModel } from '@app-builder/models/data-model';
 import {
   adaptSar,
@@ -7,6 +8,8 @@ import {
   adaptSarJob,
   adaptSarSelectedObject,
   type Sar,
+  type SarExport,
+  type SarQuestion,
   type SarSelectedObject,
 } from '@app-builder/models/sar';
 import candidatesDto from '@app-builder/models/sar-fixtures/candidates.json';
@@ -22,9 +25,13 @@ import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { getObjectDetailsFn } from '@app-builder/server-fns/data';
 import {
   addSarItemFn,
+  answerSarQuestionFn,
   chooseSarQuestionOptionFn,
+  createSarExportFn,
   createSarFn,
+  dismissSarQuestionFn,
   generateSarFn,
+  getSarExportContentFn,
   getSarFn,
   getSarFormatParametersFn,
   getSarInputMappingsFn,
@@ -33,11 +40,13 @@ import {
   getSarSelectionFn,
   listCaseSarsFn,
   listSarCandidatesFn,
+  listSarExportsFn,
   listSarFormatsFn,
   listSarQuestionsFn,
   markSarReviewedFn,
   navigateSarFn,
   removeSarItemFn,
+  startSarReviewCheckFn,
   updateSarFieldsFn,
   updateSarInputTextFn,
   updateSarSelectionFn,
@@ -66,9 +75,13 @@ const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
 
 vi.mock('@app-builder/server-fns/sar', () => ({
   addSarItemFn: vi.fn(),
+  answerSarQuestionFn: vi.fn(),
   chooseSarQuestionOptionFn: vi.fn(),
+  createSarExportFn: vi.fn(),
   createSarFn: vi.fn(),
+  dismissSarQuestionFn: vi.fn(),
   generateSarFn: vi.fn(),
+  getSarExportContentFn: vi.fn(),
   getSarFn: vi.fn(),
   getSarFormatParametersFn: vi.fn(),
   getSarInputMappingsFn: vi.fn(),
@@ -77,12 +90,14 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   getSarSelectionFn: vi.fn(),
   listCaseSarsFn: vi.fn(),
   listSarCandidatesFn: vi.fn(),
+  listSarExportsFn: vi.fn(),
   listSarFormatsFn: vi.fn(),
   listSarQuestionsFn: vi.fn(),
   markSarReviewedFn: vi.fn(),
   navigateSarFn: vi.fn(),
   removeSarItemFn: vi.fn(),
   resumeSarJobFn: vi.fn(),
+  startSarReviewCheckFn: vi.fn(),
   updateSarFieldsFn: vi.fn(),
   updateSarInputTextFn: vi.fn(),
   updateSarSelectionFn: vi.fn(),
@@ -219,12 +234,17 @@ beforeEach(() => {
   vi.mocked(listSarQuestionsFn).mockResolvedValue([
     {
       id: NATIONALITY_QUESTION,
+      kind: 'question',
       status: 'open',
       blocking: false,
+      severity: 'warning',
+      paths: ['personnes.pp[pp-1].etatCivil.nationalite'],
       text: "La nationalité de Paul Martin n'apparaît pas dans les données. Laquelle déclarer ?",
       options: [{ label: 'Française' }, { label: 'Inconnue' }],
     },
   ]);
+  vi.mocked(listSarExportsFn).mockResolvedValue([]);
+  vi.mocked(getSarExportContentFn).mockResolvedValue('');
   vi.mocked(listSarCandidatesFn).mockResolvedValue((candidatesDto as SarCandidateDto[]).map(adaptSarCandidate));
   vi.mocked(getSarSchemaFn).mockResolvedValue(schema);
   vi.mocked(getSarFormatParametersFn).mockResolvedValue(
@@ -243,11 +263,15 @@ function renderTab({
   sar = fresh,
   selected = selection,
   canEditFormatParameters = true,
+  caseDetail,
+  caseClients,
   ...initialSearch
 }: {
   sar?: Sar | null;
   selected?: SarSelectedObject[];
   canEditFormatParameters?: boolean;
+  caseDetail?: CaseDetail;
+  caseClients?: CaseClient[];
 } & Partial<SarTabSearch> = {}) {
   vi.mocked(listCaseSarsFn).mockResolvedValue(sar ? [summaryOf(sar)] : []);
   if (sar) vi.mocked(getSarFn).mockResolvedValue(sar);
@@ -259,6 +283,8 @@ function renderTab({
       <>
         <SarTab
           caseId={fresh.caseId}
+          caseDetail={caseDetail}
+          caseClients={caseClients}
           dataModel={dataModel}
           search={search}
           onSearchChange={(next) => {
@@ -1008,5 +1034,422 @@ describe('Draft & edit', () => {
     expect(screen.getByRole('switch', { name: 'sar:draft.to_review_filter' }).getAttribute('aria-checked')).toBe(
       'false',
     );
+  });
+});
+
+const BLOCKING_QUESTION = '5a700000-0000-4000-8000-000000000099';
+const REVIEW_JOB_ID = '5a700000-0000-4000-8000-000000000101';
+const REVIEW_FINDING_ID = '5a700000-0000-4000-8000-000000000102';
+const EXPORT_OLD_ID = '5a700000-0000-4000-8000-000000000201';
+const EXPORT_NEW_ID = '5a700000-0000-4000-8000-000000000202';
+
+const sampleCaseDetail: CaseDetail = {
+  id: fresh.caseId,
+  type: 'decision',
+  createdAt: '2026-11-10T09:00:00Z',
+  decisionsCount: 1,
+  name: 'Case Paul Martin',
+  status: 'investigating',
+  inboxId: 'inbox-1',
+  contributors: [],
+  outcome: 'unset',
+  tags: [],
+  decisions: [
+    {
+      id: 'dec-1',
+      createdAt: '2026-11-10T09:00:00Z',
+      triggerObject: { object_id: 'tx-1001', amount: 9800 },
+      triggerObjectType: 'transactions',
+      outcome: 'review',
+      pivotValues: [{ value: 'cl-42' }],
+      scenario: { id: 'sc-1', name: 'High-value transfer', scenarioIterationId: 'sci-1', version: 1 },
+      score: 80,
+    },
+  ],
+  continuousScreenings: [],
+  events: [
+    {
+      id: 'ev-1',
+      caseId: fresh.caseId,
+      createdAt: '2026-11-11T10:30:00Z',
+      eventType: 'comment_added',
+      userId: 'user-1',
+      comment: 'Customer confirmed no invoice for incoming transfer.',
+    },
+  ],
+  files: [
+    {
+      id: 'file-1',
+      caseId: fresh.caseId,
+      fileName: 'bank-statement.pdf',
+      createdAt: '2026-11-11T11:00:00Z',
+    },
+  ],
+  entities: [{ tableName: 'clients', objectId: 'cl-42', data: { first_name: 'Paul', last_name: 'Martin' } }],
+};
+
+const sampleCaseClients: CaseClient[] = [
+  {
+    kind: 'entity',
+    key: 'clients:cl-42',
+    tableName: 'clients',
+    objectId: 'cl-42',
+    isIngested: true,
+    object: { data: { first_name: 'Paul', last_name: 'Martin' } },
+    entity: { tableName: 'clients', objectId: 'cl-42', data: { first_name: 'Paul', last_name: 'Martin' } },
+  },
+];
+
+describe('Side panel, Questions, Re-check, and Review & file', () => {
+  it('toggles the side panel, switches between Questions and Case tabs, links Questions to fields, and supports choose, answer, dismiss, and refused dismissal', async () => {
+    const blockingQuestion: SarQuestion = {
+      id: BLOCKING_QUESTION,
+      kind: 'question',
+      status: 'open',
+      blocking: true,
+      severity: 'blocking',
+      paths: [LIEU_NAISSANCE],
+      text: 'Confirm the place of birth before export.',
+      options: [{ label: 'Lyon' }, { label: 'Paris' }],
+    };
+    const optionalQuestion: SarQuestion = {
+      id: NATIONALITY_QUESTION,
+      kind: 'question',
+      status: 'open',
+      blocking: false,
+      severity: 'warning',
+      paths: ['personnes.pp[pp-1].etatCivil.nationalite'],
+      text: "La nationalité de Paul Martin n'apparaît pas dans les données. Laquelle déclarer ?",
+      options: [{ label: 'Française' }, { label: 'Inconnue' }],
+    };
+    const closedQuestion: SarQuestion = {
+      id: '5a700000-0000-4000-8000-000000000077',
+      kind: 'question',
+      status: 'resolved',
+      blocking: false,
+      severity: null,
+      paths: [],
+      text: 'Already resolved question',
+      options: [],
+    };
+    const contextNoteQuestion: SarQuestion = {
+      id: '5a700000-0000-4000-8000-000000000088',
+      kind: 'question',
+      status: 'open',
+      blocking: false,
+      severity: 'warning',
+      paths: [],
+      text: 'operation line not created: transactions/txn_009025 for Paul Martin (cl-42) on acc-7',
+      options: [],
+    };
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([
+      blockingQuestion,
+      optionalQuestion,
+      contextNoteQuestion,
+      closedQuestion,
+    ]);
+
+    // Include a secondary source (`acc-7` on `pp-1`) to prove object links match only the primary owner (`sources[0]`).
+    const draftWithSecondarySource: Sar = {
+      ...draft,
+      itemSources: {
+        ...draft.itemSources,
+        'personnes.pp[pp-1]': [
+          ...(draft.itemSources['personnes.pp[pp-1]'] ?? []),
+          { table: 'accounts', objectId: 'acc-7' },
+        ],
+      },
+    };
+    renderTab({
+      sar: draftWithSecondarySource,
+      step: 'draft',
+      caseDetail: sampleCaseDetail,
+      caseClients: sampleCaseClients,
+    });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    // `@container/sar` must sit on an ancestor of the grid so the grid itself can match `@min-[1080px]/sar`.
+    const grid = panel.parentElement!;
+    expect(grid.className).toContain('@min-[1080px]/sar:grid-cols-[minmax(0,1fr)_400px]');
+    expect(grid.className).not.toContain('@container/sar');
+    expect(grid.parentElement!.className).toContain('@container/sar');
+    expect(await within(panel).findByText(blockingQuestion.text)).toBeTruthy();
+    expect(within(panel).getByText(optionalQuestion.text)).toBeTruthy();
+    expect(within(panel).queryByText('Already resolved question')).toBeNull();
+
+    // Switch to Case tab and verify case facts appear without leaving the SAR.
+    fireEvent.click(within(panel).getByRole('tab', { name: 'sar:panel.tabs.case' }));
+    expect(await within(panel).findByText('Case Paul Martin')).toBeTruthy();
+    expect(within(panel).getByText('High-value transfer')).toBeTruthy();
+    expect(within(panel).getByText('Customer confirmed no invoice for incoming transfer.')).toBeTruthy();
+    expect(within(panel).getByText('bank-statement.pdf')).toBeTruthy();
+
+    // Toggle side panel closed, then open again.
+    fireEvent.click(screen.getByRole('button', { name: 'sar:panel.hide' }));
+    expect(screen.queryByRole('complementary', { name: 'sar:panel.label' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /sar:panel\.show/ }));
+    const reopened = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    fireEvent.click(within(reopened).getByRole('tab', { name: /sar:panel\.tabs\.questions/ }));
+
+    // A Question with no paths hides the free-text input and links both table/id and bare known object IDs.
+    const contextCard = within(reopened).getByRole('article', { name: contextNoteQuestion.text });
+    expect(within(contextCard).queryByRole('textbox', { name: 'sar:panel.questions.answer_input' })).toBeNull();
+    fireEvent.click(
+      within(contextCard).getByRole('button', { name: 'sar:inputs.table.go_to:transactions,txn_009025' }),
+    );
+    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'inputs', table: 'transactions', object: 'txn_009025' });
+    fireEvent.click(within(contextCard).getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' }));
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf('personnes.pp[pp-1]')),
+    );
+    fireEvent.click(within(contextCard).getByRole('button', { name: 'sar:inputs.table.go_to:accounts,acc-7' }));
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
+        rowOf('personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]'),
+      ),
+    );
+
+    // A Question links to its field and jumps to it in Draft & edit.
+    const blockingCard = await within(reopened).findByRole('article', { name: blockingQuestion.text });
+    fireEvent.click(
+      within(blockingCard).getByRole('button', { name: 'sar:panel.questions.go_to_field:lieuNaissance' }),
+    );
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf(LIEU_NAISSANCE)),
+    );
+
+    // Dismissing a blocking Question is refused with a message.
+    vi.mocked(dismissSarQuestionFn).mockResolvedValueOnce({ error: 'sar_question_blocking', issues: [] });
+    fireEvent.click(within(blockingCard).getByRole('button', { name: 'sar:panel.questions.dismiss' }));
+    await waitFor(() => expect(dismissSarQuestionFn).toHaveBeenCalledWith({ data: { questionId: BLOCKING_QUESTION } }));
+    expect((await within(blockingCard).findByRole('alert')).textContent).toBe(
+      'sar:panel.questions.dismiss_blocking_refused',
+    );
+
+    // Typing a free-text answer updates the SAR and refreshes the field on the main page.
+    const afterAnswer = written(draft, { [LIEU_NAISSANCE]: { value: 'Marseille', origin: 'manual' } });
+    vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({ sar: afterAnswer });
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([optionalQuestion]);
+    fireEvent.change(within(blockingCard).getByRole('textbox', { name: 'sar:panel.questions.answer_input' }), {
+      target: { value: 'Marseille' },
+    });
+    fireEvent.click(within(blockingCard).getByRole('button', { name: 'sar:panel.questions.answer_submit' }));
+    await waitFor(() =>
+      expect(answerSarQuestionFn).toHaveBeenCalledWith({
+        data: { questionId: BLOCKING_QUESTION, version: draft.version, value: 'Marseille', path: LIEU_NAISSANCE },
+      }),
+    );
+    await waitFor(() => expect(within(reopened).queryByRole('article', { name: blockingQuestion.text })).toBeNull());
+    expect((within(rowOf(LIEU_NAISSANCE)).getByRole('textbox') as HTMLInputElement).value).toBe('Marseille');
+
+    // Choosing a ready-made option updates the SAR and refreshes the main page; non-scalar targets hide free-text input.
+    const optionalCard = within(reopened).getByRole('article', { name: optionalQuestion.text });
+    expect(within(optionalCard).queryByRole('textbox', { name: 'sar:panel.questions.answer_input' })).toBeNull();
+    const afterChoose = written(
+      afterAnswer,
+      { 'personnes.pp[pp-1].etatCivil.nationalite[nat-1]': { value: 'FR', origin: 'manual' } },
+      {
+        items: { ...afterAnswer.items, 'personnes.pp[pp-1].etatCivil.nationalite': ['nat-1'] },
+        todos: [],
+      },
+    );
+    vi.mocked(chooseSarQuestionOptionFn).mockResolvedValueOnce({ sar: afterChoose });
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([optionalQuestion]);
+    const optionButton = within(optionalCard).getByRole('button', { name: 'Française' });
+    expect(optionButton.getAttribute('title')).toBe('Française');
+    fireEvent.click(optionButton);
+    await waitFor(() =>
+      expect(chooseSarQuestionOptionFn).toHaveBeenCalledWith({
+        data: { questionId: NATIONALITY_QUESTION, version: afterAnswer.version, optionIndex: 0 },
+      }),
+    );
+    await waitFor(() => expect(within(rowOf('personnes.pp[pp-1].etatCivil.nationalite')).getByText('FR')).toBeTruthy());
+
+    // Dismissing a non-blocking Question removes it after refetch.
+    vi.mocked(dismissSarQuestionFn).mockResolvedValueOnce({ dismissed: true });
+    vi.mocked(getSarFn).mockResolvedValue(afterChoose);
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([]);
+    fireEvent.click(within(optionalCard).getByRole('button', { name: 'sar:panel.questions.dismiss' }));
+    await waitFor(() =>
+      expect(dismissSarQuestionFn).toHaveBeenLastCalledWith({ data: { questionId: NATIONALITY_QUESTION } }),
+    );
+    expect(await within(reopened).findByText('sar:panel.questions.empty')).toBeTruthy();
+  });
+
+  it('runs an optional Re-check job, shows its progress, and surfaces its findings as Questions', async () => {
+    const runningReviewJob = adaptSarJob({
+      ...(jobRunningDto as SarJobDto),
+      id: REVIEW_JOB_ID,
+      kind: 'review',
+      status: 'running',
+      done: 1,
+      total: 3,
+    });
+    const doneReviewJob = adaptSarJob({
+      ...(jobRunningDto as SarJobDto),
+      id: REVIEW_JOB_ID,
+      kind: 'review',
+      status: 'done',
+      done: 3,
+      total: 3,
+    });
+    const findingQuestion: SarQuestion = {
+      id: REVIEW_FINDING_ID,
+      kind: 'review_finding',
+      status: 'open',
+      blocking: false,
+      severity: 'important',
+      paths: [LIEU_NAISSANCE],
+      text: 'The place of birth does not match the identity document.',
+      options: [{ label: 'Keep Lyon' }],
+    };
+
+    vi.setSystemTime(new Date(runningReviewJob.updatedAt));
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([]);
+    vi.mocked(startSarReviewCheckFn).mockResolvedValueOnce({ job: runningReviewJob });
+    vi.mocked(getSarJobFn).mockResolvedValue(doneReviewJob);
+
+    renderTab({ sar: draft, step: 'draft' });
+    const recheckButton = await screen.findByRole('button', { name: 'sar:recheck.button' });
+
+    vi.mocked(getSarFn)
+      .mockResolvedValueOnce({ ...draft, activeJobId: REVIEW_JOB_ID })
+      .mockResolvedValue({ ...draft, version: draft.version + 1, activeJobId: null });
+    fireEvent.click(recheckButton);
+
+    await waitFor(() => expect(startSarReviewCheckFn).toHaveBeenCalledWith({ data: { sarId: draft.id } }));
+    expect(await screen.findByText('sar:recheck.running')).toBeTruthy();
+    expect(screen.getByText('sar:generation.progress:1,3')).toBeTruthy();
+
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([findingQuestion]);
+    const panel = screen.getByRole('complementary', { name: 'sar:panel.label' });
+    expect(await within(panel).findByText(findingQuestion.text, {}, { timeout: 3500 })).toBeTruthy();
+    expect(within(panel).getByText('sar:panel.questions.review_finding')).toBeTruthy();
+  });
+
+  it('shows Generation stopped grouped by section with long messages collapsed and working Fix links on a blocked export', async () => {
+    const longMessage =
+      'This blocking validation message explains in extensive detail why the correspondance bancaire indication is strictly required for this profession and must be completed before generating the TRACFIN file.';
+    const blockingQuestion: SarQuestion = {
+      id: BLOCKING_QUESTION,
+      kind: 'question',
+      status: 'open',
+      blocking: true,
+      severity: 'blocking',
+      paths: [LIEU_NAISSANCE],
+      text: 'Which place of birth should be reported?',
+      options: [{ label: 'Lyon' }],
+    };
+    const sarWithLongIssue: Sar = {
+      ...draft,
+      issues: [
+        {
+          path: 'context.information.correspondanceBancaire',
+          code: 'rule:banque_correspondance_requise',
+          message: longMessage,
+          severity: 'blocking',
+          params: {},
+        },
+        {
+          path: 'personnes.pp[pp-1].implication',
+          code: 'required',
+          message: 'implication is required',
+          severity: 'blocking',
+          params: {},
+        },
+      ],
+    };
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([blockingQuestion]);
+    vi.mocked(createSarExportFn).mockResolvedValueOnce({
+      error: 'sar_export_blocked',
+      issues: sarWithLongIssue.issues,
+    });
+
+    renderTab({ sar: sarWithLongIssue, step: 'draft' });
+    // Hide the side panel first so we also prove Fix on a Question reopens it.
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:panel.hide' }));
+    expect(screen.queryByRole('complementary', { name: 'sar:panel.label' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'sar:export.generate' }));
+    await waitFor(() =>
+      expect(createSarExportFn).toHaveBeenCalledWith({ data: { sarId: draft.id, version: draft.version } }),
+    );
+
+    const card = await screen.findByRole('alert', { name: 'sar:export.blocked.title' });
+    // Grouped by section: Contexte et périmètre de la déclaration and Personnes.
+    expect(within(card).getByRole('heading', { name: 'Contexte et périmètre de la déclaration' })).toBeTruthy();
+    expect(within(card).getByRole('heading', { name: 'Personnes' })).toBeTruthy();
+
+    // Long message is collapsed until expanded.
+    expect(within(card).queryByText(longMessage)).toBeNull();
+    fireEvent.click(within(card).getByRole('button', { name: 'sar:export.blocked.show_more' }));
+    expect(within(card).getByText(longMessage)).toBeTruthy();
+    expect(within(card).getByRole('button', { name: 'sar:export.blocked.show_less' })).toBeTruthy();
+
+    // Fix link on a blocking issue lands on its field (expanding its section).
+    const personsGroup = within(card).getByRole('heading', { name: 'Personnes' }).closest('div')!.parentElement!;
+    const fixButtons = within(personsGroup).getAllByRole('button', { name: 'sar:export.blocked.fix' });
+    fireEvent.click(fixButtons[0]!);
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
+        rowOf('personnes.pp[pp-1].implication'),
+      ),
+    );
+
+    // Fix link on a blocking Question reopens the side panel and focuses the Question.
+    fireEvent.click(fixButtons[1]!);
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    const questionCard = await within(panel).findByRole('article', { name: blockingQuestion.text });
+    await waitFor(() => expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(questionCard));
+  });
+
+  it('opens Review & file with the XML view, streaming download link, and dated export list after a successful export', async () => {
+    const olderExport: SarExport = {
+      id: EXPORT_OLD_ID,
+      sarId: draft.id,
+      version: 2,
+      createdAt: '2026-11-15T08:00:00Z',
+    };
+    const latestExport: SarExport = {
+      id: EXPORT_NEW_ID,
+      sarId: draft.id,
+      version: draft.version,
+      createdAt: '2026-11-16T14:30:00Z',
+    };
+    const latestXml = '<declaration><id>latest</id></declaration>';
+    const olderXml = '<declaration><id>older</id></declaration>';
+
+    vi.mocked(createSarExportFn).mockResolvedValueOnce({ export: latestExport });
+    vi.mocked(listSarExportsFn).mockResolvedValue([olderExport, latestExport]);
+    vi.mocked(getSarExportContentFn).mockImplementation(async ({ data }) =>
+      data.exportId === EXPORT_NEW_ID ? latestXml : olderXml,
+    );
+
+    renderTab({ sar: draft, step: 'draft' });
+    const generateReport = await screen.findByRole('button', { name: 'sar:export.generate' });
+    vi.mocked(getSarFn).mockResolvedValue({ ...draft, exportsCount: 2, lastExportAt: latestExport.createdAt });
+    fireEvent.click(generateReport);
+
+    await waitFor(() => expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'review' }));
+    const xmlView = await screen.findByLabelText('sar:review.xml_view');
+    expect(xmlView.textContent).toBe(latestXml);
+
+    // Download link in the XML view points to the streaming download proxy.
+    const xmlSection = screen.getByRole('region', { name: 'sar:review.xml_section' });
+    const downloadLink = within(xmlSection).getByRole('link', { name: 'sar:review.download' });
+    expect(downloadLink.getAttribute('href')).toBe(`/ressources/sar/export/${draft.id}/${EXPORT_NEW_ID}`);
+
+    // Previous exports list shows each export's formatted date and lets the analyst inspect older exports.
+    const exportsSection = screen.getByRole('region', { name: 'sar:review.exports.title' });
+    const exportItems = within(exportsSection).getAllByRole('listitem');
+    expect(exportItems).toHaveLength(2);
+    expect(exportItems[0]!.textContent).toContain('Nov 16, 2026');
+    expect(exportItems[1]!.textContent).toContain('Nov 15, 2026');
+
+    fireEvent.click(within(exportItems[1]!).getByRole('button'));
+    await waitFor(() => expect(screen.getByLabelText('sar:review.xml_view').textContent).toBe(olderXml));
+
+    // Going back to Draft & edit works.
+    fireEvent.click(screen.getByRole('button', { name: 'sar:review.back' }));
+    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'draft' });
   });
 });

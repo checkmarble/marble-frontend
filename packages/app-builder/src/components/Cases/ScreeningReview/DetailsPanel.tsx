@@ -6,6 +6,7 @@ import {
   ScreeningTriggerCallout,
 } from '@app-builder/components/CaseManager/ContinuousScreening/RequestSideInfo';
 import { CaseStatusBadgeV2 } from '@app-builder/components/Cases/CaseStatus';
+import { DockableSidePanel, type DockableSidePanelPlacement } from '@app-builder/components/DockableSidePanel';
 import { Spinner } from '@app-builder/components/Spinner';
 import type { CaseEventType } from '@app-builder/models/cases';
 import type { InboxMetadata } from '@app-builder/models/inbox';
@@ -13,7 +14,7 @@ import type { ScreeningReviewItem } from '@app-builder/models/screening-review';
 import { useGetCaseDetailQuery } from '@app-builder/queries/cases/get-detail';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cn, Tabs, Typo } from 'ui-design-system';
+import { Button, Tabs, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { OpenCaseLink } from './ActionDock';
 import { ShortcutKeys } from './ShortcutHelp';
@@ -41,6 +42,7 @@ export function DetailsPanel({
   inboxes,
   onTabChange,
   onClose,
+  placement,
   className,
 }: {
   item: ScreeningReviewItem;
@@ -48,6 +50,7 @@ export function DetailsPanel({
   inboxes: InboxMetadata[];
   onTabChange: (tab: DetailsPanelTab) => void;
   onClose: () => void;
+  placement?: DockableSidePanelPlacement;
   className?: string;
 }) {
   const { t } = useTranslation(['cases']);
@@ -59,46 +62,61 @@ export function DetailsPanel({
         ? item.listRecord.caption || item.listRecord.id
         : item.caseName;
   return (
-    <Card
-      as="aside"
+    <DockableSidePanel
       aria-label={t('cases:screening_review.panel.label')}
-      className={cn('flex min-h-0 min-w-0 flex-col overflow-hidden', className)}
-    >
-      <header className="flex shrink-0 flex-col gap-sm border-b border-grey-border pb-md">
-        <div className="flex items-start gap-sm">
-          <div className="flex min-w-0 flex-col">
-            <span className="text-xs text-grey-secondary">{t(`cases:screening_review.panel.heading.${tab}`)}</span>
-            <Typo as="h2" variant="subtitle1" className="truncate">
-              <bdi>{title}</bdi>
-            </Typo>
+      placement={placement}
+      className={className}
+      headerClassName="flex flex-col gap-sm pb-md"
+      header={
+        <>
+          <div className="flex items-start gap-sm">
+            <div className="flex min-w-0 flex-col">
+              <span className="text-xs text-grey-secondary">{t(`cases:screening_review.panel.heading.${tab}`)}</span>
+              <Typo as="h2" variant="subtitle1" className="truncate">
+                <bdi>{title}</bdi>
+              </Typo>
+            </div>
+            <Button
+              variant="secondary"
+              appearance="link"
+              className="ms-auto shrink-0"
+              aria-label={t('cases:screening_review.panel.close')}
+              onClick={onClose}
+            >
+              <Icon icon="cross" className="size-4" aria-hidden />
+              <ShortcutKeys hotkeys={['Escape']} variant="small" />
+            </Button>
           </div>
-          <Button
-            variant="secondary"
-            appearance="link"
-            className="ms-auto shrink-0"
-            aria-label={t('cases:screening_review.panel.close')}
-            onClick={onClose}
+          <Tabs
+            id={tabsId}
+            value={tab}
+            onValueChange={(value) => {
+              const next = DETAILS_PANEL_TABS.find((candidate) => candidate.tab === value);
+              if (next) onTabChange(next.tab);
+            }}
           >
-            <Icon icon="cross" className="size-4" aria-hidden />
-            <ShortcutKeys hotkeys={['Escape']} variant="small" />
-          </Button>
-        </div>
-        <Tabs
-          id={tabsId}
-          value={tab}
-          onValueChange={(value) => {
-            const next = DETAILS_PANEL_TABS.find((candidate) => candidate.tab === value);
-            if (next) onTabChange(next.tab);
-          }}
-        >
-          {DETAILS_PANEL_TABS.map(({ tab: value, hotkey }) => (
-            <Tabs.Button key={value} value={value} className="gap-xs">
-              {t(`cases:screening_review.panel.tab.${value}`)}
-              <ShortcutKeys hotkeys={[hotkey]} variant="small" />
-            </Tabs.Button>
-          ))}
-        </Tabs>
-      </header>
+            {DETAILS_PANEL_TABS.map(({ tab: value, hotkey }) => (
+              <Tabs.Button key={value} value={value} className="gap-xs">
+                {t(`cases:screening_review.panel.tab.${value}`)}
+                <ShortcutKeys hotkeys={[hotkey]} variant="small" />
+              </Tabs.Button>
+            ))}
+          </Tabs>
+        </>
+      }
+      footerClassName="flex flex-wrap items-center gap-xs px-md py-sm text-xs text-grey-secondary"
+      footer={
+        <>
+          <span>{t('cases:screening_review.panel.follows_active_hit')}</span>
+          <span aria-hidden>·</span>
+          <ShortcutKeys hotkeys={['J', 'K']} variant="small" />
+          <span>{t('cases:screening_review.panel.keep_working')}</span>
+          <span aria-hidden>·</span>
+          <ShortcutKeys hotkeys={['Escape']} variant="small" />
+          <span>{t('cases:screening_review.panel.close_hint')}</span>
+        </>
+      }
+    >
       <Tabs.Panel tabsId={tabsId} value={tab} className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-md">
         {tab === 'customer' ? (
           <ObjectDetails
@@ -116,16 +134,7 @@ export function DetailsPanel({
           </div>
         )}
       </Tabs.Panel>
-      <footer className="flex shrink-0 flex-wrap items-center gap-xs border-t border-grey-border px-md py-sm text-xs text-grey-secondary">
-        <span>{t('cases:screening_review.panel.follows_active_hit')}</span>
-        <span aria-hidden>·</span>
-        <ShortcutKeys hotkeys={['J', 'K']} variant="small" />
-        <span>{t('cases:screening_review.panel.keep_working')}</span>
-        <span aria-hidden>·</span>
-        <ShortcutKeys hotkeys={['Escape']} variant="small" />
-        <span>{t('cases:screening_review.panel.close_hint')}</span>
-      </footer>
-    </Card>
+    </DockableSidePanel>
   );
 }
 
