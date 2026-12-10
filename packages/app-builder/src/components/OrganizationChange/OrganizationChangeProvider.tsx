@@ -54,7 +54,8 @@ interface OrganizationTransitionState extends OrganizationTransition {
 
 interface OrganizationChangeProviderProps {
   children: React.ReactNode;
-  currentOrganization: Organization;
+  currentOrganizationId: string;
+  currentOrganization: Organization | null;
   organizations: UserOrganization[];
   currentUserEmail?: string;
   authProvider?: 'firebase' | 'oidc';
@@ -66,6 +67,7 @@ function supportsBroadcastChannel() {
 
 export function OrganizationChangeProvider({
   children,
+  currentOrganizationId,
   currentOrganization,
   organizations,
   currentUserEmail,
@@ -142,16 +144,16 @@ export function OrganizationChangeProvider({
   const sessionAction = useCallback(
     (session: { organizationId: string; email: string | null }) => {
       return resolveCrossTabSession(
-        { organizationId: currentOrganization.id, email: currentUserEmail },
+        { organizationId: currentOrganizationId, email: currentUserEmail },
         { organizationId: session.organizationId, email: session.email ?? undefined },
       );
     },
-    [currentOrganization.id, currentUserEmail],
+    [currentOrganizationId, currentUserEmail],
   );
 
   const reconcileWithSessionOrganization = useCallback(
     (organizationId: string) => {
-      if (organizationId === currentOrganization.id) {
+      if (organizationId === currentOrganizationId) {
         setCurrentTransition(null);
         return;
       }
@@ -161,13 +163,13 @@ export function OrganizationChangeProvider({
         activeTransition?.toOrganizationId === organizationId
           ? activeTransition
           : {
-              ...createTransition(currentOrganization.id, organizationId),
+              ...createTransition(currentOrganizationId, organizationId),
               phase: 'decision' as const,
             };
 
       setCurrentTransition({ ...reconciledTransition, phase: 'decision' });
     },
-    [createTransition, currentOrganization.id, setCurrentTransition],
+    [createTransition, currentOrganizationId, setCurrentTransition],
   );
 
   const reconcileFromServer = useCallback(async () => {
@@ -217,7 +219,7 @@ export function OrganizationChangeProvider({
       const nextTransition: OrganizationTransition = {
         transitionId: message.transitionId,
         sourceTabId: message.sourceTabId,
-        fromOrganizationId: currentOrganization.id,
+        fromOrganizationId: currentOrganizationId,
         toOrganizationId: message.toOrganizationId,
         startedAt: message.startedAt,
       };
@@ -234,14 +236,14 @@ export function OrganizationChangeProvider({
         return;
       }
 
-      if (message.toOrganizationId === currentOrganization.id) {
+      if (message.toOrganizationId === currentOrganizationId) {
         setCurrentTransition(null);
         return;
       }
 
       setCurrentTransition({ ...nextTransition, phase: 'decision' });
     },
-    [currentOrganization.id, reconcileFromServer, setCurrentTransition],
+    [currentOrganizationId, reconcileFromServer, setCurrentTransition],
   );
 
   useEffect(() => {
@@ -290,10 +292,10 @@ export function OrganizationChangeProvider({
   }, [queryClient, isSessionProtected]);
 
   useEffect(() => {
-    if (transition?.phase === 'decision' && transition.toOrganizationId === currentOrganization.id) {
+    if (transition?.phase === 'decision' && transition.toOrganizationId === currentOrganizationId) {
       setCurrentTransition(null);
     }
-  }, [currentOrganization.id, setCurrentTransition, transition]);
+  }, [currentOrganizationId, setCurrentTransition, transition]);
 
   useEffect(() => {
     const isSilentSwitch = transition?.silent === true;
@@ -345,7 +347,7 @@ export function OrganizationChangeProvider({
 
   const performUncoordinatedChange = useCallback(
     async (organizationId: string) => {
-      const nextTransition = createTransition(currentOrganization.id, organizationId);
+      const nextTransition = createTransition(currentOrganizationId, organizationId);
       setCurrentTransition({ ...nextTransition, phase: 'pending', silent: true });
       try {
         if (await changeServerOrganization(organizationId)) {
@@ -364,7 +366,7 @@ export function OrganizationChangeProvider({
     [
       changeServerOrganization,
       createTransition,
-      currentOrganization.id,
+      currentOrganizationId,
       navigateToSessionOrganization,
       reconcileFromServer,
       revealCurrentTransition,
@@ -375,7 +377,7 @@ export function OrganizationChangeProvider({
 
   const requestOrganizationChange = useCallback(
     (organizationId: string) => {
-      if (organizationId === currentOrganization.id) return;
+      if (organizationId === currentOrganizationId) return;
 
       setSwitchingToOrganizationId(organizationId);
 
@@ -394,7 +396,7 @@ export function OrganizationChangeProvider({
             return;
           }
 
-          if (session.organizationId !== currentOrganization.id) {
+          if (session.organizationId !== currentOrganizationId) {
             reconcileWithSessionOrganization(session.organizationId);
             return;
           }
@@ -404,7 +406,7 @@ export function OrganizationChangeProvider({
             return;
           }
 
-          const nextTransition = createTransition(currentOrganization.id, organizationId);
+          const nextTransition = createTransition(currentOrganizationId, organizationId);
           setCurrentTransition({ ...nextTransition, phase: 'pending', silent: true });
           broadcast('started', nextTransition);
 
@@ -441,7 +443,7 @@ export function OrganizationChangeProvider({
       broadcast,
       changeServerOrganization,
       createTransition,
-      currentOrganization.id,
+      currentOrganizationId,
       fetchSessionIdentity,
       logoutThisTab,
       navigateToSessionOrganization,
@@ -464,7 +466,7 @@ export function OrganizationChangeProvider({
           return;
         }
 
-        if (session.organizationId === currentOrganization.id) {
+        if (session.organizationId === currentOrganizationId) {
           setCurrentTransition(null);
           return;
         }
@@ -481,7 +483,7 @@ export function OrganizationChangeProvider({
       }
     })();
   }, [
-    currentOrganization.id,
+    currentOrganizationId,
     fetchSessionIdentity,
     logoutThisTab,
     navigateToSessionOrganization,
@@ -555,12 +557,17 @@ export function OrganizationChangeProvider({
   ]);
 
   const contextValue = useMemo(
-    () => ({ changeOrganizationId: requestOrganizationChange, isSwitching: isUserSwitchInProgress }),
-    [isUserSwitchInProgress, requestOrganizationChange],
+    () => ({
+      currentOrganizationId,
+      organizations,
+      changeOrganizationId: requestOrganizationChange,
+      isSwitching: isUserSwitchInProgress,
+    }),
+    [currentOrganizationId, organizations, isUserSwitchInProgress, requestOrganizationChange],
   );
 
   const getOrganizationName = (organizationId: string) => {
-    if (organizationId === currentOrganization.id) return currentOrganization.name;
+    if (currentOrganization && organizationId === currentOrganization.id) return currentOrganization.name;
     return (
       organizations.find((organization) => organization.id === organizationId)?.name ?? t('organization_change.unknown')
     );

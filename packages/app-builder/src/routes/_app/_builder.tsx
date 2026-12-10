@@ -120,6 +120,7 @@ function Builder() {
         <VersionUpdateModalContainer />
       </ClientOnly>
       <OrganizationChangeProvider
+        currentOrganizationId={organization.id}
         currentOrganization={organization}
         organizations={organizations}
         currentUserEmail={user.actorIdentity.email}
