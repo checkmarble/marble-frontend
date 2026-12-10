@@ -14,6 +14,10 @@ export const sarRefusalMessageKey = {
   sar_generation_preconditions: 'sar:refusal.sar_generation_preconditions',
   sar_generation_in_progress: 'sar:refusal.sar_generation_in_progress',
   sar_invalid_settings: 'sar:refusal.sar_invalid_settings',
+  sar_invalid_field: 'sar:refusal.sar_invalid_field',
+  sar_invalid_request: 'sar:refusal.sar_invalid_request',
+  sar_ai_unavailable: 'sar:refusal.sar_ai_unavailable',
+  sar_ai_not_configured: 'sar:refusal.sar_ai_not_configured',
 } as const satisfies Record<SarRefusalCode, ParseKeys<['sar']>>;
 
 export function isSarRefusal(result: object): result is SarRefusal {
@@ -33,7 +37,7 @@ export function useSettleSarWrite(sar: Pick<Sar, 'id' | 'formatKey'>) {
         applySar(result.sar);
         return result.sar;
       }
-      toast.error(t(sarRefusalMessageKey[result.error]));
+      toast.error([t(sarRefusalMessageKey[result.error]), ...result.issues.map((i) => i.message)].join('\n'));
       if (result.error === 'sar_generation_preconditions') {
         void queryClient.invalidateQueries({ queryKey: sarFormatParametersQueryKey(sarFormatFamily(sar.formatKey)) });
       }

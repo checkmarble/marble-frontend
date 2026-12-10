@@ -17,7 +17,6 @@ export function SarGenerateBlockers({
       {blockers.map((blocker) => (
         <li key={blocker.reason}>
           {match(blocker)
-            .with({ reason: 'input_text_empty' }, () => t('sar:inputs.blockers.input_text_empty'))
             .with({ reason: 'nothing_selected' }, () => t('sar:inputs.blockers.nothing_selected'))
             .with({ reason: 'format_parameters_incomplete' }, () =>
               canEditFormatParameters ? (

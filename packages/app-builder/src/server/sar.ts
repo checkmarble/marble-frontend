@@ -5,8 +5,10 @@ import {
   adaptSarCandidate,
   adaptSarFormat,
   adaptSarFormatParameters,
+  adaptSarInputMappings,
   adaptSarJob,
   adaptSarNavigatePage,
+  adaptSarQuestion,
   adaptSarRefusal,
   adaptSarSelectedObject,
   adaptSarSummary,
@@ -14,8 +16,10 @@ import {
   type SarCandidate,
   type SarFormat,
   type SarFormatParameters,
+  type SarInputMappings,
   type SarJob,
   type SarNavigatePage,
+  type SarQuestion,
   type SarRefusal,
   type SarSelectedObject,
   type SarSelectionChange,
@@ -126,4 +130,50 @@ export async function getSarJob(api: MarbleCoreApi, jobId: string): Promise<SarJ
 
 export async function resumeSarJob(api: MarbleCoreApi, jobId: string): Promise<SarJob> {
   return adaptSarJob(await api.resumeSarJob(jobId));
+}
+
+export type SarFieldWrite = { path: string; value: string };
+
+export async function updateSarFields(
+  api: MarbleCoreApi,
+  { sarId, version, fields }: { sarId: string; version: number; fields: SarFieldWrite[] },
+): Promise<Sar> {
+  return adaptSar(await api.updateSarFields(sarId, { version, fields }));
+}
+
+export async function markSarReviewed(
+  api: MarbleCoreApi,
+  { sarId, version, paths }: { sarId: string; version: number; paths: string[] },
+): Promise<Sar> {
+  return adaptSar(await api.markSarReviewed(sarId, { version, paths }));
+}
+
+export async function addSarItem(
+  api: MarbleCoreApi,
+  { sarId, version, container }: { sarId: string; version: number; container: string },
+): Promise<Sar> {
+  return adaptSar((await api.addSarItem(sarId, { version, container })).state);
+}
+
+export async function removeSarItem(
+  api: MarbleCoreApi,
+  { sarId, version, item }: { sarId: string; version: number; item: string },
+): Promise<Sar> {
+  return adaptSar(await api.removeSarItem(sarId, { version, item }));
+}
+
+export async function listSarQuestions(api: MarbleCoreApi, sarId: string): Promise<SarQuestion[]> {
+  return (await api.listSarQuestions(sarId)).map(adaptSarQuestion);
+}
+
+export async function chooseSarQuestionOption(
+  api: MarbleCoreApi,
+  { questionId, version, optionIndex }: { questionId: string; version: number; optionIndex: number },
+): Promise<Sar> {
+  return adaptSar(await api.chooseSarQuestionOption(questionId, { version, option_index: optionIndex }));
+}
+
+export async function getSarInputMappings(api: MarbleCoreApi, formatKey: string): Promise<SarInputMappings> {
+  const [mappings, schema] = await Promise.all([api.getSarDataModelMappings(), api.getSarFactSchema(formatKey)]);
+  return adaptSarInputMappings(mappings, schema);
 }

@@ -167,6 +167,10 @@ paths:
 
   # SAR GENERATION
 
+  /sar-data-model-mappings:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-data-model-mappings
+  /sar-formats/{formatKey}/schema:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-formats~1{formatKey}~1schema
   /sar-formats:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-formats
   /sar-formats/{formatKey}/spec:

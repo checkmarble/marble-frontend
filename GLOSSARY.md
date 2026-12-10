@@ -64,7 +64,7 @@ Values an organization sets once per format family, such as its regulator identi
 _Avoid_: SAR settings, org settings
 
 **Inputs**:
-The first step of a SAR: the case material selected for the report, the alerts first, then objects table by table, then documents. Inputs only select; missing values are filled in Draft & edit.
+The first step of a SAR: the case material selected for the SAR, objects table by table, then documents. Inputs only select; missing values are filled in Draft & edit.
 _Avoid_: mapping, related objects
 
 **Pivot**:

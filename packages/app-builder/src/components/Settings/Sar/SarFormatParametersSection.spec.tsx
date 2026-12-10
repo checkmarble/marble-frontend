@@ -1,6 +1,6 @@
 import { adaptSarFormatParameters } from '@app-builder/models/sar';
 import settingsIncompleteDto from '@app-builder/models/sar-fixtures/settings.incomplete.json';
-import specDto from '@app-builder/models/sar-fixtures/spec.trimmed.json';
+import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { getSarFormatParametersFn, getSarSchemaFn, putSarFormatParametersFn } from '@app-builder/server-fns/sar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';

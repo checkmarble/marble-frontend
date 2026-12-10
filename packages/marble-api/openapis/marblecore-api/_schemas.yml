@@ -213,6 +213,12 @@ SarFormatStatusDto:
   $ref: sar-generation.yml#/components/schemas/SarFormatStatusDto
 SarFormatDto:
   $ref: sar-generation.yml#/components/schemas/SarFormatDto
+SarMappingsDto:
+  $ref: sar-generation.yml#/components/schemas/SarMappingsDto
+SarFactSchemaDto:
+  $ref: sar-generation.yml#/components/schemas/SarFactSchemaDto
+SarFactNodeDto:
+  $ref: sar-generation.yml#/components/schemas/SarFactNodeDto
 SarSpecNodeDto:
   $ref: sar-generation.yml#/components/schemas/SarSpecNodeDto
 SarCodeDto:
