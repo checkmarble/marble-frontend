@@ -1,0 +1,390 @@
+import {
+  type SarCandidateDto,
+  type SarDeclarationDto,
+  type SarDeclarationSummaryDto,
+  type SarErrorDto,
+  type SarFormatDto,
+  type SarFormatSettingsDto,
+  type SarIssueDto,
+  type SarJobDto,
+  type SarNavigateResponseDto,
+  type SarReachedFromDto,
+  type SarSelectedObjectDto,
+  type SarTodoDto,
+  type SarValueDto,
+} from 'marble-api';
+import { type DataModelObjectValue } from './data-model';
+
+export type SarObjectData = Record<string, DataModelObjectValue>;
+
+type SarFormatStatus = SarFormatDto['status'];
+
+export type SarFormat = {
+  key: string;
+  family: string;
+  country: string;
+  version: string;
+  status: SarFormatStatus;
+};
+
+export function adaptSarFormat(dto: SarFormatDto): SarFormat {
+  return { key: dto.format_key, family: dto.family, country: dto.country, version: dto.version, status: dto.status };
+}
+
+export function sarFormatFamily(formatKey: string): string {
+  return formatKey.split(':')[0] ?? formatKey;
+}
+
+type SarIssueSeverity = SarIssueDto['severity'];
+
+export type SarIssue = {
+  path: string;
+  code: string;
+  message: string;
+  severity: SarIssueSeverity;
+  params: Record<string, string>;
+};
+
+function adaptSarIssue(dto: SarIssueDto): SarIssue {
+  return { path: dto.path, code: dto.code, message: dto.message, severity: dto.severity, params: dto.params ?? {} };
+}
+
+export type SarFormatParameters = {
+  values: Record<string, string>;
+  issues: SarIssue[];
+  missing: string[];
+  invalid: string[];
+  complete: boolean;
+};
+
+export function adaptSarFormatParameters(dto: SarFormatSettingsDto): SarFormatParameters {
+  return {
+    values: dto.values,
+    issues: dto.issues.map(adaptSarIssue),
+    missing: dto.missing,
+    invalid: dto.invalid,
+    complete: dto.complete,
+  };
+}
+
+type SarValueOrigin = SarValueDto['origin'];
+type SarConfidence = NonNullable<SarValueDto['confidence']>;
+
+export type SarObjectRef = { table: string; objectId: string };
+
+type SarSource = SarObjectRef & { field: string; rawValue: string };
+
+type SarValue = {
+  value: string;
+  origin: SarValueOrigin;
+  sources: SarSource[];
+  justification: string | null;
+  confidence: SarConfidence | null;
+  reviewed: boolean;
+  cleared: boolean;
+  computation: { name: string; inputs: string[] } | null;
+};
+
+function adaptSarValue(dto: SarValueDto): SarValue {
+  return {
+    value: dto.value,
+    origin: dto.origin,
+    sources: (dto.sources ?? []).map((s) => ({
+      table: s.table,
+      objectId: s.object_id,
+      field: s.field,
+      rawValue: s.raw_value,
+    })),
+    justification: dto.justification || null,
+    confidence: dto.confidence ?? null,
+    reviewed: dto.reviewed,
+    cleared: dto.cleared,
+    computation: dto.computation ?? null,
+  };
+}
+
+type SarTodoKind = SarTodoDto['kind'];
+type SarTodoSeverity = SarTodoDto['severity'];
+
+type SarTodo = {
+  kind: SarTodoKind;
+  severity: SarTodoSeverity;
+  code: string | null;
+  paths: string[];
+  message: string;
+  params: Record<string, string>;
+  questionId: string | null;
+};
+
+function adaptSarTodo(dto: SarTodoDto): SarTodo {
+  return {
+    kind: dto.kind,
+    severity: dto.severity,
+    code: dto.code || null,
+    paths: dto.paths ?? [],
+    message: dto.message,
+    params: dto.params ?? {},
+    questionId: dto.ref_id ?? null,
+  };
+}
+
+type SarJobStatus = SarJobDto['status'];
+
+export type SarGeneration = { status: SarJobStatus; jobId: string; error: string | null };
+
+export type Sar = {
+  id: string;
+  caseId: string;
+  formatKey: string;
+  version: number;
+  inputText: string;
+  extraInfo: string;
+  exportsCount: number;
+  lastExportAt: string | null;
+  activeJobId: string | null;
+  generation: SarGeneration | null;
+  values: Record<string, SarValue>;
+  items: Record<string, string[]>;
+  itemSources: Record<string, SarObjectRef[]>;
+  issues: SarIssue[];
+  todos: SarTodo[];
+};
+
+export function adaptSar(dto: SarDeclarationDto): Sar {
+  return {
+    id: dto.id,
+    caseId: dto.case_id,
+    formatKey: dto.format_key,
+    version: dto.version,
+    inputText: dto.analysis,
+    extraInfo: dto.extra_info,
+    exportsCount: dto.exports_count,
+    lastExportAt: dto.last_export_at,
+    activeJobId: dto.active_job_id,
+    generation: dto.generation
+      ? { status: dto.generation.status, jobId: dto.generation.job_id, error: dto.generation.error }
+      : null,
+    values: Object.fromEntries(Object.entries(dto.document.values).map(([path, v]) => [path, adaptSarValue(v)])),
+    items: dto.document.items,
+    itemSources: Object.fromEntries(
+      Object.entries(dto.document.item_sources).map(([path, refs]) => [
+        path,
+        refs.map((r) => ({ table: r.table, objectId: r.object_id })),
+      ]),
+    ),
+    issues: (dto.issues ?? []).map(adaptSarIssue),
+    todos: (dto.todo ?? []).map(adaptSarTodo),
+  };
+}
+
+/** The SAR cache only moves forward: a response older than the SAR on screen never replaces it. */
+export function newestSar(cached: Sar | undefined, incoming: Sar): Sar {
+  return cached && cached.id === incoming.id && cached.version > incoming.version ? cached : incoming;
+}
+
+export type SarSummary = { id: string; caseId: string; formatKey: string; version: number; createdAt: string };
+
+export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
+  return {
+    id: dto.id,
+    caseId: dto.case_id,
+    formatKey: dto.format_key,
+    version: dto.version,
+    createdAt: dto.created_at,
+  };
+}
+
+/** Without SAR states, the most recently created SAR of the case is its current one. */
+export function currentSarSummary(summaries: SarSummary[]): SarSummary | null {
+  return summaries.reduce<SarSummary | null>(
+    (latest, s) => (latest === null || s.createdAt > latest.createdAt ? s : latest),
+    null,
+  );
+}
+
+export function isSarSelectionFrozen(sar: Sar): boolean {
+  return sar.generation !== null;
+}
+
+export function isSarJobRunning(status: SarJobStatus): boolean {
+  return status === 'pending' || status === 'running';
+}
+
+export type SarReachedFrom = { table: string; objectId: string; link: string };
+
+function adaptSarReachedFrom(dto: SarReachedFromDto | null | undefined): SarReachedFrom | null {
+  return dto ? { table: dto.table, objectId: dto.object_id, link: dto.link } : null;
+}
+
+type SarLink = { name: string; kind: 'to_single' | 'to_many'; targetTable: string };
+
+export type SarCandidateReason = SarCandidateDto['reason'];
+
+export type SarCandidate = SarObjectRef & {
+  reason: SarCandidateReason;
+  data: SarObjectData;
+  links: SarLink[];
+  selected: boolean;
+  autoAdded: boolean;
+  contextOnly: boolean;
+  reachedFrom: SarReachedFrom | null;
+};
+
+export function adaptSarCandidate(dto: SarCandidateDto): SarCandidate {
+  return {
+    table: dto.table,
+    objectId: dto.object_id,
+    reason: dto.reason,
+    data: (dto.data ?? {}) as SarObjectData,
+    links: (dto.links ?? []).map((l) => ({ name: l.name, kind: l.kind, targetTable: l.target_table })),
+    selected: dto.selected,
+    autoAdded: dto.auto_added,
+    contextOnly: dto.context_only,
+    reachedFrom: adaptSarReachedFrom(dto.reached_from),
+  };
+}
+
+export type SarNavigatePage = { objects: SarCandidate[]; nextCursor: string | null };
+
+export function adaptSarNavigatePage(dto: SarNavigateResponseDto): SarNavigatePage {
+  return { objects: (dto.objects ?? []).map(adaptSarCandidate), nextCursor: dto.next_cursor };
+}
+
+export type SarSelectedObject = SarObjectRef & {
+  snapshot: SarObjectData;
+  origin: SarSelectedObjectDto['origin'];
+  reachedFrom: SarReachedFrom | null;
+  autoAdded: boolean;
+  contextOnly: boolean;
+};
+
+export function adaptSarSelectedObject(dto: SarSelectedObjectDto): SarSelectedObject {
+  return {
+    table: dto.table,
+    objectId: dto.object_id,
+    snapshot: (dto.snapshot ?? {}) as SarObjectData,
+    origin: dto.origin,
+    reachedFrom: adaptSarReachedFrom(dto.reached_from),
+    autoAdded: dto.auto_added,
+    contextOnly: dto.context_only,
+  };
+}
+
+export function sarObjectKey({ table, objectId }: SarObjectRef): string {
+  return `${table}/${objectId}`;
+}
+
+/** The Inputs sub-tabs: the alerts, one tab per data-model table (`table`), and the Input text. */
+export const SAR_INPUTS_TABS = ['alerts', 'table', 'input_text'] as const;
+export type SarInputsTab = (typeof SAR_INPUTS_TABS)[number];
+
+export type SarLinkSource = { from: SarObjectRef; link: string };
+
+/** The links that reach `table` from a candidate, so "Add" can follow them through navigate. */
+export function sarLinksTo(candidates: SarCandidate[], table: string): SarLinkSource[] {
+  return candidates.flatMap((candidate) =>
+    candidate.links
+      .filter((link) => link.targetTable === table)
+      .map((link) => ({ from: { table: candidate.table, objectId: candidate.objectId }, link: link.name })),
+  );
+}
+
+type SarTask = { kind: string; targetPath: string; status: SarJobStatus; error: string | null };
+
+export type SarJob = {
+  id: string;
+  kind: SarJobDto['kind'];
+  status: SarJobStatus;
+  done: number;
+  total: number;
+  lastError: string | null;
+  attempt: number;
+  maxAttempts: number;
+  tasks: SarTask[];
+  updatedAt: string;
+  lastActivityAt: string;
+};
+
+export function adaptSarJob(dto: SarJobDto): SarJob {
+  const tasks = dto.tasks ?? [];
+  const activity = [dto.updated_at, ...tasks.flatMap((t) => [t.started_at, t.finished_at])].filter(
+    (d): d is string => !!d,
+  );
+  return {
+    id: dto.id,
+    kind: dto.kind,
+    status: dto.status,
+    done: dto.done,
+    total: dto.total,
+    lastError: dto.last_error || null,
+    attempt: dto.attempt,
+    maxAttempts: dto.max_attempts,
+    tasks: tasks.map((t) => ({ kind: t.kind, targetPath: t.target_path, status: t.status, error: t.error || null })),
+    updatedAt: dto.updated_at,
+    lastActivityAt: activity.reduce((latest, d) => (Date.parse(d) > Date.parse(latest) ? d : latest)),
+  };
+}
+
+export const SAR_JOB_STUCK_AFTER_MS = 5 * 60 * 1000;
+
+export function isSarJobStuck(job: SarJob, now: number): boolean {
+  return isSarJobRunning(job.status) && now - Date.parse(job.lastActivityAt) > SAR_JOB_STUCK_AFTER_MS;
+}
+
+/** The refusals the SAR tab explains; any other API error is unexpected. */
+const SAR_REFUSAL_CODES = [
+  'sar_version_conflict',
+  'sar_already_generated',
+  'sar_selection_frozen',
+  'sar_generation_preconditions',
+  'sar_generation_in_progress',
+  'sar_invalid_settings',
+] as const;
+export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
+
+export type SarRefusal = { error: SarRefusalCode; issues: SarIssue[] };
+
+export function adaptSarRefusal(dto: SarErrorDto): SarRefusal | null {
+  const code = SAR_REFUSAL_CODES.find((c) => c === dto.error_code);
+  return code ? { error: code, issues: (dto.details?.issues ?? []).map(adaptSarIssue) } : null;
+}
+
+export type GenerateDraftBlocker =
+  | { reason: 'input_text_empty' }
+  | { reason: 'nothing_selected' }
+  | { reason: 'format_parameters_incomplete' };
+
+/** Format parameters that could not be read do not block: the backend checks them again on generate. */
+export function generateDraftBlockers({
+  inputText,
+  selectionCount,
+  formatParameters,
+}: {
+  inputText: string;
+  selectionCount: number;
+  formatParameters: SarFormatParameters | null;
+}): GenerateDraftBlocker[] {
+  const blockers: GenerateDraftBlocker[] = [];
+  if (inputText.trim() === '') blockers.push({ reason: 'input_text_empty' });
+  if (selectionCount === 0) blockers.push({ reason: 'nothing_selected' });
+  if (formatParameters && !formatParameters.complete) blockers.push({ reason: 'format_parameters_incomplete' });
+  return blockers;
+}
+
+export type SarSelectionChange = {
+  add: (SarObjectRef & { reachedFrom?: SarReachedFrom })[];
+  remove: SarObjectRef[];
+};
+
+export const SAR_STEPS = ['inputs', 'draft', 'review'] as const;
+export type SarStep = (typeof SAR_STEPS)[number];
+
+export function isSarStepReachable(sar: Sar, step: SarStep): boolean {
+  if (step === 'draft') return sar.generation !== null;
+  if (step === 'review') return sar.exportsCount > 0;
+  return true;
+}
+
+export function sarFormatLabel({ family, country, version }: Pick<SarFormat, 'family' | 'country' | 'version'>) {
+  return `${family.toUpperCase()} · ${country} · ${version}`;
+}

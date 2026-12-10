@@ -1,0 +1,190 @@
+{
+  "id": "5a700000-0000-4000-8000-000000000001",
+  "case_id": "5a700000-0000-4000-8000-000000000002",
+  "format_key": "tracfin:FR:1.4.0",
+  "format_status": "active",
+  "version": 1,
+  "analysis": "",
+  "extra_info": "",
+  "exports_count": 0,
+  "last_export_at": null,
+  "active_job_id": null,
+  "generation": null,
+  "document": {
+    "values": {
+      "context.general.estPrecisionSignalement": {
+        "value": "false",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "context.general.estRequisitionJudiciaire": {
+        "value": "false",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "context.general.refInterne": {
+        "value": "5a700000-0000-4000-8000-000000000002",
+        "origin": "computed",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.courriel": {
+        "value": "jean.dupont@banque.fr",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.nom": {
+        "value": "Dupont",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.prenom": {
+        "value": "Jean",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "declarant.coordonnees.tel": {
+        "value": "+33 1 23 45 67 89",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.codePostal": {
+        "value": "75002",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.nomVoie": {
+        "value": "Rue de la Paix",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.pays": {
+        "value": "FR",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.tel": {
+        "value": "+33 1 40 00 00 00",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.adresse.ville": {
+        "value": "Paris",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.libelle": {
+        "value": "Banque Exemple SA",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.numIdPro": {
+        "value": "123456789",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      },
+      "organisme.profession": {
+        "value": "TPI1",
+        "origin": "org_setting",
+        "sources": [],
+        "reviewed": false,
+        "cleared": false
+      }
+    },
+    "items": {},
+    "item_sources": {}
+  },
+  "issues": [
+    {
+      "path": "analyse",
+      "code": "required",
+      "message": "required value",
+      "severity": "blocking"
+    },
+    {
+      "path": "context.information.correspondanceBancaire",
+      "code": "rule:banque_correspondance_requise",
+      "message": "The « correspondance bancaire » indication is required for the profession « Banque, établissement de crédit » (TPI1).",
+      "severity": "blocking",
+      "rule_id": "banque_correspondance_requise"
+    },
+    {
+      "path": "context.information.gestionFortuneBanquePrivee",
+      "code": "rule:banque_gestion_fortune_requise",
+      "message": "The « gestion de fortune / banque privée » indication is required for the profession « Banque, établissement de crédit » (TPI1).",
+      "severity": "blocking",
+      "rule_id": "banque_gestion_fortune_requise"
+    },
+    {
+      "path": "context.natureSoupcon.cadreLegal",
+      "code": "too_few_items",
+      "message": "at least 1 item(s) (0 present)",
+      "severity": "blocking",
+      "params": {
+        "min": "1",
+        "present": "0"
+      }
+    }
+  ],
+  "todo": [
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "required",
+      "paths": ["analyse"],
+      "message": "required value"
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "rule:banque_correspondance_requise",
+      "paths": ["context.information.correspondanceBancaire"],
+      "message": "The « correspondance bancaire » indication is required for the profession « Banque, établissement de crédit » (TPI1)."
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "rule:banque_gestion_fortune_requise",
+      "paths": ["context.information.gestionFortuneBanquePrivee"],
+      "message": "The « gestion de fortune / banque privée » indication is required for the profession « Banque, établissement de crédit » (TPI1)."
+    },
+    {
+      "kind": "issue",
+      "severity": "blocking",
+      "code": "too_few_items",
+      "paths": ["context.natureSoupcon.cadreLegal"],
+      "message": "at least 1 item(s) (0 present)",
+      "params": {
+        "min": "1",
+        "present": "0"
+      }
+    }
+  ]
+}

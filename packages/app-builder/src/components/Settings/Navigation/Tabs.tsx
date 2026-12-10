@@ -14,6 +14,7 @@ const sectionTKeys: Record<keyof Sections, ParseKeys<['settings']>> = {
   ip_whitelisting: 'settings:ip_whitelisting',
   screening_providers: 'settings:screening_providers',
   sessions: 'settings:sessions',
+  sar: 'settings:sar',
 };
 
 export function SettingsNavigationTabs({ sections }: { sections: Sections }) {
