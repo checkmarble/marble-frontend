@@ -12,6 +12,7 @@ const sectionTKeys: Record<keyof Sections, ParseKeys<['settings']>> = {
   case_manager: 'settings:case_manager',
   audit: 'settings:audit',
   ip_whitelisting: 'settings:ip_whitelisting',
+  sso: 'settings:oidc_sso',
   screening_providers: 'settings:screening_providers',
   sessions: 'settings:sessions',
 };

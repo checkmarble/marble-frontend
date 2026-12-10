@@ -1,3 +1,4 @@
+import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import {
   type CurrentUser,
@@ -8,6 +9,7 @@ import {
   isStatusBadRequestHttpError,
   isStatusConflictHttpError,
   isUnprocessableEntityHttpError,
+  marbleApiErrorMessage,
 } from '@app-builder/models';
 import { type ExportedFields } from '@app-builder/models/data-model';
 import { adaptInboxUserCreateBody } from '@app-builder/models/inbox';
@@ -23,11 +25,13 @@ import {
   adaptWebhookWithSecret,
 } from '@app-builder/models/webhook';
 import {
+  addSsoDomainPayloadSchema,
   auditEventsFiltersSchema,
   auditEventsPaginationSchema,
   createApiKeyPayloadSchema,
   createInboxPayloadSchema,
   createInboxUserPayloadSchema,
+  createSsoRecoveryKeyPayloadSchema,
   createTagPayloadSchema,
   createUserPayloadSchema,
   createWebhookPayloadSchema,
@@ -43,6 +47,7 @@ import {
   organizationGrantRoleSchema,
   revokeOrganizationAccessPayloadSchema,
   revokeWebhookSecretPayloadSchema,
+  saveSsoConfigurationPayloadSchema,
   updateAllowedNetworksPayloadSchema,
   updateInboxPayloadSchema,
   updateInboxUserPayloadSchema,
@@ -54,7 +59,7 @@ import {
   updateTagPayloadSchema,
   updateWebhookPayloadSchema,
 } from '@app-builder/schemas/settings';
-import { createApiKey } from '@app-builder/server/api-keys';
+import { createApiKey, listApiKeys } from '@app-builder/server/api-keys';
 import { listAuditEvents } from '@app-builder/server/audit-events';
 import { getDataModelTableExportedFields, updateDataModelTableExportedFields } from '@app-builder/server/data-model';
 import { createInbox, deleteInbox, updateInbox, updateInboxUser } from '@app-builder/server/inboxes';
@@ -66,12 +71,26 @@ import {
   revokeAccess,
   updateOrganization,
 } from '@app-builder/server/organization';
+import {
+  createTenantOidcDomain,
+  getTenantOidcConfiguration,
+  listTenantOidcDomains,
+  putTenantOidcConfiguration,
+} from '@app-builder/server/tenant-oidc';
 import { useAuthSession } from '@app-builder/services/auth/auth-session.server';
+import { ssoCallbackUrl } from '@app-builder/services/auth/sso-test.server';
 import { getFixedT } from '@app-builder/services/i18n/i18next.server';
-import { canReadAuditLogs, canReadUser } from '@app-builder/services/permissions';
+import {
+  canConfigureSso,
+  canCreateApiKey,
+  canReadApiKey,
+  canReadAuditLogs,
+  canReadUser,
+} from '@app-builder/services/permissions';
 
 import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
-import { redirect } from '@tanstack/react-router';
+import * as Sentry from '@sentry/tanstackstart-react';
+import { isRedirect, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 
@@ -414,6 +433,129 @@ function getHttpErrorMessage(error: Parameters<typeof isMarbleError>[0]) {
     return error.data.message;
   }
 }
+
+export const getSsoSettingsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware, appConfigMiddleware])
+  .handler(async ({ context }) => {
+    const { user, api, appConfig } = context;
+
+    if (!canConfigureSso(user, appConfig)) {
+      throw redirect({ to: '/' });
+    }
+
+    // The key list is secondary: the page must still load to fix or turn off SSO.
+    const apiKeysPromise = canReadApiKey(user)
+      ? listApiKeys(api).catch((error) => {
+          Sentry.captureException(error);
+          return null;
+        })
+      : null;
+    const { tenantId } = await getCurrentOrganization(api, user.organizationId);
+    const [configuration, domains, apiKeys] = await Promise.all([
+      getTenantOidcConfiguration(api, tenantId),
+      listTenantOidcDomains(api, tenantId),
+      apiKeysPromise,
+    ]);
+
+    return {
+      configuration,
+      domains,
+      /** `null` when the list could not be read: nothing may assume there is no recovery key. */
+      recoveryKeys:
+        apiKeys
+          ?.filter((key) => key.roles.some((binding) => binding.role === 'OIDC_CONFIG_EDITOR'))
+          .map(({ id, description, prefix, createdAt }) => ({ id, description, prefix, createdAt })) ?? null,
+      callbackUrl: ssoCallbackUrl(appConfig),
+      apiUrl: appConfig.urls.api,
+      ssoLicensed: appConfig.features.sso,
+      canCreateRecoveryKey: canCreateApiKey(user),
+    };
+  });
+
+export const saveSsoConfigurationFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware, appConfigMiddleware])
+  .validator(saveSsoConfigurationPayloadSchema)
+  .handler(async ({ context, data }) => {
+    const { user, api, appConfig } = context;
+
+    if (!canConfigureSso(user, appConfig)) {
+      return { success: false as const, error: 'forbidden' as const };
+    }
+
+    try {
+      const { tenantId } = await getCurrentOrganization(api, user.organizationId);
+      await putTenantOidcConfiguration(api, tenantId, {
+        ...data,
+        // The backend rejects a blank secret; leaving it out keeps the stored one.
+        clientSecret: data.clientSecret.trim() ? data.clientSecret : undefined,
+      });
+      return { success: true as const };
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (isStatusBadRequestHttpError(error)) {
+        return {
+          success: false as const,
+          error: 'invalid' as const,
+          message: marbleApiErrorMessage(error) ?? undefined,
+        };
+      }
+      if (isForbiddenHttpError(error)) {
+        return {
+          success: false as const,
+          error: appConfig.features.sso ? ('forbidden' as const) : ('license' as const),
+        };
+      }
+      Sentry.captureException(error);
+      return { success: false as const, error: 'unknown' as const };
+    }
+  });
+
+export const addSsoDomainFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware, appConfigMiddleware])
+  .validator(addSsoDomainPayloadSchema)
+  .handler(async ({ context, data }) => {
+    const { user, api, appConfig } = context;
+
+    if (!canConfigureSso(user, appConfig)) {
+      return { success: false as const, error: 'forbidden' as const };
+    }
+
+    try {
+      const { tenantId } = await getCurrentOrganization(api, user.organizationId);
+      await createTenantOidcDomain(api, tenantId, data.domain);
+      return { success: true as const };
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (isStatusBadRequestHttpError(error)) return { success: false as const, error: 'invalid' as const };
+      if (isStatusConflictHttpError(error)) return { success: false as const, error: 'duplicate' as const };
+      if (isForbiddenHttpError(error)) return { success: false as const, error: 'forbidden' as const };
+      Sentry.captureException(error);
+      return { success: false as const, error: 'unknown' as const };
+    }
+  });
+
+export const createSsoRecoveryKeyFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware, appConfigMiddleware])
+  .validator(createSsoRecoveryKeyPayloadSchema)
+  .handler(async ({ context, data }) => {
+    const { user, api, appConfig } = context;
+
+    if (!canConfigureSso(user, appConfig) || !canCreateApiKey(user)) {
+      return { success: false as const, error: 'forbidden' as const };
+    }
+
+    try {
+      const { key } = await createApiKey(api, { description: data.description, role: 'OIDC_CONFIG_EDITOR' });
+      return { success: true as const, key };
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      if (isForbiddenHttpError(error)) {
+        return { success: false as const, error: 'forbidden' as const };
+      }
+      Sentry.captureException(error);
+      return { success: false as const, error: 'unknown' as const };
+    }
+  });
 
 // ---- Personal Settings ----
 
