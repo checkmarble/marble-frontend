@@ -39,6 +39,7 @@
   "errors.data.duplicate_test_run": "A test run is already active for this scenario",
   "errors.edit.forbidden_not_draft": "You can only edit a draft version of a scenario.",
   "errors.firebase_network_error": "Marble has some difficulties to connect to Firebase. Either check your Firebase's configuration or try again later.",
+  "errors.forbidden.change_organization": "Change organization",
   "errors.forbidden.subtitle": "You don't have permission to access this page",
   "errors.forbidden.title": "Forbidden",
   "errors.forms.duplicate_value": "This value is already used",

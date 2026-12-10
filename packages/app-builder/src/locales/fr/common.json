@@ -39,6 +39,7 @@
   "errors.data.duplicate_test_run": "Un test est déjà en cours pour ce scénario",
   "errors.edit.forbidden_not_draft": "Seul le brouillon d'un scénario peut être modifié",
   "errors.firebase_network_error": "Marble rencontre des difficultés pour se connecter à Firebase. Vérifiez la configuration Firebase ou réessayez plus tard.",
+  "errors.forbidden.change_organization": "Changer d'organisation",
   "errors.forbidden.subtitle": "Vous n'avez pas les droits pour accéder à cette page",
   "errors.forbidden.title": "Accès non autorisé",
   "errors.forms.duplicate_value": "Cette valeur est déjà utilisée",
