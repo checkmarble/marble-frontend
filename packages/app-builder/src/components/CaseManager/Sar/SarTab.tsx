@@ -1,3 +1,5 @@
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
+import { isTypingTarget, ShortcutScope, useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel } from '@app-builder/models/data-model';
 import { isSarStepReachable, SAR_STEPS, type Sar, type SarDraftTab, type SarStep } from '@app-builder/models/sar';
@@ -6,13 +8,14 @@ import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
 import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
 import { type ParseKeys } from 'i18next';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarDraftStep } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 import { SarReviewStep } from './SarReviewStep';
+import { SarShortcutHelp } from './SarShortcutHelp';
 import { SarSidePanel, type SarSidePanelTab } from './SarSidePanel';
 
 const sarStepLabelKey = {
@@ -28,6 +31,7 @@ type SarTabProps = {
   dataModel: DataModel;
   search: SarTabSearch;
   onSearchChange: (search: SarTabSearch) => void;
+  onGoToCase: () => void;
   canEditFormatParameters: boolean;
   caseDetail?: CaseDetail;
   caseClients?: CaseClient[];
@@ -38,6 +42,7 @@ export function SarTab({
   dataModel,
   search,
   onSearchChange,
+  onGoToCase,
   canEditFormatParameters,
   caseDetail,
   caseClients,
@@ -49,15 +54,18 @@ export function SarTab({
   if (currentSarQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
   if (!currentSarQuery.data) return <p className="text-grey-secondary p-md">{t('sar:empty')}</p>;
   return (
-    <SarWorkspace
-      sarId={currentSarQuery.data.id}
-      dataModel={dataModel}
-      search={search}
-      onSearchChange={onSearchChange}
-      canEditFormatParameters={canEditFormatParameters}
-      caseDetail={caseDetail}
-      caseClients={caseClients}
-    />
+    <ShortcutScope scope="sar">
+      <SarWorkspace
+        sarId={currentSarQuery.data.id}
+        dataModel={dataModel}
+        search={search}
+        onSearchChange={onSearchChange}
+        onGoToCase={onGoToCase}
+        canEditFormatParameters={canEditFormatParameters}
+        caseDetail={caseDetail}
+        caseClients={caseClients}
+      />
+    </ShortcutScope>
   );
 }
 
@@ -86,6 +94,7 @@ function SarWorkspace({
   dataModel,
   search,
   onSearchChange,
+  onGoToCase,
   canEditFormatParameters,
   caseDetail,
   caseClients,
@@ -98,6 +107,8 @@ function SarWorkspace({
   const [focusedQuestion, setFocusedQuestion] = useState<{ id: string; nonce: number } | null>(null);
   const [focusedFieldPath, setFocusedFieldPath] = useState<string | null>(null);
   const [reviewJobId, setReviewJobId] = useState<string | null>(null);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const handleJumpToField = useCallback(
     (path: string) => {
@@ -124,10 +135,53 @@ function SarWorkspace({
   const clearFocusedQuestion = useCallback(() => setFocusedQuestion(null), []);
   const clearFocusedField = useCallback(() => setFocusedFieldPath(null), []);
 
+  const loaded = sarQuery.isSuccess;
+  const step = sarQuery.data && isSarStepReachable(sarQuery.data, search.step) ? search.step : 'inputs';
+  const previousStep = SAR_STEPS[SAR_STEPS.indexOf(step) - 1];
+  const editing = () => isTypingTarget(document.activeElement) && !!rootRef.current?.contains(document.activeElement);
+
+  useShortcuts(
+    [
+      { hotkey: '?', action: () => setHelpOpen(true) },
+      {
+        hotkey: 'Escape',
+        // The help closes first, then editing ends on its field, then the side panel closes.
+        action: () => {
+          if (helpOpen) setHelpOpen(false);
+          else if (editing()) leaveEditing();
+          else setSidePanelOpen(false);
+        },
+        when: () => helpOpen || editing() || (sidePanelOpen && !isTypingTarget(document.activeElement)),
+        allowWhileTyping: true,
+        allowInModal: helpOpen,
+      },
+      { hotkey: { key: '[' }, action: () => setSidePanelOpen((open) => !open) },
+      { hotkey: { key: '(' }, action: () => setSidePanelOpen((open) => !open) },
+      {
+        hotkey: 'H',
+        action: () => {
+          setSidePanelOpen(true);
+          setSidePanelTab('case');
+        },
+      },
+      { hotkey: 'O', action: onGoToCase },
+      {
+        hotkey: 'Mod+ArrowLeft',
+        action: () => previousStep && onSearchChange({ step: previousStep }),
+        enabled: !!previousStep,
+      },
+      ...QUESTION_OPTION_KEYS.map((hotkey, index) => ({
+        hotkey,
+        action: () => focusedQuestionOption(index)?.click(),
+        when: () => !!focusedQuestionOption(index),
+      })),
+    ],
+    loaded,
+  );
+
   if (sarQuery.isPending) return <SarSkeleton />;
   if (sarQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
   const sar = sarQuery.data;
-  const step = isSarStepReachable(sar, search.step) ? search.step : 'inputs';
   const activeJobId =
     sar.activeJobId ??
     reviewJobId ??
@@ -136,7 +190,7 @@ function SarWorkspace({
       : null);
 
   return (
-    <div className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
+    <div ref={rootRef} className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
       <div
         className={cn(
           'relative grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-1 gap-md overflow-hidden',
@@ -146,7 +200,19 @@ function SarWorkspace({
         <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden p-0">
           <div className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-b px-md py-md">
             <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange({ step: next })} />
-            {!sidePanelOpen ? <SidePanelToggle sar={sar} onOpen={() => setSidePanelOpen(true)} /> : null}
+            <div className="flex items-center gap-sm">
+              <ShortcutButton
+                tone="ghost"
+                size="small"
+                hotkeys={['?']}
+                aria-keyshortcuts="?"
+                aria-haspopup="dialog"
+                onClick={() => setHelpOpen(true)}
+              >
+                {t('sar:shortcuts.open')}
+              </ShortcutButton>
+              {!sidePanelOpen ? <SidePanelToggle sar={sar} onOpen={() => setSidePanelOpen(true)} /> : null}
+            </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {step === 'inputs' ? (
@@ -199,8 +265,25 @@ function SarWorkspace({
           />
         ) : null}
       </div>
+      <SarShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
     </div>
   );
+}
+
+const QUESTION_OPTION_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
+
+function leaveEditing() {
+  const element = document.activeElement;
+  if (!(element instanceof HTMLElement)) return;
+  const field = element.closest<HTMLElement>('[data-sar-field]');
+  if (field) field.focus();
+  else element.blur();
+}
+
+function focusedQuestionOption(index: number): HTMLButtonElement | null {
+  const question = document.activeElement?.closest('[data-sar-question]');
+  const option = question?.querySelectorAll<HTMLButtonElement>('[data-sar-question-option]')[index];
+  return option && !option.disabled ? option : null;
 }
 
 function SidePanelToggle({ sar, onOpen }: { sar: Sar; onOpen: () => void }) {

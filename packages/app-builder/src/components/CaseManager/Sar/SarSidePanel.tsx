@@ -543,6 +543,7 @@ function PanelQuestionCard({
     <article
       id={sarQuestionDomId(question.id)}
       tabIndex={-1}
+      data-sar-question
       aria-label={question.text}
       className={cn(
         'border-grey-border bg-surface-card flex min-w-0 flex-col gap-1.5 rounded-md border px-2.5 py-2 outline-none',
@@ -638,6 +639,8 @@ function PanelQuestionCard({
               disabled={busy}
               className="max-w-full min-w-0"
               title={option.label}
+              aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
+              data-sar-question-option
               onClick={() => void handleChoose(index)}
             >
               <span className="truncate">{option.label}</span>

@@ -1,5 +1,8 @@
 import { Callout } from '@app-builder/components/Callout';
 import { Page } from '@app-builder/components/Page';
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
+import { ShortcutKeys } from '@app-builder/components/Shortcuts/ShortcutHelp';
+import { ShortcutScope, useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import type { InboxMetadata } from '@app-builder/models/inbox';
 import {
@@ -56,9 +59,7 @@ import { openInNewTabAfter, PendingDecisionProvider } from './pending-decision';
 import { QueueFilters } from './QueueFilters';
 import { type ScreeningReviewNotice, useReviewDecisions } from './review-decisions';
 import { ScreeningReviewHit } from './ScreeningReviewHit';
-import { ShortcutButton } from './ShortcutButton';
-import { ShortcutHelp, ShortcutKeys } from './ShortcutHelp';
-import { ScreeningReviewShortcutProvider, useScreeningReviewShortcuts } from './shortcuts';
+import { ScreeningReviewShortcutHelp } from './ScreeningReviewShortcutHelp';
 
 export interface ScreeningReviewSearch {
   inboxId?: string;
@@ -88,9 +89,9 @@ export interface ScreeningReviewInbox extends InboxMetadata {
 
 export function ScreeningReviewPage(props: ScreeningReviewPageProps) {
   return (
-    <ScreeningReviewShortcutProvider scope="screening-review">
+    <ShortcutScope scope="screening-review">
       <ReviewStream {...props} />
-    </ScreeningReviewShortcutProvider>
+    </ShortcutScope>
   );
 }
 
@@ -473,7 +474,7 @@ function ReviewStream({
 
   const canDecide = canNavigate && reviewable && !batchMode;
 
-  useScreeningReviewShortcuts([
+  useShortcuts([
     { hotkey: 'J', action: () => move(1), enabled: canNavigate },
     { hotkey: 'ArrowDown', action: () => move(1), enabled: canNavigate },
     { hotkey: 'K', action: () => move(-1), enabled: canNavigate },
@@ -784,7 +785,7 @@ function ReviewStream({
             ) : null}
           </div>
         </Page.Content>
-        <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
+        <ScreeningReviewShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
       </Page.Main>
     </PendingDecisionProvider>
   );

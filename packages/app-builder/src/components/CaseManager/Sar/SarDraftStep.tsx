@@ -1,5 +1,7 @@
 import { Callout } from '@app-builder/components/Callout';
 import { IngestedObjectDetailModal } from '@app-builder/components/Data/IngestedObjectDetailModal';
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
+import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type Sar, type SarDraftTab, type SarIssue, type SarObjectRef } from '@app-builder/models/sar';
 import {
@@ -9,8 +11,11 @@ import {
   isSarDraftReadOnly,
   isSarValueUnreviewed,
   type SarDraft,
+  type SarDraftReviewField,
   type SarDraftSection,
+  sarDraftReviewFields,
   sarDraftSectionOf,
+  sarValueStatus,
 } from '@app-builder/models/sar-draft';
 import { type SarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
 import {
@@ -25,7 +30,7 @@ import { useCreateSarExportMutation } from '@app-builder/queries/sar/exports';
 import { useStartSarReviewCheckMutation } from '@app-builder/queries/sar/generate';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { type SarFieldWrite } from '@app-builder/server/sar';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Input, Switch, Tabs, Tag } from 'ui-design-system';
@@ -142,7 +147,9 @@ function SarDraftStepReady({
     }
   };
 
+  const canGenerateReport = !readOnly && !createExport.isPending;
   const handleGenerateReport = async () => {
+    if (!canGenerateReport) return;
     try {
       const result = await createExport.mutateAsync();
       if (!result) return;
@@ -156,6 +163,8 @@ function SarDraftStepReady({
       toast.error(t('common:errors.unknown'));
     }
   };
+
+  useShortcuts([{ hotkey: 'Mod+Enter', action: () => void handleGenerateReport(), enabled: canGenerateReport }]);
 
   const handleFixField = useCallback(
     (path: string) => {
@@ -212,6 +221,7 @@ function SarDraftStepReady({
             sar={sar}
             schema={schema}
             draft={draft}
+            shown={!showContext}
             onFocusField={onFocusField}
             pendingJump={
               effectiveJump && (!narrative || effectiveJump.path !== narrative.template) ? effectiveJump : null
@@ -229,7 +239,7 @@ function SarDraftStepReady({
         ) : null}
       </div>
       <footer className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-t px-md py-sm">
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="secondary" aria-keyshortcuts="Meta+ArrowLeft Control+ArrowLeft" onClick={onBack}>
           {t('sar:draft.back')}
         </Button>
         <div className="flex flex-wrap items-center gap-sm">
@@ -243,7 +253,8 @@ function SarDraftStepReady({
           </Button>
           <Button
             variant="primary"
-            disabled={readOnly || createExport.isPending}
+            aria-keyshortcuts="Meta+Enter Control+Enter"
+            disabled={!canGenerateReport}
             onClick={() => void handleGenerateReport()}
           >
             {t('sar:export.generate')}
@@ -258,6 +269,7 @@ function SarDraftEditor({
   sar,
   schema,
   draft,
+  shown,
   onFocusField,
   pendingJump,
   onJumpHandled,
@@ -265,6 +277,7 @@ function SarDraftEditor({
   sar: Sar;
   schema: SarSchema;
   draft: SarDraft;
+  shown: boolean;
   onFocusField: (path: string) => void;
   pendingJump: { path: string; nonce: number } | null;
   onJumpHandled: () => void;
@@ -279,7 +292,11 @@ function SarDraftEditor({
   });
   const [history, setHistory] = useState<ReadonlyMap<string, string>>(new Map());
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
-  const [jumpTarget, setJumpTarget] = useState<string | null>(null);
+  const [pendingFocus, setPendingFocus] = useState<{ path: string; mode: 'jump' | 'field' } | null>(null);
+  const [activeField, setActiveField] = useState<string | null>(null);
+  const [selectedFields, setSelectedFields] = useState<ReadonlySet<string>>(new Set());
+  // J and K go on from here when the active field leaves the list, as an accepted one under "To review".
+  const lastIndex = useRef(0);
 
   const updateFields = useUpdateSarFieldsMutation(sar);
   const markReviewed = useMarkSarReviewedMutation(sar);
@@ -292,15 +309,25 @@ function SarDraftEditor({
     [questionsQuery.data],
   );
 
+  const setSectionOpen = useCallback((path: string, open: boolean) => {
+    setCollapsed((paths) => {
+      if (open ? !paths.has(path) : paths.has(path)) return paths;
+      const next = new Set(paths);
+      if (open) next.delete(path);
+      else next.add(path);
+      return next;
+    });
+  }, []);
+
   const jumpTo = useCallback(
     (path: string) => {
       const row = draft.rows.find((r) => r.path === path);
       if (toReviewOnly && !row?.toReview) setToReviewOnly(false);
       const section = draft.sections[sarDraftSectionOf(draft, path)];
-      if (section) setCollapsed((paths) => new Set([...paths].filter((p) => p !== section.node.path)));
-      setJumpTarget(path);
+      if (section) setSectionOpen(section.node.path, true);
+      setPendingFocus({ path, mode: 'jump' });
     },
-    [draft, toReviewOnly],
+    [draft, setSectionOpen, toReviewOnly],
   );
 
   useEffect(() => {
@@ -310,16 +337,19 @@ function SarDraftEditor({
   }, [jumpTo, onJumpHandled, pendingJump]);
 
   useEffect(() => {
-    if (!jumpTarget) return;
-    const element = document.getElementById(sarDraftDomId(jumpTarget));
+    if (!pendingFocus) return;
+    const element = document.getElementById(sarDraftDomId(pendingFocus.path));
     if (element) {
-      element.scrollIntoView({ block: element.tagName === 'SECTION' ? 'start' : 'center', behavior: 'smooth' });
-      element
-        .querySelector<HTMLElement>('input, button[aria-haspopup], button[role="radio"]')
-        ?.focus({ preventScroll: true });
+      if (pendingFocus.mode === 'jump') {
+        element.scrollIntoView({ block: element.tagName === 'SECTION' ? 'start' : 'center', behavior: 'smooth' });
+        element.querySelector<HTMLElement>(FIELD_CONTROL)?.focus({ preventScroll: true });
+      } else {
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
     }
-    setJumpTarget(null);
-  }, [jumpTarget]);
+    setPendingFocus(null);
+  }, [pendingFocus]);
 
   const failed = () => toast.error(t('common:errors.unknown'));
 
@@ -329,6 +359,24 @@ function SarDraftEditor({
     if (!updated) return;
     setHistory((h) => new Map([...h, ...previous]));
   }
+
+  const allFields = useMemo(() => sarDraftReviewFields(draft), [draft]);
+  const fields = useMemo(
+    () => (toReviewOnly ? allFields.filter((f) => f.toReview) : allFields),
+    [allFields, toReviewOnly],
+  );
+  const activeIndex = fields.findIndex((f) => f.path === activeField);
+  if (activeIndex >= 0) lastIndex.current = activeIndex;
+  const active = fields[activeIndex];
+  const unreviewedOf = (field: SarDraftReviewField) =>
+    readOnly || !field.editable ? [] : field.rows.filter((r) => isSarValueUnreviewed(r.value)).map((r) => r.path);
+  const activeUnreviewed = active ? unreviewedOf(active) : [];
+  // A selection outlives the "To review" filter, so it counts every field.
+  const selected = allFields.filter((f) => selectedFields.has(f.path) && unreviewedOf(f).length > 0);
+  const undoRow =
+    active && !active.multiSelect && !readOnly && active.editable
+      ? active.rows.find((row) => sarValueStatus(row.value) !== 'case_agent' && history.has(row.path))
+      : undefined;
 
   const actions: SarDraftActions = {
     schema,
@@ -376,9 +424,97 @@ function SarDraftEditor({
     jumpTo,
     focusField: onFocusField,
     preview: setPreviewed,
+    activeField,
+    setActiveField,
+    selectedFields: new Set(selected.map((f) => f.path)),
   };
 
   const unreviewed = draft.rows.filter((r) => isSarValueUnreviewed(r.value)).map((r) => r.path);
+
+  const moveTo = (target: SarDraftReviewField | undefined) => {
+    if (!target) return;
+    const section = draft.sections[target.section];
+    if (section) setSectionOpen(section.node.path, true);
+    setActiveField(target.path);
+    setPendingFocus({ path: target.path, mode: 'field' });
+  };
+  const move = (delta: 1 | -1) => {
+    if (active) moveTo(fields[activeIndex + delta]);
+    else moveTo(fields[Math.max(0, Math.min(lastIndex.current + (delta < 0 ? -1 : 0), fields.length - 1))]);
+  };
+  const moveSection = (delta: 1 | -1) => {
+    if (!active) return moveTo(fields[0]);
+    const section =
+      delta > 0
+        ? fields.find((f) => f.section > active.section)?.section
+        : fields.findLast((f) => f.section < active.section)?.section;
+    moveTo(fields.find((f) => f.section === section));
+  };
+  const clearSelection = () => setSelectedFields(new Set());
+  const acceptSelection = () => {
+    void actions.accept(selected.flatMap(unreviewedOf));
+    clearSelection();
+  };
+
+  useShortcuts(
+    [
+      { hotkey: 'J', action: () => move(1) },
+      { hotkey: 'ArrowDown', action: () => move(1) },
+      { hotkey: 'K', action: () => move(-1) },
+      { hotkey: 'ArrowUp', action: () => move(-1) },
+      { hotkey: 'Shift+J', action: () => moveSection(1) },
+      { hotkey: 'Shift+K', action: () => moveSection(-1) },
+      {
+        hotkey: 'Enter',
+        action: () => (selected.length > 0 ? acceptSelection() : void actions.accept(activeUnreviewed)),
+        enabled: selected.length > 0 || activeUnreviewed.length > 0,
+        yieldToControls: true,
+      },
+      {
+        hotkey: 'R',
+        action: () => {
+          if (active?.multiSelect) for (const path of activeUnreviewed) void actions.removeItem(path);
+          else void actions.reject(activeUnreviewed);
+        },
+        enabled: activeUnreviewed.length > 0,
+      },
+      {
+        hotkey: 'E',
+        action: () =>
+          active &&
+          document.getElementById(sarDraftDomId(active.path))?.querySelector<HTMLElement>(FIELD_CONTROL)?.focus(),
+        enabled: !!active && !readOnly && active.editable,
+      },
+      {
+        hotkey: 'U',
+        action: () =>
+          undoRow && void actions.undo(undoRow.precision ? [undoRow.path, undoRow.precision.path] : [undoRow.path]),
+        enabled: !!undoRow,
+      },
+      {
+        hotkey: 'X',
+        action: () => active && setSelectedFields((paths) => toggled(paths, active.path)),
+        enabled: activeUnreviewed.length > 0,
+      },
+      {
+        hotkey: 'A',
+        action: () =>
+          active &&
+          setSelectedFields(
+            (paths) =>
+              new Set([
+                ...paths,
+                ...fields.filter((f) => f.section === active.section && unreviewedOf(f).length > 0).map((f) => f.path),
+              ]),
+          ),
+        enabled: !!active,
+      },
+      { hotkey: 'Shift+A', action: clearSelection, enabled: selected.length > 0 },
+      { hotkey: 'T', action: () => setToReviewOnly((only) => !only) },
+      { hotkey: { key: '/' }, action: () => document.getElementById(SAR_DRAFT_FIND_ID)?.focus() },
+    ],
+    shown,
+  );
 
   return (
     <SarDraftContext.Provider value={actions}>
@@ -390,6 +526,9 @@ function SarDraftEditor({
         ) : null}
         <DraftToolbar
           draft={draft}
+          selectedCount={selected.length}
+          onAcceptSelection={acceptSelection}
+          onClearSelection={clearSelection}
           toReviewOnly={toReviewOnly}
           onToReviewOnlyChange={setToReviewOnly}
           unreviewed={unreviewed.length}
@@ -413,14 +552,7 @@ function SarDraftEditor({
             key={section.node.path}
             section={section}
             open={!collapsed.has(section.node.path)}
-            onOpenChange={(open) =>
-              setCollapsed((paths) => {
-                const next = new Set(paths);
-                if (open) next.delete(section.node.path);
-                else next.add(section.node.path);
-                return next;
-              })
-            }
+            onOpenChange={(open) => setSectionOpen(section.node.path, open)}
           />
         ))}
       </div>
@@ -435,8 +567,20 @@ function SarDraftEditor({
   );
 }
 
+const FIELD_CONTROL = 'input, textarea, button[aria-haspopup], button[role="radio"], [role="combobox"]';
+const SAR_DRAFT_FIND_ID = 'sar-draft-find';
+
+function toggled(paths: ReadonlySet<string>, path: string): ReadonlySet<string> {
+  const next = new Set(paths);
+  if (!next.delete(path)) next.add(path);
+  return next;
+}
+
 function DraftToolbar({
   draft,
+  selectedCount,
+  onAcceptSelection,
+  onClearSelection,
   toReviewOnly,
   onToReviewOnlyChange,
   unreviewed,
@@ -445,6 +589,9 @@ function DraftToolbar({
   onJump,
 }: {
   draft: SarDraft;
+  selectedCount: number;
+  onAcceptSelection: () => void;
+  onClearSelection: () => void;
   toReviewOnly: boolean;
   onToReviewOnlyChange: (value: boolean) => void;
   unreviewed: number;
@@ -473,9 +620,35 @@ function DraftToolbar({
           </Button>
         ) : null}
       </div>
+      {selectedCount > 0 ? (
+        <div className="flex flex-wrap items-center gap-sm">
+          <span className="text-s font-medium">{t('sar:draft.selection.count', { count: selectedCount })}</span>
+          <ShortcutButton
+            tone="primary"
+            size="small"
+            hotkeys={['Enter']}
+            aria-keyshortcuts="Enter"
+            onClick={onAcceptSelection}
+          >
+            <Icon icon="tick" className="size-4" />
+            {t('sar:draft.selection.accept')}
+          </ShortcutButton>
+          <ShortcutButton
+            tone="neutral"
+            size="small"
+            hotkeys={['Shift+A']}
+            aria-keyshortcuts="Shift+A"
+            onClick={onClearSelection}
+          >
+            {t('sar:draft.selection.clear')}
+          </ShortcutButton>
+        </div>
+      ) : null}
       <div className="relative">
         <Input
+          id={SAR_DRAFT_FIND_ID}
           type="search"
+          aria-keyshortcuts="/"
           aria-label={t('sar:draft.find.label')}
           placeholder={t('sar:draft.find.placeholder')}
           startAdornment="search"

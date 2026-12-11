@@ -33,6 +33,7 @@ function RouteComponent() {
       dataModel={dataModel}
       search={search}
       onSearchChange={(next: SarTabSearch) => navigate({ search: next })}
+      onGoToCase={() => navigate({ to: '../principal' })}
       canEditFormatParameters={canEditSarFormatParameters}
     />
   );

@@ -7,6 +7,7 @@ import {
 } from '@app-builder/components/CaseManager/ContinuousScreening/RequestSideInfo';
 import { CaseStatusBadgeV2 } from '@app-builder/components/Cases/CaseStatus';
 import { DockableSidePanel, type DockableSidePanelPlacement } from '@app-builder/components/DockableSidePanel';
+import { ShortcutKeys } from '@app-builder/components/Shortcuts/ShortcutHelp';
 import { Spinner } from '@app-builder/components/Spinner';
 import type { CaseEventType } from '@app-builder/models/cases';
 import type { InboxMetadata } from '@app-builder/models/inbox';
@@ -17,7 +18,6 @@ import { useTranslation } from 'react-i18next';
 import { Button, Tabs, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { OpenCaseLink } from './ActionDock';
-import { ShortcutKeys } from './ShortcutHelp';
 
 /** The panel's tabs, each with the key that opens it. */
 export const DETAILS_PANEL_TABS = [
