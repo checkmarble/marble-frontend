@@ -1,7 +1,7 @@
 import { Page } from '@app-builder/components';
 import { type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { pageLayoutGutter } from '@app-builder/components/Page/page-layout';
-import { SettingsNavigationTabs } from '@app-builder/components/Settings/Navigation/Tabs';
+import { SettingsNavigationSidebar } from '@app-builder/components/Settings/Navigation/Sidebar';
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
@@ -22,24 +22,24 @@ const settingsLoader = createServerFn()
       listInboxes(context.api),
       getOrganizationFeatureFlags(context.api),
     ]);
-    const sections = getSettingsAccess(user, appConfig, inboxes, featureFlags);
+    const groups = getSettingsAccess(user, appConfig, inboxes, featureFlags);
 
-    return { sections, entitlements };
+    return { groups, entitlements };
   });
 
 export const Route = createFileRoute('/_app/_builder/settings')({
   staticData: {
     BreadCrumbs: [
       ({ isLast }: BreadCrumbProps) => {
-        const { t } = useTranslation(['settings']);
+        const { t } = useTranslation(['navigation']);
         return (
           <Link
-            to="/settings/api-keys"
+            to="/settings"
             className={cn('text-s flex items-center font-bold transition-colors', {
               'text-grey-secondary hover:text-grey-primary': !isLast,
             })}
           >
-            {t('settings:api')}
+            {t('navigation:settings')}
           </Link>
         );
       },
@@ -50,18 +50,28 @@ export const Route = createFileRoute('/_app/_builder/settings')({
 });
 
 function Settings() {
-  const { sections } = Route.useLoaderData();
+  const { groups } = Route.useLoaderData();
   const matches = useMatches();
-  const hideTabs = matches.some((m) => m.staticData.hideTabs);
+  const hideNavigation = matches.some((m) => m.staticData.hideSettingsNavigation);
 
   return (
     <Page.Main>
-      {hideTabs ? null : (
-        <div className={cn(pageLayoutGutter.paddingX, pageLayoutGutter.paddingTop, 'pb-0')}>
-          <SettingsNavigationTabs sections={sections} />
+      <div className="flex flex-1 flex-row">
+        {hideNavigation ? null : (
+          <aside
+            className={cn(
+              pageLayoutGutter.paddingTop,
+              'border-grey-border sticky top-0 h-screen w-60 shrink-0 overflow-y-auto border-e px-md pb-md',
+            )}
+          >
+            <SettingsNavigationSidebar groups={groups} />
+          </aside>
+        )}
+
+        <div className="flex min-w-0 flex-1 flex-col">
+          <Outlet />
         </div>
-      )}
-      <Outlet />
+      </div>
     </Page.Main>
   );
 }

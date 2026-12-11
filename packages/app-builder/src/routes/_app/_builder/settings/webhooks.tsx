@@ -1,36 +1,44 @@
-import { Callout, CollapsiblePaper, Page } from '@app-builder/components';
+import { Callout, Page } from '@app-builder/components';
+import { Nudge } from '@app-builder/components/Nudge';
+import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { CreateWebhook } from '@app-builder/components/Settings/Webhooks/CreateWebhook';
 import { EventTypes } from '@app-builder/components/Webhooks/EventTypes';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type Webhook } from '@app-builder/models/webhook';
 import { listWebhooks } from '@app-builder/server/webhooks';
 import { webhooksSetupDocHref } from '@app-builder/services/documentation-href';
-import { canCreateWebhook, canDeleteWebhook, canEditWebhook, canReadWebhooks } from '@app-builder/services/permissions';
-import * as Sentry from '@sentry/react';
+import { isEntitled } from '@app-builder/services/entitlements';
+import { canCreateWebhook, canReadWebhooks } from '@app-builder/services/permissions';
 import { createFileRoute, Link, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
-import { Button, Table, Typo, useTable } from 'ui-design-system';
+import { Button, Card, CtaV2ClassName, Typo, useTable } from 'ui-design-system';
 import { ExternalLink } from 'ui-design-system/src/ExternalLink/ExternalLink';
 import { Icon } from 'ui-icons';
 
 const webhooksLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function webhooksLoader({ context }) {
-    const { user, entitlements } = context;
+    const { api, user, entitlements } = context;
 
     if (!canReadWebhooks(user)) throw redirect({ to: '/app-router' });
 
-    const webhooks = await listWebhooks(context.api);
+    let webhooks: Webhook[] = [];
+    let webhooksError = false;
+
+    try {
+      webhooks = await listWebhooks(api);
+    } catch {
+      webhooksError = true;
+    }
 
     return {
       webhooks,
-      canCreateWebhook: canCreateWebhook(user),
-      canEditWebhook: canEditWebhook(user),
-      canDeleteWebhook: canDeleteWebhook(user),
+      webhooksError,
+      canCreateWebhook: !webhooksError && canCreateWebhook(user),
       webhooksEntitlement: entitlements.webhooks,
     };
   });
@@ -38,14 +46,13 @@ const webhooksLoader = createServerFn()
 export const Route = createFileRoute('/_app/_builder/settings/webhooks')({
   loader: () => webhooksLoader(),
   component: Webhooks,
-  errorComponent: WebhooksError,
 });
 
 const columnHelper = createColumnHelper<MarbleTableFeatures, Webhook>();
 
 function Webhooks() {
   const { t } = useTranslation(['settings']);
-  const { webhooks, canCreateWebhook, webhooksEntitlement } = Route.useLoaderData();
+  const { webhooks, webhooksError, canCreateWebhook, webhooksEntitlement } = Route.useLoaderData();
 
   const columns = useMemo(() => {
     return [
@@ -69,7 +76,7 @@ function Webhooks() {
     ];
   }, [t]);
 
-  const { table, getBodyProps, rows, getContainerProps } = useTable({
+  const table = useTable({
     data: webhooks,
     columns,
     columnResizeMode: 'onChange',
@@ -78,91 +85,32 @@ function Webhooks() {
     rowLink: (webhook) => <Link to="/settings/webhooks/$webhookId" params={{ webhookId: webhook.id }} />,
   });
 
-  return (
-    <Page.Content width="readable">
-      <CollapsiblePaper.Container>
-        <CollapsiblePaper.Title>
-          <span className="flex-1">{t('settings:webhooks')}</span>
-          {canCreateWebhook ? (
-            <span onClick={(e) => e.stopPropagation()}>
-              <CreateWebhook webhooksEntitlement={webhooksEntitlement}>
-                <Button variant="primary">
-                  <Icon icon="plus" className="size-5" />
-                  {t('settings:webhooks.new_webhook')}
-                </Button>
-              </CreateWebhook>
-            </span>
-          ) : null}
-        </CollapsiblePaper.Title>
-        <CollapsiblePaper.Content>
-          <Callout className="mb-md lg:mb-lg" variant="outlined">
-            <p className="whitespace-pre-wrap">
-              <Trans
-                t={t}
-                i18nKey="settings:webhooks.setup_documentation"
-                components={{
-                  DocLink: <ExternalLink href={webhooksSetupDocHref} />,
-                }}
-              />
-            </p>
-          </Callout>
-
-          <Table.Container {...getContainerProps()} className="max-h-96">
-            <Table.Header headerGroups={table.getHeaderGroups()} />
-            <Table.Body {...getBodyProps()}>
-              {rows.map((row) => {
-                return <Table.Row key={row.id} row={row} />;
-              })}
-            </Table.Body>
-          </Table.Container>
-        </CollapsiblePaper.Content>
-      </CollapsiblePaper.Container>
-    </Page.Content>
+  const title = (
+    <Typo variant="title2" className="flex flex-1 items-center gap-sm">
+      {t('settings:webhooks')}
+      {webhooksEntitlement !== 'allowed' && !isEntitled(webhooksEntitlement) ? (
+        <Nudge content="" kind={webhooksEntitlement} className="size-5" />
+      ) : null}
+    </Typo>
   );
-}
 
-function WebhooksError({ error }: { error: unknown }) {
-  Sentry.captureException(error);
-  const { t } = useTranslation(['settings']);
-
-  const columns = useMemo(() => {
-    return [
-      columnHelper.accessor((row) => row.url, {
-        id: 'url',
-        header: t('settings:webhooks.url'),
-        size: 200,
-      }),
-      columnHelper.accessor((row) => row.eventTypes, {
-        id: 'eventTypes',
-        header: t('settings:webhooks.event_types'),
-        size: 200,
-        cell: ({ getValue }) => {
-          const eventTypes = getValue();
-          if (eventTypes.length === 0) {
-            return <span className="text-grey-disabled text-s">{t('settings:webhooks.event_types.placeholder')}</span>;
+  if (webhooksError || !isEntitled(webhooksEntitlement)) {
+    return (
+      <Page.Content width="readable">
+        <SettingCard
+          title={title}
+          table={table}
+          addButton={
+            <span className={CtaV2ClassName({ appearance: 'stroked', variant: 'primary' })} aria-disabled={true}>
+              <Icon icon="plus" className="size-5" />
+              {t('settings:webhooks.new_webhook')}
+            </span>
           }
-          return <EventTypes eventTypes={eventTypes} />;
-        },
-      }),
-    ];
-  }, [t]);
-
-  const { table, getBodyProps, rows, getContainerProps } = useTable({
-    data: [],
-    columns,
-
-    enableSorting: false,
-    enableColumnResizing: false,
-  });
-
-  return (
-    <Page.Content width="readable" className="relative">
-      <div className="bg-grey-primary/20 absolute z-50 flex size-full items-center justify-center p-md backdrop-blur-[2px] transition-all">
-        <div className="bg-surface-card border-grey-border flex max-w-[500px] flex-col items-center rounded-sm border shadow-md">
-          <Typo variant="title1" className="bg-grey-background w-full p-xl text-center">
-            {t('settings:webhooks.configuration_error')}
-          </Typo>
-          <div className="w-full p-3xl">
+        >
+          <Card className="flex flex-col items-center gap-md p-md">
+            <Typo variant="title2" className="text-grey-primary">
+              {t('settings:webhooks.configuration_error')}
+            </Typo>
             <Callout variant="outlined">
               <p className="whitespace-pre-wrap">
                 <Trans
@@ -174,40 +122,40 @@ function WebhooksError({ error }: { error: unknown }) {
                 />
               </p>
             </Callout>
-          </div>
-        </div>
-      </div>
-      <CollapsiblePaper.Container>
-        <CollapsiblePaper.Title>
-          <span className="flex-1">{t('settings:webhooks')}</span>
-          <Button variant="primary" disabled>
-            <Icon icon="plus" className="size-5" />
-            {t('settings:webhooks.new_webhook')}
-          </Button>
-        </CollapsiblePaper.Title>
-        <CollapsiblePaper.Content>
-          <Callout className="mb-md lg:mb-lg" variant="outlined">
-            <p className="whitespace-pre-wrap">
-              <Trans
-                t={t}
-                i18nKey="settings:webhooks.setup_documentation"
-                components={{
-                  DocLink: <ExternalLink href={webhooksSetupDocHref} />,
-                }}
-              />
-            </p>
-          </Callout>
+          </Card>
+        </SettingCard>
+      </Page.Content>
+    );
+  }
 
-          <Table.Container {...getContainerProps()} className="max-h-96">
-            <Table.Header headerGroups={table.getHeaderGroups()} />
-            <Table.Body {...getBodyProps()}>
-              {rows.map((row) => {
-                return <Table.Row key={row.id} row={row} />;
-              })}
-            </Table.Body>
-          </Table.Container>
-        </CollapsiblePaper.Content>
-      </CollapsiblePaper.Container>
+  return (
+    <Page.Content width="readable">
+      <SettingCard
+        title={title}
+        table={table}
+        addButton={
+          canCreateWebhook ? (
+            <CreateWebhook webhooksEntitlement={webhooksEntitlement}>
+              <Button variant="primary" appearance="stroked">
+                <Icon icon="plus" className="size-5" />
+                {t('settings:webhooks.new_webhook')}
+              </Button>
+            </CreateWebhook>
+          ) : null
+        }
+      >
+        <Callout variant="outlined">
+          <p className="whitespace-pre-wrap">
+            <Trans
+              t={t}
+              i18nKey="settings:webhooks.setup_documentation"
+              components={{
+                DocLink: <ExternalLink href={webhooksSetupDocHref} />,
+              }}
+            />
+          </p>
+        </Callout>
+      </SettingCard>
     </Page.Content>
   );
 }

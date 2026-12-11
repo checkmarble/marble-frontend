@@ -21,7 +21,7 @@ import { OrganizationUsersContextProvider } from '@app-builder/services/organiza
 import { canListUsers, canReadTags } from '@app-builder/services/permissions';
 import { useSegmentIdentification } from '@app-builder/services/segment';
 import { useSentryIdentification, useSentryReplay } from '@app-builder/services/sentry';
-import { getSettingsAccess } from '@app-builder/services/settings-access';
+import { getFirstSetting, getSettingsAccess } from '@app-builder/services/settings-access';
 import { ClientOnly, createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { type Namespace } from 'i18next';
@@ -47,7 +47,7 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
       ]);
 
     const settingsSections = getSettingsAccess(user, context.appConfig, inboxes, featureFlags);
-    const firstSetting = Object.values(settingsSections).find((s) => s.settings.length > 0)?.settings[0];
+    const firstSetting = getFirstSetting(settingsSections);
     return {
       user,
       orgUsers,
