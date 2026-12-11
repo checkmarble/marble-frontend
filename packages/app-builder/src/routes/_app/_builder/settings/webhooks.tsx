@@ -88,26 +88,21 @@ function Webhooks() {
     ),
   });
 
-  const title = (
-    <Typo variant="title2" className="flex flex-1 items-center gap-sm">
-      {t('settings:webhooks')}
-      {webhooksEntitlement !== 'allowed' && !isEntitled(webhooksEntitlement) ? (
-        <Nudge content="" kind={webhooksEntitlement} className="size-5" />
-      ) : null}
-    </Typo>
-  );
-
   if (webhooksError || !isEntitled(webhooksEntitlement)) {
     return (
       <>
         <Page.Content width="readable">
           <SettingCard
-            title={title}
             table={table}
             addButton={
-              <span className={CtaV2ClassName({ appearance: 'stroked', variant: 'primary' })} aria-disabled={true}>
-                <Icon icon="plus" className="size-5" />
-                {t('settings:webhooks.new_webhook')}
+              <span className="flex items-center gap-sm">
+                {webhooksEntitlement !== 'allowed' && !isEntitled(webhooksEntitlement) ? (
+                  <Nudge content="" kind={webhooksEntitlement} className="size-5" />
+                ) : null}
+                <span className={CtaV2ClassName({ appearance: 'stroked', variant: 'primary' })} aria-disabled={true}>
+                  <Icon icon="plus" className="size-5" />
+                  {t('settings:webhooks.new_webhook')}
+                </span>
               </span>
             }
           >
@@ -138,7 +133,6 @@ function Webhooks() {
     <>
       <Page.Content width="readable">
         <SettingCard
-          title={title}
           table={table}
           addButton={
             canCreateWebhook ? (

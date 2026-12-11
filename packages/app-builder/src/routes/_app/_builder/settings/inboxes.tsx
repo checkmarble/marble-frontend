@@ -155,7 +155,6 @@ function CaseManagerSettings() {
   return (
     <Page.Content width="readable">
       <SettingCard
-        title={t('settings:inboxes')}
         table={inboxTable}
         onRowClick={(inbox) => openEditPanel(inbox.id)}
         isRowClickable={(inbox) => editableInboxIds.includes(inbox.id)}
