@@ -2,8 +2,10 @@ import { makeQueryErrorComponent } from '@bo/components/common/ErrorComponent';
 import { GridContentLoader } from '@bo/components/common/GridContentLoader';
 import { SuspenseQuery } from '@bo/components/core/SuspenseQuery';
 import { listOrganizationIndexesQueryOptions } from '@bo/data/organization';
+import { formatIndexDefinition, INDEX_TOKEN_CLASSES } from '@bo/utils/index-definition';
 import type { ClientDbIndexDto } from 'marble-api/generated/backoffice-api';
-import { Tag, type TagProps, Typo } from 'ui-design-system';
+import { Highlight } from 'prism-react-renderer';
+import { cn, Tag, type TagProps, Typo } from 'ui-design-system';
 
 const ErrorComponent = makeQueryErrorComponent(<span>Something went wrong while fetching organization indexes</span>);
 
@@ -95,7 +97,7 @@ const IndexRow = ({ index }: { index: ClientDbIndexDto }) => {
         </span>
         <details className="text-xs text-grey-secondary">
           <summary className="cursor-pointer">Definition{index.is_unique ? ' (unique)' : ''}</summary>
-          <pre className="mt-xs whitespace-pre-wrap break-all font-mono">{index.definition}</pre>
+          <IndexDefinitionCode definition={index.definition} />
         </details>
       </div>
       <div className="p-md text-s">{index.table_name}</div>
@@ -128,5 +130,31 @@ const IndexRow = ({ index }: { index: ClientDbIndexDto }) => {
       <div className="p-md text-s tabular-nums">{formatBytes(index.size_bytes)}</div>
       <div className="p-md text-s tabular-nums">{index.scans}</div>
     </div>
+  );
+};
+
+const IndexDefinitionCode = ({ definition }: { definition: string }) => {
+  const code = formatIndexDefinition(definition);
+
+  return (
+    <Highlight code={code} language="sql">
+      {({ tokens, getTokenProps }) => (
+        <pre className="mt-xs rounded-sm bg-surface-page p-sm font-mono text-xs break-all whitespace-pre-wrap text-grey-primary">
+          {tokens.map((line, lineIndex) => (
+            <div key={lineIndex}>
+              {line.map((token, tokenIndex) => {
+                const { children } = getTokenProps({ token, key: tokenIndex });
+                const typeClasses = token.types.map((type) => INDEX_TOKEN_CLASSES[type]);
+                return (
+                  <span key={tokenIndex} className={cn(typeClasses)}>
+                    {children}
+                  </span>
+                );
+              })}
+            </div>
+          ))}
+        </pre>
+      )}
+    </Highlight>
   );
 };
