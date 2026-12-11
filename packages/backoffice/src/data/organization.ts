@@ -9,6 +9,7 @@ import {
   getOrganizationDataModelFn,
   getOrganizationFeaturesFn,
   getOrganizationFn,
+  getOrganizationIndexesFn,
   getOrganizationsFn,
   getOrganizationUsersFn,
   importOrganizationFn,
@@ -57,6 +58,12 @@ export const listOrganizationFeatures = (orgId: string) =>
   queryOptions({
     queryKey: ['organizations', orgId, 'features'],
     queryFn: () => getOrganizationFeaturesFn({ data: { orgId } }),
+  });
+
+export const listOrganizationIndexesQueryOptions = (orgId: string) =>
+  queryOptions({
+    queryKey: ['organizations', orgId, 'indexes'],
+    queryFn: () => getOrganizationIndexesFn({ data: { orgId } }),
   });
 
 export const getOrganizationDataModelQueryOptions = (orgId: string) =>
