@@ -66,11 +66,13 @@ export function DecisionsList({
       columnHelper.accessor((row) => row.createdAt, {
         id: 'created_at',
         header: t('decisions:created_at'),
-        size: 80,
+        size: 90,
         minSize: 80,
         cell: ({ getValue }) => {
           const dateTime = getValue();
-          return <time dateTime={dateTime}>{formatDateTime(dateTime, { dateStyle: 'short' })}</time>;
+          return (
+            <time dateTime={dateTime}>{formatDateTime(dateTime, { dateStyle: 'short', timeStyle: 'short' })}</time>
+          );
         },
       }),
       columnHelper.accessor((row) => row.scenario.name, {
