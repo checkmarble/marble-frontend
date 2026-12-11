@@ -1,6 +1,5 @@
 import { Callout, Page } from '@app-builder/components';
 import { FormErrorOrDescription } from '@app-builder/components/Form/Tanstack/FormErrorOrDescription';
-import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { SESSION_LIMITS } from '@app-builder/schemas/settings';
 import { updateOrganizationSessionsFn } from '@app-builder/server-fns/settings';
@@ -114,36 +113,34 @@ function Sessions() {
             {t('settings:save-settings')}
           </Button>
         </div>
-        <SettingCard title={t('settings:sessions')}>
-          <Card className="p-md">
-            <div className="flex flex-col gap-lg w-full lg:w-1/2">
-              {fields.map(({ name, label, description, placeholder, decimalPrecision }) => (
-                <form.Field key={name} name={name}>
-                  {(field) => (
-                    <div className="flex flex-col gap-sm">
-                      <label htmlFor={field.name}>{label}</label>
-                      <NumberInput
-                        id={field.name}
-                        nullable
-                        decimalPrecision={decimalPrecision}
-                        value={field.state.value}
-                        placeholder={String(placeholder)}
-                        onChange={field.handleChange}
-                        onBlur={field.handleBlur}
-                        aria-invalid={field.state.meta.errors.length > 0 || undefined}
-                        borderColor={field.state.meta.errors.length === 0 ? 'greyfigma-90' : 'redfigma-47'}
-                      />
-                      <FormErrorOrDescription
-                        errors={getFieldErrors(field.state.meta.errors)}
-                        description={description}
-                      />
-                    </div>
-                  )}
-                </form.Field>
-              ))}
-            </div>
-          </Card>
-        </SettingCard>
+        <Card className="p-md">
+          <div className="flex flex-col gap-lg w-full lg:w-1/2">
+            {fields.map(({ name, label, description, placeholder, decimalPrecision }) => (
+              <form.Field key={name} name={name}>
+                {(field) => (
+                  <div className="flex flex-col gap-sm">
+                    <label htmlFor={field.name}>{label}</label>
+                    <NumberInput
+                      id={field.name}
+                      nullable
+                      decimalPrecision={decimalPrecision}
+                      value={field.state.value}
+                      placeholder={String(placeholder)}
+                      onChange={field.handleChange}
+                      onBlur={field.handleBlur}
+                      aria-invalid={field.state.meta.errors.length > 0 || undefined}
+                      borderColor={field.state.meta.errors.length === 0 ? 'greyfigma-90' : 'redfigma-47'}
+                    />
+                    <FormErrorOrDescription
+                      errors={getFieldErrors(field.state.meta.errors)}
+                      description={description}
+                    />
+                  </div>
+                )}
+              </form.Field>
+            ))}
+          </div>
+        </Card>
       </form>
     </Page.Content>
   );

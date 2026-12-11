@@ -11,7 +11,7 @@ import { auditEventsFiltersSchema } from '@app-builder/schemas/settings';
 import { type FunctionComponent, useCallback, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
-import { Button, StickyComponent, Typo } from 'ui-design-system';
+import { Button, StickyComponent } from 'ui-design-system';
 import { AuditEventsTable } from './AuditEventsTable';
 import { type FilterEntry } from './Filters/ActivatedAuditFilterItem';
 import { AuditEventsFiltersBar } from './Filters/AuditEventsFiltersBar';
@@ -72,11 +72,6 @@ export const ActivityFollowUpPage: FunctionComponent<ActivityFollowUpPageProps> 
   return (
     <Page.Content width="table" className="bg-surface-page">
       <div className="flex flex-col gap-md relative">
-        {/* Title Row */}
-        <div className="flex justify-between items-center">
-          <Typo variant="title1">{t('settings:audit.audit_logs_section')}</Typo>
-        </div>
-
         {/* Filters Row */}
         <div className="flex items-center gap-sm">
           <AuditEventsFiltersBar
