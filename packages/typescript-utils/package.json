@@ -5,7 +5,7 @@
   "sideEffect": false,
   "type": "module",
   "devDependencies": {
-    "@types/node": "26.6.6"
+    "@types/node": "26.6.11"
   },
   "scripts": {
     "lint": "biome lint",
