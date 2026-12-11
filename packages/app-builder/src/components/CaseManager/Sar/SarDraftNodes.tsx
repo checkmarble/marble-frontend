@@ -218,7 +218,7 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
 
   return (
     <FieldRowLayout
-      id={sarDraftDomId(row.path)}
+      path={row.path}
       label={field.label}
       subtitle={valueSubtitle(field.description, value)}
       invalid={row.issues.some((i) => i.severity === 'blocking')}
@@ -294,7 +294,7 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
 
   return (
     <FieldRowLayout
-      id={sarDraftDomId(node.path)}
+      path={node.path}
       label={field.label}
       subtitle={valueSubtitle(field.description, shown?.value ?? null)}
       invalid={issues.some((i) => i.severity === 'blocking')}
@@ -349,7 +349,7 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
 }
 
 function FieldRowLayout({
-  id,
+  path,
   label,
   subtitle,
   invalid,
@@ -358,7 +358,7 @@ function FieldRowLayout({
   status,
   children,
 }: {
-  id: string;
+  path: string;
   label: string;
   subtitle: string | null;
   invalid: boolean;
@@ -367,18 +367,38 @@ function FieldRowLayout({
   status: ReactNode;
   children: ReactNode;
 }) {
+  const { t } = useTranslation(['sar']);
+  const { activeField, setActiveField, selectedFields } = useSarDraft();
+  const active = activeField === path;
+  const selected = selectedFields.has(path);
   return (
     <div
-      id={id}
+      id={sarDraftDomId(path)}
       role="group"
       aria-label={label}
-      onFocusCapture={onFocus}
-      className={cn('flex flex-col gap-xs rounded-md px-sm py-xs', invalid && 'bg-red-background')}
+      aria-current={active ? 'true' : undefined}
+      tabIndex={-1}
+      data-sar-field
+      onFocusCapture={() => {
+        setActiveField(path);
+        onFocus?.();
+      }}
+      className={cn(
+        'flex flex-col gap-xs rounded-md px-sm py-xs outline-none',
+        invalid ? 'bg-red-background' : selected && 'bg-purple-background-light',
+        active && 'ring-2 ring-purple-primary',
+      )}
     >
       <div className="flex items-start gap-md">
         <div className="flex w-48 shrink-0 flex-col pt-xs">
           <span className="text-s font-medium break-words">{label}</span>
           {subtitle ? <span className="text-2xs text-grey-secondary break-words">{subtitle}</span> : null}
+          {selected ? (
+            <Tag color="purple" size="small" className="mt-xs self-start">
+              <Icon icon="tick" className="size-3.5" />
+              {t('sar:draft.selection.selected')}
+            </Tag>
+          ) : null}
         </div>
         <div className="min-w-0 flex-1">{editor}</div>
         <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-xs">{status}</div>
@@ -703,6 +723,7 @@ function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string 
   return (
     <li
       aria-label={t('sar:draft.question.label')}
+      data-sar-question
       className="border-purple-primary bg-purple-background-light flex flex-col gap-sm rounded-md border p-sm"
     >
       <div className="flex items-center gap-xs">
@@ -728,6 +749,8 @@ function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string 
               disabled={readOnly || choosing}
               className="max-w-full min-w-0"
               title={option.label}
+              aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
+              data-sar-question-option
               onClick={() => {
                 setChoosing(true);
                 void chooseOption(questionId, index).finally(() => setChoosing(false));

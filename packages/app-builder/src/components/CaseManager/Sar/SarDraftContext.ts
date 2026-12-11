@@ -24,6 +24,9 @@ export type SarDraftActions = {
   jumpTo: (path: string) => void;
   focusField: (path: string) => void;
   preview: (object: SarObjectRef) => void;
+  activeField: string | null;
+  setActiveField: (path: string) => void;
+  selectedFields: ReadonlySet<string>;
 };
 
 export const SarDraftContext = createContext<SarDraftActions | null>(null);

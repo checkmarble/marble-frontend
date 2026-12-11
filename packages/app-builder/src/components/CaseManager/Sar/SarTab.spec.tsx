@@ -54,7 +54,7 @@ import {
 import { DataModelContextProvider } from '@app-builder/services/data/data-model';
 import { type DataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
 import {
   type SarCandidateDto,
@@ -214,6 +214,7 @@ function summaryOf(sar: Sar) {
 }
 
 const onSearchChange = vi.fn<(search: SarTabSearch) => void>();
+const onGoToCase = vi.fn<() => void>();
 
 beforeEach(() => {
   Element.prototype.scrollIntoView = vi.fn();
@@ -291,6 +292,7 @@ function renderTab({
             onSearchChange(next);
             setSearch(next);
           }}
+          onGoToCase={onGoToCase}
           canEditFormatParameters={canEditFormatParameters}
         />
         <Toaster />
@@ -1636,5 +1638,281 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
         .getByRole('button', { name: 'sar:panel.agent.before_send.send_review' })
         .hasAttribute('disabled'),
     ).toBe(true);
+  });
+});
+
+describe('Keyboard shortcuts', () => {
+  // The library reads Mod as Command on a Mac and Control elsewhere, from the same navigator.
+  const mod = /mac/i.test(`${navigator.platform} ${navigator.userAgent}`) ? { metaKey: true } : { ctrlKey: true };
+  type Modifiers = { shiftKey?: boolean; metaKey?: boolean; ctrlKey?: boolean };
+  function press(key: string, code: string, modifiers: Modifiers = {}, target?: Element | Document) {
+    const at = target ?? document.activeElement ?? document;
+    fireEvent.keyDown(at, { key, code, ...modifiers });
+    fireEvent.keyUp(at, { key, code, ...modifiers });
+  }
+  function focusOn(element: HTMLElement) {
+    act(() => element.focus());
+  }
+  function activeField() {
+    return document.querySelector<HTMLElement>('[data-sar-field][aria-current="true"]');
+  }
+  function toReviewSwitch() {
+    return screen.getByRole('switch', { name: 'sar:draft.to_review_filter' });
+  }
+  function sidePanel() {
+    return screen.queryByRole('complementary', { name: 'sar:panel.label' });
+  }
+  async function renderDraft() {
+    renderTab({ sar: draft, step: 'draft' });
+    await screen.findByRole('switch', { name: 'sar:draft.to_review_filter' });
+  }
+
+  it('moves through fields with J/K and the arrows and through sections with Shift+J/K, toggles "To review" with T, and finds a field with /', async () => {
+    await renderDraft();
+    expect(activeField()).toBeNull();
+    press('j', 'KeyJ');
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-organisme.profession'));
+    expect(document.activeElement).toBe(activeField());
+    press('k', 'KeyK');
+    expect(activeField()?.id).toBe('sar-node-organisme.profession');
+    press('j', 'KeyJ');
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-organisme.libelle'));
+    press('ArrowDown', 'ArrowDown');
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-organisme.numIdPro'));
+    press('ArrowUp', 'ArrowUp');
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-organisme.libelle'));
+    press('J', 'KeyJ', { shiftKey: true });
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-declarant.declarant_teleDS'));
+    expect(document.activeElement).toBe(activeField());
+    press('K', 'KeyK', { shiftKey: true });
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-organisme.profession'));
+    press('ت', 'KeyJ');
+    await waitFor(() => expect(activeField()?.id).toBe('sar-node-organisme.libelle'));
+
+    press('t', 'KeyT');
+    expect(toReviewSwitch().getAttribute('aria-checked')).toBe('true');
+    press('t', 'KeyT');
+    expect(toReviewSwitch().getAttribute('aria-checked')).toBe('false');
+    const find = screen.getByRole<HTMLInputElement>('searchbox', { name: 'sar:draft.find.label' });
+    // French Mac layouts type + on the US / key.
+    press('+', 'Slash');
+    expect(document.activeElement).not.toBe(find);
+    press('/', 'Period', { shiftKey: true });
+    expect(document.activeElement).toBe(find);
+    expect(find.value).toBe('');
+  });
+
+  it('accepts with Enter, rejects with R, undoes with U and edits with E on the active field', async () => {
+    await renderDraft();
+    vi.mocked(markSarReviewedFn).mockResolvedValueOnce({
+      sar: written(draft, { [LIEU_NAISSANCE]: { reviewed: true } }),
+    });
+    focusOn(await findRow(LIEU_NAISSANCE));
+    expect(activeField()?.id).toBe(`sar-node-${LIEU_NAISSANCE}`);
+    press('Enter', 'Enter');
+    await waitFor(() =>
+      expect(markSarReviewedFn).toHaveBeenCalledWith({
+        data: { sarId: draft.id, version: draft.version, paths: [LIEU_NAISSANCE] },
+      }),
+    );
+    expect(await within(rowOf(LIEU_NAISSANCE)).findByText('sar:draft.status.accepted')).toBeTruthy();
+
+    const accepted = written(draft, { [LIEU_NAISSANCE]: { reviewed: true } });
+    const rejected = written(accepted, { [DATE_NAISSANCE]: { value: '', cleared: true } });
+    vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({ sar: rejected });
+    focusOn(rowOf(DATE_NAISSANCE));
+    press('r', 'KeyR');
+    await waitFor(() =>
+      expect(updateSarFieldsFn).toHaveBeenLastCalledWith({
+        data: { sarId: draft.id, version: accepted.version, fields: [{ path: DATE_NAISSANCE, value: '' }] },
+      }),
+    );
+    expect(await within(rowOf(DATE_NAISSANCE)).findByText('sar:draft.status.cleared')).toBeTruthy();
+
+    vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({
+      sar: written(rejected, { [DATE_NAISSANCE]: { value: '1980-04-01', cleared: false } }),
+    });
+    press('u', 'KeyU');
+    await waitFor(() =>
+      expect(updateSarFieldsFn).toHaveBeenLastCalledWith({
+        data: { sarId: draft.id, version: rejected.version, fields: [{ path: DATE_NAISSANCE, value: '1980-04-01' }] },
+      }),
+    );
+
+    press('e', 'KeyE');
+    const dateInput = within(rowOf(DATE_NAISSANCE)).getByRole<HTMLInputElement>('textbox');
+    expect(document.activeElement).toBe(dateInput);
+    expect(dateInput.value).not.toContain('e');
+    press('Escape', 'Escape');
+    expect(document.activeElement).toBe(rowOf(DATE_NAISSANCE));
+    expect(sidePanel()).not.toBeNull();
+    press('Escape', 'Escape');
+    await waitFor(() => expect(sidePanel()).toBeNull());
+  });
+
+  it('selects a field with X and a section with A, accepts the selection with Enter, and clears it with Shift+A', async () => {
+    await renderDraft();
+    focusOn(await findRow(LIEU_NAISSANCE));
+    press('x', 'KeyX');
+    expect(await within(rowOf(LIEU_NAISSANCE)).findByText('sar:draft.selection.selected')).toBeTruthy();
+    expect(screen.getByText('sar:draft.selection.count:1')).toBeTruthy();
+    press('x', 'KeyX');
+    await waitFor(() => expect(screen.queryByText('sar:draft.selection.count:1')).toBeNull());
+
+    // AZERTY has A at the US Q.
+    press('q', 'KeyA');
+    expect(screen.queryByText(/^sar:draft.selection.count/)).toBeNull();
+    press('a', 'KeyQ');
+    const sectionFields = [
+      'personnes.pp[pp-1].etatCivil.prenom[prenom-1]',
+      'personnes.pp[pp-1].etatCivil.sexe',
+      DATE_NAISSANCE,
+      LIEU_NAISSANCE,
+      'personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1].lien',
+      'personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1].iban',
+    ];
+    expect(await screen.findByText(`sar:draft.selection.count:${sectionFields.length}`)).toBeTruthy();
+    press('A', 'KeyA', { shiftKey: true });
+    await waitFor(() => expect(screen.queryByText(/^sar:draft.selection.count/)).toBeNull());
+
+    press('a', 'KeyA');
+    await screen.findByText(`sar:draft.selection.count:${sectionFields.length}`);
+    vi.mocked(markSarReviewedFn).mockResolvedValueOnce({ sar: draft });
+    press('Enter', 'Enter');
+    await waitFor(() => expect(markSarReviewedFn).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(markSarReviewedFn).mock.lastCall?.[0].data.paths).toEqual(expect.arrayContaining(sectionFields));
+    expect(vi.mocked(markSarReviewedFn).mock.lastCall?.[0].data.paths).toHaveLength(sectionFields.length);
+    await waitFor(() => expect(screen.queryByText(/^sar:draft.selection.count/)).toBeNull());
+  });
+
+  it("picks a Question's answers with 1–9 only while the Question has focus", async () => {
+    await renderDraft();
+    const question = within(await findRow('personnes.pp[pp-1].etatCivil.nationalite')).getByRole('listitem', {
+      name: 'sar:draft.question.label',
+    });
+    press('2', 'Digit2');
+    focusOn(rowOf(LIEU_NAISSANCE));
+    press('2', 'Digit2');
+    expect(chooseSarQuestionOptionFn).not.toHaveBeenCalled();
+
+    vi.mocked(chooseSarQuestionOptionFn).mockResolvedValueOnce({ sar: written(draft, {}, { todos: [] }) });
+    focusOn(within(question).getByRole('button', { name: 'Française' }));
+    press('é', 'Digit2');
+    await waitFor(() =>
+      expect(chooseSarQuestionOptionFn).toHaveBeenCalledWith({
+        data: { questionId: NATIONALITY_QUESTION, version: draft.version, optionIndex: 1 },
+      }),
+    );
+  });
+
+  it('runs the primary action with Mod+Enter and goes to the previous step with Mod+ArrowLeft', async () => {
+    vi.mocked(generateSarFn).mockReturnValue(new Promise(() => undefined));
+    renderTab();
+    const generate = await screen.findByRole<HTMLButtonElement>('button', { name: 'sar:inputs.generate' });
+    await waitFor(() => expect(generate.disabled).toBe(false));
+    press('ArrowLeft', 'ArrowLeft', mod);
+    expect(onSearchChange).not.toHaveBeenCalled();
+    press('Enter', 'Enter', mod);
+    await waitFor(() => expect(generateSarFn).toHaveBeenCalledTimes(1));
+
+    cleanup();
+    vi.mocked(createSarExportFn).mockReturnValue(new Promise(() => undefined));
+    await renderDraft();
+    focusOn(screen.getByRole('button', { name: 'sar:draft.back' }));
+    press('Enter', 'Enter', mod);
+    await waitFor(() => expect(createSarExportFn).toHaveBeenCalledTimes(1));
+    press('ArrowLeft', 'ArrowLeft', mod);
+    await waitFor(() => expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'inputs' }));
+  });
+
+  it('toggles the side panel with [ and (, opens its Case tab with H, goes to the case with O, and unregisters on unmount', async () => {
+    await renderDraft();
+    expect(sidePanel()).not.toBeNull();
+    press('[', 'BracketLeft');
+    await waitFor(() => expect(sidePanel()).toBeNull());
+    // French layouts type ( on the 5 key, and a dead ^ at the US [.
+    press('(', 'Digit5');
+    await waitFor(() => expect(sidePanel()).not.toBeNull());
+    press('Dead', 'BracketLeft');
+    press('^', 'BracketLeft');
+    expect(sidePanel()).not.toBeNull();
+    press('(', 'Digit5');
+    await waitFor(() => expect(sidePanel()).toBeNull());
+
+    press('h', 'KeyH');
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    expect(within(panel).getByRole('tab', { name: 'sar:panel.tabs.case' }).getAttribute('aria-selected')).toBe('true');
+    press('o', 'KeyO');
+    expect(onGoToCase).toHaveBeenCalledTimes(1);
+    cleanup();
+    press('o', 'KeyO', {}, document);
+    expect(onGoToCase).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(['?', '؟'])(
+    'lists every key with %s, suspends the others while open, and closes with Escape',
+    async (mark) => {
+      await renderDraft();
+      press(mark, 'Slash', { shiftKey: true });
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('sar:shortcuts.title')).toBeTruthy();
+      for (const group of ['fields', 'review', 'select', 'filter', 'questions', 'steps', 'case', 'other']) {
+        expect(within(dialog).getByRole('heading', { name: `sar:shortcuts.groups.${group}` })).toBeTruthy();
+      }
+      const answers = within(dialog).getByText('sar:shortcuts.pick_answer').parentElement;
+      expect([...(answers?.querySelectorAll('kbd') ?? [])].map((kbd) => kbd.textContent)).toEqual(['1', '9']);
+      const panelRow = within(dialog).getByText('sar:shortcuts.toggle_panel').parentElement;
+      expect([...(panelRow?.querySelectorAll('kbd') ?? [])].map((kbd) => kbd.textContent)).toEqual(['[', '(']);
+      expect(within(dialog).queryByText(/go_to_step/)).toBeNull();
+
+      press('j', 'KeyJ');
+      press('t', 'KeyT');
+      expect(activeField()).toBeNull();
+      press('Escape', 'Escape');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(toReviewSwitch().getAttribute('aria-checked')).toBe('false');
+      expect(sidePanel()).not.toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /sar:shortcuts\.open/ }));
+      expect(await screen.findByRole('dialog')).toBeTruthy();
+    },
+  );
+
+  it('leaves keys to a focused text field and to open dialogs', async () => {
+    await renderDraft();
+    const lieu = within(await findRow(LIEU_NAISSANCE)).getByRole('textbox');
+    focusOn(lieu);
+    for (const [key, code] of [
+      ['j', 'KeyJ'],
+      ['t', 'KeyT'],
+      ['x', 'KeyX'],
+      ['[', 'BracketLeft'],
+      ['o', 'KeyO'],
+      ['/', 'Slash'],
+    ] as const) {
+      press(key, code);
+    }
+    press('?', 'Slash', { shiftKey: true });
+    press('Enter', 'Enter', mod);
+    expect(activeField()?.id).toBe(`sar-node-${LIEU_NAISSANCE}`);
+    expect(document.activeElement).toBe(lieu);
+    expect(toReviewSwitch().getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByText(/^sar:draft.selection.count/)).toBeNull();
+    expect(sidePanel()).not.toBeNull();
+    expect(onGoToCase).not.toHaveBeenCalled();
+    expect(createSarExportFn).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    focusOn(rowOf(LIEU_NAISSANCE));
+    const dialog = document.createElement('div');
+    dialog.setAttribute('role', 'dialog');
+    dialog.setAttribute('aria-modal', 'true');
+    document.body.append(dialog);
+    press('t', 'KeyT', {}, document);
+    press('j', 'KeyJ', {}, document);
+    expect(toReviewSwitch().getAttribute('aria-checked')).toBe('false');
+    expect(activeField()?.id).toBe(`sar-node-${LIEU_NAISSANCE}`);
+    dialog.remove();
+    press('t', 'KeyT');
+    expect(toReviewSwitch().getAttribute('aria-checked')).toBe('true');
   });
 });

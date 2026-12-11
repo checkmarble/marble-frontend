@@ -1,4 +1,5 @@
 import { Callout } from '@app-builder/components/Callout';
+import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type DataModel } from '@app-builder/models/data-model';
 import {
@@ -71,13 +72,24 @@ export function SarInputsStep({
     formatParameters: settingsQuery.data ?? null,
   });
 
+  const canGenerate =
+    !frozen &&
+    blockers.length === 0 &&
+    !generate.isPending &&
+    !updateSelection.isPending &&
+    !selectionQuery.isError &&
+    !settingsQuery.isPending;
+
   const startGeneration = async () => {
+    if (!canGenerate) return;
     try {
       if (await generate.mutateAsync()) onGenerated();
     } catch {
       toast.error(t('common:errors.unknown'));
     }
   };
+
+  useShortcuts([{ hotkey: 'Mod+Enter', action: () => void startGeneration(), enabled: canGenerate }]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -132,13 +144,8 @@ export function SarInputsStep({
           </div>
           <Button
             variant="primary"
-            disabled={
-              blockers.length > 0 ||
-              generate.isPending ||
-              updateSelection.isPending ||
-              selectionQuery.isError ||
-              settingsQuery.isPending
-            }
+            aria-keyshortcuts="Meta+Enter Control+Enter"
+            disabled={!canGenerate}
             onClick={startGeneration}
           >
             {t('sar:inputs.generate')}

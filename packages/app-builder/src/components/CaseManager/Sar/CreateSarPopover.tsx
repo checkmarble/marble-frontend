@@ -1,4 +1,4 @@
-import { ShortcutButton } from '@app-builder/components/Cases/ScreeningReview/ShortcutButton';
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
 import { sarFormatLabel } from '@app-builder/models/sar';
 import { useCreateSarMutation } from '@app-builder/queries/sar/create-sar';
 import { useSarFormatsQuery } from '@app-builder/queries/sar/formats';

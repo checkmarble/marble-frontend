@@ -395,6 +395,49 @@ export function findSarDraftRows(rows: SarDraftRow[], query: string): SarDraftRo
   );
 }
 
+/** A field as Draft & edit shows it: one value, or all values of a repeatable code field's multi-select. */
+export type SarDraftReviewField = {
+  path: string;
+  section: number;
+  editable: boolean;
+  multiSelect: boolean;
+  toReview: boolean;
+  rows: SarDraftRow[];
+};
+
+export function sarDraftReviewFields(draft: SarDraft): SarDraftReviewField[] {
+  const fields: SarDraftReviewField[] = [];
+  const visit = (node: SarDraftNode, section: number) => {
+    if (node.kind === 'group') {
+      for (const child of node.children) visit(child, section);
+    } else if (node.kind === 'list') {
+      for (const item of node.items) for (const child of item.children) visit(child, section);
+    } else if (node.field.repeatable && node.field.codeList) {
+      fields.push({
+        path: node.path,
+        section,
+        editable: node.field.editable,
+        multiSelect: true,
+        toReview: hasSarDraftToReview(node),
+        rows: node.rows,
+      });
+    } else {
+      for (const row of node.rows) {
+        fields.push({
+          path: row.path,
+          section,
+          editable: node.field.editable,
+          multiSelect: false,
+          toReview: node.field.repeatable ? row.toReview : hasSarDraftToReview(node),
+          rows: [row],
+        });
+      }
+    }
+  };
+  draft.sections.forEach((section, index) => visit(section.node, index));
+  return fields;
+}
+
 export function sarDraftSectionOf(draft: SarDraft, path: string): number {
   return draft.sections.findIndex(
     (section) =>

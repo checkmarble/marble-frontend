@@ -120,7 +120,7 @@ export function SarReviewStep({ sar, onBack }: SarReviewStepProps) {
       </div>
 
       <footer className="border-grey-border flex shrink-0 items-center justify-start border-t px-md py-sm">
-        <Button variant="secondary" onClick={onBack}>
+        <Button variant="secondary" aria-keyshortcuts="Meta+ArrowLeft Control+ArrowLeft" onClick={onBack}>
           {t('sar:review.back')}
         </Button>
       </footer>
