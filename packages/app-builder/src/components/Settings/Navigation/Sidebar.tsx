@@ -1,8 +1,9 @@
-import { type SettingsGroup, type SettingsGroupKey, type SettingsItemKey } from '@app-builder/services/settings-access';
+import { type SettingsGroup, type SettingsGroupKey } from '@app-builder/services/settings-access';
 import { Link } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { cn, Typo } from 'ui-design-system';
+import { settingsItemTKeys } from './labels';
 
 const groupTKeys: Record<SettingsGroupKey, ParseKeys<['settings']>> = {
   team: 'settings:groups.team',
@@ -10,21 +11,6 @@ const groupTKeys: Record<SettingsGroupKey, ParseKeys<['settings']>> = {
   case_manager: 'settings:groups.case_manager',
   developers: 'settings:groups.developers',
   security: 'settings:groups.security',
-};
-
-const itemTKeys: Record<SettingsItemKey, ParseKeys<['settings']>> = {
-  users: 'settings:users',
-  roles: 'settings:custom_roles',
-  scenarios: 'settings:scenarios',
-  filters: 'settings:filters-settings',
-  screening_providers: 'settings:screening_providers',
-  inboxes: 'settings:inboxes',
-  tags: 'settings:tags',
-  api_keys: 'settings:api_keys',
-  webhooks: 'settings:webhooks',
-  sessions: 'settings:sessions',
-  ip_whitelisting: 'settings:ip_whitelisting',
-  audit_logs: 'settings:audit.audit_logs_section',
 };
 
 const linkClassName = 'text-s flex flex-row items-center rounded-xs p-sm font-medium w-full';
@@ -51,7 +37,7 @@ export function SettingsNavigationSidebar({ groups }: { groups: SettingsGroup[] 
                   className={cn(linkClassName, inactiveClassName)}
                   activeProps={{ className: cn(linkClassName, activeClassName) }}
                 >
-                  <span className="line-clamp-1">{t(itemTKeys[item.key])}</span>
+                  <span className="line-clamp-1">{t(settingsItemTKeys[item.key])}</span>
                 </Link>
               </li>
             ))}

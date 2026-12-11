@@ -1,6 +1,7 @@
 import { Page } from '@app-builder/components';
 import { type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
 import { pageLayoutGutter } from '@app-builder/components/Page/page-layout';
+import { SettingsPageTitle } from '@app-builder/components/Settings/Navigation/PageTitle';
 import { SettingsNavigationSidebar } from '@app-builder/components/Settings/Navigation/Sidebar';
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
@@ -69,6 +70,9 @@ function Settings() {
         )}
 
         <div className="flex min-w-0 flex-1 flex-col">
+          {hideNavigation ? null : (
+            <SettingsPageTitle groups={groups} className={cn(pageLayoutGutter.paddingX, pageLayoutGutter.paddingTop)} />
+          )}
           <Outlet />
         </div>
       </div>
