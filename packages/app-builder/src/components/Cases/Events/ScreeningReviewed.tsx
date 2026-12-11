@@ -1,3 +1,4 @@
+import { tentativeReviewStatusColor } from '@app-builder/components/CaseManager/ContinuousScreening/TentativeReview';
 import {
   type ScreeningMatchCommentedEvent,
   type ScreeningMatchReviewedEvent,
@@ -9,7 +10,6 @@ import { getFullName } from '@app-builder/services/user';
 import { Trans, useTranslation } from 'react-i18next';
 import { Markdown, Tag, type TagProps } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-
 import { casesI18n } from '../cases-i18n';
 import { EventTime } from './Time';
 
@@ -86,7 +86,7 @@ export function ScreeningMatchCommentedDetail({ event }: { event: ScreeningMatch
             components={{
               Actor: <span className="font-bold capitalize" />,
               Status: (
-                <Tag size="xs" color="yellow">
+                <Tag size="xs" color={tentativeReviewStatusColor(event.status)}>
                   {t(tentativeReviewDecisionKeys[event.status])}
                 </Tag>
               ),

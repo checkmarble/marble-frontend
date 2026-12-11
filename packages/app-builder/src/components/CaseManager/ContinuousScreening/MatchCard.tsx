@@ -67,7 +67,11 @@ export function MatchCard({ caseDetail, screening, screeningMatch }: MatchCardPr
                   <Tag color="grey" className="shrink-0">
                     {t('screenings:match.score', { score: Math.round(screeningMatch.payload.score * 100) })}
                   </Tag>
-                  {tentativeReview ? <TentativeReviewTag status={tentativeReview.status} /> : null}
+                  {tentativeReview &&
+                  screeningMatch.status !== 'confirmed_hit' &&
+                  screeningMatch.status !== 'no_hit' ? (
+                    <TentativeReviewTag status={tentativeReview.status} statusColor />
+                  ) : null}
                 </div>
                 <div className="flex flex-row flex-wrap gap-xs">
                   {screeningMatch.payload.properties['topics']?.map((topic) => {
