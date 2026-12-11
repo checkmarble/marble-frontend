@@ -2,7 +2,11 @@ import { type AppConfig } from '@app-builder/models/app-config';
 import { noFeatureFlags } from '@app-builder/models/feature-flags';
 import { adaptCurrentUser } from '@app-builder/models/user';
 import { describe, expect, it } from 'vitest';
-import { getSettingsAccess } from './settings-access';
+import { getSettingsAccess, type SettingsGroup, type SettingsItemKey } from './settings-access';
+
+function findSetting(groups: SettingsGroup[], key: SettingsItemKey) {
+  return groups.flatMap((group) => group.items).find((item) => item.key === key);
+}
 
 describe('custom roles settings access', () => {
   const config = { isManagedMarble: false } as AppConfig;
@@ -19,16 +23,16 @@ describe('custom roles settings access', () => {
     const without = adaptCurrentUser({ credentials: { ...credentials, roles: ['ADMIN'] } });
     const withPermission = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
-    expect(getSettingsAccess(without, config, [], flags).custom_roles.settings).toEqual([]);
+    expect(findSetting(getSettingsAccess(without, config, [], flags), 'roles')).toBeUndefined();
     const sections = getSettingsAccess(withPermission, config, [], flags);
-    expect(sections.custom_roles.settings).toEqual([{ title: 'custom_roles', to: '/settings/roles' }]);
-    expect(sections.users.settings).toEqual([]);
+    expect(findSetting(sections, 'roles')?.to).toBe('/settings/roles');
+    expect(findSetting(sections, 'users')).toBeUndefined();
   });
 
   it('hides custom roles when the feature flag is off', () => {
     const user = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
-    expect(getSettingsAccess(user, config, [], noFeatureFlags).custom_roles.settings).toEqual([]);
+    expect(findSetting(getSettingsAccess(user, config, [], noFeatureFlags), 'roles')).toBeUndefined();
   });
 });
 
@@ -56,19 +60,21 @@ describe('settings gated by permission rather than the ADMIN role', () => {
       noFeatureFlags,
     );
 
-    expect(custom.scenarios.settings).toEqual([{ title: 'scenarios', to: '/settings/scenarios' }]);
-    expect(custom.screening_providers.settings).toHaveLength(1);
-    expect(custom.audit.settings).toEqual([]);
-    expect(admin.scenarios.settings).toEqual([]);
-    expect(admin.screening_providers.settings).toEqual([]);
-    expect(admin.audit.settings).toEqual([{ title: 'audit.audit_logs_section', to: '/settings/audit-logs' }]);
+    expect(findSetting(custom, 'scenarios')?.to).toBe('/settings/scenarios');
+    expect(findSetting(custom, 'screening_providers')).toBeDefined();
+    expect(findSetting(custom, 'audit_logs')).toBeUndefined();
+    expect(findSetting(admin, 'scenarios')).toBeUndefined();
+    expect(findSetting(admin, 'screening_providers')).toBeUndefined();
+    expect(findSetting(admin, 'audit_logs')?.to).toBe('/settings/audit-logs');
 
     const reader = adaptCurrentUser({ credentials: { ...credentials, permissions: ['TAG_READ'] } });
     const tagManager = adaptCurrentUser({ credentials: { ...credentials, permissions: ['TAG_READ', 'TAG_CREATE'] } });
     const inboxEditor = adaptCurrentUser({ credentials: { ...credentials, permissions: ['INBOX_EDITOR'] } });
 
-    expect(getSettingsAccess(reader, config, [], noFeatureFlags).case_manager.settings).toEqual([]);
-    expect(getSettingsAccess(tagManager, config, [], noFeatureFlags).case_manager.settings).toHaveLength(1);
-    expect(getSettingsAccess(inboxEditor, config, [], noFeatureFlags).case_manager.settings).toHaveLength(1);
+    expect(
+      getSettingsAccess(reader, config, [], noFeatureFlags).find((group) => group.key === 'case_manager'),
+    ).toBeUndefined();
+    expect(findSetting(getSettingsAccess(tagManager, config, [], noFeatureFlags), 'tags')).toBeDefined();
+    expect(findSetting(getSettingsAccess(inboxEditor, config, [], noFeatureFlags), 'inboxes')).toBeDefined();
   });
 });

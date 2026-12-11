@@ -45,7 +45,7 @@ const webhookDetailLoader = createServerFn()
 
 export const Route = createFileRoute('/_app/_builder/settings/webhooks_/$webhookId')({
   staticData: {
-    hideTabs: true,
+    hideSettingsNavigation: true,
     BreadCrumbs: [
       ({ isLast: _ }: BreadCrumbProps) => {
         const { t } = useTranslation(['settings']);
