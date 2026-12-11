@@ -8,7 +8,7 @@ import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listInboxes } from '@app-builder/server/inboxes';
 import { getSettingsAccess } from '@app-builder/services/settings-access';
-import { createFileRoute, Link, Outlet, useMatches } from '@tanstack/react-router';
+import { createFileRoute, Link, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'ui-design-system';
@@ -52,27 +52,21 @@ export const Route = createFileRoute('/_app/_builder/settings')({
 
 function Settings() {
   const { groups } = Route.useLoaderData();
-  const matches = useMatches();
-  const hideNavigation = matches.some((m) => m.staticData.hideSettingsNavigation);
 
   return (
     <Page.Main>
       <div className="flex flex-1 flex-row">
-        {hideNavigation ? null : (
-          <aside
-            className={cn(
-              pageLayoutGutter.paddingTop,
-              'border-grey-border sticky top-0 h-screen w-60 shrink-0 overflow-y-auto border-e px-md pb-md',
-            )}
-          >
-            <SettingsNavigationSidebar groups={groups} />
-          </aside>
-        )}
+        <aside
+          className={cn(
+            pageLayoutGutter.paddingTop,
+            'border-grey-border sticky top-0 h-screen w-60 shrink-0 overflow-y-auto border-e px-md pb-md',
+          )}
+        >
+          <SettingsNavigationSidebar groups={groups} />
+        </aside>
 
         <div className="flex min-w-0 flex-1 flex-col">
-          {hideNavigation ? null : (
-            <SettingsPageTitle groups={groups} className={cn(pageLayoutGutter.paddingX, pageLayoutGutter.paddingTop)} />
-          )}
+          <SettingsPageTitle groups={groups} className={cn(pageLayoutGutter.paddingX, pageLayoutGutter.paddingTop)} />
           <Outlet />
         </div>
       </div>
