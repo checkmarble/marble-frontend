@@ -19,18 +19,29 @@ export function matchCardElementId(matchId: string) {
   return `screening-match-${matchId}`;
 }
 
+export function tentativeReviewStatusColor(status: ScreeningMatchTentativeReviewStatus) {
+  if (status === 'no_hit') {
+    return 'green';
+  } else if (status === 'confirmed_hit') {
+    return 'red';
+  }
+  return 'yellow';
+}
+
 export function TentativeReviewTag({
   status,
   size,
   className,
+  statusColor = false,
 }: {
   status: ScreeningMatchTentativeReviewStatus;
   size?: TagProps['size'];
   className?: string;
+  statusColor?: boolean;
 }) {
   const { t } = useTranslation(['cases']);
   return (
-    <Tag color="yellow" size={size} className={cn('shrink-0', className)}>
+    <Tag color={tentativeReviewStatusColor(status)} size={size} className={cn('shrink-0', className)}>
       {t(tentativeReviewTagKeys[status])}
     </Tag>
   );
