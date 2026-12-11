@@ -82,7 +82,7 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     BreadCrumbs?: FunctionComponent<BreadCrumbProps<never>>[];
     alignment?: 'reverse' | 'default';
-    hideTabs?: boolean;
+    hideSettingsNavigation?: boolean;
     /** Keeps the page open to a user the backend denies the organization to (no active role). */
     availableWithoutAccess?: boolean;
     showCreateRulesetButton?: boolean;
