@@ -2,7 +2,7 @@ import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middlew
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listInboxes } from '@app-builder/server/inboxes';
-import { getSettingsAccess } from '@app-builder/services/settings-access';
+import { getFirstSetting, getSettingsAccess } from '@app-builder/services/settings-access';
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 
@@ -17,7 +17,7 @@ const settingsIndexLoader = createServerFn()
       getOrganizationFeatureFlags(context.api),
     ]);
     const settings = getSettingsAccess(user, appConfig, inboxes, featureFlags);
-    const firstSetting = Object.values(settings).find((s) => s.settings.length > 0)?.settings[0];
+    const firstSetting = getFirstSetting(settings);
 
     if (firstSetting) {
       throw redirect({ to: firstSetting.to });

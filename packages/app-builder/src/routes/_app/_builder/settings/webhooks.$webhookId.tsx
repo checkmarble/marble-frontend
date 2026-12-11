@@ -1,5 +1,4 @@
-import { CollapsiblePaper, Page } from '@app-builder/components';
-import { type BreadCrumbProps } from '@app-builder/components/Breadcrumbs';
+import { CollapsiblePaper } from '@app-builder/components';
 import { SecretValue } from '@app-builder/components/SecretValue';
 import { CreateWebhookSecret } from '@app-builder/components/Settings/Webhooks/CreateWebhookSecret';
 import { DeleteWebhook } from '@app-builder/components/Settings/Webhooks/DeleteWebhook';
@@ -11,14 +10,14 @@ import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { adaptWebhookWithSecret, type WebhookSecret } from '@app-builder/models/webhook';
 import { canDeleteWebhook, canEditWebhook, canReadWebhooks } from '@app-builder/services/permissions';
 import { useFormatDateTime } from '@app-builder/utils/format';
-import { createFileRoute, redirect } from '@tanstack/react-router';
+import { fromParams } from '@app-builder/utils/short-uuid';
+import { createFileRoute, redirect, useNavigate } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { createColumnHelper } from '@tanstack/react-table';
 import * as React from 'react';
 import { useTranslation } from 'react-i18next';
-import invariant from 'tiny-invariant';
 import type { MarbleTableFeatures } from 'ui-design-system';
-import { Button, Table, useTable } from 'ui-design-system';
+import { Button, Panel, Table, useTable } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 const webhookDetailLoader = createServerFn()
@@ -29,10 +28,7 @@ const webhookDetailLoader = createServerFn()
 
     if (!canReadWebhooks(user)) throw redirect({ to: '/app-router' });
 
-    const webhookId = data?.params?.['webhookId'];
-    invariant(webhookId, 'webhookId is required');
-
-    const { webhook: webhookDto } = await context.api.getWebhook(webhookId);
+    const { webhook: webhookDto } = await context.api.getWebhook(fromParams(data?.params ?? {}, 'webhookId'));
     const webhook = adaptWebhookWithSecret(webhookDto);
 
     return {
@@ -43,16 +39,7 @@ const webhookDetailLoader = createServerFn()
     };
   });
 
-export const Route = createFileRoute('/_app/_builder/settings/webhooks_/$webhookId')({
-  staticData: {
-    hideTabs: true,
-    BreadCrumbs: [
-      ({ isLast: _ }: BreadCrumbProps) => {
-        const { t } = useTranslation(['settings']);
-        return <span className="text-s font-bold">{t('settings:webhook_details')}</span>;
-      },
-    ],
-  },
+export const Route = createFileRoute('/_app/_builder/settings/webhooks/$webhookId')({
   loader: ({ params }) => webhookDetailLoader({ data: { params } }),
   component: WebhookDetail,
 });
@@ -61,80 +48,89 @@ function WebhookDetail() {
   const { t } = useTranslation(['settings']);
   const { webhook, canEditWebhook, canDeleteWebhook, webhooksEntitlement } = Route.useLoaderData();
   const { features } = AppConfigContext.useValue();
+  const navigate = useNavigate();
   const isWebhookSecretRotationAvailable = features.webhookSecretRotation && canEditWebhook;
+
+  const handleOpenChange = (open: boolean) => {
+    if (!open) navigate({ to: '/settings/webhooks' });
+  };
+
   return (
-    <>
-      <Page.Header>{/* BreadCrumbs rendered by parent layout */}</Page.Header>
-      <Page.Content width="readable">
-        <CollapsiblePaper.Container>
-          <CollapsiblePaper.Title>
-            <span className="flex-1">{t('settings:webhook_details')}</span>
-            {canEditWebhook ? (
-              <span onClick={(e) => e.stopPropagation()}>
-                <UpdateWebhook defaultValue={webhook} webhooksEntitlement={webhooksEntitlement}>
-                  <Button variant="primary">
-                    <Icon icon="plus" className="size-5" />
-                    {t('settings:webhooks.update_webhook')}
-                  </Button>
-                </UpdateWebhook>
-              </span>
-            ) : null}
-          </CollapsiblePaper.Title>
-          <CollapsiblePaper.Content>
-            <div className="grid auto-rows-fr grid-cols-[max-content_1fr] items-center gap-x-10 gap-y-2">
-              <WebhookLabel>{t('settings:webhooks.url')}</WebhookLabel>
-              <WebhookValue>{webhook.url}</WebhookValue>
+    <Panel.Root open onOpenChange={handleOpenChange}>
+      <Panel.Container size="medium" aria-label={t('settings:webhook_details')}>
+        <Panel.Content className="gap-lg">
+          <Panel.Header>{t('settings:webhook_details')}</Panel.Header>
 
-              <WebhookLabel>{t('settings:webhooks.event_types')}</WebhookLabel>
-              {webhook.eventTypes.length > 0 ? (
-                <EventTypes eventTypes={webhook.eventTypes} />
-              ) : (
-                <span className="text-grey-disabled text-s">{t('settings:webhooks.event_types.placeholder')}</span>
-              )}
+          <CollapsiblePaper.Container>
+            <CollapsiblePaper.Title>
+              <span className="flex-1">{t('settings:webhook_details')}</span>
+              {canEditWebhook ? (
+                <span onClick={(e) => e.stopPropagation()}>
+                  <UpdateWebhook defaultValue={webhook} webhooksEntitlement={webhooksEntitlement}>
+                    <Button variant="primary">
+                      <Icon icon="plus" className="size-5" />
+                      {t('settings:webhooks.update_webhook')}
+                    </Button>
+                  </UpdateWebhook>
+                </span>
+              ) : null}
+            </CollapsiblePaper.Title>
+            <CollapsiblePaper.Content>
+              <div className="grid auto-rows-fr grid-cols-[max-content_1fr] items-center gap-x-10 gap-y-2">
+                <WebhookLabel>{t('settings:webhooks.url')}</WebhookLabel>
+                <WebhookValue>{webhook.url}</WebhookValue>
 
-              <WebhookLabel>{t('settings:webhooks.http_timeout')}</WebhookLabel>
-              <WebhookValue>{webhook.httpTimeout}</WebhookValue>
+                <WebhookLabel>{t('settings:webhooks.event_types')}</WebhookLabel>
+                {webhook.eventTypes.length > 0 ? (
+                  <EventTypes eventTypes={webhook.eventTypes} />
+                ) : (
+                  <span className="text-grey-disabled text-s">{t('settings:webhooks.event_types.placeholder')}</span>
+                )}
 
-              <WebhookLabel>{t('settings:webhooks.rate_limit')}</WebhookLabel>
-              <WebhookValue>{webhook.rateLimit}</WebhookValue>
+                <WebhookLabel>{t('settings:webhooks.http_timeout')}</WebhookLabel>
+                <WebhookValue>{webhook.httpTimeout}</WebhookValue>
 
-              <WebhookLabel>{t('settings:webhooks.rate_limit_duration')}</WebhookLabel>
-              <WebhookValue>{webhook.rateLimitDuration}</WebhookValue>
-            </div>
-          </CollapsiblePaper.Content>
-        </CollapsiblePaper.Container>
-        <CollapsiblePaper.Container>
-          <CollapsiblePaper.Title>
-            <span className="flex-1">{t('settings:webhook_secrets')}</span>
-            {isWebhookSecretRotationAvailable ? (
-              <span onClick={(e) => e.stopPropagation()}>
-                <CreateWebhookSecret webhookId={webhook.id}>
-                  <Button variant="primary">
-                    <Icon icon="restart-alt" className="size-5" />
-                    {t('settings:webhooks.create_secret')}
-                  </Button>
-                </CreateWebhookSecret>
-              </span>
-            ) : null}
-          </CollapsiblePaper.Title>
-          <CollapsiblePaper.Content>
-            <WebhookSecrets
-              secrets={webhook.secrets}
-              webhookId={webhook.id}
-              isWebhookSecretRotationAvailable={isWebhookSecretRotationAvailable}
-            />
-          </CollapsiblePaper.Content>
-        </CollapsiblePaper.Container>
-        {canDeleteWebhook ? (
-          <DeleteWebhook webhookId={webhook.id}>
-            <Button variant="destructive" className="w-fit">
-              <Icon icon="delete" className="size-5" />
-              {t('settings:webhooks.delete_webhook')}
-            </Button>
-          </DeleteWebhook>
-        ) : null}
-      </Page.Content>
-    </>
+                <WebhookLabel>{t('settings:webhooks.rate_limit')}</WebhookLabel>
+                <WebhookValue>{webhook.rateLimit}</WebhookValue>
+
+                <WebhookLabel>{t('settings:webhooks.rate_limit_duration')}</WebhookLabel>
+                <WebhookValue>{webhook.rateLimitDuration}</WebhookValue>
+              </div>
+            </CollapsiblePaper.Content>
+          </CollapsiblePaper.Container>
+          <CollapsiblePaper.Container>
+            <CollapsiblePaper.Title>
+              <span className="flex-1">{t('settings:webhook_secrets')}</span>
+              {isWebhookSecretRotationAvailable ? (
+                <span onClick={(e) => e.stopPropagation()}>
+                  <CreateWebhookSecret webhookId={webhook.id}>
+                    <Button variant="primary">
+                      <Icon icon="restart-alt" className="size-5" />
+                      {t('settings:webhooks.create_secret')}
+                    </Button>
+                  </CreateWebhookSecret>
+                </span>
+              ) : null}
+            </CollapsiblePaper.Title>
+            <CollapsiblePaper.Content>
+              <WebhookSecrets
+                secrets={webhook.secrets}
+                webhookId={webhook.id}
+                isWebhookSecretRotationAvailable={isWebhookSecretRotationAvailable}
+              />
+            </CollapsiblePaper.Content>
+          </CollapsiblePaper.Container>
+          {canDeleteWebhook ? (
+            <DeleteWebhook webhookId={webhook.id}>
+              <Button variant="destructive" className="w-fit">
+                <Icon icon="delete" className="size-5" />
+                {t('settings:webhooks.delete_webhook')}
+              </Button>
+            </DeleteWebhook>
+          ) : null}
+        </Panel.Content>
+      </Panel.Container>
+    </Panel.Root>
   );
 }
 

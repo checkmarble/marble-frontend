@@ -94,7 +94,7 @@ import { Route as AppBuilderDetectionListsListIdRouteImport } from './routes/_ap
 import { Route as AppBuilderDetectionScenariosIndexRouteImport } from './routes/_app/_builder/detection/scenarios/index'
 import { Route as AppBuilderDetectionScenariosScenarioIdRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId'
 import { Route as AppBuilderSettingsAnalyticsFiltersRouteImport } from './routes/_app/_builder/settings/analytics/filters'
-import { Route as AppBuilderSettingsWebhooksWebhookIdRouteImport } from './routes/_app/_builder/settings/webhooks_.$webhookId'
+import { Route as AppBuilderSettingsWebhooksWebhookIdRouteImport } from './routes/_app/_builder/settings/webhooks.$webhookId'
 import { Route as AppBuilderUserScoringRecordTypeVersionRouteImport } from './routes/_app/_builder/user-scoring/$recordType.$version'
 import { Route as RessourcesAnnotationsDownloadFileAnnotationIdFileIdRouteImport } from './routes/ressources/annotations/download-file.$annotationId.$fileId'
 import { Route as RessourcesScreeningsDownloadScreeningIdFileIdRouteImport } from './routes/ressources/screenings/download.$screeningId.$fileId'
@@ -599,9 +599,9 @@ const AppBuilderSettingsAnalyticsFiltersRoute =
   } as any)
 const AppBuilderSettingsWebhooksWebhookIdRoute =
   AppBuilderSettingsWebhooksWebhookIdRouteImport.update({
-    id: '/webhooks_/$webhookId',
-    path: '/webhooks/$webhookId',
-    getParentRoute: () => AppBuilderSettingsRoute,
+    id: '/$webhookId',
+    path: '/$webhookId',
+    getParentRoute: () => AppBuilderSettingsWebhooksRoute,
   } as any)
 const AppBuilderUserScoringRecordTypeVersionRoute =
   AppBuilderUserScoringRecordTypeVersionRouteImport.update({
@@ -870,7 +870,7 @@ export interface FileRoutesByFullPath {
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
-  '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
+  '/settings/webhooks': typeof AppBuilderSettingsWebhooksRouteWithChildren
   '/upload/$objectType': typeof AppBuilderUploadObjectTypeRoute
   '/user-scoring/overview': typeof AppBuilderUserScoringOverviewRoute
   '/ressources/cases/download-data/$caseId': typeof RessourcesCasesDownloadDataCaseIdRoute
@@ -973,7 +973,7 @@ export interface FileRoutesByTo {
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
-  '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
+  '/settings/webhooks': typeof AppBuilderSettingsWebhooksRouteWithChildren
   '/upload/$objectType': typeof AppBuilderUploadObjectTypeRoute
   '/user-scoring/overview': typeof AppBuilderUserScoringOverviewRoute
   '/ressources/cases/download-data/$caseId': typeof RessourcesCasesDownloadDataCaseIdRoute
@@ -1086,7 +1086,7 @@ export interface FileRoutesById {
   '/_app/_builder/settings/sessions': typeof AppBuilderSettingsSessionsRoute
   '/_app/_builder/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/_app/_builder/settings/users': typeof AppBuilderSettingsUsersRoute
-  '/_app/_builder/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
+  '/_app/_builder/settings/webhooks': typeof AppBuilderSettingsWebhooksRouteWithChildren
   '/_app/_builder/upload/$objectType': typeof AppBuilderUploadObjectTypeRoute
   '/_app/_builder/user-scoring/overview': typeof AppBuilderUserScoringOverviewRoute
   '/ressources/cases/download-data/$caseId': typeof RessourcesCasesDownloadDataCaseIdRoute
@@ -1110,7 +1110,7 @@ export interface FileRoutesById {
   '/_app/_builder/detection/lists/$listId': typeof AppBuilderDetectionListsListIdRoute
   '/_app/_builder/detection/scenarios/$scenarioId': typeof AppBuilderDetectionScenariosScenarioIdRouteWithChildren
   '/_app/_builder/settings/analytics/filters': typeof AppBuilderSettingsAnalyticsFiltersRoute
-  '/_app/_builder/settings/webhooks_/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
+  '/_app/_builder/settings/webhooks/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/_app/_builder/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
@@ -1444,7 +1444,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/detection/lists/$listId'
     | '/_app/_builder/detection/scenarios/$scenarioId'
     | '/_app/_builder/settings/analytics/filters'
-    | '/_app/_builder/settings/webhooks_/$webhookId'
+    | '/_app/_builder/settings/webhooks/$webhookId'
     | '/_app/_builder/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
     | '/ressources/screenings/download/$screeningId/$fileId'
@@ -2104,12 +2104,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBuilderSettingsAnalyticsFiltersRouteImport
       parentRoute: typeof AppBuilderSettingsAnalyticsRoute
     }
-    '/_app/_builder/settings/webhooks_/$webhookId': {
-      id: '/_app/_builder/settings/webhooks_/$webhookId'
-      path: '/webhooks/$webhookId'
+    '/_app/_builder/settings/webhooks/$webhookId': {
+      id: '/_app/_builder/settings/webhooks/$webhookId'
+      path: '/$webhookId'
       fullPath: '/settings/webhooks/$webhookId'
       preLoaderRoute: typeof AppBuilderSettingsWebhooksWebhookIdRouteImport
-      parentRoute: typeof AppBuilderSettingsRoute
+      parentRoute: typeof AppBuilderSettingsWebhooksRoute
     }
     '/_app/_builder/user-scoring/$recordType/$version': {
       id: '/_app/_builder/user-scoring/$recordType/$version'
@@ -2810,6 +2810,21 @@ const AppBuilderSettingsAnalyticsRouteWithChildren =
     AppBuilderSettingsAnalyticsRouteChildren,
   )
 
+interface AppBuilderSettingsWebhooksRouteChildren {
+  AppBuilderSettingsWebhooksWebhookIdRoute: typeof AppBuilderSettingsWebhooksWebhookIdRoute
+}
+
+const AppBuilderSettingsWebhooksRouteChildren: AppBuilderSettingsWebhooksRouteChildren =
+  {
+    AppBuilderSettingsWebhooksWebhookIdRoute:
+      AppBuilderSettingsWebhooksWebhookIdRoute,
+  }
+
+const AppBuilderSettingsWebhooksRouteWithChildren =
+  AppBuilderSettingsWebhooksRoute._addFileChildren(
+    AppBuilderSettingsWebhooksRouteChildren,
+  )
+
 interface AppBuilderSettingsRouteChildren {
   AppBuilderSettingsAnalyticsRoute: typeof AppBuilderSettingsAnalyticsRouteWithChildren
   AppBuilderSettingsApiKeysRoute: typeof AppBuilderSettingsApiKeysRoute
@@ -2822,9 +2837,8 @@ interface AppBuilderSettingsRouteChildren {
   AppBuilderSettingsSessionsRoute: typeof AppBuilderSettingsSessionsRoute
   AppBuilderSettingsTagsRoute: typeof AppBuilderSettingsTagsRoute
   AppBuilderSettingsUsersRoute: typeof AppBuilderSettingsUsersRoute
-  AppBuilderSettingsWebhooksRoute: typeof AppBuilderSettingsWebhooksRoute
+  AppBuilderSettingsWebhooksRoute: typeof AppBuilderSettingsWebhooksRouteWithChildren
   AppBuilderSettingsIndexRoute: typeof AppBuilderSettingsIndexRoute
-  AppBuilderSettingsWebhooksWebhookIdRoute: typeof AppBuilderSettingsWebhooksWebhookIdRoute
 }
 
 const AppBuilderSettingsRouteChildren: AppBuilderSettingsRouteChildren = {
@@ -2841,10 +2855,8 @@ const AppBuilderSettingsRouteChildren: AppBuilderSettingsRouteChildren = {
   AppBuilderSettingsSessionsRoute: AppBuilderSettingsSessionsRoute,
   AppBuilderSettingsTagsRoute: AppBuilderSettingsTagsRoute,
   AppBuilderSettingsUsersRoute: AppBuilderSettingsUsersRoute,
-  AppBuilderSettingsWebhooksRoute: AppBuilderSettingsWebhooksRoute,
+  AppBuilderSettingsWebhooksRoute: AppBuilderSettingsWebhooksRouteWithChildren,
   AppBuilderSettingsIndexRoute: AppBuilderSettingsIndexRoute,
-  AppBuilderSettingsWebhooksWebhookIdRoute:
-    AppBuilderSettingsWebhooksWebhookIdRoute,
 }
 
 const AppBuilderSettingsRouteWithChildren =

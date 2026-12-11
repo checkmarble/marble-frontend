@@ -14,26 +14,36 @@ import {
 } from '@app-builder/services/permissions';
 import { type IconName } from 'ui-icons';
 
-type SettingEntry = {
-  title: string;
+export type SettingsGroupKey = 'team' | 'detection' | 'case_manager' | 'developers' | 'security';
+
+export type SettingsItemKey =
+  | 'users'
+  | 'roles'
+  | 'scenarios'
+  | 'filters'
+  | 'screening_providers'
+  | 'inboxes'
+  | 'tags'
+  | 'api_keys'
+  | 'webhooks'
+  | 'sessions'
+  | 'ip_whitelisting'
+  | 'audit_logs';
+
+type SettingsItem = {
+  key: SettingsItemKey;
   to: string;
-};
-
-type Section = {
   icon: IconName;
-  settings: SettingEntry[];
 };
 
-export type Sections = {
-  api: Section;
-  users: Section;
-  custom_roles: Section;
-  scenarios: Section;
-  case_manager: Section;
-  audit: Section;
-  ip_whitelisting: Section;
-  screening_providers: Section;
-  sessions: Section;
+export type SettingsGroup = {
+  key: SettingsGroupKey;
+  items: SettingsItem[];
+};
+
+type SettingsGroupDefinition = {
+  key: SettingsGroupKey;
+  items: (SettingsItem & { allowed: boolean })[];
 };
 
 export function getSettingsAccess(
@@ -41,69 +51,75 @@ export function getSettingsAccess(
   appConfig: AppConfig,
   inboxes: Inbox[],
   featureFlags: FeatureFlags,
-): Sections {
-  // Define all sections with their icon and settings, Order of the sections and settings is important
-  const sections: Sections = {
-    api: {
-      icon: 'world',
-      settings: [
-        ...(canReadApiKey(user) ? [{ title: 'api', to: '/settings/api-keys' }] : []),
-        ...(canReadWebhooks(user) ? [{ title: 'webhooks', to: '/settings/webhooks' }] : []),
+): SettingsGroup[] {
+  const groups: SettingsGroupDefinition[] = [
+    {
+      key: 'team',
+      items: [
+        { key: 'users', to: '/settings/users', icon: 'users', allowed: canReadUser(user) },
+        {
+          key: 'roles',
+          to: '/settings/roles',
+          icon: 'policy',
+          allowed: user.permissions.canManageRoles && featureFlags.CUSTOM_ROLES,
+        },
       ],
     },
-    users: {
-      icon: 'users',
-      settings: [...(canReadUser(user) ? [{ title: 'users', to: '/settings/users' }] : [])],
-    },
-    custom_roles: {
-      icon: 'users',
-      settings:
-        user.permissions.canManageRoles && featureFlags.CUSTOM_ROLES
-          ? [{ title: 'custom_roles', to: '/settings/roles' }]
-          : [],
-    },
-    scenarios: {
-      icon: 'world',
-      settings: [
-        ...(canUpdateOrganization(user) ? [{ title: 'scenarios', to: '/settings/scenarios' }] : []),
-        ...(canEditAnalyticsFilters(user) ? [{ title: 'filters-settings', to: '/settings/analytics/filters' }] : []),
+    {
+      key: 'detection',
+      items: [
+        { key: 'scenarios', to: '/settings/scenarios', icon: 'scenarios', allowed: canUpdateOrganization(user) },
+        {
+          key: 'filters',
+          to: '/settings/analytics/filters',
+          icon: 'filters',
+          allowed: canEditAnalyticsFilters(user),
+        },
+        {
+          key: 'screening_providers',
+          to: '/settings/screening-providers',
+          icon: 'manage-search',
+          allowed: canUpdateOrganization(user) && !appConfig.isManagedMarble,
+        },
       ],
     },
-    case_manager: {
-      icon: 'case-manager',
-      settings: [
-        ...(canAccessInboxesSettings(user, inboxes) || canManageTags(user)
-          ? [{ title: 'case_manager', to: '/settings/inboxes' }]
-          : []),
+    {
+      key: 'case_manager',
+      items: [
+        { key: 'inboxes', to: '/settings/inboxes', icon: 'inbox', allowed: canAccessInboxesSettings(user, inboxes) },
+        { key: 'tags', to: '/settings/tags', icon: 'category', allowed: canManageTags(user) },
       ],
     },
-    audit: {
-      icon: 'history',
-      settings: [
-        ...(canReadAuditLogs(user) ? [{ title: 'audit.audit_logs_section', to: '/settings/audit-logs' }] : []),
+    {
+      key: 'developers',
+      items: [
+        { key: 'api_keys', to: '/settings/api-keys', icon: 'code', allowed: canReadApiKey(user) },
+        { key: 'webhooks', to: '/settings/webhooks', icon: 'link', allowed: canReadWebhooks(user) },
       ],
     },
-    ip_whitelisting: {
-      icon: 'world',
-      settings: [
-        ...(canUpdateOrganization(user) && appConfig.isManagedMarble
-          ? [{ title: 'ip_whitelisting', to: '/settings/ip-whitelisting' }]
-          : []),
+    {
+      key: 'security',
+      items: [
+        { key: 'sessions', to: '/settings/sessions', icon: 'schedule', allowed: canUpdateOrganization(user) },
+        {
+          key: 'ip_whitelisting',
+          to: '/settings/ip-whitelisting',
+          icon: 'dns',
+          allowed: canUpdateOrganization(user) && appConfig.isManagedMarble,
+        },
+        { key: 'audit_logs', to: '/settings/audit-logs', icon: 'history', allowed: canReadAuditLogs(user) },
       ],
     },
-    screening_providers: {
-      icon: 'search',
-      settings: [
-        ...(canUpdateOrganization(user) && !appConfig.isManagedMarble
-          ? [{ title: 'screening_providers', to: '/settings/screening-providers' }]
-          : []),
-      ],
-    },
-    sessions: {
-      icon: 'lock',
-      settings: [...(canUpdateOrganization(user) ? [{ title: 'sessions', to: '/settings/sessions' }] : [])],
-    },
-  };
+  ];
 
-  return sections;
+  return groups
+    .map(({ key, items }) => ({
+      key,
+      items: items.filter(({ allowed }) => allowed).map(({ allowed: _, ...item }) => item),
+    }))
+    .filter(({ items }) => items.length > 0);
+}
+
+export function getFirstSetting(groups: SettingsGroup[]): SettingsItem | undefined {
+  return groups[0]?.items[0];
 }
