@@ -4,7 +4,7 @@ import { sarExportDownloadUrl, useSarExportContentQuery, useSarExportsQuery } fr
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, CtaV2ClassName, cn, Tag } from 'ui-design-system';
+import { Button, Card, CtaV2ClassName, cn, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 type SarReviewStepProps = {
@@ -72,7 +72,7 @@ export function SarReviewStep({ sar, onBack }: SarReviewStepProps) {
             </Card>
 
             <section aria-label={t('sar:review.exports.title')} className="flex flex-col gap-sm">
-              <h3 className="text-s font-medium">{t('sar:review.exports.title')}</h3>
+              <Typo variant="subtitle1">{t('sar:review.exports.title')}</Typo>
               <ul className="border-grey-border divide-grey-border divide-y rounded-md border">
                 {exports.map((item, index) => {
                   const selected = item.id === activeExport.id;

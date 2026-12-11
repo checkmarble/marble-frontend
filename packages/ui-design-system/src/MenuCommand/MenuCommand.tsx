@@ -253,7 +253,7 @@ const SelectButton = function SelectButton({
         type="button"
         className={cn(
           'flex items-center',
-          inputClassName({ size }),
+          inputClassName({ size, borderColor: hasError ? 'redfigma-47' : 'greyfigma-90' }),
           inputPaddingsClassName({ size, hasEndIcon: true }),
           'data-read-only:pointer-events-none data-[state=open]:border-purple-primary',
           className,

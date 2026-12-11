@@ -5,7 +5,7 @@ import { useSarFormatsQuery } from '@app-builder/queries/sar/formats';
 import { useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Popover, SelectV2 } from 'ui-design-system';
+import { Button, Popover, SelectV2, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 type CreateSarPopoverProps = {
@@ -57,7 +57,7 @@ export function CreateSarPopover({ caseId, caseName, inboxName, onCreated }: Cre
         }}
       >
         <div className="flex flex-col gap-sm">
-          <h2 className="text-m font-semibold">{t('sar:create.title')}</h2>
+          <Typo variant="title2">{t('sar:create.title')}</Typo>
           <p className="text-grey-secondary">{t('sar:create.context', { caseName, inboxName })}</p>
           <span className="font-medium">{t('sar:create.format_label')}</span>
           {formatsQuery.isPending ? (

@@ -50,8 +50,10 @@ export function SarTableTab({
 }: SarTableTabProps) {
   const { t } = useTranslation(['sar', 'common']);
   const selected = selection.filter((s) => s.table === table.name);
+  const declared = selected.filter((s) => !s.contextOnly);
+  const context = selected.filter((s) => s.contextOnly);
   const mappings = useSarInputMappingsQuery(formatKey);
-  const [selectedOnly, setSelectedOnly] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'declared' | 'context'>('all');
   const [showContext, setShowContext] = useState(false);
   const available = candidates.filter((candidate) => candidate.table === table.name);
   const ids = [...new Set([...selected.map((s) => s.objectId), ...available.map((c) => c.objectId)])];
@@ -92,11 +94,14 @@ export function SarTableTab({
         {many ? (
           <Tabs
             variant="fluid"
-            value={selectedOnly ? 'selected' : 'all'}
-            onValueChange={(tab) => setSelectedOnly(tab === 'selected')}
+            value={filter}
+            onValueChange={(tab) => {
+              if (tab === 'all' || tab === 'declared' || tab === 'context') setFilter(tab);
+            }}
           >
             <Tabs.Button value="all">{t('sar:inputs.table.all', { count: ids.length })}</Tabs.Button>
-            <Tabs.Button value="selected">{t('sar:inputs.table.selected', { count: selected.length })}</Tabs.Button>
+            <Tabs.Button value="declared">{t('sar:inputs.table.declared_tab', { count: declared.length })}</Tabs.Button>
+            <Tabs.Button value="context">{t('sar:inputs.table.context_tab', { count: context.length })}</Tabs.Button>
           </Tabs>
         ) : activeId ? (
           <>
@@ -146,7 +151,12 @@ export function SarTableTab({
           table={table}
           fields={columns}
           disabled={disabled}
-          rows={(selectedOnly ? selected.map((s) => s.objectId) : ids).map((id) => {
+          rows={(filter === 'declared'
+            ? declared.map((s) => s.objectId)
+            : filter === 'context'
+              ? context.map((s) => s.objectId)
+              : ids
+          ).map((id) => {
             const entry = selectedById.get(id);
             const candidate = candidateById.get(id);
             return {
@@ -220,6 +230,23 @@ function ObjectTable({
         </div>
       ),
     },
+    {
+      id: 'sar-status',
+      header: t('sar:inputs.table.in_sar'),
+      size: 180,
+      cell: ({
+        row: {
+          original: { entry },
+        },
+      }) =>
+        entry ? (
+          <Tag size="small" color={entry.contextOnly ? 'grey' : 'green'}>
+            {t(entry.contextOnly ? 'sar:inputs.table.auto_context' : 'sar:inputs.table.declared')}
+          </Tag>
+        ) : (
+          '—'
+        ),
+    },
     ...fields.map(
       (field): ColumnDef<MarbleTableFeatures, ObjectRow> => ({
         id: field.id,
@@ -238,23 +265,6 @@ function ObjectTable({
         ),
       }),
     ),
-    {
-      id: 'sar-status',
-      header: t('sar:inputs.table.in_sar'),
-      size: 160,
-      cell: ({
-        row: {
-          original: { entry },
-        },
-      }) =>
-        entry ? (
-          <Tag size="small" color={entry.contextOnly ? 'grey' : 'green'}>
-            {t(entry.contextOnly ? 'sar:inputs.table.auto_context' : 'sar:inputs.table.declared')}
-          </Tag>
-        ) : (
-          '—'
-        ),
-    },
   ];
   const objectTable = useTable({ data: rows, columns, getRowId: (row) => row.id });
   return <Table.Default {...objectTable} />;

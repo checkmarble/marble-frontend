@@ -43,6 +43,8 @@ type DraftStepProps = {
   onBack: () => void;
   onExported: () => void;
   onFixQuestion: (questionId: string) => void;
+  onFocusField: (path: string) => void;
+  onReviewJobStarted: (jobId: string) => void;
   pendingFieldJump: { path: string; nonce: number } | null;
   onFieldJumpHandled: () => void;
 };
@@ -54,6 +56,8 @@ export function SarDraftStep({
   onBack,
   onExported,
   onFixQuestion,
+  onFocusField,
+  onReviewJobStarted,
   pendingFieldJump,
   onFieldJumpHandled,
 }: DraftStepProps) {
@@ -70,6 +74,8 @@ export function SarDraftStep({
       onBack={onBack}
       onExported={onExported}
       onFixQuestion={onFixQuestion}
+      onFocusField={onFocusField}
+      onReviewJobStarted={onReviewJobStarted}
       pendingFieldJump={pendingFieldJump}
       onFieldJumpHandled={onFieldJumpHandled}
     />
@@ -84,6 +90,8 @@ function SarDraftStepReady({
   onBack,
   onExported,
   onFixQuestion,
+  onFocusField,
+  onReviewJobStarted,
   pendingFieldJump,
   onFieldJumpHandled,
 }: DraftStepProps & { schema: SarSchema }) {
@@ -125,7 +133,10 @@ function SarDraftStepReady({
   const handleRecheck = async () => {
     try {
       const job = await startReviewCheck.mutateAsync();
-      if (job) setReviewJobId(job.id);
+      if (job) {
+        setReviewJobId(job.id);
+        onReviewJobStarted(job.id);
+      }
     } catch {
       toast.error(t('common:errors.unknown'));
     }
@@ -201,6 +212,7 @@ function SarDraftStepReady({
             sar={sar}
             schema={schema}
             draft={draft}
+            onFocusField={onFocusField}
             pendingJump={
               effectiveJump && (!narrative || effectiveJump.path !== narrative.template) ? effectiveJump : null
             }
@@ -246,12 +258,14 @@ function SarDraftEditor({
   sar,
   schema,
   draft,
+  onFocusField,
   pendingJump,
   onJumpHandled,
 }: {
   sar: Sar;
   schema: SarSchema;
   draft: SarDraft;
+  onFocusField: (path: string) => void;
   pendingJump: { path: string; nonce: number } | null;
   onJumpHandled: () => void;
 }) {
@@ -360,6 +374,7 @@ function SarDraftEditor({
       await chooseQuestionOption.mutateAsync({ questionId, optionIndex }).catch(failed);
     },
     jumpTo,
+    focusField: onFocusField,
     preview: setPreviewed,
   };
 

@@ -222,6 +222,7 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
       label={field.label}
       subtitle={valueSubtitle(field.description, value)}
       invalid={row.issues.some((i) => i.severity === 'blocking')}
+      onFocus={() => draft.focusField(row.path)}
       editor={<RowEditor key={`${current}|${row.precision?.value?.value ?? ''}`} row={row} editable={editable} />}
       status={
         <>
@@ -297,6 +298,7 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
       label={field.label}
       subtitle={valueSubtitle(field.description, shown?.value ?? null)}
       invalid={issues.some((i) => i.severity === 'blocking')}
+      onFocus={shown ? () => draft.focusField(shown.path) : undefined}
       editor={
         <div className="flex flex-col gap-xs">
           <SarMultiCodeInput
@@ -351,6 +353,7 @@ function FieldRowLayout({
   label,
   subtitle,
   invalid,
+  onFocus,
   editor,
   status,
   children,
@@ -359,6 +362,7 @@ function FieldRowLayout({
   label: string;
   subtitle: string | null;
   invalid: boolean;
+  onFocus?: () => void;
   editor: ReactNode;
   status: ReactNode;
   children: ReactNode;
@@ -368,6 +372,7 @@ function FieldRowLayout({
       id={id}
       role="group"
       aria-label={label}
+      onFocusCapture={onFocus}
       className={cn('flex flex-col gap-xs rounded-md px-sm py-xs', invalid && 'bg-red-background')}
     >
       <div className="flex items-start gap-md">

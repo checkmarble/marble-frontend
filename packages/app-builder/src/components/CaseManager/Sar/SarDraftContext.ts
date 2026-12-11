@@ -22,6 +22,7 @@ export type SarDraftActions = {
   questions: ReadonlyMap<string, SarQuestion>;
   chooseOption: (questionId: string, optionIndex: number) => Promise<void>;
   jumpTo: (path: string) => void;
+  focusField: (path: string) => void;
   preview: (object: SarObjectRef) => void;
 };
 

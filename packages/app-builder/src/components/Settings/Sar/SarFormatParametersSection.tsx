@@ -11,7 +11,7 @@ import { useForm } from '@tanstack/react-form';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Tag } from 'ui-design-system';
+import { Button, Card, Tag, Typo } from 'ui-design-system';
 
 type SarFormatParametersSectionProps = { family: string; formatKey: string; formatLabel: string };
 
@@ -89,7 +89,7 @@ function FormatParametersForm({
     <form className="flex flex-col gap-md" onSubmit={handleSubmit(form)}>
       <div className="flex items-center justify-between gap-md">
         <div className="flex items-center gap-sm">
-          <h2 className="text-l font-semibold">{t('sar:settings.format_parameters.title', { format: formatLabel })}</h2>
+          <Typo variant="title2">{t('sar:settings.format_parameters.title', { format: formatLabel })}</Typo>
           {settings.complete ? (
             <Tag color="green">{t('sar:settings.format_parameters.complete')}</Tag>
           ) : (
@@ -106,7 +106,7 @@ function FormatParametersForm({
       </div>
       {sections.map(({ section, fields: sectionFields }) => (
         <Card key={section.template} className="flex flex-col gap-md p-md">
-          <h3 className="text-m font-semibold">{section.label}</h3>
+          <Typo variant="subtitle1">{section.label}</Typo>
           <div className="grid grid-cols-1 items-start gap-md md:grid-cols-2">
             {sectionFields.map((schemaField) => (
               <form.Field key={schemaField.template} name={`values[${fields.indexOf(schemaField)}]`}>

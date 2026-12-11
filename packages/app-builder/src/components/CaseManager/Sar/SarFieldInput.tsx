@@ -1,8 +1,6 @@
 import { SAR_SEARCHABLE_CODE_LIST_MIN, type SarCodeList, type SarSchemaField } from '@app-builder/models/sar-schema';
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn, Input, MenuCommand, Radio } from 'ui-design-system';
-import { Icon } from 'ui-icons';
+import { cn, Input, Radio, type SelectOption, SelectV2 } from 'ui-design-system';
 
 type SarRefOption = { value: string; label: string };
 
@@ -36,33 +34,46 @@ export function SarFieldInput({
 }: SarFieldInputProps) {
   const { t } = useTranslation(['sar']);
   if (field.codeList) {
+    const options = withFallbackOptions(
+      codeOptions(field.codeList, (label) => t('sar:field.unknown', { label })),
+      value ? [value] : [],
+    );
     return (
-      <SarSelect
+      <SelectV2
         id={id}
-        label={ariaLabel ?? field.label}
+        aria-label={ariaLabel ?? field.label}
         value={value}
-        invalid={invalid}
+        hasError={invalid}
         disabled={disabled}
         size={size}
+        placeholder={placeholder ?? t('sar:field.select_placeholder')}
         searchable={field.codeList.codes.length >= SAR_SEARCHABLE_CODE_LIST_MIN}
+        searchPlaceholder={t('sar:field.search_placeholder')}
+        className="w-full"
         onChange={onChange}
-        options={codeOptions(field.codeList, (label) => t('sar:field.unknown', { label }))}
+        options={options}
       />
     );
   }
   if (field.type === 'ref' && refOptions) {
+    const options = withFallbackOptions(
+      refOptions.map((o) => ({ value: o.value, label: o.label, rowValue: o.label })),
+      value ? [value] : [],
+    );
     return (
-      <SarSelect
+      <SelectV2
         id={id}
-        label={ariaLabel ?? field.label}
+        aria-label={ariaLabel ?? field.label}
         value={value}
-        invalid={invalid}
+        hasError={invalid}
         disabled={disabled}
         size={size}
         placeholder={t('sar:field.select_reference')}
         searchable={refOptions.length >= SAR_SEARCHABLE_CODE_LIST_MIN}
+        searchPlaceholder={t('sar:field.search_placeholder')}
+        className="w-full"
         onChange={onChange}
-        options={refOptions.map((o) => ({ code: o.value, label: o.label }))}
+        options={options}
       />
     );
   }
@@ -107,111 +118,27 @@ export function SarFieldInput({
   );
 }
 
-type SarSelectOption = { code: string; label: string; separated?: boolean };
-
 /** "CODE · Label", the Unknown code last and set apart. */
-function codeOptions(codeList: SarCodeList, unknownLabel: (label: string) => string): SarSelectOption[] {
+function codeOptions(codeList: SarCodeList, unknownLabel: (label: string) => string): SelectOption<string>[] {
   const { unknown } = codeList;
   return [
-    ...codeList.codes.map((c) => ({ code: c.code, label: `${c.code} · ${c.label}` })),
+    ...codeList.codes.map((c) => {
+      const label = `${c.code} · ${c.label}`;
+      return { value: c.code, label, rowValue: label };
+    }),
     ...(unknown
-      ? [{ code: unknown.code, label: `${unknown.code} · ${unknownLabel(unknown.label)}`, separated: true }]
+      ? (() => {
+          const label = `${unknown.code} · ${unknownLabel(unknown.label)}`;
+          return [{ value: unknown.code, label, rowValue: label, separated: true }];
+        })()
       : []),
   ];
 }
 
-type SarSelectProps = {
-  id: string;
-  label: string;
-  value: string;
-  invalid: boolean;
-  disabled: boolean;
-  size: 'medium' | 'large';
-  searchable: boolean;
-  placeholder?: string;
-  options: SarSelectOption[];
-  onChange: (value: string) => void;
-};
-
-function SarSelect({
-  id,
-  label,
-  value,
-  invalid,
-  disabled,
-  size,
-  searchable,
-  placeholder,
-  options,
-  onChange,
-}: SarSelectProps) {
-  const { t } = useTranslation(['sar']);
-  const [open, setOpen] = useState(false);
-  const selected = options.find((o) => o.code === value);
-
-  return (
-    <MenuCommand.Menu open={open} onOpenChange={setOpen}>
-      <MenuCommand.Trigger>
-        <MenuCommand.SelectButton
-          id={id}
-          aria-label={label}
-          disabled={disabled}
-          size={size}
-          hasError={invalid}
-          className={cn('w-full', invalid && 'border-red-primary')}
-        >
-          {selected ? (
-            <span className="truncate">{selected.label}</span>
-          ) : value ? (
-            <span>{value}</span>
-          ) : (
-            <span className="text-grey-placeholder">{placeholder ?? t('sar:field.select_placeholder')}</span>
-          )}
-        </MenuCommand.SelectButton>
-      </MenuCommand.Trigger>
-      <MenuCommand.Content align="start" sideOffset={4} sameWidth className="z-50">
-        {searchable ? <MenuCommand.Combobox placeholder={t('sar:field.search_placeholder')} /> : null}
-        <MenuCommand.List>
-          {options.map((o) => (
-            <SelectOption key={o.code} option={o} selected={o.code === value} onSelect={() => onChange(o.code)} />
-          ))}
-        </MenuCommand.List>
-      </MenuCommand.Content>
-    </MenuCommand.Menu>
-  );
-}
-
-function SelectOption({
-  option,
-  selected,
-  multiple = false,
-  onSelect,
-}: {
-  option: SarSelectOption;
-  selected: boolean;
-  multiple?: boolean;
-  onSelect: () => void;
-}) {
-  return (
-    <>
-      {option.separated ? <MenuCommand.Separator /> : null}
-      <MenuCommand.Item value={option.label} onSelect={onSelect}>
-        {multiple ? (
-          <span
-            aria-hidden
-            className={cn(
-              'border-purple-primary flex size-4 shrink-0 items-center justify-center rounded-xs border',
-              selected && 'bg-purple-primary text-grey-white',
-            )}
-          >
-            {selected ? <Icon icon="tick" className="size-3" /> : null}
-          </span>
-        ) : null}
-        <span className="flex-1">{option.label}</span>
-        {selected && !multiple ? <Icon icon="tick" className="text-purple-primary size-5 shrink-0" /> : null}
-      </MenuCommand.Item>
-    </>
-  );
+function withFallbackOptions(options: SelectOption<string>[], values: string[]): SelectOption<string>[] {
+  const missing = values.filter((v) => v !== '' && !options.some((o) => o.value === v));
+  if (missing.length === 0) return options;
+  return [...options, ...missing.map((v) => ({ value: v, label: v, rowValue: v }))];
 }
 
 type SarMultiCodeInputProps = {
@@ -225,7 +152,7 @@ type SarMultiCodeInputProps = {
   onRemove: (code: string) => void;
 };
 
-/** The values of a repeatable code field as chips, toggled from a list of checkable codes. */
+/** The values of a repeatable code field as tags, toggled from a design-system multi-select. */
 export function SarMultiCodeInput({
   id,
   field,
@@ -237,77 +164,37 @@ export function SarMultiCodeInput({
   onRemove,
 }: SarMultiCodeInputProps) {
   const { t } = useTranslation(['sar']);
-  const [open, setOpen] = useState(false);
-  const options = codeOptions(codeList, (label) => t('sar:field.unknown', { label }));
   const full = field.maxItems !== null && values.length >= field.maxItems;
+  const options = withFallbackOptions(
+    codeOptions(codeList, (label) => t('sar:field.unknown', { label })),
+    values,
+  ).map((option) => ({
+    ...option,
+    disabled: full && !values.includes(option.value),
+  }));
 
   return (
-    <MenuCommand.Menu open={open} onOpenChange={setOpen} persistOnSelect>
-      <MenuCommand.Anchor asChild>
-        <div
-          className={cn(
-            'border-grey-border bg-surface-card flex min-h-10 items-center gap-xs rounded-md border px-sm py-xs',
-            invalid && 'border-red-primary',
-            disabled && 'bg-grey-background-light',
-          )}
-        >
-          <ul aria-label={field.label} className="flex flex-1 flex-wrap gap-xs">
-            {values.length === 0 ? (
-              <li className="text-s text-grey-placeholder">{t('sar:field.select_values_placeholder')}</li>
-            ) : null}
-            {values.map((code) => (
-              <li
-                key={code}
-                className="border-purple-primary text-purple-primary flex h-6 items-center gap-xs rounded-full border px-sm text-xs"
-              >
-                {code}
-                {!disabled ? (
-                  <button
-                    type="button"
-                    aria-label={t('sar:field.remove_value', { value: code })}
-                    onClick={() => onRemove(code)}
-                  >
-                    <Icon icon="cross" className="size-3" />
-                  </button>
-                ) : null}
-              </li>
-            ))}
-          </ul>
-          <MenuCommand.Trigger>
-            <button
-              id={id}
-              type="button"
-              aria-label={field.label}
-              disabled={disabled}
-              className="text-grey-primary disabled:text-grey-disabled"
-            >
-              <Icon icon="caret-down" className="size-5" />
-            </button>
-          </MenuCommand.Trigger>
-        </div>
-      </MenuCommand.Anchor>
-      <MenuCommand.Content align="start" sideOffset={4} sameWidth className="z-50">
-        {codeList.codes.length >= SAR_SEARCHABLE_CODE_LIST_MIN ? (
-          <MenuCommand.Combobox placeholder={t('sar:field.search_placeholder')} />
-        ) : null}
-        <MenuCommand.List>
-          {options.map((o) => {
-            const selected = values.includes(o.code);
-            return (
-              <SelectOption
-                key={o.code}
-                option={o}
-                selected={selected}
-                multiple
-                onSelect={() => {
-                  if (selected) onRemove(o.code);
-                  else if (!full) onAdd(o.code);
-                }}
-              />
-            );
-          })}
-        </MenuCommand.List>
-      </MenuCommand.Content>
-    </MenuCommand.Menu>
+    <SelectV2<string>
+      multiple
+      id={id}
+      aria-label={field.label}
+      value={values}
+      hasError={invalid}
+      disabled={disabled}
+      placeholder={t('sar:field.select_values_placeholder')}
+      searchable={codeList.codes.length >= SAR_SEARCHABLE_CODE_LIST_MIN}
+      searchPlaceholder={t('sar:field.search_placeholder')}
+      displayedValue={(option) => option.value}
+      className="w-full"
+      options={options}
+      onChange={(next) => {
+        for (const added of next) {
+          if (!values.includes(added)) onAdd(added);
+        }
+        for (const removed of values) {
+          if (!next.includes(removed)) onRemove(removed);
+        }
+      }}
+    />
   );
 }

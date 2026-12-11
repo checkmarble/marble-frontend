@@ -14,7 +14,7 @@ import { useSarNavigateQuery } from '@app-builder/queries/sar/navigate';
 import { type ParseKeys } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Popover } from 'ui-design-system';
+import { Button, Popover, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 const PREVIEW_FIELDS = 3;
@@ -64,7 +64,7 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
         ) : null}
         {suggested.length > 0 ? (
           <section className="flex flex-col gap-xs">
-            <h3 className="text-s font-semibold">{t('sar:inputs.add.suggested')}</h3>
+            <Typo variant="subtitle1">{t('sar:inputs.add.suggested')}</Typo>
             <ul className="flex flex-col gap-xs">
               {suggested.map((candidate) => (
                 <ObjectRow
@@ -80,7 +80,7 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
         ) : null}
         {links.length > 0 ? (
           <section className="flex flex-col gap-xs">
-            <h3 className="text-s font-semibold">{t('sar:inputs.add.linked')}</h3>
+            <Typo variant="subtitle1">{t('sar:inputs.add.linked')}</Typo>
             <ul className="flex flex-col gap-xs">
               {links.map((source) => (
                 <LinkSource

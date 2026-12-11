@@ -4,7 +4,7 @@ import { DockableSidePanel } from '@app-builder/components/DockableSidePanel';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel, getObjectName } from '@app-builder/models/data-model';
-import { type Sar, type SarObjectRef, type SarQuestion } from '@app-builder/models/sar';
+import { type Sar, type SarObjectRef, type SarQuestion, type SarStep } from '@app-builder/models/sar';
 import {
   isSarDraftReadOnly,
   sarFieldAtPath,
@@ -28,8 +28,18 @@ import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cn, Input, Tabs, Tag } from 'ui-design-system';
+import { Button, Card, cn, Input, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import {
+  AnswerUndoBanner,
+  BeforeSendCard,
+  DraftBriefingCard,
+  FieldFocusCard,
+  InputsReadyCard,
+  IssuesTriageCard,
+  type SarLastAnswerUndo,
+  WorkingJobCard,
+} from './SarAgentCards';
 import { SarFieldInput } from './SarFieldInput';
 
 export type SarSidePanelTab = 'questions' | 'case';
@@ -40,13 +50,19 @@ function sarQuestionDomId(questionId: string): string {
 
 type SarSidePanelProps = {
   sar: Sar;
+  step: SarStep;
+  activeJobId: string | null;
   tab: SarSidePanelTab;
   onTabChange: (tab: SarSidePanelTab) => void;
   onClose: () => void;
+  onGenerated: () => void;
   onJumpToField: (path: string) => void;
   onJumpToObject: (object: SarObjectRef) => void;
+  focusedFieldPath: string | null;
+  onClearFocusedField: () => void;
   focusedQuestion: { id: string; nonce: number } | null;
   onFocusedQuestionHandled: () => void;
+  canEditFormatParameters: boolean;
   caseDetail?: CaseDetail;
   caseClients?: CaseClient[];
   dataModel: DataModel;
@@ -56,13 +72,19 @@ const PANEL_TAB_BUTTON_CLASS = 'h-6 rounded-md px-sm text-xs';
 
 export function SarSidePanel({
   sar,
+  step,
+  activeJobId,
   tab,
   onTabChange,
   onClose,
+  onGenerated,
   onJumpToField,
   onJumpToObject,
+  focusedFieldPath,
+  onClearFocusedField,
   focusedQuestion,
   onFocusedQuestionHandled,
+  canEditFormatParameters,
   caseDetail,
   caseClients,
   dataModel,
@@ -129,12 +151,18 @@ export function SarSidePanel({
         {tab === 'questions' ? (
           <QuestionsTab
             sar={sar}
+            step={step}
+            activeJobId={activeJobId}
             questions={openQuestions}
             isPending={sar.generation !== null && questionsQuery.isPending}
             isError={questionsQuery.isError}
             highlightedId={highlightedId}
+            focusedFieldPath={focusedFieldPath}
+            onClearFocusedField={onClearFocusedField}
+            canEditFormatParameters={canEditFormatParameters}
             dataModel={dataModel}
             caseClients={caseClients}
+            onGenerated={onGenerated}
             onJumpToField={onJumpToField}
             onJumpToObject={onJumpToObject}
           />
@@ -148,65 +176,156 @@ export function SarSidePanel({
 
 function QuestionsTab({
   sar,
+  step,
+  activeJobId,
   questions,
   isPending,
   isError,
   highlightedId,
+  focusedFieldPath,
+  onClearFocusedField,
+  canEditFormatParameters,
   dataModel,
   caseClients,
+  onGenerated,
   onJumpToField,
   onJumpToObject,
 }: {
   sar: Sar;
+  step: SarStep;
+  activeJobId: string | null;
   questions: SarQuestion[];
   isPending: boolean;
   isError: boolean;
   highlightedId: string | null;
+  focusedFieldPath: string | null;
+  onClearFocusedField: () => void;
+  canEditFormatParameters: boolean;
   dataModel: DataModel;
   caseClients?: CaseClient[];
+  onGenerated: () => void;
   onJumpToField: (path: string) => void;
   onJumpToObject: (object: SarObjectRef) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   const selectionQuery = useSarSelectionQuery(sar.id);
+  const [guided, setGuided] = useState(false);
+  const [guidedIndex, setGuidedIndex] = useState(0);
+  const [lastAnswerUndo, setLastAnswerUndo] = useState<SarLastAnswerUndo | null>(null);
+  const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
   const tableNames = dataModel.map((table) => table.name);
   const knownObjects = collectKnownObjects(sar, selectionQuery.data, caseClients);
 
   if (sar.generation === null) {
-    return <p className="text-xs text-grey-secondary">{t('sar:panel.questions.before_draft')}</p>;
-  }
-  if (isPending) return <Spinner className="size-5" />;
-  if (isError) return <p className="text-xs text-red-primary">{t('common:global_error')}</p>;
-  if (questions.length === 0) {
-    return <p className="text-xs text-grey-secondary">{t('sar:panel.questions.empty')}</p>;
+    return (
+      <>
+        <InputsReadyCard sar={sar} canEditFormatParameters={canEditFormatParameters} onGenerated={onGenerated} />
+        <p className="text-xs text-grey-secondary">{t('sar:panel.questions.before_draft')}</p>
+      </>
+    );
   }
 
+  const orderedQuestions = [...questions].sort((a, b) => Number(b.blocking) - Number(a.blocking));
+  const activeGuidedIndex = orderedQuestions.length > 0 ? guidedIndex % orderedQuestions.length : 0;
+  const visibleQuestions =
+    guided && orderedQuestions.length > 0
+      ? orderedQuestions.slice(activeGuidedIndex, activeGuidedIndex + 1)
+      : orderedQuestions;
+
   return (
-    <Card color="purple" className="flex flex-col gap-sm p-2.5">
-      <div className="flex flex-col gap-2xs">
-        <div className="flex items-center gap-xs text-xs font-medium text-purple-primary">
-          <Icon icon="ai-stars" className="size-3.5 shrink-0" aria-hidden />
-          <span>{t('sar:panel.questions.heading', { count: questions.length })}</span>
-        </div>
-        <p className="text-xs text-grey-secondary">{t('sar:panel.questions.human_values_hint')}</p>
-      </div>
-      <div className="flex flex-col gap-sm">
-        {questions.map((question) => (
-          <PanelQuestionCard
-            key={question.id}
-            sar={sar}
-            schema={schemaQuery.data}
-            question={question}
-            tableNames={tableNames}
-            knownObjects={knownObjects}
-            highlighted={highlightedId === question.id}
-            onJumpToField={onJumpToField}
-            onJumpToObject={onJumpToObject}
-          />
-        ))}
-      </div>
-    </Card>
+    <>
+      {activeJobId ? <WorkingJobCard sar={sar} schema={schemaQuery.data} jobId={activeJobId} /> : null}
+      {step === 'review' ? <BeforeSendCard sar={sar} /> : null}
+      {step === 'draft' && focusedFieldPath ? (
+        <FieldFocusCard
+          sar={sar}
+          schema={schemaQuery.data}
+          path={focusedFieldPath}
+          onClose={onClearFocusedField}
+          onPreviewObject={setPreviewed}
+        />
+      ) : null}
+      {lastAnswerUndo ? (
+        <AnswerUndoBanner sar={sar} undo={lastAnswerUndo} onDone={() => setLastAnswerUndo(null)} />
+      ) : null}
+      {step === 'draft' && !activeJobId ? (
+        <DraftBriefingCard sar={sar} schema={schemaQuery.data} onJumpToField={onJumpToField} />
+      ) : null}
+
+      {isPending ? (
+        <Spinner className="size-5" />
+      ) : isError ? (
+        <p className="text-xs text-red-primary">{t('common:global_error')}</p>
+      ) : orderedQuestions.length === 0 ? (
+        <p className="text-xs text-grey-secondary">{t('sar:panel.questions.empty')}</p>
+      ) : (
+        <Card color="purple" className="flex flex-col gap-sm p-2.5">
+          <div className="flex flex-col gap-2xs">
+            <div className="flex items-center justify-between gap-xs">
+              <div className="flex items-center gap-xs text-xs font-medium text-purple-primary">
+                <Icon icon="ai-stars" className="size-3.5 shrink-0" aria-hidden />
+                <span>
+                  {guided
+                    ? t('sar:panel.agent.guided.next_up', {
+                        current: activeGuidedIndex + 1,
+                        total: orderedQuestions.length,
+                      })
+                    : t('sar:panel.questions.heading', { count: orderedQuestions.length })}
+                </span>
+              </div>
+              {orderedQuestions.length > 1 ? (
+                <Button
+                  variant="primary"
+                  appearance="link"
+                  size="small"
+                  onClick={() => {
+                    setGuided((prev) => !prev);
+                    setGuidedIndex(0);
+                  }}
+                >
+                  {guided
+                    ? t('sar:panel.agent.guided.show_all')
+                    : t('sar:panel.agent.guided.start', { count: orderedQuestions.length })}
+                </Button>
+              ) : null}
+            </div>
+            <p className="text-xs text-grey-secondary">{t('sar:panel.questions.human_values_hint')}</p>
+          </div>
+          <div className="flex flex-col gap-sm">
+            {visibleQuestions.map((question) => (
+              <PanelQuestionCard
+                key={question.id}
+                sar={sar}
+                schema={schemaQuery.data}
+                question={question}
+                tableNames={tableNames}
+                knownObjects={knownObjects}
+                highlighted={highlightedId === question.id}
+                onAnswered={setLastAnswerUndo}
+                onSkip={
+                  guided && orderedQuestions.length > 1
+                    ? () => setGuidedIndex((index) => (index + 1) % orderedQuestions.length)
+                    : undefined
+                }
+                onJumpToField={onJumpToField}
+                onJumpToObject={onJumpToObject}
+              />
+            ))}
+          </div>
+        </Card>
+      )}
+
+      {step === 'draft' ? <IssuesTriageCard sar={sar} schema={schemaQuery.data} onJumpToField={onJumpToField} /> : null}
+
+      {previewed ? (
+        <IngestedObjectDetailModal
+          tableName={previewed.table}
+          objectId={previewed.objectId}
+          onClose={() => setPreviewed(null)}
+        />
+      ) : null}
+    </>
   );
 }
 
@@ -305,6 +424,8 @@ function findItemPathForObject(sar: Sar, ref: SarObjectRef): string | null {
   return matches[0] ?? null;
 }
 
+const LONG_QUESTION_LIMIT = 180;
+
 function PanelQuestionCard({
   sar,
   schema,
@@ -312,6 +433,8 @@ function PanelQuestionCard({
   tableNames,
   knownObjects,
   highlighted,
+  onAnswered,
+  onSkip,
   onJumpToField,
   onJumpToObject,
 }: {
@@ -321,6 +444,8 @@ function PanelQuestionCard({
   tableNames: readonly string[];
   knownObjects: ReadonlyMap<string, SarObjectRef>;
   highlighted: boolean;
+  onAnswered: (undo: SarLastAnswerUndo) => void;
+  onSkip?: () => void;
   onJumpToField: (path: string) => void;
   onJumpToObject: (object: SarObjectRef) => void;
 }) {
@@ -333,15 +458,38 @@ function PanelQuestionCard({
   const [answer, setAnswer] = useState('');
   const [selectedPath, setSelectedPath] = useState<string | undefined>(answerablePaths[0]);
   const [dismissError, setDismissError] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const busy = readOnly || chooseOption.isPending || answerQuestion.isPending || dismissQuestion.isPending;
   const targetPath = selectedPath && answerablePaths.includes(selectedPath) ? selectedPath : answerablePaths[0];
   const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
+  const isLong = question.text.length > LONG_QUESTION_LIMIT;
+  const shownText = isLong && !expanded ? `${question.text.slice(0, LONG_QUESTION_LIMIT).trimEnd()}…` : question.text;
 
-  const failed = () => toast.error(t('common:errors.unknown'));
+  const failed = () => {
+    toast.error(t('common:errors.unknown'));
+  };
 
   async function handleChoose(optionIndex: number) {
     setDismissError(null);
-    await chooseOption.mutateAsync({ questionId: question.id, optionIndex }).catch(failed);
+    let updated: Sar | null;
+    try {
+      updated = await chooseOption.mutateAsync({ questionId: question.id, optionIndex });
+    } catch {
+      failed();
+      return;
+    }
+    if (!updated) return;
+    const optionLabel = question.options[optionIndex]?.label ?? '';
+    const previousWrites = Object.keys(updated.values)
+      .filter((path) => {
+        if (updated.values[path]?.value === sar.values[path]?.value) return false;
+        const field = sarFieldAtPath(schema, path);
+        return field !== null && field.editable && !field.repeatable;
+      })
+      .map((path) => ({ path, value: sar.values[path]?.value ?? '' }));
+    const firstPath = previousWrites[0]?.path ?? question.paths[0];
+    const label = firstPath && schema ? sarPathLabel(schema, sar, firstPath) : (firstPath ?? question.text);
+    onAnswered({ label, value: optionLabel, previousWrites });
   }
 
   async function handleAnswer(event: React.FormEvent) {
@@ -349,10 +497,22 @@ function PanelQuestionCard({
     const trimmed = answer.trim();
     if (!trimmed || !targetPath) return;
     setDismissError(null);
-    const updated = await answerQuestion
-      .mutateAsync({ questionId: question.id, value: trimmed, path: targetPath })
-      .catch(failed);
-    if (updated) setAnswer('');
+    const previousValue = sar.values[targetPath]?.value ?? '';
+    let updated: Sar | null;
+    try {
+      updated = await answerQuestion.mutateAsync({ questionId: question.id, value: trimmed, path: targetPath });
+    } catch {
+      failed();
+      return;
+    }
+    if (updated) {
+      setAnswer('');
+      onAnswered({
+        label: schema ? sarPathLabel(schema, sar, targetPath) : targetPath,
+        value: trimmed,
+        previousWrites: [{ path: targetPath, value: previousValue }],
+      });
+    }
   }
 
   async function handleDismiss() {
@@ -413,7 +573,7 @@ function PanelQuestionCard({
       ) : null}
 
       <p className="text-xs leading-snug text-grey-primary">
-        {splitQuestionObjectRefs(question.text, tableNames, knownObjects).map((part, index) =>
+        {splitQuestionObjectRefs(shownText, tableNames, knownObjects).map((part, index) =>
           part.kind === 'text' ? (
             part.text
           ) : (
@@ -433,6 +593,18 @@ function PanelQuestionCard({
           ),
         )}
       </p>
+      {isLong ? (
+        <Button
+          variant="primary"
+          appearance="link"
+          size="small"
+          aria-expanded={expanded}
+          className="self-start"
+          onClick={() => setExpanded((open) => !open)}
+        >
+          {t(expanded ? 'sar:export.blocked.show_less' : 'sar:export.blocked.show_more')}
+        </Button>
+      ) : null}
 
       {question.paths.length > 0 ? (
         <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
@@ -538,7 +710,7 @@ function PanelQuestionCard({
         </form>
       ) : null}
 
-      <div className="flex items-center justify-start">
+      <div className="flex items-center justify-between gap-xs">
         <Button
           variant="primary"
           appearance="link"
@@ -549,6 +721,11 @@ function PanelQuestionCard({
         >
           {t('sar:panel.questions.dismiss')}
         </Button>
+        {onSkip ? (
+          <Button variant="secondary" appearance="link" size="small" disabled={busy} onClick={onSkip}>
+            {t('sar:panel.agent.guided.skip')}
+          </Button>
+        ) : null}
       </div>
 
       {dismissError ? (
@@ -563,7 +740,7 @@ function PanelQuestionCard({
 function CaseSection({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-xs">
-      <h4 className="text-2xs text-grey-secondary font-medium uppercase">{title}</h4>
+      <Typo variant="subtitle2">{title}</Typo>
       {children}
     </section>
   );
@@ -593,7 +770,7 @@ function CaseTab({
     <div className="flex flex-col gap-md text-xs">
       <section className="flex flex-col gap-xs">
         <div className="flex items-start justify-between gap-sm">
-          <h3 className="text-s font-semibold">{caseDetail.name}</h3>
+          <Typo variant="subtitle1">{caseDetail.name}</Typo>
           <Link
             to="/cases/s/$caseId/principal"
             params={{ caseId: fromUUIDtoSUUID(caseDetail.id) }}

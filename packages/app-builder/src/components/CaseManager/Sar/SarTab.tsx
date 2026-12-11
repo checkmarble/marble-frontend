@@ -96,6 +96,8 @@ function SarWorkspace({
   const [sidePanelTab, setSidePanelTab] = useState<SarSidePanelTab>('questions');
   const [pendingFieldJump, setPendingFieldJump] = useState<{ path: string; nonce: number } | null>(null);
   const [focusedQuestion, setFocusedQuestion] = useState<{ id: string; nonce: number } | null>(null);
+  const [focusedFieldPath, setFocusedFieldPath] = useState<string | null>(null);
+  const [reviewJobId, setReviewJobId] = useState<string | null>(null);
 
   const handleJumpToField = useCallback(
     (path: string) => {
@@ -120,11 +122,18 @@ function SarWorkspace({
 
   const clearFieldJump = useCallback(() => setPendingFieldJump(null), []);
   const clearFocusedQuestion = useCallback(() => setFocusedQuestion(null), []);
+  const clearFocusedField = useCallback(() => setFocusedFieldPath(null), []);
 
   if (sarQuery.isPending) return <SarSkeleton />;
   if (sarQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
   const sar = sarQuery.data;
   const step = isSarStepReachable(sar, search.step) ? search.step : 'inputs';
+  const activeJobId =
+    sar.activeJobId ??
+    reviewJobId ??
+    (sar.generation && sar.generation.status !== 'done' && sar.generation.status !== 'failed'
+      ? sar.generation.jobId
+      : null);
 
   return (
     <div className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
@@ -159,6 +168,8 @@ function SarWorkspace({
                 onBack={() => onSearchChange({ step: 'inputs' })}
                 onExported={() => onSearchChange({ step: 'review' })}
                 onFixQuestion={handleFixQuestion}
+                onFocusField={setFocusedFieldPath}
+                onReviewJobStarted={setReviewJobId}
                 pendingFieldJump={pendingFieldJump}
                 onFieldJumpHandled={clearFieldJump}
               />
@@ -169,13 +180,19 @@ function SarWorkspace({
         {sidePanelOpen ? (
           <SarSidePanel
             sar={sar}
+            step={step}
+            activeJobId={activeJobId}
             tab={sidePanelTab}
             onTabChange={setSidePanelTab}
             onClose={() => setSidePanelOpen(false)}
+            onGenerated={() => onSearchChange({ step: 'draft' })}
             onJumpToField={handleJumpToField}
             onJumpToObject={handleJumpToObject}
+            focusedFieldPath={focusedFieldPath}
+            onClearFocusedField={clearFocusedField}
             focusedQuestion={focusedQuestion}
             onFocusedQuestionHandled={clearFocusedQuestion}
+            canEditFormatParameters={canEditFormatParameters}
             caseDetail={caseDetail}
             caseClients={caseClients}
             dataModel={dataModel}

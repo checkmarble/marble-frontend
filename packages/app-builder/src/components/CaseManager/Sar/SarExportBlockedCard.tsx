@@ -1,7 +1,7 @@
 import { type SarExportBlocker, type SarExportBlockerGroup } from '@app-builder/models/sar-draft';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Tag } from 'ui-design-system';
+import { Button, Card, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 const LONG_MESSAGE_LIMIT = 140;
@@ -27,7 +27,9 @@ export function SarExportBlockedCard({ groups, onFixField, onFixQuestion, onDism
         <div className="flex flex-col gap-2xs">
           <div className="flex items-center gap-xs">
             <Icon icon="error" className="size-4 text-red-primary" />
-            <h3 className="text-m text-red-primary font-semibold">{t('sar:export.blocked.title')}</h3>
+            <Typo variant="subtitle1" className="text-red-primary">
+              {t('sar:export.blocked.title')}
+            </Typo>
             {total > 0 ? (
               <Tag color="red" size="small">
                 {total}
@@ -55,7 +57,7 @@ export function SarExportBlockedCard({ groups, onFixField, onFixQuestion, onDism
           {groups.map((group) => (
             <Card key={group.key} className="flex flex-col gap-xs p-sm">
               <div className="flex items-center gap-xs">
-                <h4 className="text-s font-medium">{group.label ?? t('sar:export.blocked.other_section')}</h4>
+                <Typo variant="subtitle2">{group.label ?? t('sar:export.blocked.other_section')}</Typo>
                 <Tag color="red" size="xs">
                   {group.blockers.length}
                 </Tag>

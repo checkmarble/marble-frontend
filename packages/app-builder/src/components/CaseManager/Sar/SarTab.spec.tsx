@@ -400,8 +400,15 @@ describe('SAR inputs', () => {
       'accounts1',
       'clients2',
       'sar:inputs.table.all:4',
-      'sar:inputs.table.selected:3',
+      'sar:inputs.table.declared_tab:3',
+      'sar:inputs.table.context_tab:0',
     ]);
+    expect(
+      screen
+        .getAllByRole('columnheader')
+        .slice(0, 2)
+        .map((header) => header.textContent),
+    ).toEqual(['sar:inputs.table.object', 'sar:inputs.table.in_sar']);
     fireEvent.click(checkbox);
     await waitFor(() =>
       expect(updateSarSelectionFn).toHaveBeenCalledWith({
@@ -413,6 +420,32 @@ describe('SAR inputs', () => {
         },
       }),
     );
+  });
+
+  it('filters table rows between All, Declared, and Context', async () => {
+    renderTab({
+      selected: selection.map((entry) =>
+        entry.table === 'transactions' && entry.objectId === 'tx-1004' ? { ...entry, contextOnly: true } : entry,
+      ),
+    });
+    await screen.findByRole('button', { name: 'tx-1001' });
+    expect(
+      screen
+        .getAllByRole('tab')
+        .slice(3)
+        .map((tab) => tab.textContent),
+    ).toEqual(['sar:inputs.table.all:4', 'sar:inputs.table.declared_tab:2', 'sar:inputs.table.context_tab:1']);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.table.declared_tab:2' }));
+    expect(screen.getByRole('button', { name: 'tx-1001' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'tx-1002' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'tx-1004' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'tx-1003' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.table.context_tab:1' }));
+    expect(screen.getByRole('button', { name: 'tx-1004' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'tx-1001' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'tx-1003' })).toBeNull();
   });
 
   it('orders object fields by report mappings and formats their values', async () => {
@@ -768,7 +801,7 @@ describe('Draft & edit', () => {
     renderTab({ sar: draft, step: 'draft' });
     const sexe = 'personnes.pp[pp-1].etatCivil.sexe';
     await findRow(sexe);
-    fireEvent.click(within(rowOf(sexe)).getByRole('button', { name: 'sexe' }));
+    fireEvent.click(within(rowOf(sexe)).getByRole('combobox', { name: 'sexe' }));
     expect((await screen.findAllByRole('option')).map((option) => option.textContent)).toEqual([
       'SEX1 · H',
       'SEX2 · F',
@@ -795,7 +828,7 @@ describe('Draft & edit', () => {
     vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({
       sar: written(withNationality, { [`${nationalite}[nationalite-1]`]: { value: 'FR' } }),
     });
-    fireEvent.click(within(rowOf(nationalite)).getByRole('button', { name: 'nationalite' }));
+    fireEvent.click(within(rowOf(nationalite)).getByRole('combobox', { name: 'nationalite' }));
     fireEvent.change(await screen.findByPlaceholderText('sar:field.search_placeholder'), {
       target: { value: 'France' },
     });
@@ -807,7 +840,7 @@ describe('Draft & edit', () => {
     );
     expect(addSarItemFn).toHaveBeenLastCalledWith({ data: expect.objectContaining({ container: nationalite }) });
     vi.mocked(removeSarItemFn).mockResolvedValueOnce({ sar: withNationality });
-    fireEvent.click(await within(rowOf(nationalite)).findByRole('button', { name: 'sar:field.remove_value:FR' }));
+    fireEvent.click(await screen.findByRole('option', { name: 'FR · France' }));
     await waitFor(() =>
       expect(removeSarItemFn).toHaveBeenLastCalledWith({
         data: expect.objectContaining({ item: `${nationalite}[nationalite-1]` }),
@@ -816,7 +849,7 @@ describe('Draft & edit', () => {
     vi.mocked(updateSarFieldsFn).mockResolvedValue({ sar: written(draft, {}) });
 
     const typeOperation = rowOf(TYPE_OPERATION);
-    fireEvent.click(within(typeOperation).getByRole('button', { name: "Type d'opération" }));
+    fireEvent.click(within(typeOperation).getByRole('combobox', { name: "Type d'opération" }));
     fireEvent.change(await screen.findByPlaceholderText('sar:field.search_placeholder'), {
       target: { value: 'Autre' },
     });
@@ -849,7 +882,7 @@ describe('Draft & edit', () => {
     );
 
     const registre = 'personnes.pp[pp-1].activite.numeroIdentification.type';
-    fireEvent.click(within(rowOf(registre)).getByRole('button', { name: 'type' }));
+    fireEvent.click(within(rowOf(registre)).getByRole('combobox', { name: 'type' }));
     fireEvent.click(await screen.findByRole('option', { name: 'RN6 · étranger' }));
     fireEvent.change(
       await within(rowOf(registre)).findByRole('textbox', { name: 'sar:draft.precision.label:nomAutreTypeRegistre' }),
@@ -1239,7 +1272,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     // A multi-field question uses the typed field input (ref select for ref fields, text input after switching to a string field).
     const beneficiaryCard = within(reopened).getByRole('article', { name: beneficiaryQuestion.text });
     expect(within(beneficiaryCard).queryByRole('textbox', { name: 'sar:panel.questions.answer_input' })).toBeNull();
-    expect(within(beneficiaryCard).getByRole('button', { name: 'sar:panel.questions.answer_input' })).toBeTruthy();
+    expect(within(beneficiaryCard).getByRole('combobox', { name: 'sar:panel.questions.answer_input' })).toBeTruthy();
     fireEvent.change(within(beneficiaryCard).getByRole('combobox', { name: 'sar:panel.questions.fields' }), {
       target: { value: 'work.transactions[tx-1].beneficiaireLibre' },
     });
@@ -1282,7 +1315,12 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
         data: { questionId: NATIONALITY_QUESTION, version: afterAnswer.version, optionIndex: 0 },
       }),
     );
-    await waitFor(() => expect(within(rowOf('personnes.pp[pp-1].etatCivil.nationalite')).getByText('FR')).toBeTruthy());
+    await waitFor(() =>
+      expect(
+        within(rowOf('personnes.pp[pp-1].etatCivil.nationalite')).getByRole('combobox', { name: 'nationalite' })
+          .textContent,
+      ).toContain('FR'),
+    );
 
     // Dismissing a non-blocking Question removes it after refetch.
     vi.mocked(dismissSarQuestionFn).mockResolvedValueOnce({ dismissed: true });
@@ -1471,5 +1509,132 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     // Going back to Draft & edit works.
     fireEvent.click(screen.getByRole('button', { name: 'sar:review.back' }));
     expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'draft' });
+  });
+
+  it('shows Case Agent states across the flow: Inputs ready (A6), live drafting (A7), confidence briefing (A8), field focus (A9), guided questions + Undo (A3/A4), issues triage (A10b), and Before you send (A11)', async () => {
+    // A6 · Inputs ready card on Step 1 when opening the side panel.
+    renderTab({ sar: fresh, step: 'inputs' });
+    fireEvent.click(await screen.findByRole('button', { name: /sar:panel\.show/ }));
+    const inputsPanel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    expect(await within(inputsPanel).findByText('sar:panel.agent.inputs.ready')).toBeTruthy();
+    expect(within(inputsPanel).getByText('sar:panel.agent.inputs.prefill_placeholder')).toBeTruthy();
+    cleanup();
+
+    // A7 · Live task checklist in the side panel while a generation job runs.
+    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
+    renderTab({ sar: generating, step: 'draft' });
+    const workingPanel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    expect(await within(workingPanel).findByText('sar:panel.agent.working.title')).toBeTruthy();
+    cleanup();
+
+    // A8, A9, A3/A4, A10b on Draft & edit.
+    const highPaths = Object.entries(draft.values)
+      .filter(
+        ([, value]) => value.origin === 'llm' && !value.reviewed && value.value !== '' && value.confidence === 'high',
+      )
+      .map(([path]) => path);
+    const lowPath = Object.entries(draft.values).find(
+      ([, value]) => value.origin === 'llm' && !value.reviewed && value.value !== '' && value.confidence === 'low',
+    )?.[0];
+    const q1: SarQuestion = {
+      id: BLOCKING_QUESTION,
+      kind: 'question',
+      status: 'open',
+      blocking: true,
+      severity: 'blocking',
+      paths: [LIEU_NAISSANCE],
+      text: 'Confirm place of birth.',
+      options: [],
+    };
+    const q2: SarQuestion = {
+      id: NATIONALITY_QUESTION,
+      kind: 'question',
+      status: 'open',
+      blocking: false,
+      severity: 'warning',
+      paths: [],
+      text: 'Optional check.',
+      options: [],
+    };
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([q2, q1]);
+    renderTab({ sar: draft, step: 'draft' });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+
+    // A8 · Accept only high-confidence Case Agent values.
+    expect(await within(panel).findByText('sar:panel.agent.briefing.title')).toBeTruthy();
+    vi.mocked(markSarReviewedFn).mockResolvedValueOnce({ sar: { ...draft, version: draft.version + 1 } });
+    fireEvent.click(
+      within(panel).getByRole('button', { name: `sar:panel.agent.briefing.accept_high:${highPaths.length}` }),
+    );
+    await waitFor(() =>
+      expect(markSarReviewedFn).toHaveBeenCalledWith({
+        data: { sarId: draft.id, version: draft.version, paths: highPaths },
+      }),
+    );
+
+    // A9 · Focusing a field in Draft & edit surfaces its reasoning & alternatives placeholder.
+    if (lowPath) {
+      fireEvent.click(within(panel).getByRole('button', { name: /sar:panel\.agent\.briefing\.review_low/ }));
+      fireEvent.focus(rowOf(lowPath).querySelector<HTMLElement>('input, button')!);
+      expect(await within(panel).findByText('sar:panel.agent.focus.alternatives_placeholder')).toBeTruthy();
+    }
+
+    // A3 · Guided mode pins blocking first (1 of 2), supports Skip for now, and A4 offers Undo after answering.
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:panel.agent.guided.start:2' }));
+    expect(within(panel).getByText('sar:panel.agent.guided.next_up:1,2')).toBeTruthy();
+    expect(within(panel).getByRole('article', { name: q1.text })).toBeTruthy();
+    expect(within(panel).queryByRole('article', { name: q2.text })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:panel.agent.guided.skip' }));
+    expect(within(panel).getByRole('article', { name: q2.text })).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:panel.agent.guided.skip' }));
+
+    const afterAnswer = written(draft, { [LIEU_NAISSANCE]: { value: 'Nice', origin: 'manual' } });
+    vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({ sar: afterAnswer });
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([q2]);
+    fireEvent.change(within(panel).getByRole('textbox', { name: 'sar:panel.questions.answer_input' }), {
+      target: { value: 'Nice' },
+    });
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:panel.questions.answer_submit' }));
+    const undoButton = await within(panel).findByRole('button', { name: 'sar:draft.value.undo' });
+    vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({
+      sar: written(afterAnswer, {
+        [LIEU_NAISSANCE]: { value: draft.values[LIEU_NAISSANCE]?.value ?? '', origin: 'manual' },
+      }),
+    });
+    fireEvent.click(undoButton);
+    await waitFor(() =>
+      expect(updateSarFieldsFn).toHaveBeenCalledWith({
+        data: {
+          sarId: draft.id,
+          version: afterAnswer.version,
+          fields: [{ path: LIEU_NAISSANCE, value: draft.values[LIEU_NAISSANCE]?.value ?? '' }],
+        },
+      }),
+    );
+
+    // A10b · Issues triage filters Blocking vs Warnings.
+    expect(within(panel).getByText('sar:panel.agent.issues.title')).toBeTruthy();
+    fireEvent.click(within(panel).getByRole('button', { name: /sar:panel\.agent\.issues\.warnings/ }));
+    expect(
+      within(panel)
+        .getByRole('button', { name: /sar:panel\.agent\.issues\.warnings/ })
+        .getAttribute('aria-pressed'),
+    ).toBe('true');
+    cleanup();
+
+    // A11 · Before you send card on Step 3 (Review & file).
+    vi.mocked(listSarExportsFn).mockResolvedValue([
+      { id: EXPORT_NEW_ID, sarId: draft.id, version: draft.version, createdAt: '2026-11-16T14:30:00Z' },
+    ]);
+    vi.mocked(getSarExportContentFn).mockResolvedValue('<declaration/>');
+    renderTab({ sar: { ...draft, exportsCount: 1, issues: [] }, step: 'review' });
+    const reviewPanel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    expect(await within(reviewPanel).findByText('sar:panel.agent.before_send.title')).toBeTruthy();
+    expect(within(reviewPanel).getByText('sar:panel.agent.before_send.valid')).toBeTruthy();
+    expect(
+      within(reviewPanel)
+        .getByRole('button', { name: 'sar:panel.agent.before_send.send_review' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
   });
 });

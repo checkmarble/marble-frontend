@@ -277,6 +277,27 @@ export function sarFieldAtPath(schema: SarSchema | undefined, path: string): Sar
   return node?.kind === 'field' ? node : null;
 }
 
+/** Unreviewed Case Agent paths bucketed by confidence, plus count of human-edited values. */
+export function sarConfidenceSummary(sar: Sar): {
+  low: string[];
+  medium: string[];
+  high: string[];
+  humanCount: number;
+} {
+  const low: string[] = [];
+  const medium: string[] = [];
+  const high: string[] = [];
+  let humanCount = 0;
+  for (const [path, value] of Object.entries(sar.values)) {
+    if (value.origin === 'manual' && !value.cleared && value.value !== '') humanCount += 1;
+    if (!isSarValueUnreviewed(value)) continue;
+    if (value.confidence === 'low') low.push(path);
+    else if (value.confidence === 'high') high.push(path);
+    else medium.push(path);
+  }
+  return { low, medium, high, humanCount };
+}
+
 /** Paths of a Question that target a concrete, editable field and can therefore take a free-text answer. */
 export function sarQuestionAnswerablePaths(schema: SarSchema | undefined, paths: string[]): string[] {
   if (paths.length === 0) return [];

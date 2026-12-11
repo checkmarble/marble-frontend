@@ -203,9 +203,8 @@ export async function createSarExport(
 }
 
 export async function getSarExportContent(api: MarbleCoreApi, sarId: string, exportId: string): Promise<string> {
-  const content: string | Blob = await api.downloadSarExport(sarId, exportId, {
-    headers: { Accept: 'application/xml' },
-  });
+  // No request options: the bound client appends its authenticated fetch as the last argument.
+  const content: string | Blob = await api.downloadSarExport(sarId, exportId);
   return typeof content === 'string' ? content : content.text();
 }
 
