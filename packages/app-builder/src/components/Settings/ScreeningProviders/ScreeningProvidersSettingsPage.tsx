@@ -11,7 +11,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, type SelectOption, SelectV2, Typo } from 'ui-design-system';
+import { Button, Card, type SelectOption, SelectV2 } from 'ui-design-system';
 import { SettingCard } from '../settingCard';
 
 const SCREENING_FEATURES = [
@@ -77,10 +77,7 @@ export const ScreeningProvidersSettingsPage = ({
     <Page.Content width="readable">
       <SettingCard
         title={
-          <div className="flex items-center gap-sm">
-            <Typo variant="title2" className="flex-1">
-              {t('settings:screening_providers')}
-            </Typo>
+          <div className="flex items-center justify-end gap-sm">
             <Button
               variant="secondary"
               appearance="stroked"

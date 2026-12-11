@@ -114,7 +114,7 @@ function Tags() {
 
   return (
     <Page.Content width="readable">
-      <SettingCard title={t('settings:tags')} table={table} addButton={canCreateTag ? <CreateTag /> : null} />
+      <SettingCard table={table} addButton={canCreateTag ? <CreateTag /> : null} />
     </Page.Content>
   );
 }

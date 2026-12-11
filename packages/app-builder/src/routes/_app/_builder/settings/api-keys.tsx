@@ -108,7 +108,6 @@ function ApiKeys() {
       {createdApiKey ? <CreatedAPIKey createdApiKey={createdApiKey} /> : null}
 
       <SettingCard
-        title={t('settings:api_keys')}
         table={apiKeyTable}
         addButton={canCreateApiKey ? <CreateApiKey /> : null}
         additionalButtons={openapiV1 ? <DownloadOpenApiSpecButton openapiV1={openapiV1} /> : null}
