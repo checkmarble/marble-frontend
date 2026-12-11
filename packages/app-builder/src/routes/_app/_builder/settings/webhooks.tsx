@@ -9,7 +9,8 @@ import { listWebhooks } from '@app-builder/server/webhooks';
 import { webhooksSetupDocHref } from '@app-builder/services/documentation-href';
 import { isEntitled } from '@app-builder/services/entitlements';
 import { canCreateWebhook, canReadWebhooks } from '@app-builder/services/permissions';
-import { createFileRoute, Link, redirect } from '@tanstack/react-router';
+import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
+import { createFileRoute, Link, Outlet, redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { createColumnHelper } from '@tanstack/react-table';
 import { useMemo } from 'react';
@@ -82,7 +83,9 @@ function Webhooks() {
     columnResizeMode: 'onChange',
 
     enableSorting: false,
-    rowLink: (webhook) => <Link to="/settings/webhooks/$webhookId" params={{ webhookId: webhook.id }} />,
+    rowLink: (webhook) => (
+      <Link to="/settings/webhooks/$webhookId" params={{ webhookId: fromUUIDtoSUUID(webhook.id) }} />
+    ),
   });
 
   const title = (
@@ -96,66 +99,72 @@ function Webhooks() {
 
   if (webhooksError || !isEntitled(webhooksEntitlement)) {
     return (
+      <>
+        <Page.Content width="readable">
+          <SettingCard
+            title={title}
+            table={table}
+            addButton={
+              <span className={CtaV2ClassName({ appearance: 'stroked', variant: 'primary' })} aria-disabled={true}>
+                <Icon icon="plus" className="size-5" />
+                {t('settings:webhooks.new_webhook')}
+              </span>
+            }
+          >
+            <Card className="flex flex-col items-center gap-md p-md">
+              <Typo variant="title2" className="text-grey-primary">
+                {t('settings:webhooks.configuration_error')}
+              </Typo>
+              <Callout variant="outlined">
+                <p className="whitespace-pre-wrap">
+                  <Trans
+                    t={t}
+                    i18nKey="settings:webhooks.convoy_error"
+                    components={{
+                      DocLink: <ExternalLink href={webhooksSetupDocHref} />,
+                    }}
+                  />
+                </p>
+              </Callout>
+            </Card>
+          </SettingCard>
+        </Page.Content>
+        <Outlet />
+      </>
+    );
+  }
+
+  return (
+    <>
       <Page.Content width="readable">
         <SettingCard
           title={title}
           table={table}
           addButton={
-            <span className={CtaV2ClassName({ appearance: 'stroked', variant: 'primary' })} aria-disabled={true}>
-              <Icon icon="plus" className="size-5" />
-              {t('settings:webhooks.new_webhook')}
-            </span>
+            canCreateWebhook ? (
+              <CreateWebhook webhooksEntitlement={webhooksEntitlement}>
+                <Button variant="primary" appearance="stroked">
+                  <Icon icon="plus" className="size-5" />
+                  {t('settings:webhooks.new_webhook')}
+                </Button>
+              </CreateWebhook>
+            ) : null
           }
         >
-          <Card className="flex flex-col items-center gap-md p-md">
-            <Typo variant="title2" className="text-grey-primary">
-              {t('settings:webhooks.configuration_error')}
-            </Typo>
-            <Callout variant="outlined">
-              <p className="whitespace-pre-wrap">
-                <Trans
-                  t={t}
-                  i18nKey="settings:webhooks.convoy_error"
-                  components={{
-                    DocLink: <ExternalLink href={webhooksSetupDocHref} />,
-                  }}
-                />
-              </p>
-            </Callout>
-          </Card>
+          <Callout variant="outlined">
+            <p className="whitespace-pre-wrap">
+              <Trans
+                t={t}
+                i18nKey="settings:webhooks.setup_documentation"
+                components={{
+                  DocLink: <ExternalLink href={webhooksSetupDocHref} />,
+                }}
+              />
+            </p>
+          </Callout>
         </SettingCard>
       </Page.Content>
-    );
-  }
-
-  return (
-    <Page.Content width="readable">
-      <SettingCard
-        title={title}
-        table={table}
-        addButton={
-          canCreateWebhook ? (
-            <CreateWebhook webhooksEntitlement={webhooksEntitlement}>
-              <Button variant="primary" appearance="stroked">
-                <Icon icon="plus" className="size-5" />
-                {t('settings:webhooks.new_webhook')}
-              </Button>
-            </CreateWebhook>
-          ) : null
-        }
-      >
-        <Callout variant="outlined">
-          <p className="whitespace-pre-wrap">
-            <Trans
-              t={t}
-              i18nKey="settings:webhooks.setup_documentation"
-              components={{
-                DocLink: <ExternalLink href={webhooksSetupDocHref} />,
-              }}
-            />
-          </p>
-        </Callout>
-      </SettingCard>
-    </Page.Content>
+      <Outlet />
+    </>
   );
 }
