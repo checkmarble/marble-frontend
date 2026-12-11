@@ -80,6 +80,22 @@ export const getOrganizationFeaturesFn = createServerFn({ method: 'GET' })
     return feature_access;
   });
 
+export const getOrganizationIndexesFn = createServerFn({ method: 'GET' })
+  .middleware([needAuth])
+  .validator(
+    z.object({
+      orgId: z.uuid(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    const { indexes } = await backofficeApi.listOrganizationIndexes(data.orgId, {
+      baseUrl: env.API_BASE_URL,
+      fetch: context.authFetch,
+    });
+
+    return indexes;
+  });
+
 export const getOrganizationDataModelFn = createServerFn({ method: 'GET' })
   .middleware([needAuth])
   .validator(organizationDataModelInputSchema)

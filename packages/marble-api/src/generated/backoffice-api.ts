@@ -63,6 +63,21 @@ export type LicenseDto = {
     description: string;
     license_entitlements: LicenseEntitlementsDto;
 };
+export type ClientDbIndexDto = {
+    name: string;
+    table_name: string;
+    /** The CREATE INDEX statement, as PostgreSQL reports it */
+    definition: string;
+    is_unique: boolean;
+    status: "valid" | "in_progress" | "failed";
+    /** Build phase reported by PostgreSQL, only set while in progress */
+    phase?: string | null;
+    /** Build progress, only set while in progress */
+    percent_done?: number | null;
+    size_bytes: number;
+    /** Index scans since the last statistics reset (cumulative) */
+    scans: number;
+};
 export type FeatureFlagsDto = {
     /** Feature flag values keyed by flag name. A value is an empty string (disabled), "all"
     (enabled for every organization), or a comma-separated list of organization IDs.
@@ -317,6 +332,25 @@ export function updateLicense(licenseId: string, body: {
         method: "PATCH",
         body
     })));
+}
+/**
+ * List the indexes of an organization's client schema
+ */
+export function listOrganizationIndexes(organizationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: {
+            indexes: ClientDbIndexDto[];
+        };
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    }>(`/organizations/${encodeURIComponent(organizationId)}/indexes`, {
+        ...opts
+    }));
 }
 /**
  * Retrieve the feature flags

@@ -286,6 +286,43 @@ paths:
         "403":
           $ref: "#/components/responses/403"
 
+  /organizations/{organizationId}/indexes:
+    get:
+      summary: List the indexes of an organization's client schema
+      description: |
+        Returns every index of the organization's client schema, with its build status. An index being
+        built concurrently is "in_progress" (with phase and percent done); a failed concurrent build
+        is "failed"; anything else is "valid".
+      operationId: listOrganizationIndexes
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: organizationId
+          description: The organization id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: Organization indexes response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  indexes:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/ClientDbIndexDto"
+                required:
+                  - indexes
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+
   /feature-flags:
     get:
       summary: Retrieve the feature flags
@@ -352,6 +389,44 @@ components:
         - flags
     FeatureAccessDto:
       $ref: "feature-access-api.yaml#/components/schemas/FeatureAccessDto"
+    ClientDbIndexDto:
+      type: object
+      properties:
+        name:
+          type: string
+        table_name:
+          type: string
+        definition:
+          type: string
+          description: The CREATE INDEX statement, as PostgreSQL reports it
+        is_unique:
+          type: boolean
+        status:
+          type: string
+          enum: [valid, in_progress, failed]
+        phase:
+          type: string
+          nullable: true
+          description: Build phase reported by PostgreSQL, only set while in progress
+        percent_done:
+          type: number
+          nullable: true
+          description: Build progress, only set while in progress
+        size_bytes:
+          type: integer
+          format: int64
+        scans:
+          type: integer
+          format: int64
+          description: Index scans since the last statistics reset (cumulative)
+      required:
+        - name
+        - table_name
+        - definition
+        - is_unique
+        - status
+        - size_bytes
+        - scans
     LicenseEntitlementsDto:
       type: object
       properties:
