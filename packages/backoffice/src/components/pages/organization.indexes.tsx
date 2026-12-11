@@ -107,21 +107,24 @@ const IndexRow = ({ index }: { index: ClientDbIndexDto }) => {
         </Tag>
       </div>
       <div className="p-md text-s">
-        {index.status === 'in_progress' && index.percent_done !== null && index.percent_done !== undefined ? (
+        {index.status === 'in_progress' ? (
           <div className="flex flex-col gap-xs">
             <span>
-              {index.phase ?? 'Building'} · {index.percent_done}%
+              {index.phase ?? 'Building'}
+              {index.percent_done !== null && index.percent_done !== undefined ? ` · ${index.percent_done}%` : null}
             </span>
-            <div
-              className="h-1.5 w-full overflow-hidden rounded-full bg-grey-background"
-              role="progressbar"
-              aria-label={`Build progress ${index.percent_done}%`}
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={index.percent_done}
-            >
-              <div className="h-full rounded-full bg-orange-primary" style={{ width: `${index.percent_done}%` }} />
-            </div>
+            {index.percent_done !== null && index.percent_done !== undefined ? (
+              <div
+                className="h-1.5 w-full overflow-hidden rounded-full bg-grey-background"
+                role="progressbar"
+                aria-label={`Build progress ${index.percent_done}%`}
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={index.percent_done}
+              >
+                <div className="h-full rounded-full bg-orange-primary" style={{ width: `${index.percent_done}%` }} />
+              </div>
+            ) : null}
           </div>
         ) : (
           <span className="text-grey-secondary">—</span>
