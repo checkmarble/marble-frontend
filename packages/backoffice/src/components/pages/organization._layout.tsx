@@ -3,7 +3,7 @@ import { OrganizationDto } from 'marble-api';
 import { ReactNode } from 'react';
 import { Tabs, Typo } from 'ui-design-system';
 
-const ORGANIZATION_TABS = ['overview', 'users', 'screenings' /* , 'settings' */] as const;
+const ORGANIZATION_TABS = ['overview', 'users', 'screenings', 'indexes' /* , 'settings' */] as const;
 
 type OrganizationLayoutProps = {
   organization: OrganizationDto;

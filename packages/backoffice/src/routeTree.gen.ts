@@ -21,6 +21,7 @@ import { Route as AppPrivateOrganizationsOrgIdRouteImport } from './routes/_app/
 import { Route as AppPrivateTenantsIndexRouteImport } from './routes/_app/_private/tenants/index'
 import { Route as AppPrivateUsersIndexRouteImport } from './routes/_app/_private/users/index'
 import { Route as AppPrivateOrganizationsOrgIdIndexRouteImport } from './routes/_app/_private/organizations/$orgId.index'
+import { Route as AppPrivateOrganizationsOrgIdIndexesRouteImport } from './routes/_app/_private/organizations/$orgId.indexes'
 import { Route as AppPrivateOrganizationsOrgIdOverviewRouteImport } from './routes/_app/_private/organizations/$orgId.overview'
 import { Route as AppPrivateOrganizationsOrgIdScreeningsRouteImport } from './routes/_app/_private/organizations/$orgId.screenings'
 import { Route as AppPrivateOrganizationsOrgIdSettingsRouteImport } from './routes/_app/_private/organizations/$orgId.settings'
@@ -86,6 +87,12 @@ const AppPrivateOrganizationsOrgIdIndexRoute =
     path: '/',
     getParentRoute: () => AppPrivateOrganizationsOrgIdRoute,
   } as any)
+const AppPrivateOrganizationsOrgIdIndexesRoute =
+  AppPrivateOrganizationsOrgIdIndexesRouteImport.update({
+    id: '/indexes',
+    path: '/indexes',
+    getParentRoute: () => AppPrivateOrganizationsOrgIdRoute,
+  } as any)
 const AppPrivateOrganizationsOrgIdOverviewRoute =
   AppPrivateOrganizationsOrgIdOverviewRouteImport.update({
     id: '/overview',
@@ -120,6 +127,7 @@ export interface FileRoutesByFullPath {
   '/licenses/': typeof AppPrivateLicensesIndexRoute
   '/tenants/': typeof AppPrivateTenantsIndexRoute
   '/users/': typeof AppPrivateUsersIndexRoute
+  '/organizations/$orgId/indexes': typeof AppPrivateOrganizationsOrgIdIndexesRoute
   '/organizations/$orgId/overview': typeof AppPrivateOrganizationsOrgIdOverviewRoute
   '/organizations/$orgId/screenings': typeof AppPrivateOrganizationsOrgIdScreeningsRoute
   '/organizations/$orgId/settings': typeof AppPrivateOrganizationsOrgIdSettingsRoute
@@ -134,6 +142,7 @@ export interface FileRoutesByTo {
   '/licenses': typeof AppPrivateLicensesIndexRoute
   '/tenants': typeof AppPrivateTenantsIndexRoute
   '/users': typeof AppPrivateUsersIndexRoute
+  '/organizations/$orgId/indexes': typeof AppPrivateOrganizationsOrgIdIndexesRoute
   '/organizations/$orgId/overview': typeof AppPrivateOrganizationsOrgIdOverviewRoute
   '/organizations/$orgId/screenings': typeof AppPrivateOrganizationsOrgIdScreeningsRoute
   '/organizations/$orgId/settings': typeof AppPrivateOrganizationsOrgIdSettingsRoute
@@ -153,6 +162,7 @@ export interface FileRoutesById {
   '/_app/_private/licenses/': typeof AppPrivateLicensesIndexRoute
   '/_app/_private/tenants/': typeof AppPrivateTenantsIndexRoute
   '/_app/_private/users/': typeof AppPrivateUsersIndexRoute
+  '/_app/_private/organizations/$orgId/indexes': typeof AppPrivateOrganizationsOrgIdIndexesRoute
   '/_app/_private/organizations/$orgId/overview': typeof AppPrivateOrganizationsOrgIdOverviewRoute
   '/_app/_private/organizations/$orgId/screenings': typeof AppPrivateOrganizationsOrgIdScreeningsRoute
   '/_app/_private/organizations/$orgId/settings': typeof AppPrivateOrganizationsOrgIdSettingsRoute
@@ -170,6 +180,7 @@ export interface FileRouteTypes {
     | '/licenses/'
     | '/tenants/'
     | '/users/'
+    | '/organizations/$orgId/indexes'
     | '/organizations/$orgId/overview'
     | '/organizations/$orgId/screenings'
     | '/organizations/$orgId/settings'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/licenses'
     | '/tenants'
     | '/users'
+    | '/organizations/$orgId/indexes'
     | '/organizations/$orgId/overview'
     | '/organizations/$orgId/screenings'
     | '/organizations/$orgId/settings'
@@ -202,6 +214,7 @@ export interface FileRouteTypes {
     | '/_app/_private/licenses/'
     | '/_app/_private/tenants/'
     | '/_app/_private/users/'
+    | '/_app/_private/organizations/$orgId/indexes'
     | '/_app/_private/organizations/$orgId/overview'
     | '/_app/_private/organizations/$orgId/screenings'
     | '/_app/_private/organizations/$orgId/settings'
@@ -300,6 +313,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPrivateOrganizationsOrgIdIndexRouteImport
       parentRoute: typeof AppPrivateOrganizationsOrgIdRoute
     }
+    '/_app/_private/organizations/$orgId/indexes': {
+      id: '/_app/_private/organizations/$orgId/indexes'
+      path: '/indexes'
+      fullPath: '/organizations/$orgId/indexes'
+      preLoaderRoute: typeof AppPrivateOrganizationsOrgIdIndexesRouteImport
+      parentRoute: typeof AppPrivateOrganizationsOrgIdRoute
+    }
     '/_app/_private/organizations/$orgId/overview': {
       id: '/_app/_private/organizations/$orgId/overview'
       path: '/overview'
@@ -332,6 +352,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AppPrivateOrganizationsOrgIdRouteChildren {
+  AppPrivateOrganizationsOrgIdIndexesRoute: typeof AppPrivateOrganizationsOrgIdIndexesRoute
   AppPrivateOrganizationsOrgIdOverviewRoute: typeof AppPrivateOrganizationsOrgIdOverviewRoute
   AppPrivateOrganizationsOrgIdScreeningsRoute: typeof AppPrivateOrganizationsOrgIdScreeningsRoute
   AppPrivateOrganizationsOrgIdSettingsRoute: typeof AppPrivateOrganizationsOrgIdSettingsRoute
@@ -341,6 +362,8 @@ interface AppPrivateOrganizationsOrgIdRouteChildren {
 
 const AppPrivateOrganizationsOrgIdRouteChildren: AppPrivateOrganizationsOrgIdRouteChildren =
   {
+    AppPrivateOrganizationsOrgIdIndexesRoute:
+      AppPrivateOrganizationsOrgIdIndexesRoute,
     AppPrivateOrganizationsOrgIdOverviewRoute:
       AppPrivateOrganizationsOrgIdOverviewRoute,
     AppPrivateOrganizationsOrgIdScreeningsRoute:
