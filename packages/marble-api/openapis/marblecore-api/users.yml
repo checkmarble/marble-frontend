@@ -105,6 +105,19 @@ components:
             type: string
         environment:
           $ref: "#/components/schemas/OrganizationEnvironmentDto"
+    UserRefDto:
+      type: object
+      description: The user who performed an action, with the name to show for them.
+      required:
+        - user_id
+        - name
+      properties:
+        user_id:
+          type: string
+          format: uuid
+        name:
+          type: string
+          description: First and last name, or the email when the user has neither. A deleted user keeps their name.
     PersonalSettingsUnavailableDto:
       type: object
       required:

@@ -227,6 +227,10 @@ components:
         id:
           type: string
           format: uuid
+        stable_rule_id:
+          type: string
+          format: uuid
+          description: Identifies the rule across iterations. A draft created from an iteration keeps it.
         scenario_iteration_id:
           type: string
           format: uuid
@@ -247,6 +251,7 @@ components:
           format: date-time
       required:
         - id
+        - stable_rule_id
         - scenario_iteration_id
         - display_order
         - name

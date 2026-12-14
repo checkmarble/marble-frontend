@@ -490,7 +490,8 @@ export const commitIterationFn = createServerFn({ method: 'POST' })
   .validator(commitIterationPayloadSchema.and(z.object({ scenarioId: z.string(), iterationId: z.string() })))
   .handler(async ({ context, data }) => {
     try {
-      await context.api.commitScenarioIteration(data.iterationId);
+      const versionNote = data.versionNote?.trim() || undefined;
+      await context.api.commitScenarioIteration(data.iterationId, { version_note: versionNote });
       throw redirect({
         to: '/detection/scenarios/$scenarioId/i/$iterationId',
         params: {
