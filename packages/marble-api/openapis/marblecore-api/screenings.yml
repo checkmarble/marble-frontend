@@ -698,6 +698,10 @@ components:
         id:
           type: string
           format: uuid
+        stable_screening_config_id:
+          type: string
+          format: uuid
+          description: Identifies the screening config across iterations. A draft created from an iteration keeps it. Ignored on create and update.
         name:
           type: string
         description:

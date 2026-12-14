@@ -174,6 +174,7 @@ components:
         - created_at
         - scenario_iteration_id
         - publication_action
+        - published_by
       properties:
         id:
           type: string
@@ -185,7 +186,14 @@ components:
           type: string
           format: uuid
         publication_action:
-          $ref: '#/components/schemas/PublicationAction'
+          description: Besides publish and unpublish, the backend records the preparation of a version as a `prepare` action.
+          type: string
+          enum: ['publish', 'unpublish', 'prepare']
+        published_by:
+          nullable: true
+          description: Who made this publication. Null on publications made with an API key or before this field existed, and on `prepare` actions.
+          allOf:
+            - $ref: 'users.yml#/components/schemas/UserRefDto'
     CreateScenarioPublicationBody:
       type: object
       required:

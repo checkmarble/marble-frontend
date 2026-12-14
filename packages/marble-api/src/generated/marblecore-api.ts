@@ -1085,6 +1085,11 @@ export type ScenarioAstAiDescriptionDto = {
     /** Whether the rule is valid, if not, no description will be generated */
     is_rule_valid: boolean;
 };
+export type UserRefDto = {
+    user_id: string;
+    /** First and last name, or the email when the user has neither. A deleted user keeps their name. */
+    name: string;
+};
 export type ScenarioIterationDto = {
     id: string;
     scenario_id: string;
@@ -1092,6 +1097,12 @@ export type ScenarioIterationDto = {
     created_at: string;
     updated_at: string;
     archived: boolean;
+    /** The author's account of what this version changes and why. Null on drafts and on versions committed without a note. */
+    version_note: string | null;
+    /** When the draft was committed into this version. Null on drafts and on versions committed before this field existed. */
+    committed_at: string | null;
+    /** Who committed this version. Null on drafts, on old versions and on commits made with an API key. */
+    committed_by: (UserRefDto) | null;
 };
 export type ScreeningConfigBodySectionDto = {
     enabled?: boolean;
@@ -1110,6 +1121,8 @@ export type ScreeningConfigBodyFiltersDto = {
 };
 export type ScreeningConfigDto = {
     id?: string;
+    /** Identifies the screening config across iterations. A draft created from an iteration keeps it. Ignored on create and update. */
+    stable_screening_config_id?: string;
     name?: string;
     description?: string;
     rule_group?: string;
@@ -1141,6 +1154,8 @@ export type ScreeningConfigDto = {
 };
 export type ScenarioIterationRuleMetadataDto = {
     id: string;
+    /** Identifies the rule across iterations. A draft created from an iteration keeps it. */
+    stable_rule_id: string;
     scenario_iteration_id: string;
     display_order: number;
     name: string;
@@ -1238,6 +1253,10 @@ export type RuleSnoozeInformationDto = {
 export type SnoozesOfIterationDto = {
     iteration_id: string;
     rule_snoozes: RuleSnoozeInformationDto[];
+};
+export type CommitScenarioIterationBody = {
+    /** Trimmed by the backend. An empty note is stored as null. */
+    version_note?: string;
 };
 export type ScreeningRequestDto = {
     threshold: number;
@@ -1604,13 +1623,16 @@ export type ScreeningReviewCasesPageDto = {
     has_next_page: boolean;
     next_cursor?: string;
 };
-export type PublicationAction = "publish" | "unpublish";
 export type ScenarioPublication = {
     id: string;
     created_at: string;
     scenario_iteration_id: string;
-    publication_action: PublicationAction;
+    /** Besides publish and unpublish, the backend records the preparation of a version as a `prepare` action. */
+    publication_action: "publish" | "unpublish" | "prepare";
+    /** Who made this publication. Null on publications made with an API key or before this field existed, and on `prepare` actions. */
+    published_by: (UserRefDto) | null;
 };
+export type PublicationAction = "publish" | "unpublish";
 export type CreateScenarioPublicationBody = {
     scenario_iteration_id: string;
     publication_action: PublicationAction;
@@ -4854,7 +4876,7 @@ export function getScenarioIterationActiveSnoozes(scenarioIterationId: string, o
 /**
  * Commit a scenario iteration
  */
-export function commitScenarioIteration(scenarioIterationId: string, opts?: Oazapfts.RequestOpts) {
+export function commitScenarioIteration(scenarioIterationId: string, commitScenarioIterationBody?: CommitScenarioIterationBody, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 200;
         data: {
@@ -4869,10 +4891,11 @@ export function commitScenarioIteration(scenarioIterationId: string, opts?: Oaza
     } | {
         status: 404;
         data: string;
-    }>(`/scenario-iterations/${encodeURIComponent(scenarioIterationId)}/commit`, {
+    }>(`/scenario-iterations/${encodeURIComponent(scenarioIterationId)}/commit`, oazapfts.json({
         ...opts,
-        method: "POST"
-    }));
+        method: "POST",
+        body: commitScenarioIterationBody
+    })));
 }
 /**
  * Create a screening for a scenario iteration

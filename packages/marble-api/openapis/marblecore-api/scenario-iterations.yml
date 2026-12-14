@@ -319,6 +319,13 @@
         schema:
           type: string
           format: uuid
+    requestBody:
+      description: Optional version note. A request without a body commits without a note.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/CommitScenarioIterationBody'
+      required: false
     responses:
       '200':
         description: The committed scenario iteration
@@ -447,6 +454,9 @@ components:
         - created_at
         - updated_at
         - archived
+        - version_note
+        - committed_at
+        - committed_by
       properties:
         id:
           type: string
@@ -465,6 +475,27 @@ components:
           format: date-time
         archived:
           type: boolean
+        version_note:
+          type: string
+          nullable: true
+          description: The author's account of what this version changes and why. Null on drafts and on versions committed without a note.
+        committed_at:
+          type: string
+          format: date-time
+          nullable: true
+          description: When the draft was committed into this version. Null on drafts and on versions committed before this field existed.
+        committed_by:
+          nullable: true
+          description: Who committed this version. Null on drafts, on old versions and on commits made with an API key.
+          allOf:
+            - $ref: 'users.yml#/components/schemas/UserRefDto'
+    CommitScenarioIterationBody:
+      type: object
+      properties:
+        version_note:
+          type: string
+          maxLength: 5000
+          description: Trimmed by the backend. An empty note is stored as null.
     ScenarioIterationWithBodyDto:
       allOf:
         - $ref: '#/components/schemas/ScenarioIterationDto'

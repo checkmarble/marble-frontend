@@ -9,6 +9,8 @@ import { ScreeningCategory } from './screening';
 
 export type ScreeningConfig = Partial<{
   id: string;
+  /** Identifies the config across iterations: a draft created from an iteration keeps it. Output only. */
+  stableScreeningConfigId: string;
   name: string;
   description: string;
   ruleGroup: string;
@@ -76,6 +78,7 @@ export function normalizeScreeningQueryLists(
 export function adaptScreeningConfig(dto: ScreeningConfigDto): ScreeningConfig {
   return {
     id: dto.id,
+    stableScreeningConfigId: dto.stable_screening_config_id,
     name: dto.name,
     description: dto.description,
     ruleGroup: dto.rule_group,
