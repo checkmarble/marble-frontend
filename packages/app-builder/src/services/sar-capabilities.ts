@@ -1,10 +1,9 @@
-import { isSarActionAllowed, type Sar } from '@app-builder/models/sar';
+import { isSarActionAllowed, isSarLocked, type Sar } from '@app-builder/models/sar';
 import { createContext, useContext } from 'react';
 
 /**
- * Switches for SAR capabilities whose backend contract is proposed in MAR-2545 but not served yet. Each is off until
- * the backend ships and confirms its part; with every switch off, the SAR tab behaves as it did before the life cycle.
- * Turning one on in tests or locally never means the capability is released.
+ * SAR capability switches, on once the backend serves them (MAR-2581). With the life cycle on, one still off shows
+ * disabled as coming soon on a Pending SAR; with every switch off, the SAR tab behaves as before the life cycle.
  */
 export type SarCapabilities = {
   /** Server states in the case header and SAR tab, Filed and Cancelled history, Create SAR again, Cancel with a reason. */
@@ -31,7 +30,16 @@ export const SAR_CAPABILITIES_OFF: SarCapabilities = {
   validation: false,
 };
 
-export const SarCapabilitiesContext = createContext<SarCapabilities>(SAR_CAPABILITIES_OFF);
+export const SAR_CAPABILITIES: SarCapabilities = {
+  lifecycle: true,
+  factSchema: true,
+  exportRecap: true,
+  exportChecks: false,
+  filing: false,
+  validation: false,
+};
+
+export const SarCapabilitiesContext = createContext<SarCapabilities>(SAR_CAPABILITIES);
 
 export function useSarCapabilities(): SarCapabilities {
   return useContext(SarCapabilitiesContext);
@@ -48,5 +56,14 @@ export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
     canSendBack: lifecycle && validation && isSarActionAllowed(sar, 'send_back'),
     canRecall: lifecycle && validation && isSarActionAllowed(sar, 'recall'),
     primary,
+  };
+}
+
+export function sarComingSoon(sar: Pick<Sar, 'status'>, capabilities: SarCapabilities) {
+  const soon = capabilities.lifecycle && !isSarLocked(sar);
+  return {
+    exportChecks: soon && !capabilities.exportChecks,
+    filing: soon && !capabilities.filing,
+    validation: soon && !capabilities.validation,
   };
 }

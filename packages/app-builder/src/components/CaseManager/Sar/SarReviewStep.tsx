@@ -3,10 +3,10 @@ import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarExport, sarFilingBlockers, sarFormatFamily } from '@app-builder/models/sar';
 import { sarExportDownloadUrl, useSarExportContentQuery, useSarExportsQuery } from '@app-builder/queries/sar/exports';
-import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { sarComingSoon, sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useIsMutating } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CtaV2ClassName, cn, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -40,6 +40,16 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
   const [view, setView] = useState<ReviewView>(showRecap && sar.status !== 'filed' ? 'report' : 'download');
 
   const { canFile, canSendForReview, canSendBack, canRecall, primary } = sarReviewActions(sar, capabilities);
+  const soon = sarComingSoon(sar, capabilities);
+  const soonNoteId = useId();
+  const soonNote =
+    soon.validation && soon.filing
+      ? 'sar:soon.review_actions'
+      : soon.filing
+        ? 'sar:soon.filing'
+        : soon.validation
+          ? 'sar:soon.validation'
+          : null;
   const filingBlockers = sarFilingBlockers({ sar, selected: activeExport, latest });
   const [fileOpen, setFileOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
@@ -171,6 +181,11 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
         {capabilities.exportChecks && activeExport ? (
           <SarXsdCheckPanel check={activeExport.xsdCheck} onFixPath={isSarLocked(sar) ? undefined : onFixPath} />
         ) : null}
+        {soon.exportChecks && activeExport ? (
+          <Callout className="shrink-0" color="grey" icon="lightbulb" bordered role="status">
+            {t('sar:soon.export_checks')}
+          </Callout>
+        ) : null}
         {exportsQuery.isPending ? (
           <Spinner className="size-6" />
         ) : exportsQuery.isError ? (
@@ -216,6 +231,21 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
           {t('sar:review.back')}
         </Button>
         <div className="flex flex-wrap items-center gap-sm">
+          {soonNote ? (
+            <span id={soonNoteId} className="text-xs text-grey-secondary">
+              {t(soonNote)}
+            </span>
+          ) : null}
+          {soon.validation ? (
+            <Button variant="secondary" disabled aria-describedby={soonNoteId}>
+              {t('sar:actions.send_for_review')}
+            </Button>
+          ) : null}
+          {soon.filing ? (
+            <Button variant="primary" disabled aria-describedby={soonNoteId}>
+              {t('sar:filing.mark_as_filed')}
+            </Button>
+          ) : null}
           {canRecall ? <SarRecallAction sar={sar} /> : null}
           {canSendBack ? (
             <SarNoteAction sar={sar} action="send_back" open={sendBackOpen} onOpenChange={setSendBackOpen} />

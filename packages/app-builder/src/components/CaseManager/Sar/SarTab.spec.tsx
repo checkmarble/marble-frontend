@@ -60,6 +60,7 @@ import {
 import { DataModelContextProvider } from '@app-builder/services/data/data-model';
 import { type DataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import {
+  SAR_CAPABILITIES,
   SAR_CAPABILITIES_OFF,
   type SarCapabilities,
   SarCapabilitiesContext,
@@ -375,7 +376,7 @@ describe('SAR creation', () => {
       expect(createSarFn).toHaveBeenCalledWith({ data: { caseId: fresh.caseId, formatKey: tracfin.key } }),
     );
     expect(navigate).toHaveBeenCalledWith(expect.objectContaining({ to: '/cases/s/$caseId/sar' }));
-    expect(await screen.findByText('sar:tab_progress:1,3')).toBeTruthy();
+    expect(await screen.findByText('sar:tab_state:sar:status.pending,1,3')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'sar:create.button' })).toBeNull();
   });
 });
@@ -2049,7 +2050,8 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
       expect(await screen.findByRole('link', { name: `sar:tab_state:sar:status.${status},3,3` })).toBeTruthy();
       expect(Boolean(screen.queryByRole('button', { name: 'sar:actions.send_back' }))).toBe(validation);
       expect(screen.getByRole('button', { name: 'sar:actions.cancel' })).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'sar:actions.send_for_review' })).toBeNull();
+      const sendForReview = { name: 'sar:actions.send_for_review', description: 'sar:soon.validation' };
+      expect(screen.queryByRole('button', sendForReview)?.hasAttribute('disabled') ?? false).toBe(!validation);
       expect(screen.queryByRole('button', { name: /sar:actions.recall/ })).toBeNull();
       expect(await screen.findByRole('region', { name: 'sar:recap.persons' })).toBeTruthy();
       expect(screen.getByText(`sar:recap.source:${draft.version}`)).toBeTruthy();
@@ -2151,7 +2153,8 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     renderTab({ sar: pending, step: 'review', capabilities: { ...ALL_ON, filing: false, exportRecap: false } });
 
     expect(await screen.findByText('Add the IBAN of the second account.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'sar:filing.mark_as_filed' })).toBeNull();
+    const filingSoon = { name: 'sar:filing.mark_as_filed', description: 'sar:soon.filing' };
+    expect(screen.getByRole('button', filingSoon).hasAttribute('disabled')).toBe(true);
     const mod = /mac/i.test(`${navigator.platform} ${navigator.userAgent}`) ? { metaKey: true } : { ctrlKey: true };
     await screen.findByRole('button', { name: 'sar:actions.send_for_review' });
     fireEvent.keyDown(document, { key: 'Enter', code: 'Enter', ...mod });
@@ -2173,6 +2176,18 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
         data: { action: 'recall', sarId: draft.id, version: draft.version },
       }),
     );
+
+    cleanup();
+    renderTab({ sar: { ...pending, allowedActions: ['cancel'] }, step: 'review', capabilities: SAR_CAPABILITIES });
+    await screen.findByRole('tab', { name: 'sar:review.tabs.report' });
+    for (const name of ['sar:actions.send_for_review', 'sar:filing.mark_as_filed']) {
+      expect(
+        screen.getByRole('button', { name, description: 'sar:soon.review_actions' }).hasAttribute('disabled'),
+      ).toBe(true);
+    }
+    fireEvent.click(screen.getByRole('tab', { name: 'sar:review.tabs.download' }));
+    expect(await screen.findByText('sar:soon.export_checks')).toBeTruthy();
+    expect(screen.queryByText(/sar:xsd\./)).toBeNull();
 
     cleanup();
     renderTab({ sar: pending, step: 'review' });
