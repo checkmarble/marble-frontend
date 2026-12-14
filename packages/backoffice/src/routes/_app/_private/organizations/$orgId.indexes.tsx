@@ -9,9 +9,7 @@ export const Route = createFileRoute('/_app/_private/organizations/$orgId/indexe
   loader: ({ params, context }) => {
     context.queryClient.query(listOrganizationIndexesQueryOptions(params.orgId)).catch(noop);
   },
-  errorComponent: ({ error }) => {
-    return <ErrorComponent message="Something went wrong while fetching the organization indexes" />;
-  },
+  errorComponent: () => <ErrorComponent message="Something went wrong while fetching the organization indexes" />,
 });
 
 function RouteComponent() {
