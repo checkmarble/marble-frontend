@@ -5,32 +5,35 @@ import { listOrganizationIndexesQueryOptions } from '@bo/data/organization';
 import { formatIndexDefinition, INDEX_TOKEN_CLASSES } from '@bo/utils/index-definition';
 import type { ClientDbIndexDto } from 'marble-api/generated/backoffice-api';
 import { Highlight } from 'prism-react-renderer';
+import * as R from 'remeda';
 import { cn, Tag, type TagProps, Typo } from 'ui-design-system';
 
 const ErrorComponent = makeQueryErrorComponent(<span>Something went wrong while fetching organization indexes</span>);
 
-const STATUS_LABELS: Record<ClientDbIndexDto['status'], string> = {
-  valid: 'Valid',
-  in_progress: 'In progress',
-  failed: 'Failed',
-};
+const STATUS_DISPLAY = {
+  valid: { label: 'Valid', color: 'green' },
+  in_progress: { label: 'In progress', color: 'orange' },
+  failed: { label: 'Failed', color: 'red' },
+} satisfies Record<ClientDbIndexDto['status'], { label: string; color: TagProps['color'] }>;
 
-const STATUS_TAG_COLORS: Record<ClientDbIndexDto['status'], TagProps['color']> = {
-  valid: 'green',
-  in_progress: 'orange',
-  failed: 'red',
-};
+// Decimal units, matching the SI definitions Intl uses for these unit identifiers.
+// The short form of 'byte' is "byte" whatever the count in English, hence the long form for it.
+const BYTE_FORMATTERS = (['byte', 'kilobyte', 'megabyte', 'gigabyte', 'terabyte'] as const).map(
+  (unit) =>
+    new Intl.NumberFormat('en', {
+      style: 'unit',
+      unit,
+      unitDisplay: unit === 'byte' ? 'long' : 'short',
+      maximumFractionDigits: 1,
+    }),
+);
 
 const formatBytes = (bytes: number) => {
-  const units = ['B', 'KB', 'MB', 'GB', 'TB'];
-  let value = bytes;
-  let unit = 0;
-  while (value >= 1024 && unit < units.length - 1) {
-    value /= 1024;
-    unit += 1;
-  }
-  return `${unit === 0 ? value : value.toFixed(1)} ${units[unit]}`;
+  const exponent = bytes > 0 ? Math.min(Math.floor(Math.log10(bytes) / 3), BYTE_FORMATTERS.length - 1) : 0;
+  return BYTE_FORMATTERS[exponent]!.format(bytes / 1000 ** exponent);
 };
+
+const countFormatter = new Intl.NumberFormat('en');
 
 export const OrganizationIndexesPage = ({ orgId }: { orgId: string }) => {
   return (
@@ -54,15 +57,17 @@ export const OrganizationIndexesPage = ({ orgId }: { orgId: string }) => {
 };
 
 const IndexesTable = ({ indexes }: { indexes: ClientDbIndexDto[] }) => {
-  const countByStatus = (status: ClientDbIndexDto['status']) => indexes.filter((idx) => idx.status === status).length;
+  const countsByStatus = R.countBy(indexes, (idx) => idx.status);
 
   return (
     <div className="flex flex-col gap-md">
       <div className="flex flex-wrap gap-md text-s">
         <span>{indexes.length} indexes</span>
-        <span>{countByStatus('valid')} valid</span>
-        <span>{countByStatus('in_progress')} in progress</span>
-        <span>{countByStatus('failed')} failed</span>
+        {R.entries(STATUS_DISPLAY).map(([status, { label }]) => (
+          <span key={status}>
+            {countsByStatus[status] ?? 0} {label.toLowerCase()}
+          </span>
+        ))}
       </div>
 
       {indexes.length === 0 ? (
@@ -89,6 +94,8 @@ const IndexesTable = ({ indexes }: { indexes: ClientDbIndexDto[] }) => {
 };
 
 const IndexRow = ({ index }: { index: ClientDbIndexDto }) => {
+  const { label, color } = STATUS_DISPLAY[index.status];
+
   return (
     <div className="grid grid-cols-subgrid col-span-full items-start border-b border-grey-border last:border-b-0 hover:bg-surface-row-hover">
       <div className="flex min-w-0 flex-col gap-xs p-md">
@@ -102,58 +109,60 @@ const IndexRow = ({ index }: { index: ClientDbIndexDto }) => {
       </div>
       <div className="p-md text-s">{index.table_name}</div>
       <div className="p-md">
-        <Tag color={STATUS_TAG_COLORS[index.status]} size="small">
-          {STATUS_LABELS[index.status]}
+        <Tag color={color} size="small">
+          {label}
         </Tag>
       </div>
       <div className="p-md text-s">
         {index.status === 'in_progress' ? (
-          <div className="flex flex-col gap-xs">
-            <span>
-              {index.phase ?? 'Building'}
-              {index.percent_done !== null && index.percent_done !== undefined ? ` · ${index.percent_done}%` : null}
-            </span>
-            {index.percent_done !== null && index.percent_done !== undefined ? (
-              <div
-                className="h-1.5 w-full overflow-hidden rounded-full bg-grey-background"
-                role="progressbar"
-                aria-label={`Build progress ${index.percent_done}%`}
-                aria-valuemin={0}
-                aria-valuemax={100}
-                aria-valuenow={index.percent_done}
-              >
-                <div className="h-full rounded-full bg-orange-primary" style={{ width: `${index.percent_done}%` }} />
-              </div>
-            ) : null}
-          </div>
+          <IndexBuildProgress phase={index.phase} percentDone={index.percent_done} />
         ) : (
           <span className="text-grey-secondary">—</span>
         )}
       </div>
       <div className="p-md text-s tabular-nums">{formatBytes(index.size_bytes)}</div>
-      <div className="p-md text-s tabular-nums">{index.scans}</div>
+      <div className="p-md text-s tabular-nums">{countFormatter.format(index.scans)}</div>
+    </div>
+  );
+};
+
+const IndexBuildProgress = ({ phase, percentDone }: { phase?: string | null; percentDone?: number | null }) => {
+  const hasPercent = percentDone !== null && percentDone !== undefined;
+
+  return (
+    <div className="flex flex-col gap-xs">
+      <span>
+        {phase ?? 'Building'}
+        {hasPercent ? ` · ${percentDone}%` : null}
+      </span>
+      {hasPercent ? (
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-grey-background"
+          role="progressbar"
+          aria-label={`Build progress ${percentDone}%`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={percentDone}
+        >
+          <div className="h-full rounded-full bg-orange-primary" style={{ width: `${percentDone}%` }} />
+        </div>
+      ) : null}
     </div>
   );
 };
 
 const IndexDefinitionCode = ({ definition }: { definition: string }) => {
-  const code = formatIndexDefinition(definition);
-
   return (
-    <Highlight code={code} language="sql">
-      {({ tokens, getTokenProps }) => (
+    <Highlight code={formatIndexDefinition(definition)} language="sql">
+      {({ tokens }) => (
         <pre className="mt-xs rounded-sm bg-surface-page p-sm font-mono text-xs break-all whitespace-pre-wrap text-grey-primary">
           {tokens.map((line, lineIndex) => (
             <div key={lineIndex}>
-              {line.map((token, tokenIndex) => {
-                const { children } = getTokenProps({ token, key: tokenIndex });
-                const typeClasses = token.types.map((type) => INDEX_TOKEN_CLASSES[type]);
-                return (
-                  <span key={tokenIndex} className={cn(typeClasses)}>
-                    {children}
-                  </span>
-                );
-              })}
+              {line.map((token, tokenIndex) => (
+                <span key={tokenIndex} className={cn(token.types.map((type) => INDEX_TOKEN_CLASSES[type]))}>
+                  {token.content}
+                </span>
+              ))}
             </div>
           ))}
         </pre>
