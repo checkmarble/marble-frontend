@@ -3,7 +3,7 @@ import { useGraphViewSettings } from '@app-builder/components/Graph/contexts/Gra
 import { useLayoutInitializedNodes } from '@app-builder/components/ReactFlow';
 import { type DataModel } from '@app-builder/models/data-model';
 import { type GraphData } from '@app-builder/models/graph';
-import { applyEdgeChanges, applyNodeChanges, type EdgeChange, type NodeChange } from '@xyflow/react';
+import { type EdgeChangeset, type NodeChangeset } from '@xyflow/react';
 import { reachableNodeIds } from 'ego-graph';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { createGraphTypeHelpers } from './data-model-map';
@@ -98,10 +98,10 @@ export function useLaidOutGraph({ data, dataModel }: { data: GraphData; dataMode
     setEdges(filteredLayout.edges);
   }, [filteredLayout]);
 
-  const onNodesChange = useCallback((changes: NodeChange<GraphRfNode>[]) => {
+  const onNodesChange = useCallback((changes: NodeChangeset<GraphRfNode>) => {
     setNodes((nds) => {
-      const next = applyNodeChanges(changes, nds);
-      const shouldRetarget = changes.some((c) => c.type === 'position' || c.type === 'dimensions');
+      const next = changes.applyTo(nds);
+      const shouldRetarget = changes.getByType('position').length > 0 || changes.getByType('dimensions').length > 0;
       if (shouldRetarget) {
         setEdges((eds) => withBestHandles(next, eds));
       }
@@ -109,8 +109,8 @@ export function useLaidOutGraph({ data, dataModel }: { data: GraphData; dataMode
     });
   }, []);
 
-  const onEdgesChange = useCallback((changes: EdgeChange<GraphRfEdge>[]) => {
-    setEdges((eds) => applyEdgeChanges(changes, eds));
+  const onEdgesChange = useCallback((changes: EdgeChangeset<GraphRfEdge>) => {
+    setEdges((eds) => changes.applyTo(eds));
   }, []);
 
   return {

@@ -203,7 +203,7 @@ export function GraphImpl({ data, dataModel }: GraphImplProps) {
         maxZoom={5}
         minZoom={0.1}
         proOptions={{ hideAttribution: true }}
-        colorMode={theme.theme}
+        forceColorMode={theme.theme}
       >
         <GraphMeasuredLayout layoutElements={autoLayoutElements} />
         <Controls position="bottom-left" className="z-10" fitViewOptions={graphFitViewOptions}>

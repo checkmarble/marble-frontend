@@ -5,6 +5,7 @@ import { graphFitViewOptions } from '@app-builder/components/Graph/lib/graph-fit
 import { GraphRfEdge, GraphRfNode } from '@app-builder/components/Graph/lib/graph-rf-types';
 import { EMPTY_HOVER_TRAIL, shortestPathUnion } from '@app-builder/components/Graph/lib/hover-trail';
 import { GraphMeasuredLayout, useLaidOutGraph } from '@app-builder/components/Graph/lib/use-laid-out-graph';
+import { useTheme } from '@app-builder/contexts/ThemeContext';
 import { DataModel } from '@app-builder/models';
 import {
   type GraphData,
@@ -254,6 +255,7 @@ export function useRelationGraph(dataModel: DataModel, relations: GraphRelation[
 }
 
 export function SampleGraph({ data, dataModel }: { data: GraphData; dataModel: DataModel }) {
+  const theme = useTheme();
   const { nodes, edges, onNodesChange, onEdgesChange, autoLayoutElements, graphIndex, flatGraph } = useLaidOutGraph({
     data,
     dataModel,
@@ -309,6 +311,7 @@ export function SampleGraph({ data, dataModel }: { data: GraphData; dataModel: D
         nodesConnectable={false}
         zoomOnScroll={false}
         proOptions={{ hideAttribution: true }}
+        forceColorMode={theme.theme}
       >
         <GraphMeasuredLayout layoutElements={autoLayoutElements} />
       </ReactFlow>

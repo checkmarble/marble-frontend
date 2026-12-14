@@ -12,7 +12,7 @@
   "author": "",
   "license": "ISC",
   "devDependencies": {
-    "@types/react": "19.3.0"
+    "@types/react": "19.3.3"
   },
   "peerDependencies": {
     "react": "^19.3.0",

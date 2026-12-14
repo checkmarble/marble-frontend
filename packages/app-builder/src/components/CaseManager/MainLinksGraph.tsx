@@ -3,6 +3,7 @@ import { GraphIndexProvider } from '@app-builder/components/Graph/contexts/Graph
 import { graphEdgeTypes, graphNodeTypes } from '@app-builder/components/Graph/GraphComponents';
 import { graphFitViewOptions } from '@app-builder/components/Graph/lib/graph-fit-view';
 import { GraphMeasuredLayout, useLaidOutGraph } from '@app-builder/components/Graph/lib/use-laid-out-graph';
+import { useTheme } from '@app-builder/contexts/ThemeContext';
 import { type DataModel } from '@app-builder/models/data-model';
 import { type GraphData } from '@app-builder/models/graph';
 import { useGetGenerateGraphQuery } from '@app-builder/queries/graph/generate-graph';
@@ -58,6 +59,7 @@ export function MainLinksGraph({ objectType, objectId, dataModel }: MainLinksGra
 }
 
 function MainLinksGraphCanvas({ data, dataModel }: { data: GraphData; dataModel: DataModel }) {
+  const theme = useTheme();
   const { nodes, edges, onNodesChange, onEdgesChange, autoLayoutElements, graphIndex } = useLaidOutGraph({
     data,
     dataModel,
@@ -82,6 +84,7 @@ function MainLinksGraphCanvas({ data, dataModel }: { data: GraphData; dataModel:
         elementsSelectable={false}
         zoomOnScroll={false}
         proOptions={{ hideAttribution: true }}
+        forceColorMode={theme.theme}
       >
         <GraphMeasuredLayout layoutElements={autoLayoutElements} />
       </ReactFlow>
