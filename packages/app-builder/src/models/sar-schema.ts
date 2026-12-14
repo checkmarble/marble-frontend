@@ -15,6 +15,7 @@ export type SarCodeList = {
 
 type SarSchemaNodeBase = {
   name: string;
+  fact?: string;
   template: string;
   label: string;
   required: boolean;
@@ -99,6 +100,52 @@ function acceptsManualValue(node: SarSpecNodeDto): boolean {
   return true;
 }
 
+// Older TRACFIN specs omit many labels. Keep supplied labels in the regulator's
+// language and never change the names or paths used for writes.
+const tracfinLabels: Record<string, string> = {
+  cadreLegal: 'Cadre légal',
+  natureSoupconPenale: 'Nature du soupçon pénal',
+  autreNatureSoupconPenale: 'Autre nature du soupçon pénal',
+  natureFraudeFiscale: 'Nature de la fraude fiscale',
+  autreNatureFraudeFiscale: 'Autre nature de la fraude fiscale',
+  nomNaissance: 'Nom de naissance',
+  nomDusage: 'Nom d’usage',
+  nomUsage: 'Nom d’usage',
+  prenom: 'Prénom',
+  dateNaissance: 'Date de naissance',
+  dateNaissanceEstimation: 'Date de naissance estimée',
+  lieuNaissance: 'Lieu de naissance',
+  paysNaissance: 'Pays de naissance',
+  nationalite: 'Nationalité',
+  denominationSociale: 'Dénomination sociale',
+  nomAutreTypeRegistre: 'Nom de l’autre registre',
+  lienAutrePp: 'Lien avec une autre personne physique',
+  lienAutrePm: 'Lien avec une autre personne morale',
+  typeRelation: 'Type de relation',
+  typeOperation: 'Type d’opération',
+  refInterne: 'Référence interne',
+  numIdPro: 'Identifiant professionnel',
+  typeVoie: 'Type de voie',
+  nomVoie: 'Nom de la voie',
+  complementNumero: 'Complément de numéro',
+  numero: 'Numéro',
+  libelle: 'Libellé',
+  iban: 'IBAN',
+  bic: 'BIC',
+  _text: 'Texte',
+};
+
+function nodeLabel(node: SarSpecNodeDto, formatKey: string): string {
+  if (node.label?.trim()) return node.label;
+  const fallback = formatKey.startsWith('tracfin:') ? tracfinLabels[node.name] : undefined;
+  if (fallback) return fallback;
+  const words = node.name
+    .replaceAll('_', ' ')
+    .replace(/([a-z])([A-Z])/g, '$1 $2')
+    .trim();
+  return words.replace(/^./, (first) => first.toUpperCase());
+}
+
 /** The format spec as the generic schema the SAR components render; identifier nodes are left out. */
 export function adaptSarSchema(dto: SarSpecDto): SarSchema {
   const codeLists = new Map(Object.entries(dto.code_lists).map(([name, list]) => [name, adaptCodeList(list)]));
@@ -110,7 +157,8 @@ export function adaptSarSchema(dto: SarSpecDto): SarSchema {
     const base: SarSchemaNodeBase = {
       name: node.name,
       template: node.template,
-      label: node.label || node.name,
+      fact: node.fact,
+      label: nodeLabel(node, dto.format_key),
       required: node.min > 0,
       repeatable: isRepeatable(node),
       maxItems: node.max < 0 ? null : node.max,

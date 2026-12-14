@@ -1,3 +1,4 @@
+import { Callout } from '@app-builder/components/Callout';
 import { type SarExportBlocker, type SarExportBlockerGroup } from '@app-builder/models/sar-draft';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -18,65 +19,70 @@ export function SarExportBlockedCard({ groups, onFixField, onFixQuestion, onDism
   const total = groups.reduce((sum, group) => sum + group.blockers.length, 0);
 
   return (
-    <section
+    <Callout
+      color="red"
+      align="start"
+      icon="error"
+      iconColor="red"
+      bordered
       role="alert"
       aria-label={t('sar:export.blocked.title')}
-      className="border-red-primary bg-red-background flex flex-col gap-md rounded-md border p-md"
     >
-      <div className="flex items-start justify-between gap-sm">
-        <div className="flex flex-col gap-2xs">
-          <div className="flex items-center gap-xs">
-            <Icon icon="error" className="size-4 text-red-primary" />
-            <Typo variant="subtitle1" className="text-red-primary">
-              {t('sar:export.blocked.title')}
-            </Typo>
-            {total > 0 ? (
-              <Tag color="red" size="small">
-                {total}
-              </Tag>
-            ) : null}
-          </div>
-          <p className="text-s text-grey-secondary">{t('sar:export.blocked.description')}</p>
-        </div>
-        <Button
-          variant="secondary"
-          appearance="link"
-          mode="icon"
-          size="small"
-          aria-label={t('sar:export.blocked.close')}
-          onClick={onDismiss}
-        >
-          <Icon icon="cross" className="size-4" />
-        </Button>
-      </div>
-
-      {groups.length === 0 ? (
-        <p className="text-s text-red-primary">{t('sar:refusal.sar_export_blocked')}</p>
-      ) : (
-        <div className="flex flex-col gap-sm">
-          {groups.map((group) => (
-            <Card key={group.key} className="flex flex-col gap-xs p-sm">
-              <div className="flex items-center gap-xs">
-                <Typo variant="subtitle2">{group.label ?? t('sar:export.blocked.other_section')}</Typo>
-                <Tag color="red" size="xs">
-                  {group.blockers.length}
+      <div className="flex min-w-0 flex-1 flex-col gap-md">
+        <div className="flex items-start justify-between gap-sm">
+          <div className="flex flex-col gap-2xs">
+            <div className="flex items-center gap-xs">
+              <Typo variant="subtitle1" className="text-red-primary">
+                {t('sar:export.blocked.title')}
+              </Typo>
+              {total > 0 ? (
+                <Tag color="red" size="small">
+                  {total}
                 </Tag>
-              </div>
-              <ul className="flex flex-col gap-xs">
-                {group.blockers.map((blocker) => (
-                  <BlockerRow
-                    key={blocker.key}
-                    blocker={blocker}
-                    onFixField={onFixField}
-                    onFixQuestion={onFixQuestion}
-                  />
-                ))}
-              </ul>
-            </Card>
-          ))}
+              ) : null}
+            </div>
+            <p className="text-s text-grey-secondary">{t('sar:export.blocked.description')}</p>
+          </div>
+          <Button
+            variant="secondary"
+            appearance="link"
+            mode="icon"
+            size="small"
+            aria-label={t('sar:export.blocked.close')}
+            onClick={onDismiss}
+          >
+            <Icon icon="cross" className="size-4" />
+          </Button>
         </div>
-      )}
-    </section>
+
+        {groups.length === 0 ? (
+          <p className="text-s text-red-primary">{t('sar:refusal.sar_export_blocked')}</p>
+        ) : (
+          <div className="flex flex-col gap-sm">
+            {groups.map((group) => (
+              <Card key={group.key} className="flex flex-col gap-xs p-sm">
+                <div className="flex items-center gap-xs">
+                  <Typo variant="subtitle2">{group.label ?? t('sar:export.blocked.other_section')}</Typo>
+                  <Tag color="red" size="xs">
+                    {group.blockers.length}
+                  </Tag>
+                </div>
+                <ul className="flex flex-col gap-xs">
+                  {group.blockers.map((blocker) => (
+                    <BlockerRow
+                      key={blocker.key}
+                      blocker={blocker}
+                      onFixField={onFixField}
+                      onFixQuestion={onFixQuestion}
+                    />
+                  ))}
+                </ul>
+              </Card>
+            ))}
+          </div>
+        )}
+      </div>
+    </Callout>
   );
 }
 

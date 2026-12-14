@@ -1,7 +1,7 @@
 import { type SarIssue, type SarTodo, type SarValue, sarFormatFamily } from '@app-builder/models/sar';
 import {
   hasSarDraftToReview,
-  isSarValueUnreviewed,
+  isSarValueReviewable,
   type SarDraftField,
   type SarDraftItem,
   type SarDraftList,
@@ -11,28 +11,65 @@ import {
   sarComputedSourcesOf,
   sarItemHasToReview,
   sarItemLabel,
+  sarPathFromTemplate,
   sarPathLabel,
   sarRefSelectOptions,
   sarValueStatus,
 } from '@app-builder/models/sar-draft';
 import { type SarCodeList } from '@app-builder/models/sar-schema';
 import { type ParseKeys } from 'i18next';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Input, Tag, type TagProps } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { sarDraftDomId, useSarDraft } from './SarDraftContext';
+import {
+  type SarDraftIssueFilter,
+  sarDraftDomId,
+  sarDraftInputDomId,
+  sarDraftPrecisionDomId,
+  useSarDraft,
+} from './SarDraftContext';
 import { SarFieldInput, SarMultiCodeInput } from './SarFieldInput';
+import { useSarEditGuard } from './useSarEditGuard';
+
+function matchesIssueFilter(issues: SarIssue[], filter: SarDraftIssueFilter): boolean {
+  if (filter === 'all') return true;
+  if (filter === 'blocking') return issues.some((issue) => issue.severity === 'blocking');
+  return issues.some((issue) => issue.severity === 'warning');
+}
+
+function rowMatchesFilter(row: SarDraftRow, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
+  if (toReviewOnly && !row.toReview) return false;
+  return matchesIssueFilter(row.issues, issueFilter);
+}
+
+function itemMatchesFilter(item: SarDraftItem, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
+  if (toReviewOnly && !sarItemHasToReview(item)) return false;
+  if (issueFilter === 'all') return true;
+  return (
+    matchesIssueFilter(item.issues, issueFilter) ||
+    item.children.some((child) => nodeMatchesFilter(child, toReviewOnly, issueFilter))
+  );
+}
+
+function nodeMatchesFilter(node: SarDraftNode, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
+  if (toReviewOnly && !hasSarDraftToReview(node)) return false;
+  if (issueFilter === 'all') return true;
+  if (matchesIssueFilter(node.issues, issueFilter)) return true;
+  if (node.kind === 'field') return node.rows.some((row) => matchesIssueFilter(row.issues, issueFilter));
+  if (node.kind === 'group') return node.children.some((child) => nodeMatchesFilter(child, toReviewOnly, issueFilter));
+  return node.items.some((item) => itemMatchesFilter(item, toReviewOnly, issueFilter));
+}
 
 export function SarDraftNodeView({ node, depth }: { node: SarDraftNode; depth: number }) {
-  const { toReviewOnly } = useSarDraft();
-  if (toReviewOnly && !hasSarDraftToReview(node)) return null;
+  const { toReviewOnly, issueFilter } = useSarDraft();
+  if (!nodeMatchesFilter(node, toReviewOnly, issueFilter)) return null;
   if (node.kind === 'field') return <SarDraftFieldView node={node} />;
   if (node.kind === 'list') return <SarDraftListView node={node} depth={depth} />;
   return (
-    <div id={sarDraftDomId(node.path)} className="flex flex-col gap-sm">
+    <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
       {depth > 0 ? <NodeHeading label={node.group.label} depth={depth} /> : null}
-      <div className={cn('flex flex-col gap-sm', depth > 0 && 'ps-md')}>
+      <div className={cn('flex flex-col gap-xs', depth > 0 && 'ps-sm')}>
         {node.children.map((child) => (
           <SarDraftNodeView key={child.path} node={child} depth={depth + 1} />
         ))}
@@ -49,13 +86,13 @@ function NodeHeading({ label, depth }: { label: string; depth: number }) {
 
 function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }) {
   const { t } = useTranslation(['sar']);
-  const { readOnly, toReviewOnly, addItem } = useSarDraft();
+  const { readOnly, toReviewOnly, issueFilter, addItem } = useSarDraft();
   const { group } = node;
   const canAdd = group.itemsEditable && !readOnly && (group.maxItems === null || node.items.length < group.maxItems);
-  const items = toReviewOnly ? node.items.filter(sarItemHasToReview) : node.items;
+  const items = node.items.filter((item) => itemMatchesFilter(item, toReviewOnly, issueFilter));
 
   return (
-    <div id={sarDraftDomId(node.path)} className="flex flex-col gap-sm">
+    <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
       <div className="flex items-center gap-sm">
         <NodeHeading label={group.label} depth={depth} />
         <span className="text-2xs text-grey-secondary">
@@ -86,13 +123,13 @@ function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }
 function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: SarDraftItem; depth: number }) {
   const { t } = useTranslation(['sar']);
   const { schema, sar, readOnly, removeItem, preview, jumpTo } = useSarDraft();
-  const label = `${list.group.label} ${item.index + 1}`;
+  const label = sarItemLabel(schema, sar, item.path) ?? `${list.group.label} ${item.index + 1}`;
 
   return (
     <section
       id={sarDraftDomId(item.path)}
       aria-label={label}
-      className="border-purple-border flex flex-col gap-sm border-s-2 ps-md"
+      className="border-purple-border flex flex-col gap-xs border-s-2 ps-sm"
     >
       <div className="flex flex-wrap items-center gap-sm">
         <span className="text-s font-medium">{label}</span>
@@ -150,14 +187,14 @@ function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: Sar
 
 function SarDraftFieldView({ node }: { node: SarDraftField }) {
   const { t } = useTranslation(['sar']);
-  const { readOnly, toReviewOnly, addItem } = useSarDraft();
+  const { readOnly, toReviewOnly, issueFilter, addItem } = useSarDraft();
   const { field } = node;
   if (!field.repeatable) {
     const [row] = node.rows;
     return row ? <SarDraftRowView row={row} /> : null;
   }
   if (field.codeList) return <SarMultiCodeFieldView node={node} codeList={field.codeList} />;
-  const rows = toReviewOnly ? node.rows.filter((r) => r.toReview) : node.rows;
+  const rows = node.rows.filter((row) => rowMatchesFilter(row, toReviewOnly, issueFilter));
   const canAdd = field.editable && !readOnly && (field.maxItems === null || node.rows.length < field.maxItems);
   return (
     <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
@@ -185,6 +222,7 @@ function SarDraftFieldView({ node }: { node: SarDraftField }) {
 
 const statusTag = {
   case_agent: null,
+  mapped: { key: 'sar:draft.status.mapped', color: 'blue' },
   accepted: { key: 'sar:draft.status.accepted', color: 'green' },
   human: { key: 'sar:draft.status.human', color: 'grey' },
   from_settings: { key: 'sar:draft.status.from_settings', color: 'grey' },
@@ -201,6 +239,7 @@ const confidenceKey = {
 
 const originKey = {
   llm: 'sar:draft.origin.llm',
+  mapping: 'sar:draft.origin.mapping',
   org_setting: 'sar:draft.origin.org_setting',
   computed: 'sar:draft.origin.computed',
   manual: 'sar:draft.origin.manual',
@@ -215,20 +254,24 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
   const editable = field.editable && !draft.readOnly;
   const current = value?.value ?? '';
   const missing = current === '' && row.issues.some(isRequiredIssue);
+  const inputId = field.type === 'boolean' ? undefined : sarDraftInputDomId(row.path);
 
   return (
     <FieldRowLayout
       path={row.path}
+      inputId={inputId}
       label={field.label}
       subtitle={valueSubtitle(field.description, value)}
       invalid={row.issues.some((i) => i.severity === 'blocking')}
       onFocus={() => draft.focusField(row.path)}
-      editor={<RowEditor key={`${current}|${row.precision?.value?.value ?? ''}`} row={row} editable={editable} />}
+      editor={<RowEditor row={row} editable={editable} />}
       status={
         <>
           {missing ? <RequiredTag /> : <StatusTag status={status} value={value} />}
-          {editable && status === 'case_agent' ? <AcceptRejectButtons paths={[row.path]} label={field.label} /> : null}
-          {editable && status !== 'case_agent' && draft.history.has(row.path) ? (
+          {editable && isSarValueReviewable(value) ? (
+            <AcceptRejectButtons paths={[row.path]} label={field.label} />
+          ) : null}
+          {editable && !isSarValueReviewable(value) && draft.history.has(row.path) ? (
             <Button
               variant="secondary"
               appearance="link"
@@ -286,15 +329,63 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
   const { field, rows } = node;
   const editable = field.editable && !draft.readOnly;
   const filled = rows.filter((r) => (r.value?.value ?? '') !== '');
-  const unreviewed = rows.filter((r) => isSarValueUnreviewed(r.value));
+  const filledValues = filled.map((r) => r.value?.value ?? '');
+  const unreviewed = rows.filter((r) => isSarValueReviewable(r.value));
   const issues = [...node.issues, ...rows.flatMap((r) => r.issues)];
-  const precision = rows.find((r) => r.precision)?.precision ?? null;
-  const needsPrecision = precision !== null && filled.some((r) => codeList.otherCodes.includes(r.value?.value ?? ''));
+
+  const precision = useMemo(() => {
+    const fromRow = rows.find((r) => r.precision)?.precision;
+    if (fromRow) return fromRow;
+    if (!field.otherPrecision) return null;
+    const precisionNode = draft.schema.nodes[field.otherPrecision];
+    if (precisionNode?.kind !== 'field') return null;
+    const precisionPath = sarPathFromTemplate(precisionNode.template, node.path);
+    return { field: precisionNode, path: precisionPath, value: draft.sar.values[precisionPath] ?? null };
+  }, [draft.sar.values, draft.schema.nodes, field.otherPrecision, node.path, rows]);
+
+  const [pendingOtherCodes, setPendingOtherCodes] = useState<string[]>([]);
+  const activePendingOtherCodes = pendingOtherCodes.filter((code) => !filledValues.includes(code));
+  if (activePendingOtherCodes.length !== pendingOtherCodes.length) {
+    setPendingOtherCodes(activePendingOtherCodes);
+  }
+
+  useSarEditGuard(activePendingOtherCodes.length > 0);
+
+  const displayValues = [...filledValues, ...activePendingOtherCodes];
+  const needsPrecision = precision !== null && displayValues.some((code) => codeList.otherCodes.includes(code));
   const shown = unreviewed[0] ?? filled.find((r) => sarValueStatus(r.value) === 'human') ?? filled[0];
+  const inputId = sarDraftInputDomId(node.path);
+
+  const handleAdd = (code: string) => {
+    if (precision !== null && codeList.otherCodes.includes(code)) {
+      setPendingOtherCodes((previous) => (previous.includes(code) ? previous : [...previous, code]));
+      return;
+    }
+    void draft.addValue(node.path, code);
+  };
+
+  const handleRemove = async (code: string) => {
+    if (activePendingOtherCodes.includes(code)) {
+      setPendingOtherCodes((previous) => previous.filter((item) => item !== code));
+      draft.dropFailedAdd(node.path, code);
+      const otherRemains = [...filledValues, ...activePendingOtherCodes.filter((item) => item !== code)].some((item) =>
+        codeList.otherCodes.includes(item),
+      );
+      if (precision && !otherRemains && (precision.value?.value ?? '') !== '') {
+        await draft.write([{ path: precision.path, value: '' }]);
+      }
+      return;
+    }
+    const removed = filled.find((r) => r.value?.value === code);
+    if (!removed) return;
+    if (activePendingOtherCodes.length > 0) await draft.removeItem(removed.path);
+    else await draft.removeValues([removed.path]);
+  };
 
   return (
     <FieldRowLayout
       path={node.path}
+      inputId={inputId}
       label={field.label}
       subtitle={valueSubtitle(field.description, shown?.value ?? null)}
       invalid={issues.some((i) => i.severity === 'blocking')}
@@ -302,31 +393,39 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
       editor={
         <div className="flex flex-col gap-xs">
           <SarMultiCodeInput
-            id={`sar-draft-input-${node.path}`}
+            id={inputId}
+            size="medium"
             field={field}
             codeList={codeList}
-            values={filled.map((r) => r.value?.value ?? '')}
+            values={displayValues}
             invalid={issues.some((i) => i.severity === 'blocking')}
             disabled={!editable}
-            onAdd={(code) => void draft.addValue(node.path, code)}
-            onRemove={(code) => {
-              const removed = filled.find((r) => r.value?.value === code);
-              if (removed) void draft.removeItem(removed.path);
-            }}
+            onAdd={handleAdd}
+            onRemove={(code) => void handleRemove(code)}
           />
           {needsPrecision && precision ? (
             <PrecisionInput
-              key={precision.value?.value ?? ''}
               precision={precision}
               editable={editable}
-              onSave={(text) => void draft.write([{ path: precision.path, value: text }])}
+              hasPendingCode={activePendingOtherCodes.length > 0}
+              onSave={async (text) => {
+                if (activePendingOtherCodes.length > 0) {
+                  const staged = [...activePendingOtherCodes];
+                  const ok = await draft.addValues(node.path, staged, [{ path: precision.path, value: text }]);
+                  if (ok) {
+                    setPendingOtherCodes((previous) => previous.filter((item) => !staged.includes(item)));
+                  }
+                  return ok;
+                }
+                return draft.write([{ path: precision.path, value: text }]);
+              }}
             />
           ) : null}
         </div>
       }
       status={
         <>
-          {filled.length === 0 && issues.some(isRequiredIssue) ? (
+          {displayValues.length === 0 && issues.some(isRequiredIssue) ? (
             <RequiredTag />
           ) : (
             <StatusTag status={sarValueStatus(shown?.value ?? null)} value={shown?.value ?? null} />
@@ -339,17 +438,44 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
     >
       <IssueList issues={issues} />
       <TodoList todos={[...node.todos, ...rows.flatMap((r) => r.todos)]} />
-      {filled.length > 0 && field.maxItems !== null ? (
+      {displayValues.length > 0 && field.maxItems !== null ? (
         <span className="text-2xs text-grey-secondary">
-          {t('sar:draft.list.count', { count: filled.length, max: field.maxItems })}
+          {t('sar:draft.list.count', { count: displayValues.length, max: field.maxItems })}
         </span>
       ) : null}
     </FieldRowLayout>
   );
 }
 
+const LONG_SUBTITLE_THRESHOLD = 90;
+
+function ExpandableSubtitle({ text }: { text: string }) {
+  const { t } = useTranslation(['sar']);
+  const [expanded, setExpanded] = useState(false);
+  const isLong = text.length > LONG_SUBTITLE_THRESHOLD || text.includes('\n');
+
+  if (!isLong) {
+    return <span className="text-2xs text-grey-secondary break-words">{text}</span>;
+  }
+
+  return (
+    <div className="flex flex-col items-start gap-0.5">
+      <span className={cn('text-2xs text-grey-secondary break-words', !expanded && 'line-clamp-2')}>{text}</span>
+      <button
+        type="button"
+        aria-expanded={expanded}
+        className="text-2xs text-purple-primary font-medium hover:underline"
+        onClick={() => setExpanded((open) => !open)}
+      >
+        {t(expanded ? 'sar:draft.description.show_less' : 'sar:draft.description.show_more')}
+      </button>
+    </div>
+  );
+}
+
 function FieldRowLayout({
   path,
+  inputId,
   label,
   subtitle,
   invalid,
@@ -359,6 +485,7 @@ function FieldRowLayout({
   children,
 }: {
   path: string;
+  inputId?: string;
   label: string;
   subtitle: string | null;
   invalid: boolean;
@@ -389,10 +516,16 @@ function FieldRowLayout({
         active && 'ring-2 ring-purple-primary',
       )}
     >
-      <div className="flex items-start gap-md">
-        <div className="flex w-48 shrink-0 flex-col pt-xs">
-          <span className="text-s font-medium break-words">{label}</span>
-          {subtitle ? <span className="text-2xs text-grey-secondary break-words">{subtitle}</span> : null}
+      <div className="grid grid-cols-1 gap-xs @[640px]/draft:grid-cols-[minmax(10rem,12rem)_minmax(0,1fr)_auto] @[640px]/draft:items-start @[640px]/draft:gap-x-sm">
+        <div className="flex min-w-0 flex-col gap-0.5 @[640px]/draft:pt-1">
+          {inputId ? (
+            <label htmlFor={inputId} className="text-s font-medium break-words">
+              {label}
+            </label>
+          ) : (
+            <span className="text-s font-medium break-words">{label}</span>
+          )}
+          {subtitle ? <ExpandableSubtitle text={subtitle} /> : null}
           {selected ? (
             <Tag color="purple" size="small" className="mt-xs self-start">
               <Icon icon="tick" className="size-3.5" />
@@ -400,10 +533,14 @@ function FieldRowLayout({
             </Tag>
           ) : null}
         </div>
-        <div className="min-w-0 flex-1">{editor}</div>
-        <div className="flex min-h-10 shrink-0 flex-wrap items-center justify-end gap-xs">{status}</div>
+        <div className="min-w-0">{editor}</div>
+        <div className="flex min-h-8 shrink-0 flex-wrap items-center justify-start gap-xs @[640px]/draft:justify-end">
+          {status}
+        </div>
+        <div className="flex min-w-0 flex-col gap-xs empty:hidden @[640px]/draft:col-span-2 @[640px]/draft:col-start-2">
+          {children}
+        </div>
       </div>
-      <div className="flex flex-col gap-xs ps-[calc(12rem+var(--spacing-md))]">{children}</div>
     </div>
   );
 }
@@ -471,8 +608,7 @@ function AcceptRejectButtons({
         size="small"
         aria-label={t('sar:draft.value.reject', { label })}
         onClick={() => {
-          if (!rejectsByRemoving) void draft.reject(paths);
-          else for (const path of paths) void draft.removeItem(path);
+          void (rejectsByRemoving ? draft.removeValues(paths) : draft.reject(paths));
         }}
       >
         <Icon icon="cross" className="size-4" />
@@ -483,16 +619,40 @@ function AcceptRejectButtons({
 
 function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
   const { t } = useTranslation(['sar']);
-  const { schema, sar, write, jumpTo, preview } = useSarDraft();
+  const { schema, sar, write, jumpTo, preview, resetCounts, dropFailedWrites } = useSarDraft();
   const { field, precision } = row;
   const current = row.value?.value ?? '';
+  // A refusal reloads the SAR before the write resolves: roll back to that, not to this render.
+  const currentRef = useRef(current);
+  currentRef.current = current;
+  const ownPaths = precision ? [row.path, precision.path] : [row.path];
+  const resetCount = resetCounts.get(row.path) ?? 0;
+
+  const [prevCurrent, setPrevCurrent] = useState(current);
+  const [prevResetCount, setPrevResetCount] = useState(resetCount);
   const [text, setText] = useState(current);
   const [code, setCode] = useState(current);
+
+  if (resetCount !== prevResetCount) {
+    setPrevResetCount(resetCount);
+    setPrevCurrent(current);
+    setText(current);
+    setCode(current);
+  } else if (current !== prevCurrent) {
+    setPrevCurrent(current);
+    if (text === prevCurrent) setText(current);
+    if (code === prevCurrent) setCode(current);
+  }
+
   const otherCodes = field.codeList?.otherCodes ?? [];
   const needsPrecision = precision !== null && otherCodes.includes(code);
   const refItemLabel = field.refTargets.length > 0 && current ? sarItemLabel(schema, sar, current) : null;
   const badDate = field.type === 'date' && text !== '' && !SAR_DATE_PATTERN.test(text);
   const choosesOnChange = field.codeList !== null || field.type === 'boolean' || field.type === 'ref';
+
+  const hasPendingText = !choosesOnChange && text !== current;
+  const hasPendingOtherCode = needsPrecision && code !== current;
+  useSarEditGuard(hasPendingText || hasPendingOtherCode);
 
   const commitChoice = (next: string) => {
     setCode(next);
@@ -502,7 +662,13 @@ function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
     if (precision && !field.repeatable && (precision.value?.value ?? '') !== '') {
       writes.push({ path: precision.path, value: '' });
     }
-    if (next !== current || writes.length > 1) void write(writes);
+    if (next === current && writes.length === 1) {
+      dropFailedWrites(ownPaths);
+      return;
+    }
+    void write(writes).then((ok) => {
+      if (!ok) setCode((shown) => (shown === next ? currentRef.current : shown));
+    });
   };
 
   return (
@@ -510,7 +676,8 @@ function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
       <div className="flex items-center gap-xs">
         <div className="min-w-0 flex-1">
           <SarFieldInput
-            id={`sar-draft-input-${row.path}`}
+            id={sarDraftInputDomId(row.path)}
+            size="medium"
             field={field}
             value={choosesOnChange ? code : text}
             invalid={badDate || row.issues.some((i) => i.severity === 'blocking')}
@@ -519,7 +686,8 @@ function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
             refOptions={field.type === 'ref' ? sarRefSelectOptions(schema, sar, field.refTargets) : undefined}
             onChange={choosesOnChange ? commitChoice : setText}
             onCommit={() => {
-              if (text !== current && !badDate) void write([{ path: row.path, value: text }]);
+              if (text === current) dropFailedWrites([row.path]);
+              else if (!badDate) void write([{ path: row.path, value: text }]);
             }}
           />
         </div>
@@ -558,8 +726,9 @@ function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
         <PrecisionInput
           precision={precision}
           editable={editable}
+          hasPendingCode={hasPendingOtherCode}
           onSave={(precisionText) =>
-            void write([
+            write([
               { path: row.path, value: code },
               { path: precision.path, value: precisionText },
             ])
@@ -575,33 +744,71 @@ const SAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 function PrecisionInput({
   precision,
   editable,
+  hasPendingCode = false,
   onSave,
 }: {
   precision: NonNullable<SarDraftRow['precision']>;
   editable: boolean;
-  onSave: (text: string) => void;
+  hasPendingCode?: boolean;
+  onSave: (text: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation(['sar']);
-  const [text, setText] = useState(precision.value?.value ?? '');
+  const { resetCounts } = useSarDraft();
+  const serverText = precision.value?.value ?? '';
+  const resetCount = resetCounts.get(precision.path) ?? 0;
+
+  const [prevServerText, setPrevServerText] = useState(serverText);
+  const [prevResetCount, setPrevResetCount] = useState(resetCount);
+  const [text, setText] = useState(serverText);
+  const [saving, setSaving] = useState(false);
+
+  if (resetCount !== prevResetCount) {
+    setPrevResetCount(resetCount);
+    setPrevServerText(serverText);
+    setText(serverText);
+  } else if (serverText !== prevServerText) {
+    setPrevServerText(serverText);
+    if (text === prevServerText) setText(serverText);
+  }
+
   const empty = text.trim() === '';
+  const dirty = text !== serverText || hasPendingCode;
+  useSarEditGuard(dirty, { flush: () => (empty ? Promise.resolve('incomplete') : onSave(text)) });
+
+  const handleSave = () => {
+    if (!editable || empty || saving) return;
+    setSaving(true);
+    void onSave(text).finally(() => setSaving(false));
+  };
+  const reviewable = isSarValueReviewable(precision.value);
+
   return (
     <div className="flex flex-col gap-xs">
-      <div className="flex items-end gap-sm">
-        <label className="flex flex-1 flex-col gap-xs text-xs">
+      <div className="flex flex-wrap items-end gap-sm">
+        <label className="flex min-w-0 flex-1 flex-col gap-xs text-xs">
           <span>{t('sar:draft.precision.label', { label: precision.field.label })}</span>
           <Input
+            id={sarDraftPrecisionDomId(precision.path)}
+            size="medium"
             aria-required
             aria-invalid={empty}
             borderColor={empty ? 'redfigma-47' : 'greyfigma-90'}
             value={text}
-            disabled={!editable}
+            disabled={!editable || saving}
             maxLength={precision.field.maxLength ?? undefined}
             onChange={(e) => setText(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') handleSave();
+            }}
           />
         </label>
-        <Button variant="primary" size="small" disabled={!editable || empty} onClick={() => onSave(text)}>
-          {t('sar:draft.precision.save')}
-        </Button>
+        {editable && reviewable && !dirty ? (
+          <AcceptRejectButtons paths={[precision.path]} label={precision.field.label} />
+        ) : (
+          <Button variant="primary" size="small" disabled={!editable || empty || saving} onClick={handleSave}>
+            {t('sar:draft.precision.save')}
+          </Button>
+        )}
       </div>
       {empty ? <span className="text-xs text-red-primary">{t('sar:draft.precision.required')}</span> : null}
     </div>

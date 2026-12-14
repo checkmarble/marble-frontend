@@ -3,21 +3,31 @@ import { type SarSchema } from '@app-builder/models/sar-schema';
 import { type SarFieldWrite } from '@app-builder/server/sar';
 import { createContext, useContext } from 'react';
 
+export type SarDraftIssueFilter = 'all' | 'blocking' | 'warnings';
+
 export type SarDraftActions = {
   schema: SarSchema;
   sar: Sar;
   readOnly: boolean;
   toReviewOnly: boolean;
+  issueFilter: SarDraftIssueFilter;
   /** The value each field had before this session's last edit or reject of it, for Undo. */
   history: ReadonlyMap<string, string>;
-  write: (writes: SarFieldWrite[]) => Promise<void>;
-  accept: (paths: string[]) => Promise<void>;
-  reject: (paths: string[]) => Promise<void>;
-  undo: (paths: string[]) => Promise<void>;
-  addItem: (container: string) => Promise<void>;
-  /** Adds an item to a repeatable field and writes its value. */
-  addValue: (container: string, value: string) => Promise<void>;
-  removeItem: (item: string) => Promise<void>;
+  /** Incremented on explicit reject/undo so field editors reset local edits without losing unrelated drafts. */
+  resetCounts: ReadonlyMap<string, number>;
+  write: (writes: SarFieldWrite[]) => Promise<boolean>;
+  accept: (paths: string[]) => Promise<boolean>;
+  reject: (paths: string[]) => Promise<boolean>;
+  undo: (paths: string[]) => Promise<boolean>;
+  addItem: (container: string) => Promise<boolean>;
+  /** Adds an item to a repeatable field and writes its value (with optional paired writes in one request). */
+  addValue: (container: string, value: string, extraWrites?: SarFieldWrite[]) => Promise<boolean>;
+  /** Creates one item per value and writes the values and extra writes in one all-or-nothing request. */
+  addValues: (container: string, values: string[], extraWrites?: SarFieldWrite[]) => Promise<boolean>;
+  removeItem: (item: string) => Promise<boolean>;
+  removeValues: (items: string[]) => Promise<boolean>;
+  dropFailedAdd: (container: string, value: string) => void;
+  dropFailedWrites: (paths: string[]) => void;
   /** The Questions the todos refer to, by id; missing while they load. */
   questions: ReadonlyMap<string, SarQuestion>;
   chooseOption: (questionId: string, optionIndex: number) => Promise<void>;
@@ -39,4 +49,12 @@ export function useSarDraft(): SarDraftActions {
 
 export function sarDraftDomId(path: string): string {
   return `sar-node-${path}`;
+}
+
+export function sarDraftInputDomId(path: string): string {
+  return `sar-draft-input-${path}`;
+}
+
+export function sarDraftPrecisionDomId(path: string): string {
+  return `sar-draft-precision-${path}`;
 }

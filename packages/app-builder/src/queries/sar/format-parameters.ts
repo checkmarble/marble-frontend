@@ -4,9 +4,10 @@ import { useServerFn } from '@tanstack/react-start';
 
 export const sarFormatParametersQueryKey = (family: string) => ['sar', 'format-parameters', family] as const;
 
-export function useSarFormatParametersQuery(family: string) {
+export function useSarFormatParametersQuery(family: string, enabled = true) {
   const getSarFormatParameters = useServerFn(getSarFormatParametersFn);
   return useQuery({
+    enabled,
     queryKey: sarFormatParametersQueryKey(family),
     queryFn: () => getSarFormatParameters({ data: { family } }),
   });

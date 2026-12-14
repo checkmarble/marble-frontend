@@ -21,12 +21,12 @@ import {
  */
 
 /** A path with every `[key]` emptied to `[]`: the template of its schema node. */
-function sarTemplateOf(path: string): string {
+export function sarTemplateOf(path: string): string {
   return path.replace(/\[[^\]]*\]/g, '[]');
 }
 
 /** A template at the concrete path of a node sharing its items: each `[]` takes the next key of `path`. */
-function sarPathFromTemplate(template: string, path: string): string {
+export function sarPathFromTemplate(template: string, path: string): string {
   const keys = [...path.matchAll(/\[([^\]]*)\]/g)].map((match) => match[1] ?? '');
   let index = 0;
   return template.replace(/\[\]/g, () => `[${keys[index++] ?? ''}]`);
@@ -36,7 +36,15 @@ function joinPath(parent: string, name: string): string {
   return parent ? `${parent}.${name}` : name;
 }
 
-export type SarValueStatus = 'case_agent' | 'accepted' | 'human' | 'from_settings' | 'computed' | 'cleared' | 'empty';
+export type SarValueStatus =
+  | 'case_agent'
+  | 'mapped'
+  | 'accepted'
+  | 'human'
+  | 'from_settings'
+  | 'computed'
+  | 'cleared'
+  | 'empty';
 
 export function sarValueStatus(value: SarValue | null): SarValueStatus {
   if (!value) return 'empty';
@@ -46,12 +54,19 @@ export function sarValueStatus(value: SarValue | null): SarValueStatus {
   if (value.reviewed) return 'accepted';
   if (value.origin === 'org_setting') return 'from_settings';
   if (value.origin === 'computed') return 'computed';
+  if (value.origin === 'mapping') return 'mapped';
   return 'case_agent';
 }
 
 /** A value the Case Agent wrote that no one has accepted, edited or rejected yet. */
 export function isSarValueUnreviewed(value: SarValue | null): boolean {
   return sarValueStatus(value) === 'case_agent';
+}
+
+/** A Case Agent suggestion or a mapped value: what the analyst accepts or rejects. */
+export function isSarValueReviewable(value: SarValue | null): boolean {
+  const status = sarValueStatus(value);
+  return status === 'case_agent' || status === 'mapped';
 }
 
 export type SarDraftRow = {
@@ -166,7 +181,10 @@ export function buildSarDraft(schema: SarSchema, sar: Sar): SarDraft {
       precision: precision ? { ...precision, value: sar.values[precision.path] ?? null } : null,
       issues,
       todos,
-      toReview: issues.length > 0 || todos.length > 0 || isSarValueUnreviewed(value),
+      toReview:
+        issues.length > 0 ||
+        todos.length > 0 ||
+        [value, precision ? (sar.values[precision.path] ?? null) : null].some(isSarValueReviewable),
     };
     rows.push(draftRow);
     return draftRow;
@@ -277,8 +295,14 @@ export function sarFieldAtPath(schema: SarSchema | undefined, path: string): Sar
   return node?.kind === 'field' ? node : null;
 }
 
-/** Unreviewed Case Agent paths bucketed by confidence, plus count of human-edited values. */
-export function sarConfidenceSummary(sar: Sar): {
+/**
+ * Unreviewed Case Agent paths bucketed by confidence, plus count of human-edited values.
+ * With a schema, only editable fields: the backend refuses the whole bulk accept otherwise.
+ */
+export function sarConfidenceSummary(
+  sar: Sar,
+  schema?: SarSchema,
+): {
   low: string[];
   medium: string[];
   high: string[];
@@ -289,11 +313,12 @@ export function sarConfidenceSummary(sar: Sar): {
   const high: string[] = [];
   let humanCount = 0;
   for (const [path, value] of Object.entries(sar.values)) {
-    if (value.origin === 'manual' && !value.cleared && value.value !== '') humanCount += 1;
+    if (value.humanValue && !value.cleared && value.value !== '') humanCount += 1;
     if (!isSarValueUnreviewed(value)) continue;
+    if (schema && !sarFieldAtPath(schema, path)?.editable) continue;
     if (value.confidence === 'low') low.push(path);
     else if (value.confidence === 'high') high.push(path);
-    else medium.push(path);
+    else if (value.confidence === 'medium') medium.push(path);
   }
   return { low, medium, high, humanCount };
 }
@@ -373,7 +398,7 @@ export function sarRefSelectOptions(
     .map((item) => ({ value: item, label: sarItemLabel(schema, sar, item) ?? item }));
 }
 
-/** The label of an item: its group's label and its rank, e.g. "Personne physique 1". */
+/** Keep the group and rank to distinguish namesakes, including people without a declared name. */
 export function sarItemLabel(schema: SarSchema, sar: Sar, itemPath: string): string | null {
   const match = /^(.*)\[([^\]]*)\]$/.exec(itemPath);
   if (!match) return null;
@@ -381,7 +406,29 @@ export function sarItemLabel(schema: SarSchema, sar: Sar, itemPath: string): str
   const group = schema.nodes[`${sarTemplateOf(container)}[]`];
   const index = (sar.items[container] ?? []).indexOf(key);
   if (!group || index < 0) return null;
-  return `${group.label} ${index + 1}`;
+  const label = `${group.label} ${index + 1}`;
+  if (group.fact !== 'natural_person' && group.fact !== 'legal_person') return label;
+  const template = sarTemplateOf(itemPath);
+  function factValue(fact: string) {
+    const field = schema.fields.find((field) => {
+      if (field.fact !== fact || !field.template.startsWith(`${template}.`)) return false;
+      // Exclude the identities of nested directors, shareholders and other linked people.
+      return !field.template.slice(template.length, field.repeatable ? -2 : undefined).includes('[]');
+    });
+    if (!field) return '';
+    const path = sarPathFromTemplate(field.template, itemPath);
+    if (!field.repeatable) return sar.values[path]?.value.trim() ?? '';
+    const list = path.slice(0, -2);
+    return (sar.items[list] ?? [])
+      .map((id) => sar.values[`${list}[${id}]`]?.value.trim())
+      .filter(Boolean)
+      .join(' ');
+  }
+  const name =
+    group.fact === 'legal_person'
+      ? factValue('company_name') || factValue('trade_name')
+      : [factValue('first_name'), factValue('birth_name') || factValue('used_name')].filter(Boolean).join(' ');
+  return name ? `${name} · ${label}` : label;
 }
 
 export function findSarDraftRows(rows: SarDraftRow[], query: string): SarDraftRow[] {
@@ -457,6 +504,8 @@ export type SarExportBlockerGroup = {
   blockers: SarExportBlocker[];
 };
 
+const SAR_QUESTION_OPEN_CODE = 'question_open';
+
 /**
  * Groups the SAR's blocking issues and open blocking Questions by draft section for the
  * "Generation stopped" card. Issues on the analyst narrative field group under `context`;
@@ -492,8 +541,16 @@ export function groupSarExportBlockers({
     return section ? { key: section.node.path, label: section.label } : { key: '__other__', label: null };
   };
 
+  // The export refusal repeats each open blocking Question as a `question_open` issue.
+  const openQuestionTexts = new Set([
+    ...questions.filter((q) => q.status === 'open' && q.blocking).map((q) => q.text),
+    ...sar.todos.filter((todo) => todo.questionId !== null && todo.severity === 'blocking').map((todo) => todo.message),
+  ]);
   const seenIssues = new Set<string>();
-  const blockingIssues = [...sar.issues, ...refusalIssues].filter((issue) => issue.severity === 'blocking');
+  const blockingIssues = [...sar.issues, ...refusalIssues].filter(
+    (issue) =>
+      issue.severity === 'blocking' && !(issue.code === SAR_QUESTION_OPEN_CODE && openQuestionTexts.has(issue.message)),
+  );
   for (const issue of blockingIssues) {
     const dedupeKey = `${issue.path}/${issue.code}/${issue.message}`;
     if (seenIssues.has(dedupeKey)) continue;

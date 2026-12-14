@@ -86,6 +86,7 @@ export type SarValue = {
   justification: string | null;
   confidence: SarConfidence | null;
   reviewed: boolean;
+  humanValue: boolean;
   cleared: boolean;
   computation: { name: string; inputs: string[] } | null;
 };
@@ -103,6 +104,7 @@ function adaptSarValue(dto: SarValueDto): SarValue {
     justification: dto.justification || null,
     confidence: dto.confidence ?? null,
     reviewed: dto.reviewed,
+    humanValue: dto.human_value ?? (dto.origin === 'manual' || dto.reviewed),
     cleared: dto.cleared,
     computation: dto.computation ?? null,
   };
@@ -139,10 +141,10 @@ export type SarQuestion = {
   kind: SarQuestionDto['kind'];
   status: SarQuestionDto['status'];
   blocking: boolean;
-  severity: string | null;
+  severity: NonNullable<SarQuestionDto['severity']> | null;
   paths: string[];
   text: string;
-  options: { label: string }[];
+  options: { label: string; fills?: { path: string; value: string }[]; clear?: string[]; removeItem?: string }[];
 };
 
 export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
@@ -154,7 +156,12 @@ export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
     severity: dto.severity ?? null,
     paths: dto.paths ?? [],
     text: dto.text,
-    options: (dto.options ?? []).map((option) => ({ label: option.label })),
+    options: (dto.options ?? []).map((option) => ({
+      label: option.label,
+      fills: option.fills ?? [],
+      clear: option.clear ?? [],
+      removeItem: option.remove_item,
+    })),
   };
 }
 
@@ -189,6 +196,8 @@ export type Sar = {
   exportsCount: number;
   lastExportAt: string | null;
   activeJobId: string | null;
+  selectionFrozen?: boolean;
+  contextTruncated?: boolean;
   generation: SarGeneration | null;
   values: Record<string, SarValue>;
   items: Record<string, string[]>;
@@ -209,6 +218,8 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     exportsCount: dto.exports_count,
     lastExportAt: dto.last_export_at,
     activeJobId: dto.active_job_id,
+    selectionFrozen: dto.selection_frozen,
+    contextTruncated: dto.context_truncated,
     generation: dto.generation
       ? { status: dto.generation.status, jobId: dto.generation.job_id, error: dto.generation.error }
       : null,
@@ -251,7 +262,11 @@ export function currentSarSummary(summaries: SarSummary[]): SarSummary | null {
 }
 
 export function isSarSelectionFrozen(sar: Sar): boolean {
-  return sar.generation !== null;
+  return (
+    sar.activeJobId !== null ||
+    (sar.generation !== null && isSarJobRunning(sar.generation.status)) ||
+    (sar.selectionFrozen ?? sar.generation !== null)
+  );
 }
 
 export function isSarJobRunning(status: SarJobStatus): boolean {
@@ -273,7 +288,6 @@ export type SarCandidate = SarObjectRef & {
   data: SarObjectData;
   links: SarLink[];
   selected: boolean;
-  autoAdded: boolean;
   contextOnly: boolean;
   reachedFrom: SarReachedFrom | null;
 };
@@ -283,10 +297,9 @@ export function adaptSarCandidate(dto: SarCandidateDto): SarCandidate {
     table: dto.table,
     objectId: dto.object_id,
     reason: dto.reason,
-    data: (dto.data ?? {}) as SarObjectData,
+    data: dto.data ?? {},
     links: (dto.links ?? []).map((l) => ({ name: l.name, kind: l.kind, targetTable: l.target_table })),
     selected: dto.selected,
-    autoAdded: dto.auto_added,
     contextOnly: dto.context_only,
     reachedFrom: adaptSarReachedFrom(dto.reached_from),
   };
@@ -302,7 +315,6 @@ export type SarSelectedObject = SarObjectRef & {
   snapshot: SarObjectData;
   origin: SarSelectedObjectDto['origin'];
   reachedFrom: SarReachedFrom | null;
-  autoAdded: boolean;
   contextOnly: boolean;
 };
 
@@ -310,10 +322,9 @@ export function adaptSarSelectedObject(dto: SarSelectedObjectDto): SarSelectedOb
   return {
     table: dto.table,
     objectId: dto.object_id,
-    snapshot: (dto.snapshot ?? {}) as SarObjectData,
+    snapshot: dto.snapshot ?? {},
     origin: dto.origin,
     reachedFrom: adaptSarReachedFrom(dto.reached_from),
-    autoAdded: dto.auto_added,
     contextOnly: dto.context_only,
   };
 }

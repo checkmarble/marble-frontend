@@ -6,6 +6,7 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Tabs } from 'ui-design-system';
 import { CreateSarPopover } from './CreateSarPopover';
+import { useSarNavigation } from './useSarNavigation';
 
 export function SarCreateAction({
   caseId,
@@ -40,20 +41,19 @@ export function SarTabLink({ caseId }: { caseId: string }) {
   const currentSarQuery = useCurrentCaseSarQuery(caseId);
 
   if (!currentSarQuery.data) return null;
+  return <CurrentSarLink sarId={currentSarQuery.data.id} />;
+}
+
+function CurrentSarLink({ sarId }: { sarId: string }) {
+  const { t } = useTranslation(['sar']);
+  const { data: sar } = useSarQuery(sarId);
+  const { resume } = useSarNavigation(sarId);
+  const step = sar ? SAR_STEPS.filter((s) => isSarStepReachable(sar, s)).length : 0;
   return (
     <Tabs.Link asChild>
-      <Link from="/cases/s/$caseId" to="./sar" search={{ step: 'inputs' }}>
-        <SarTabLabel sarId={currentSarQuery.data.id} />
+      <Link from="/cases/s/$caseId" to="./sar" search={sar ? resume(sar) : { step: 'inputs' }}>
+        {sar ? t('sar:tab_progress', { step, total: SAR_STEPS.length }) : t('sar:tab')}
       </Link>
     </Tabs.Link>
   );
-}
-
-function SarTabLabel({ sarId }: { sarId: string }) {
-  const { t } = useTranslation(['sar']);
-  const sarQuery = useSarQuery(sarId);
-
-  if (!sarQuery.data) return t('sar:tab');
-  const step = SAR_STEPS.filter((s) => isSarStepReachable(sarQuery.data, s)).length;
-  return t('sar:tab_progress', { step, total: SAR_STEPS.length });
 }

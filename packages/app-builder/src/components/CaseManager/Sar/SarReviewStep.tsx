@@ -1,3 +1,4 @@
+import { Callout } from '@app-builder/components/Callout';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type Sar, type SarExport, sarFormatFamily } from '@app-builder/models/sar';
 import { sarExportDownloadUrl, useSarExportContentQuery, useSarExportsQuery } from '@app-builder/queries/sar/exports';
@@ -19,6 +20,7 @@ export function SarReviewStep({ sar, onBack }: SarReviewStepProps) {
   const exports = exportsQuery.data ?? [];
   const [selectedExportId, setSelectedExportId] = useState<string | null>(null);
   const activeExport: SarExport | null = exports.find((item) => item.id === selectedExportId) ?? exports[0] ?? null;
+  const historical = activeExport !== null && activeExport.id !== exports[0]?.id;
   const contentQuery = useSarExportContentQuery(sar.id, activeExport?.id ?? null);
 
   return (
@@ -32,7 +34,16 @@ export function SarReviewStep({ sar, onBack }: SarReviewStepProps) {
           <p className="text-s text-grey-secondary">{t('sar:review.empty')}</p>
         ) : (
           <>
-            <Card as="section" aria-label={t('sar:review.xml_section')} className="flex flex-col overflow-hidden p-0">
+            {activeExport.version < sar.version ? (
+              <Callout role="status" color="orange" icon="warning" className="shrink-0">
+                {t('sar:review.outdated', { exported: activeExport.version, current: sar.version })}
+              </Callout>
+            ) : null}
+            <Card
+              as="section"
+              aria-label={t('sar:review.xml_section')}
+              className="flex shrink-0 flex-col overflow-hidden p-0"
+            >
               <header className="border-grey-border bg-grey-background-light flex flex-wrap items-center justify-between gap-sm border-b px-md py-sm">
                 <div className="flex flex-wrap items-center gap-sm text-s">
                   <Icon icon="code" className="size-4 text-purple-primary" />
@@ -45,9 +56,17 @@ export function SarReviewStep({ sar, onBack }: SarReviewStepProps) {
                   <Tag color="grey" size="small">
                     {t('sar:review.version', { version: activeExport.version })}
                   </Tag>
+                  {historical ? (
+                    <Tag color="orange" size="small">
+                      {t('sar:review.historical')}
+                    </Tag>
+                  ) : null}
                 </div>
                 <a
                   href={sarExportDownloadUrl(sar.id, activeExport.id)}
+                  aria-label={
+                    historical ? t('sar:review.download_version', { version: activeExport.version }) : undefined
+                  }
                   download
                   className={CtaV2ClassName({ variant: 'primary', size: 'small' })}
                 >

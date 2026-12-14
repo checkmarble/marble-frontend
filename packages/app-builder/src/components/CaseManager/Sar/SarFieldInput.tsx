@@ -33,6 +33,8 @@ export function SarFieldInput({
   onCommit,
 }: SarFieldInputProps) {
   const { t } = useTranslation(['sar']);
+  const accessibleLabel = ariaLabel ?? field.label;
+
   if (field.codeList) {
     const options = withFallbackOptions(
       codeOptions(field.codeList, (label) => t('sar:field.unknown', { label })),
@@ -41,7 +43,7 @@ export function SarFieldInput({
     return (
       <SelectV2
         id={id}
-        aria-label={ariaLabel ?? field.label}
+        aria-label={accessibleLabel}
         value={value}
         hasError={invalid}
         disabled={disabled}
@@ -63,7 +65,7 @@ export function SarFieldInput({
     return (
       <SelectV2
         id={id}
-        aria-label={ariaLabel ?? field.label}
+        aria-label={accessibleLabel}
         value={value}
         hasError={invalid}
         disabled={disabled}
@@ -84,9 +86,9 @@ export function SarFieldInput({
         value={value}
         onValueChange={onChange}
         disabled={disabled}
-        aria-label={ariaLabel ?? field.label}
+        aria-label={accessibleLabel}
         aria-invalid={invalid}
-        className={cn(size === 'medium' ? 'h-8' : 'h-10', 'flex-row items-center gap-md')}
+        className={cn(size === 'medium' ? 'min-h-8' : 'min-h-10', 'flex-row flex-wrap items-center gap-md')}
       >
         <Radio.Item value="true" className="gap-sm">
           {t('sar:field.yes')}
@@ -101,7 +103,7 @@ export function SarFieldInput({
     <Input
       id={id}
       size={size}
-      aria-label={ariaLabel}
+      aria-label={accessibleLabel}
       inputMode={field.type === 'decimal' || field.type === 'integer' ? 'decimal' : undefined}
       value={value}
       disabled={disabled}
@@ -148,6 +150,8 @@ type SarMultiCodeInputProps = {
   values: string[];
   invalid: boolean;
   disabled: boolean;
+  size?: 'small' | 'medium' | 'large';
+  ariaLabel?: string;
   onAdd: (code: string) => void;
   onRemove: (code: string) => void;
 };
@@ -160,6 +164,8 @@ export function SarMultiCodeInput({
   values,
   invalid,
   disabled,
+  size = 'medium',
+  ariaLabel,
   onAdd,
   onRemove,
 }: SarMultiCodeInputProps) {
@@ -177,7 +183,8 @@ export function SarMultiCodeInput({
     <SelectV2<string>
       multiple
       id={id}
-      aria-label={field.label}
+      size={size}
+      aria-label={ariaLabel ?? field.label}
       value={values}
       hasError={invalid}
       disabled={disabled}

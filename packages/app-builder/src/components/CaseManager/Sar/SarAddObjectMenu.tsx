@@ -31,18 +31,18 @@ type SarAddObjectMenuProps = {
   table: string;
   candidates: SarCandidate[];
   selection: SarSelectedObject[];
-  onAdd: (object: SarObjectRef, reachedFrom?: SarReachedFrom) => void;
+  onAdd: (object: SarObjectRef, reachedFrom?: SarReachedFrom, data?: SarObjectData) => void;
 };
 
 /** Adds an object of `table`: from the backend's candidates, or by following a link of a candidate. */
 export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }: SarAddObjectMenuProps) {
   const { t } = useTranslation(['sar']);
   const [open, setOpen] = useState(false);
-  const selected = new Set(selection.map(sarObjectKey));
-  const suggested = candidates.filter((c) => c.table === table && !selected.has(sarObjectKey(c)));
+  const selectedByKey = new Map(selection.map((entry) => [sarObjectKey(entry), entry]));
+  const suggested = candidates.filter((c) => c.table === table && !selectedByKey.has(sarObjectKey(c)));
   const links = sarLinksTo(candidates, table);
-  const add = (object: SarObjectRef, reachedFrom?: SarReachedFrom) => {
-    onAdd({ table: object.table, objectId: object.objectId }, reachedFrom);
+  const add = (object: SarObjectRef, reachedFrom?: SarReachedFrom, data?: SarObjectData) => {
+    onAdd({ table: object.table, objectId: object.objectId }, reachedFrom, data);
     setOpen(false);
   };
 
@@ -72,7 +72,7 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
                   object={candidate}
                   data={candidate.data}
                   tag={t(candidateReasonKey[candidate.reason])}
-                  onAdd={() => add(candidate, candidate.reachedFrom ?? undefined)}
+                  onAdd={() => add(candidate, candidate.reachedFrom ?? undefined, candidate.data)}
                 />
               ))}
             </ul>
@@ -87,7 +87,7 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
                   key={`${sarObjectKey(source.from)}/${source.link}`}
                   sarId={sarId}
                   source={source}
-                  selected={selected}
+                  selectedByKey={selectedByKey}
                   onAdd={add}
                 />
               ))}
@@ -147,13 +147,13 @@ function ObjectRow({
 function LinkSource({
   sarId,
   source,
-  selected,
+  selectedByKey,
   onAdd,
 }: {
   sarId: string;
   source: SarLinkSource;
-  selected: Set<string>;
-  onAdd: (object: SarObjectRef, reachedFrom: SarReachedFrom) => void;
+  selectedByKey: ReadonlyMap<string, SarSelectedObject>;
+  onAdd: (object: SarObjectRef, reachedFrom: SarReachedFrom, data?: SarObjectData) => void;
 }) {
   const { t } = useTranslation(['sar']);
   const [expanded, setExpanded] = useState(false);
@@ -169,7 +169,7 @@ function LinkSource({
         <Icon icon="arrow-right" className="size-3" />
         {t('sar:inputs.add.follow_link', { link: source.link, table: source.from.table, id: source.from.objectId })}
       </Button>
-      {expanded ? <LinkedObjects sarId={sarId} source={source} selected={selected} onAdd={onAdd} /> : null}
+      {expanded ? <LinkedObjects sarId={sarId} source={source} selectedByKey={selectedByKey} onAdd={onAdd} /> : null}
     </li>
   );
 }
@@ -177,13 +177,13 @@ function LinkSource({
 function LinkedObjects({
   sarId,
   source,
-  selected,
+  selectedByKey,
   onAdd,
 }: {
   sarId: string;
   source: SarLinkSource;
-  selected: Set<string>;
-  onAdd: (object: SarObjectRef, reachedFrom: SarReachedFrom) => void;
+  selectedByKey: ReadonlyMap<string, SarSelectedObject>;
+  onAdd: (object: SarObjectRef, reachedFrom: SarReachedFrom, data?: SarObjectData) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const navigateQuery = useSarNavigateQuery(sarId, source.from, source.link);
@@ -198,14 +198,19 @@ function LinkedObjects({
         <p className="text-xs text-grey-secondary">{t('sar:inputs.add.no_linked')}</p>
       ) : (
         <ul className="flex flex-col gap-xs">
-          {objects.map((object) => (
-            <ObjectRow
-              key={sarObjectKey(object)}
-              object={object}
-              data={object.data}
-              onAdd={selected.has(sarObjectKey(object)) ? null : () => onAdd(object, reachedFrom)}
-            />
-          ))}
+          {objects.map((object) => {
+            const existing = selectedByKey.get(sarObjectKey(object));
+            const alreadyDeclared = existing !== undefined && !existing.contextOnly;
+            return (
+              <ObjectRow
+                key={sarObjectKey(object)}
+                object={object}
+                data={object.data}
+                tag={existing?.contextOnly ? t('sar:inputs.table.context') : undefined}
+                onAdd={alreadyDeclared ? null : () => onAdd(object, reachedFrom, object.data)}
+              />
+            );
+          })}
         </ul>
       )}
       {navigateQuery.hasNextPage ? (

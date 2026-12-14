@@ -5,8 +5,8 @@ import { type DataModel } from '@app-builder/models/data-model';
 import { isSarStepReachable, SAR_STEPS, type Sar, type SarDraftTab, type SarStep } from '@app-builder/models/sar';
 import { useCurrentCaseSarQuery } from '@app-builder/queries/sar/case-sars';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
+import { useTrackSarJob } from '@app-builder/queries/sar/job';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
-import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
 import { type ParseKeys } from 'i18next';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -17,6 +17,8 @@ import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 import { SarReviewStep } from './SarReviewStep';
 import { SarShortcutHelp } from './SarShortcutHelp';
 import { SarSidePanel, type SarSidePanelTab } from './SarSidePanel';
+import { SarInputsContext, useSarInputs, useSarInputsController } from './useSarInputs';
+import { useSarNavigation } from './useSarNavigation';
 
 const sarStepLabelKey = {
   inputs: 'sar:steps.inputs',
@@ -56,6 +58,7 @@ export function SarTab({
   return (
     <ShortcutScope scope="sar">
       <SarWorkspace
+        key={currentSarQuery.data.id}
         sarId={currentSarQuery.data.id}
         dataModel={dataModel}
         search={search}
@@ -101,21 +104,23 @@ function SarWorkspace({
 }: Omit<SarTabProps, 'caseId'> & { sarId: string }) {
   const { t } = useTranslation(['sar', 'common']);
   const sarQuery = useSarQuery(sarId);
-  const [sidePanelOpen, setSidePanelOpen] = useState(search.step !== 'inputs');
+  const [sidePanelOpen, setSidePanelOpen] = useState(true);
+  const { place } = useSarNavigation(sarId, search);
   const [sidePanelTab, setSidePanelTab] = useState<SarSidePanelTab>('questions');
   const [pendingFieldJump, setPendingFieldJump] = useState<{ path: string; nonce: number } | null>(null);
   const [focusedQuestion, setFocusedQuestion] = useState<{ id: string; nonce: number } | null>(null);
   const [focusedFieldPath, setFocusedFieldPath] = useState<string | null>(null);
-  const [reviewJobId, setReviewJobId] = useState<string | null>(null);
+  const { jobId, activeJobId, setReviewJobId } = useTrackSarJob(sarQuery.data);
   const [helpOpen, setHelpOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
+  // Keep the current draft tab: the draft step picks Facts or Context from the target path.
   const handleJumpToField = useCallback(
     (path: string) => {
-      onSearchChange({ step: 'draft', tab: 'facts' });
+      onSearchChange({ step: 'draft', tab: search.step === 'draft' ? search.tab : undefined });
       setPendingFieldJump({ path, nonce: Date.now() });
     },
-    [onSearchChange],
+    [onSearchChange, search.step, search.tab],
   );
 
   const handleJumpToObject = useCallback(
@@ -167,7 +172,7 @@ function SarWorkspace({
       { hotkey: 'O', action: onGoToCase },
       {
         hotkey: 'Mod+ArrowLeft',
-        action: () => previousStep && onSearchChange({ step: previousStep }),
+        action: () => previousStep && onSearchChange(place(previousStep)),
         enabled: !!previousStep,
       },
       ...QUESTION_OPTION_KEYS.map((hotkey, index) => ({
@@ -182,92 +187,100 @@ function SarWorkspace({
   if (sarQuery.isPending) return <SarSkeleton />;
   if (sarQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
   const sar = sarQuery.data;
-  const activeJobId =
-    sar.activeJobId ??
-    reviewJobId ??
-    (sar.generation && sar.generation.status !== 'done' && sar.generation.status !== 'failed'
-      ? sar.generation.jobId
-      : null);
-
   return (
-    <div ref={rootRef} className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
-      <div
-        className={cn(
-          'relative grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-1 gap-md overflow-hidden',
-          sidePanelOpen && '@min-[1080px]/sar:grid-cols-[minmax(0,1fr)_400px]',
-        )}
-      >
-        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden p-0">
-          <div className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-b px-md py-md">
-            <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange({ step: next })} />
-            <div className="flex items-center gap-sm">
-              <ShortcutButton
-                tone="ghost"
-                size="small"
-                hotkeys={['?']}
-                aria-keyshortcuts="?"
-                aria-haspopup="dialog"
-                onClick={() => setHelpOpen(true)}
-              >
-                {t('sar:shortcuts.open')}
-              </ShortcutButton>
-              {!sidePanelOpen ? <SidePanelToggle sar={sar} onOpen={() => setSidePanelOpen(true)} /> : null}
+    <InputsProvider sar={sar} onGenerated={() => onSearchChange({ step: 'draft' })}>
+      <div ref={rootRef} className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
+        <div
+          className={cn(
+            'relative grid min-h-0 min-w-0 flex-1 grid-cols-1 grid-rows-1 gap-md overflow-hidden',
+            sidePanelOpen &&
+              'grid-rows-[minmax(0,1fr)_minmax(0,35%)] @min-[1080px]/sar:grid-rows-1 @min-[1080px]/sar:grid-cols-[minmax(0,1fr)_400px]',
+          )}
+        >
+          <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden p-0">
+            <div className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-b px-md py-md">
+              <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange(place(next))} />
+              <div className="flex items-center gap-sm">
+                <ShortcutButton
+                  tone="ghost"
+                  size="small"
+                  hotkeys={['?']}
+                  aria-keyshortcuts="?"
+                  aria-haspopup="dialog"
+                  onClick={() => setHelpOpen(true)}
+                >
+                  {t('sar:shortcuts.open')}
+                </ShortcutButton>
+                {!sidePanelOpen ? <SidePanelToggle sar={sar} onOpen={() => setSidePanelOpen(true)} /> : null}
+              </div>
             </div>
-          </div>
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
-            {step === 'inputs' ? (
-              <SarInputsStep
-                sar={sar}
-                dataModel={dataModel}
-                place={{ table: search.table, object: search.object }}
-                onPlaceChange={(place) => onSearchChange({ step: 'inputs', ...place })}
-                onGenerated={() => onSearchChange({ step: 'draft' })}
-                onOpenDraft={() => onSearchChange({ step: 'draft' })}
-                canEditFormatParameters={canEditFormatParameters}
-              />
-            ) : null}
-            {step === 'draft' ? (
-              <SarDraftStep
-                sar={sar}
-                tab={search.tab ?? 'facts'}
-                onTabChange={(tab) => onSearchChange({ step: 'draft', tab })}
-                onBack={() => onSearchChange({ step: 'inputs' })}
-                onExported={() => onSearchChange({ step: 'review' })}
-                onFixQuestion={handleFixQuestion}
-                onFocusField={setFocusedFieldPath}
-                onReviewJobStarted={setReviewJobId}
-                pendingFieldJump={pendingFieldJump}
-                onFieldJumpHandled={clearFieldJump}
-              />
-            ) : null}
-            {step === 'review' ? <SarReviewStep sar={sar} onBack={() => onSearchChange({ step: 'draft' })} /> : null}
-          </div>
-        </Card>
-        {sidePanelOpen ? (
-          <SarSidePanel
-            sar={sar}
-            step={step}
-            activeJobId={activeJobId}
-            tab={sidePanelTab}
-            onTabChange={setSidePanelTab}
-            onClose={() => setSidePanelOpen(false)}
-            onGenerated={() => onSearchChange({ step: 'draft' })}
-            onJumpToField={handleJumpToField}
-            onJumpToObject={handleJumpToObject}
-            focusedFieldPath={focusedFieldPath}
-            onClearFocusedField={clearFocusedField}
-            focusedQuestion={focusedQuestion}
-            onFocusedQuestionHandled={clearFocusedQuestion}
-            canEditFormatParameters={canEditFormatParameters}
-            caseDetail={caseDetail}
-            caseClients={caseClients}
-            dataModel={dataModel}
-          />
-        ) : null}
+            <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+              {step === 'inputs' ? (
+                <SarInputsStep
+                  sar={sar}
+                  dataModel={dataModel}
+                  place={{ table: search.table, object: search.object }}
+                  onPlaceChange={(place) => onSearchChange({ step: 'inputs', ...place })}
+                  onOpenDraft={() => onSearchChange(place('draft'))}
+                  canEditFormatParameters={canEditFormatParameters}
+                />
+              ) : null}
+              {step === 'draft' ? (
+                <SarDraftStep
+                  sar={sar}
+                  tab={search.tab ?? 'facts'}
+                  onTabChange={(tab) => onSearchChange({ step: 'draft', tab })}
+                  onBack={() => onSearchChange(place('inputs'))}
+                  onExported={() => onSearchChange({ step: 'review' })}
+                  onFixQuestion={handleFixQuestion}
+                  onFocusField={setFocusedFieldPath}
+                  jobId={jobId}
+                  onReviewJobStarted={setReviewJobId}
+                  pendingFieldJump={pendingFieldJump}
+                  onFieldJumpHandled={clearFieldJump}
+                />
+              ) : null}
+              {step === 'review' ? <SarReviewStep sar={sar} onBack={() => onSearchChange(place('draft'))} /> : null}
+            </div>
+          </Card>
+          {sidePanelOpen ? (
+            <SarSidePanel
+              sar={sar}
+              step={step}
+              activeJobId={activeJobId}
+              tab={sidePanelTab}
+              onTabChange={setSidePanelTab}
+              onClose={() => setSidePanelOpen(false)}
+              onJumpToField={handleJumpToField}
+              onJumpToObject={handleJumpToObject}
+              focusedFieldPath={focusedFieldPath}
+              onClearFocusedField={clearFocusedField}
+              focusedQuestion={focusedQuestion}
+              onFocusedQuestionHandled={clearFocusedQuestion}
+              canEditFormatParameters={canEditFormatParameters}
+              caseDetail={caseDetail}
+              caseClients={caseClients}
+              dataModel={dataModel}
+            />
+          ) : null}
+        </div>
+        <SarShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
       </div>
-      <SarShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
-    </div>
+    </InputsProvider>
   );
+}
+
+function InputsProvider({
+  sar,
+  onGenerated,
+  children,
+}: {
+  sar: Sar;
+  onGenerated: () => void;
+  children: React.ReactNode;
+}) {
+  const inputs = useSarInputsController(sar, onGenerated);
+  return <SarInputsContext.Provider value={inputs}>{children}</SarInputsContext.Provider>;
 }
 
 const QUESTION_OPTION_KEYS = ['1', '2', '3', '4', '5', '6', '7', '8', '9'] as const;
@@ -306,7 +319,7 @@ function SidePanelToggle({ sar, onOpen }: { sar: Sar; onOpen: () => void }) {
 
 function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onStepChange: (step: SarStep) => void }) {
   const { t } = useTranslation(['sar']);
-  const selection = useSarSelectionQuery(sar.id).data;
+  const { declaredCount, contextOnlyCount, selectionLoading, selectionError } = useSarInputs();
   return (
     <nav aria-label={t('sar:steps.label')}>
       <ol className="flex flex-wrap items-center gap-sm text-s">
@@ -340,11 +353,11 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
                 </span>
                 <span className="flex flex-col items-start">
                   {t(sarStepLabelKey[s])}
-                  {s === 'inputs' && selection ? (
+                  {s === 'inputs' && !selectionLoading && !selectionError ? (
                     <span className="text-2xs font-normal text-grey-secondary">
-                      {t('sar:steps.selection', {
-                        tables: new Set(selection.map((obj) => obj.table)).size,
-                        objects: selection.length,
+                      {t('sar:steps.declared', {
+                        declared: declaredCount,
+                        contextCount: contextOnlyCount,
                       })}
                     </span>
                   ) : null}

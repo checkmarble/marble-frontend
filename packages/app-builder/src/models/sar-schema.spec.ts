@@ -37,7 +37,7 @@ describe('adaptSarSchema on the TRACFIN 1.4.0 spec', () => {
       ['work', 'Travail (non exporté)'],
     ]);
     expect(groupAt('work').exported).toBe(false);
-    expect(fieldAt('personnes.pp[].etatCivil.dateNaissance').label).toBe('dateNaissance');
+    expect(fieldAt('personnes.pp[].etatCivil.dateNaissance').label).toBe('Date de naissance');
 
     const persons = groupAt('personnes.pp[]');
     expect(persons).toMatchObject({ repeatable: true, maxItems: 30, itemsEditable: true, label: 'Personne physique' });

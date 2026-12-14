@@ -1,18 +1,56 @@
-import { isSarJobRunning } from '@app-builder/models/sar';
+import { isSarJobRunning, type Sar } from '@app-builder/models/sar';
 import { getSarJobFn } from '@app-builder/server-fns/sar';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
+import { useEffect, useRef, useState } from 'react';
+import { sarQuestionsQueryKey } from './draft';
+import { sarQueryKey } from './sar';
 
 const SAR_JOB_POLL_INTERVAL_MS = 2000;
 
 export const sarJobQueryKey = (jobId: string) => ['sar', 'job', jobId] as const;
 
-export function useSarJobQuery(jobId: string) {
+export function useSarJobQuery(jobId: string | null, track = false) {
   const getSarJob = useServerFn(getSarJobFn);
   return useQuery({
-    queryKey: sarJobQueryKey(jobId),
-    queryFn: () => getSarJob({ data: { jobId } }),
-    refetchInterval: (query) =>
-      !query.state.data || isSarJobRunning(query.state.data.status) ? SAR_JOB_POLL_INTERVAL_MS : false,
+    queryKey: jobId ? sarJobQueryKey(jobId) : ['sar', 'job', null],
+    queryFn: jobId ? () => getSarJob({ data: { jobId } }) : skipToken,
+    enabled: track && !!jobId,
+    refetchInterval: !track
+      ? false
+      : (query) => (!query.state.data || isSarJobRunning(query.state.data.status) ? SAR_JOB_POLL_INTERVAL_MS : false),
   });
+}
+
+// Poll once per workspace, even while the analyst is looking at Inputs or has
+// hidden the Case Agent panel. Both progress views subscribe to the same cache.
+export function useTrackSarJob(sar: Sar | undefined) {
+  const client = useQueryClient();
+  const [reviewJobId, setReviewJobId] = useState<string | null>(null);
+  const generation = sar?.generation;
+  const jobId =
+    sar?.activeJobId ?? reviewJobId ?? (generation && generation.status !== 'done' ? generation.jobId : null);
+  const { data: job } = useSarJobQuery(jobId, true);
+  const settled = useRef<string | null>(null);
+  const sarId = sar?.id;
+  useEffect(() => {
+    if (!job || !sarId) return;
+    if (isSarJobRunning(job.status)) {
+      settled.current = null;
+      return;
+    }
+    if (settled.current === job.id) return;
+    settled.current = job.id;
+    if (job.kind === 'review') setReviewJobId(job.status === 'failed' ? job.id : null);
+    void client.invalidateQueries({ queryKey: sarQueryKey(sarId) });
+    void client.invalidateQueries({ queryKey: sarQuestionsQueryKey(sarId) });
+  }, [job, client, sarId]);
+
+  // Before the job loads, a failed generation must not look running.
+  const running = job
+    ? isSarJobRunning(job.status)
+    : sar?.activeJobId === jobId ||
+      reviewJobId === jobId ||
+      (generation?.jobId === jobId && isSarJobRunning(generation.status));
+  return { jobId, activeJobId: jobId && running ? jobId : null, setReviewJobId };
 }

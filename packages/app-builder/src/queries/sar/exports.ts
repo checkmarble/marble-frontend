@@ -2,9 +2,12 @@ import { type Sar, type SarExport, type SarIssue } from '@app-builder/models/sar
 import { createSarExportFn, getSarExportContentFn, listSarExportsFn } from '@app-builder/server-fns/sar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
+import toast from 'react-hot-toast';
+import { useTranslation } from 'react-i18next';
 import { sarQuestionsQueryKey } from './draft';
 import { sarQueryKey } from './sar';
 import { isSarRefusal, useSettleSarWrite } from './sar-write';
+import { flushPendingSarWrites } from './save-state';
 
 const sarExportsQueryKey = (sarId: string) => ['sar', 'exports', sarId] as const;
 
@@ -36,9 +39,13 @@ export function useSarExportContentQuery(sarId: string, exportId: string | null)
   });
 }
 
-type CreateSarExportResult = { kind: 'exported'; export: SarExport } | { kind: 'blocked'; issues: SarIssue[] } | null;
+type CreateSarExportResult =
+  | { kind: 'exported'; export: SarExport }
+  | { kind: 'blocked'; version: number; issues: SarIssue[] }
+  | null;
 
 export function useCreateSarExportMutation(sar: Sar) {
+  const { t } = useTranslation(['sar']);
   const createSarExport = useServerFn(createSarExportFn);
   const queryClient = useQueryClient();
   const settle = useSettleSarWrite(sar);
@@ -46,6 +53,14 @@ export function useCreateSarExportMutation(sar: Sar) {
   return useMutation({
     mutationKey: ['sar', 'create-export', sar.id],
     mutationFn: async (): Promise<CreateSarExportResult> => {
+      const flushed = await flushPendingSarWrites(queryClient, sar.id);
+      if (!flushed.ok) {
+        toast.error(t(flushed.reason === 'save_failed' ? 'sar:save.blocked_by_error' : 'sar:save.blocked_by_unsaved'), {
+          id: `sar-save-blocked-${sar.id}`,
+        });
+        return null;
+      }
+
       const version = queryClient.getQueryData<Sar>(sarQueryKey(sar.id))?.version ?? sar.version;
       const result = await createSarExport({ data: { sarId: sar.id, version } });
       if (!result) return null;
@@ -55,7 +70,7 @@ export function useCreateSarExportMutation(sar: Sar) {
             queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) }),
             queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) }),
           ]);
-          return { kind: 'blocked', issues: result.issues };
+          return { kind: 'blocked', version, issues: result.issues };
         }
         await settle(result);
         return null;

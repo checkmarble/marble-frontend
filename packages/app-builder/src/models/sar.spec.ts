@@ -7,9 +7,10 @@ import {
   adaptSarJob,
   generateDraftBlockers,
   isSarJobStuck,
+  isSarSelectionFrozen,
   SAR_JOB_STUCK_AFTER_MS,
 } from './sar';
-import { buildSarDraft, groupSarExportBlockers } from './sar-draft';
+import { buildSarDraft, groupSarExportBlockers, sarConfidenceSummary, sarItemLabel, sarValueStatus } from './sar-draft';
 import draftDto from './sar-fixtures/declaration.draft.json';
 import jobFailedDto from './sar-fixtures/job.failed.json';
 import jobRunningDto from './sar-fixtures/job.running.json';
@@ -109,7 +110,7 @@ describe('groupSarExportBlockers', () => {
           kind: 'question',
           status: 'open',
           blocking: false,
-          severity: 'warning',
+          severity: null,
           paths: ['personnes.pp[pp-1].etatCivil.nationalite'],
           text: 'Optional question',
           options: [],
@@ -125,5 +126,78 @@ describe('groupSarExportBlockers', () => {
         (b) => b.kind === 'issue' && b.path === 'context.information.correspondanceBancaire',
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('groupSarExportBlockers with an export refusal', () => {
+  it('lists an open blocking Question once, not again as its question_open refusal issue', () => {
+    const schema = adaptSarSchema(specDto as SarSpecDto);
+    const sar = { ...adaptSar(draftDto as SarDeclarationDto), issues: [], todos: [] };
+    const draft = buildSarDraft(schema, sar);
+    const path = 'personnes.pp[pp-1].etatCivil.lieuNaissance';
+    const blockers = groupSarExportBlockers({
+      draft,
+      schema,
+      sar,
+      refusalIssues: [
+        { path, code: 'question_open', severity: 'blocking', message: 'Confirm place of birth', params: {} },
+        { path, code: 'question_open', severity: 'blocking', message: 'Unknown to the panel', params: {} },
+      ],
+      questions: [
+        {
+          id: 'q-block',
+          kind: 'question',
+          status: 'open',
+          blocking: true,
+          severity: 'blocking',
+          paths: [path],
+          text: 'Confirm place of birth',
+          options: [],
+        },
+      ],
+    }).flatMap((group) => group.blockers);
+    expect(blockers.map((b) => [b.kind, b.message])).toEqual([
+      ['issue', 'Unknown to the panel'],
+      ['question', 'Confirm place of birth'],
+    ]);
+  });
+});
+
+describe('SAR declaration contract', () => {
+  const dto = draftDto as SarDeclarationDto;
+  const schema = adaptSarSchema(specDto as SarSpecDto);
+
+  it('distinguishes mappings from AI suggestions and counts confirmed human values', () => {
+    const sar = adaptSar({
+      ...dto,
+      context_truncated: true,
+      document: {
+        ...dto.document,
+        values: {
+          mapped: { origin: 'mapping', value: 'Lyon', sources: [], reviewed: false, cleared: false },
+          confirmed: { origin: 'llm', value: 'Paris', sources: [], reviewed: true, cleared: false, human_value: true },
+        },
+      },
+    });
+    expect(sar.contextTruncated).toBe(true);
+    expect(sarValueStatus(sar.values['mapped'] ?? null)).toBe('mapped');
+    expect(sarConfidenceSummary(sar)).toEqual({ low: [], medium: [], high: [], humanCount: 1 });
+  });
+
+  it('distinguishes temporary generation locks from a failed job that wrote nothing', () => {
+    const sar = adaptSar({
+      ...dto,
+      selection_frozen: false,
+      generation: { status: 'failed', job_id: 'failed', error: 'failed' },
+    });
+    expect(isSarSelectionFrozen(sar)).toBe(false);
+    expect(isSarSelectionFrozen({ ...sar, activeJobId: 'retry' })).toBe(true);
+    expect(isSarSelectionFrozen({ ...sar, selectionFrozen: true })).toBe(true);
+  });
+
+  it('labels people from the current values while retaining a unique rank', () => {
+    const sar = adaptSar(dto);
+    expect(sarItemLabel(schema, sar, 'personnes.pp[pp-1]')).toBe('Paul Martin · Personne physique 1');
+    expect(sarItemLabel(schema, { ...sar, values: {} }, 'personnes.pp[pp-1]')).toBe('Personne physique 1');
   });
 });

@@ -18,9 +18,10 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
-import { Button, Checkbox, Table, Tabs, Tag, useTable } from 'ui-design-system';
+import { Button, Checkbox, Input, Table, Tabs, Tag, useTable } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarAddObjectMenu } from './SarAddObjectMenu';
+import { SarColumnPicker, type SarFieldGroup } from './SarColumnPicker';
 
 type SarTableTabProps = {
   sarId: string;
@@ -32,7 +33,7 @@ type SarTableTabProps = {
   activeObjectId: string | undefined;
   onActiveObjectChange: (objectId?: string) => void;
   onGoTo: (object: SarObjectRef) => void;
-  onToggle: (object: SarObjectRef, reachedFrom?: SarReachedFrom, promote?: boolean) => void;
+  onToggle: (object: SarObjectRef, reachedFrom?: SarReachedFrom, promote?: boolean, snapshot?: SarObjectData) => void;
 };
 
 /** Show a single object in SAR order or select several objects from a table. */
@@ -54,7 +55,8 @@ export function SarTableTab({
   const context = selected.filter((s) => s.contextOnly);
   const mappings = useSarInputMappingsQuery(formatKey);
   const [filter, setFilter] = useState<'all' | 'declared' | 'context'>('all');
-  const [showContext, setShowContext] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [columnOverrides, setColumnOverrides] = useState<Record<string, boolean>>({});
   const available = candidates.filter((candidate) => candidate.table === table.name);
   const ids = [...new Set([...selected.map((s) => s.objectId), ...available.map((c) => c.objectId)])];
   const many = ids.length > 1 && !activeObjectId;
@@ -63,27 +65,82 @@ export function SarTableTab({
   const candidateById = new Map(available.map((c) => [c.objectId, c]));
   const activeSelected = activeId ? selectedById.get(activeId) : undefined;
   const fieldMappings = mappings.data?.[table.name] ?? {};
-  const groups = [
+  const groups: ReadonlyArray<SarFieldGroup> = [
     { key: 'required', fields: table.fields.filter((f) => fieldMappings[f.name]?.required) },
     { key: 'optional', fields: table.fields.filter((f) => fieldMappings[f.name]?.required === false) },
     { key: 'context', fields: table.fields.filter((f) => !fieldMappings[f.name]) },
-  ] as const;
+  ];
   for (const group of groups)
     group.fields.sort((a, b) => (fieldMappings[a.name]?.order ?? 0) - (fieldMappings[b.name]?.order ?? 0));
-  const columns = groups
-    .filter((group) => group.key !== 'context' || showContext)
-    .flatMap((group) => group.fields)
-    .filter((f) => f.name !== 'object_id');
-  const hasContextColumns = groups.some(
-    (group) => group.key === 'context' && group.fields.some((field) => field.name !== 'object_id'),
+
+  const hasMappedFields = groups.some(
+    (group) => group.key !== 'context' && group.fields.some((field) => field.name !== 'object_id'),
   );
+  const defaultVisible = (groupKey: SarFieldGroup['key']) => groupKey !== 'context' || !hasMappedFields;
+
+  const visibleFieldNames = new Set<string>();
+  let totalPickableColumns = 0;
+  for (const group of groups) {
+    for (const field of group.fields) {
+      if (field.name === 'object_id') continue;
+      totalPickableColumns++;
+      const isVisible = columnOverrides[field.name] ?? defaultVisible(group.key);
+      if (isVisible) visibleFieldNames.add(field.name);
+    }
+  }
+  const columns = groups.flatMap((group) => group.fields).filter((field) => visibleFieldNames.has(field.name));
+  const hiddenColumnCount = totalPickableColumns - columns.length;
+  const hasCustomVisibility = Object.keys(columnOverrides).length > 0;
+
+  const toggleColumn = (fieldName: string) => {
+    setColumnOverrides((prev) => {
+      const next = !visibleFieldNames.has(fieldName);
+      return { ...prev, [fieldName]: next };
+    });
+  };
+
+  const toggleContextGroup = (show: boolean) => {
+    const contextFields = groups.find((group) => group.key === 'context')?.fields ?? [];
+    setColumnOverrides((prev) => {
+      const next = { ...prev };
+      for (const field of contextFields) {
+        if (field.name !== 'object_id') next[field.name] = show;
+      }
+      return next;
+    });
+  };
+
   const toggle = (objectId: string, promote?: boolean) => {
-    const reachedFrom = selectedById.get(objectId)?.reachedFrom ?? candidateById.get(objectId)?.reachedFrom;
-    onToggle({ table: table.name, objectId }, reachedFrom ?? undefined, promote);
+    const entry = selectedById.get(objectId);
+    const candidate = candidateById.get(objectId);
+    const reachedFrom = entry?.reachedFrom ?? candidate?.reachedFrom;
+    const snapshot = nonEmptyData(entry?.snapshot) ?? nonEmptyData(candidate?.data);
+    onToggle({ table: table.name, objectId }, reachedFrom ?? undefined, promote, snapshot);
   };
 
   if (mappings.isPending) return <Spinner className="size-5" />;
   if (mappings.isError) return <p className="text-red-primary">{t('common:global_error')}</p>;
+
+  const filterIds =
+    filter === 'declared'
+      ? declared.map((s) => s.objectId)
+      : filter === 'context'
+        ? context.map((s) => s.objectId)
+        : ids;
+
+  const baseRows: ObjectRow[] = filterIds.map((id) => {
+    const entry = selectedById.get(id);
+    const candidate = candidateById.get(id);
+    return {
+      id,
+      entry,
+      pivot: candidate?.reason === 'pivot',
+      data: nonEmptyData(entry?.snapshot) ?? candidate?.data ?? {},
+    };
+  });
+
+  const trimmedQuery = searchQuery.trim().toLowerCase();
+  const visibleRows = trimmedQuery ? baseRows.filter((row) => matchesRowSearch(row, trimmedQuery)) : baseRows;
 
   return (
     <section className="flex min-w-0 flex-col gap-md">
@@ -92,17 +149,41 @@ export function SarTableTab({
       </Callout>
       <div className="flex flex-wrap items-center gap-sm">
         {many ? (
-          <Tabs
-            variant="fluid"
-            value={filter}
-            onValueChange={(tab) => {
-              if (tab === 'all' || tab === 'declared' || tab === 'context') setFilter(tab);
-            }}
-          >
-            <Tabs.Button value="all">{t('sar:inputs.table.all', { count: ids.length })}</Tabs.Button>
-            <Tabs.Button value="declared">{t('sar:inputs.table.declared_tab', { count: declared.length })}</Tabs.Button>
-            <Tabs.Button value="context">{t('sar:inputs.table.context_tab', { count: context.length })}</Tabs.Button>
-          </Tabs>
+          <>
+            <Tabs
+              variant="fluid"
+              value={filter}
+              onValueChange={(tab) => {
+                if (tab === 'all' || tab === 'declared' || tab === 'context') setFilter(tab);
+              }}
+            >
+              <Tabs.Button value="all">{t('sar:inputs.table.all', { count: ids.length })}</Tabs.Button>
+              <Tabs.Button value="declared">
+                {t('sar:inputs.table.declared_tab', { count: declared.length })}
+              </Tabs.Button>
+              <Tabs.Button value="context">{t('sar:inputs.table.context_tab', { count: context.length })}</Tabs.Button>
+            </Tabs>
+            <Input
+              size="medium"
+              className="w-56"
+              startAdornment="search"
+              endAdornment={searchQuery ? 'cross' : undefined}
+              onEndAdornmentClick={searchQuery ? () => setSearchQuery('') : undefined}
+              aria-label={t('sar:inputs.table.search_label', { table: table.name })}
+              placeholder={t('sar:inputs.table.search_placeholder')}
+              value={searchQuery}
+              onChange={(event) => setSearchQuery(event.target.value)}
+            />
+            <SarColumnPicker
+              groups={groups}
+              mappings={fieldMappings}
+              visibleFieldNames={visibleFieldNames}
+              hasCustomVisibility={hasCustomVisibility}
+              onToggleField={toggleColumn}
+              onToggleContextGroup={toggleContextGroup}
+              onReset={() => setColumnOverrides({})}
+            />
+          </>
         ) : activeId ? (
           <>
             {ids.length > 1 ? (
@@ -116,21 +197,15 @@ export function SarTableTab({
                 ? t('sar:inputs.table.pivot', { id: activeId })
                 : activeId}
             </Tag>
-            {activeSelected?.contextOnly ? <Tag color="grey">{t('sar:inputs.table.auto_context')}</Tag> : null}
+            {activeSelected ? (
+              <Tag color={activeSelected.contextOnly ? 'grey' : 'green'}>
+                {t(activeSelected.contextOnly ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
+              </Tag>
+            ) : null}
           </>
         ) : (
           <span className="text-s text-grey-secondary">{t('sar:inputs.table.empty', { table: table.name })}</span>
         )}
-        {many && hasContextColumns ? (
-          <Button
-            size="small"
-            appearance="link"
-            aria-pressed={showContext}
-            onClick={() => setShowContext(!showContext)}
-          >
-            {t('sar:inputs.table.context_columns')}
-          </Button>
-        ) : null}
         {disabled ? null : (
           <div className="ms-auto">
             <SarAddObjectMenu
@@ -138,8 +213,8 @@ export function SarTableTab({
               table={table.name}
               candidates={candidates}
               selection={selection}
-              onAdd={(object, reachedFrom) => {
-                onToggle(object, reachedFrom);
+              onAdd={(object, reachedFrom, data) => {
+                onToggle(object, reachedFrom, true, data);
                 onActiveObjectChange(object.objectId);
               }}
             />
@@ -147,28 +222,33 @@ export function SarTableTab({
         )}
       </div>
       {many ? (
-        <ObjectTable
-          table={table}
-          fields={columns}
-          disabled={disabled}
-          rows={(filter === 'declared'
-            ? declared.map((s) => s.objectId)
-            : filter === 'context'
-              ? context.map((s) => s.objectId)
-              : ids
-          ).map((id) => {
-            const entry = selectedById.get(id);
-            const candidate = candidateById.get(id);
-            return {
-              id,
-              entry,
-              pivot: candidate?.reason === 'pivot',
-              data: nonEmptyData(entry?.snapshot) ?? candidate?.data ?? {},
-            };
-          })}
-          onToggle={(row) => toggle(row.id, row.entry?.contextOnly)}
-          onOpen={onActiveObjectChange}
-        />
+        <>
+          {visibleRows.length === 0 && trimmedQuery ? (
+            <div className="border-grey-border flex items-center justify-between gap-sm rounded-lg border px-md py-md text-s text-grey-secondary">
+              <span>{t('sar:inputs.table.no_matches')}</span>
+              <Button appearance="link" size="small" onClick={() => setSearchQuery('')}>
+                {t('sar:inputs.table.clear_search')}
+              </Button>
+            </div>
+          ) : (
+            <ObjectTable
+              table={table}
+              fields={columns}
+              disabled={disabled}
+              rows={visibleRows}
+              onToggle={(row) => toggle(row.id, row.entry?.contextOnly)}
+              onOpen={onActiveObjectChange}
+            />
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-sm text-xs text-grey-secondary">
+            <span>
+              {t('sar:inputs.table.showing', { shown: visibleRows.length, total: baseRows.length })}
+              {hiddenColumnCount > 0 ? (
+                <> · {t('sar:inputs.table.hidden_columns', { count: hiddenColumnCount })}</>
+              ) : null}
+            </span>
+          </div>
+        </>
       ) : activeId ? (
         <ActiveObject
           groups={groups}
@@ -195,6 +275,24 @@ type ObjectRow = {
   data: SarObjectData;
 };
 
+function matchesRowSearch(row: ObjectRow, query: string): boolean {
+  if (row.id.toLowerCase().includes(query)) return true;
+  for (const value of Object.values(row.data)) {
+    if (value === null || value === undefined) continue;
+    const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
+    if (text.toLowerCase().includes(query)) return true;
+  }
+  return false;
+}
+
+function sortableFieldValue(value: DataModelObjectValue | undefined): string | number | undefined {
+  if (value === null || value === undefined || value === '') return undefined;
+  if (typeof value === 'number') return value;
+  if (typeof value === 'boolean') return value ? 1 : 0;
+  if (typeof value === 'object') return JSON.stringify(value);
+  return value;
+}
+
 function ObjectTable({
   table,
   fields,
@@ -215,6 +313,8 @@ function ObjectTable({
     {
       id: 'object_id',
       header: t('sar:inputs.table.object'),
+      accessorFn: (row) => row.id,
+      enableSorting: true,
       size: 180,
       cell: ({ row: { original } }) => (
         <div className="flex items-center gap-sm">
@@ -233,6 +333,8 @@ function ObjectTable({
     {
       id: 'sar-status',
       header: t('sar:inputs.table.in_sar'),
+      accessorFn: (row) => (row.entry ? (row.entry.contextOnly ? 1 : 2) : 0),
+      enableSorting: true,
       size: 180,
       cell: ({
         row: {
@@ -241,7 +343,7 @@ function ObjectTable({
       }) =>
         entry ? (
           <Tag size="small" color={entry.contextOnly ? 'grey' : 'green'}>
-            {t(entry.contextOnly ? 'sar:inputs.table.auto_context' : 'sar:inputs.table.declared')}
+            {t(entry.contextOnly ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
           </Tag>
         ) : (
           '—'
@@ -251,6 +353,9 @@ function ObjectTable({
       (field): ColumnDef<MarbleTableFeatures, ObjectRow> => ({
         id: field.id,
         header: field.name,
+        accessorFn: (row) => sortableFieldValue(row.data[field.name]),
+        enableSorting: true,
+        sortUndefined: 'last',
         size: 160,
         cell: ({
           row: {
@@ -266,7 +371,12 @@ function ObjectTable({
       }),
     ),
   ];
-  const objectTable = useTable({ data: rows, columns, getRowId: (row) => row.id });
+  const objectTable = useTable({
+    data: rows,
+    columns,
+    getRowId: (row) => row.id,
+    manualSorting: false,
+  });
   return <Table.Default {...objectTable} />;
 }
 
@@ -283,7 +393,7 @@ const groupLabels = {
 } as const;
 
 type ActiveObjectProps = {
-  groups: ReadonlyArray<{ key: 'required' | 'optional' | 'context'; fields: DataModelField[] }>;
+  groups: ReadonlyArray<SarFieldGroup>;
   mappings: Record<string, SarFieldTarget>;
   contextOnly: boolean;
   onDeclare: () => void;

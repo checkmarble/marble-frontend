@@ -1,3 +1,4 @@
+import { useRef } from 'react';
 import { Kbd, type KbdProps, Modal, Typo } from 'ui-design-system';
 import { type ShortcutHotkey, useShortcutKeyLabels } from './shortcuts';
 
@@ -61,9 +62,22 @@ export function ShortcutHelp<G extends ShortcutHelpGroup>({
   groupLabel: (group: G['group']) => string;
   rowLabel: (name: G['rows'][number]['name']) => string;
 }) {
+  const returnFocus = useRef<HTMLElement | null>(null);
   return (
     <Modal.Root open={open} onOpenChange={onOpenChange}>
-      <Modal.Content size="small" aria-describedby={undefined}>
+      <Modal.Content
+        size="small"
+        aria-describedby={undefined}
+        onOpenAutoFocus={() => {
+          returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        }}
+        onCloseAutoFocus={(event) => {
+          const previous = returnFocus.current;
+          if (!previous?.isConnected) return;
+          event.preventDefault();
+          previous.focus({ preventScroll: true });
+        }}
+      >
         <Modal.Title asChild>
           <Typo variant="title2">{title}</Typo>
         </Modal.Title>

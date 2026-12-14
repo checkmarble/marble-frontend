@@ -14,6 +14,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { sarQueryKey } from './sar';
 import { isSarRefusal, useSettleSarWrite } from './sar-write';
+import { runInSarDraftScope, sarDraftWriteScopeId, sarFieldsWriteKey, trackSarWrite } from './save-state';
 
 /**
  * Draft writes run one after the other, each with the version the previous one left in the
@@ -22,56 +23,96 @@ import { isSarRefusal, useSettleSarWrite } from './sar-write';
 function useSarDraftWrite(sar: Sar) {
   const queryClient = useQueryClient();
   const settle = useSettleSarWrite(sar);
-  const currentVersion = () => queryClient.getQueryData<Sar>(sarQueryKey(sar.id))?.version ?? sar.version;
-  return { settle, currentVersion, scope: { id: `sar-draft-${sar.id}` } };
+  const currentSar = () => queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
+  const scope = { id: sarDraftWriteScopeId(sar.id) };
+
+  const runWrite = (
+    key: string,
+    execute: (version: number, current: Sar) => Promise<{ sar: Sar } | SarRefusal | undefined>,
+    onSettled?: (updated: Sar | null) => void,
+  ): Promise<Sar | null> => {
+    const attempt = (): Promise<Sar | null> =>
+      trackSarWrite(queryClient, sar.id, {
+        key,
+        run: async () => {
+          const current = currentSar();
+          const raw = await execute(current.version, current);
+          if (!raw) return null;
+          const updated = await settle(raw);
+          onSettled?.(updated);
+          return updated;
+        },
+        isSuccess: (updated) => updated !== null,
+        retry: async () => (await runInSarDraftScope(queryClient, sar.id, attempt)) !== null,
+      });
+    return attempt();
+  };
+
+  return { queryClient, scope, runWrite };
 }
 
 export function useUpdateSarFieldsMutation(sar: Sar) {
   const updateSarFields = useServerFn(updateSarFieldsFn);
-  const { settle, currentVersion, scope } = useSarDraftWrite(sar);
+  const { scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'update-fields', sar.id],
     scope,
-    mutationFn: async (fields: SarFieldWrite[]) =>
-      settle(await updateSarFields({ data: { sarId: sar.id, version: currentVersion(), fields } })),
+    mutationFn: async (fields: SarFieldWrite[]) => {
+      return runWrite(sarFieldsWriteKey(fields), (version) =>
+        updateSarFields({ data: { sarId: sar.id, version, fields } }),
+      );
+    },
   });
 }
 
 export function useMarkSarReviewedMutation(sar: Sar) {
   const markSarReviewed = useServerFn(markSarReviewedFn);
-  const { settle, currentVersion, scope } = useSarDraftWrite(sar);
+  const { scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'mark-reviewed', sar.id],
     scope,
-    mutationFn: async (paths: string[]) =>
-      settle(await markSarReviewed({ data: { sarId: sar.id, version: currentVersion(), paths } })),
+    mutationFn: async (paths: string[]) => {
+      // Keep every batch in one mutation scope. The next batch sees the version
+      // confirmed by the previous one, and neither review surface can interleave.
+      let updated: Sar | null = sar;
+      for (let start = 0; start < paths.length; start += 500) {
+        const batch = paths.slice(start, start + 500);
+        const key = `reviewed:${[...batch].sort().join(',')}`;
+        updated = await runWrite(key, (version) => markSarReviewed({ data: { sarId: sar.id, version, paths: batch } }));
+        if (!updated) break;
+      }
+      return updated;
+    },
   });
 }
 
 export function useAddSarItemMutation(sar: Sar) {
   const addSarItem = useServerFn(addSarItemFn);
-  const { settle, currentVersion, scope } = useSarDraftWrite(sar);
+  const { scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'add-item', sar.id],
     scope,
     mutationFn: async (container: string) =>
-      settle(await addSarItem({ data: { sarId: sar.id, version: currentVersion(), container } })),
+      runWrite(`add-item:${container}`, (version) => addSarItem({ data: { sarId: sar.id, version, container } })),
   });
 }
 
 export function useRemoveSarItemMutation(sar: Sar) {
   const removeSarItem = useServerFn(removeSarItemFn);
-  const { settle, currentVersion, scope } = useSarDraftWrite(sar);
+  const { scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'remove-item', sar.id],
     scope,
     mutationFn: async (item: string) =>
-      settle(await removeSarItem({ data: { sarId: sar.id, version: currentVersion(), item } })),
+      runWrite(`remove-item:${item}`, (version) => removeSarItem({ data: { sarId: sar.id, version, item } })),
   });
 }
 
 export const sarQuestionsQueryKey = (sarId: string, version?: number) =>
   version === undefined ? (['sar', 'questions', sarId] as const) : (['sar', 'questions', sarId, version] as const);
+
+/** `onSend` gets the SAR as sent, after earlier queued edits landed: Undo must restore from it. */
+type SarQuestionWriteOptions = { onSend?: (before: Sar) => void };
 
 /** The Questions of the SAR, fetched again whenever the SAR changes, as answering one may raise another. */
 export function useSarQuestionsQuery(sar: Sar) {
@@ -86,35 +127,50 @@ export function useSarQuestionsQuery(sar: Sar) {
 
 export function useChooseSarQuestionOptionMutation(sar: Sar) {
   const chooseSarQuestionOption = useServerFn(chooseSarQuestionOptionFn);
-  const queryClient = useQueryClient();
-  const { settle, currentVersion, scope } = useSarDraftWrite(sar);
+  const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'choose-question-option', sar.id],
     scope,
-    mutationFn: async ({ questionId, optionIndex }: { questionId: string; optionIndex: number }) => {
-      const updated = await settle(
-        await chooseSarQuestionOption({ data: { questionId, version: currentVersion(), optionIndex } }),
-      );
-      if (updated) void queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) });
-      return updated;
-    },
+    mutationFn: async ({
+      questionId,
+      optionIndex,
+      onSend,
+    }: { questionId: string; optionIndex: number } & SarQuestionWriteOptions) =>
+      runWrite(
+        `choose-question:${questionId}`,
+        (version, current) => {
+          onSend?.(current);
+          return chooseSarQuestionOption({ data: { questionId, version, optionIndex } });
+        },
+        (updated) => {
+          if (updated) void queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) });
+        },
+      ),
   });
 }
 
 export function useAnswerSarQuestionMutation(sar: Sar) {
   const answerSarQuestion = useServerFn(answerSarQuestionFn);
-  const queryClient = useQueryClient();
-  const { settle, currentVersion, scope } = useSarDraftWrite(sar);
+  const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'answer-question', sar.id],
     scope,
-    mutationFn: async ({ questionId, value, path }: { questionId: string; value: string; path?: string }) => {
-      const updated = await settle(
-        await answerSarQuestion({ data: { questionId, version: currentVersion(), value, path } }),
-      );
-      void queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) });
-      return updated;
-    },
+    mutationFn: async ({
+      questionId,
+      value,
+      path,
+      onSend,
+    }: { questionId: string; value: string; path?: string } & SarQuestionWriteOptions) =>
+      runWrite(
+        `answer-question:${questionId}`,
+        (version, current) => {
+          onSend?.(current);
+          return answerSarQuestion({ data: { questionId, version, value, path } });
+        },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) });
+        },
+      ),
   });
 }
 
@@ -122,20 +178,28 @@ type DismissSarQuestionResult = { ok: true; refusal: null } | { ok: false; refus
 
 export function useDismissSarQuestionMutation(sar: Sar) {
   const dismissSarQuestion = useServerFn(dismissSarQuestionFn);
-  const queryClient = useQueryClient();
-  const { scope } = useSarDraftWrite(sar);
+  const { queryClient, scope } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'dismiss-question', sar.id],
     scope,
     mutationFn: async (questionId: string): Promise<DismissSarQuestionResult> => {
-      const result = await dismissSarQuestion({ data: { questionId } });
-      if (!result) return { ok: false, refusal: null };
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) }),
-        queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) }),
-      ]);
-      if (isSarRefusal(result)) return { ok: false, refusal: result };
-      return { ok: true, refusal: null };
+      const attempt = (): Promise<DismissSarQuestionResult> =>
+        trackSarWrite(queryClient, sar.id, {
+          key: `dismiss-question:${questionId}`,
+          run: async () => {
+            const result = await dismissSarQuestion({ data: { questionId } });
+            if (!result) return { ok: false, refusal: null };
+            await Promise.all([
+              queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) }),
+              queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) }),
+            ]);
+            if (isSarRefusal(result)) return { ok: false, refusal: result };
+            return { ok: true, refusal: null };
+          },
+          isSuccess: (result) => result.ok,
+          retry: async () => (await runInSarDraftScope(queryClient, sar.id, attempt)).ok,
+        });
+      return attempt();
     },
   });
 }

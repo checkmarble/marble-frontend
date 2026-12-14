@@ -29,20 +29,42 @@ import {
 } from '@app-builder/models/sar';
 import { adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
 import { getServerEnv } from '@app-builder/utils/environment';
-import { createFetchWithAuthMiddleware, type SarErrorDto, type TokenService } from 'marble-api';
+import { isRedirect } from '@tanstack/react-router';
+import { createFetchWithAuthMiddleware, type TokenService } from 'marble-api';
+import { z } from 'zod/v4';
+
+const refusalSchema = z.object({
+  error_code: z.string(),
+  message: z.string(),
+  details: z
+    .object({
+      issues: z
+        .array(
+          z.object({
+            path: z.string(),
+            code: z.string(),
+            message: z.string(),
+            severity: z.enum(['blocking', 'warning']),
+            params: z.record(z.string(), z.string()).optional(),
+          }),
+        )
+        .optional(),
+    })
+    .nullish(),
+});
 
 function sarRefusalOf(error: unknown): SarRefusal | null {
-  if (!isHttpError(error) || typeof error.data !== 'object' || error.data === null) return null;
-  const data = error.data as Partial<SarErrorDto>;
-  return typeof data.error_code === 'string' && typeof data.message === 'string'
-    ? adaptSarRefusal(data as SarErrorDto)
-    : null;
+  if (!isHttpError(error)) return null;
+  const result = refusalSchema.safeParse(error.data);
+  if (!result.success) return null;
+  return adaptSarRefusal({ ...result.data, details: result.data.details ?? undefined });
 }
 
 export async function withSarRefusal<T>(write: () => Promise<T>): Promise<T | SarRefusal> {
   try {
     return await write();
   } catch (error) {
+    if (isRedirect(error)) throw error;
     const refusal = sarRefusalOf(error);
     if (refusal) return refusal;
     throw error;
