@@ -1,11 +1,22 @@
 import { makeQueryErrorComponent } from '@bo/components/common/ErrorComponent';
+import {
+  allEntitlements,
+  ENTITLEMENT_TOTAL,
+  EntitlementsField,
+  enabledCount,
+  Field,
+  formatDate,
+  SecretValue,
+  toDateInputValue,
+} from '@bo/components/common/license';
 import { SuspenseQuery } from '@bo/components/core/SuspenseQuery';
+import { OfflineLicensesPanel } from '@bo/components/organisms/OfflineLicensesPanel';
 import { createLicense, listLicensesQueryOptions, updateLicense } from '@bo/data/licenses';
 import { licensePayloadSchema } from '@bo/server-fns/licenses';
 import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
-import type { LicenseDto, LicenseEntitlementsDto } from 'marble-api/generated/backoffice-api';
-import { type ReactNode, useMemo, useState } from 'react';
+import type { LicenseDto } from 'marble-api/generated/backoffice-api';
+import { useMemo, useState } from 'react';
 import { Button, cn, Input, MenuCommand, Panel, Switch, Tag, TextArea, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { z } from 'zod/v4';
@@ -14,51 +25,6 @@ import { z } from 'zod/v4';
 
 const EXPIRING_SOON_DAYS = 30;
 const DAY_MS = 24 * 60 * 60 * 1000;
-
-type EntitlementKey = keyof LicenseEntitlementsDto;
-
-const ENTITLEMENT_GROUPS: { title: string; items: { key: EntitlementKey; label: string }[] }[] = [
-  {
-    title: 'Platform',
-    items: [
-      { key: 'sso', label: 'SSO' },
-      { key: 'user_roles', label: 'User roles' },
-      { key: 'webhooks', label: 'Webhooks' },
-      { key: 'analytics', label: 'Analytics' },
-      { key: 'workflows', label: 'Workflows' },
-      { key: 'rule_snoozes', label: 'Rule snoozes' },
-      { key: 'test_run', label: 'Test run' },
-      { key: 'data_enrichment', label: 'Data enrichment' },
-      { key: 'user_scoring', label: 'User scoring' },
-    ],
-  },
-  {
-    title: 'Screening',
-    items: [
-      { key: 'sanctions', label: 'Sanctions' },
-      { key: 'continuous_screening', label: 'Continuous screening' },
-      { key: 'lexisnexis', label: 'LexisNexis' },
-    ],
-  },
-  {
-    title: 'Cases',
-    items: [
-      { key: 'auto_assignment', label: 'Auto-assignment' },
-      { key: 'case_ai_assist', label: 'Case AI assist' },
-      { key: 'graph_exploration', label: 'Graph exploration' },
-    ],
-  },
-];
-
-const ENTITLEMENT_KEYS = ENTITLEMENT_GROUPS.flatMap((group) => group.items.map((item) => item.key));
-const ENTITLEMENT_TOTAL = ENTITLEMENT_KEYS.length;
-
-const emptyEntitlements = (): LicenseEntitlementsDto =>
-  Object.fromEntries(ENTITLEMENT_KEYS.map((key) => [key, false])) as LicenseEntitlementsDto;
-
-function enabledCount(entitlements: LicenseEntitlementsDto) {
-  return ENTITLEMENT_KEYS.reduce((count, key) => count + (entitlements[key] ? 1 : 0), 0);
-}
 
 type LicenseStatus = 'active' | 'expiring' | 'expired' | 'suspended';
 
@@ -79,12 +45,7 @@ const STATUS_TAG: Record<LicenseStatus, { label: string; color: 'green' | 'yello
 
 /* -------------------------------- Formatting ------------------------------- */
 
-const dateFormatter = new Intl.DateTimeFormat('en', { day: '2-digit', month: 'short', year: 'numeric' });
 const relativeFormatter = new Intl.RelativeTimeFormat('en', { numeric: 'auto' });
-
-function formatDate(iso: string) {
-  return dateFormatter.format(new Date(iso));
-}
 
 function formatRelative(iso: string, now: number) {
   const days = Math.round((new Date(iso).getTime() - now) / DAY_MS);
@@ -101,8 +62,19 @@ const LicensesError = makeQueryErrorComponent(
 
 type PanelState = { mode: 'create' } | { mode: 'edit'; license: LicenseDto } | null;
 
+type LicenseActions = {
+  onEdit: (license: LicenseDto) => void;
+  onOpenOfflineLicenses: (license: LicenseDto) => void;
+};
+
 export function LicensesPage() {
   const [panel, setPanel] = useState<PanelState>(null);
+  const [offlineLicensesOf, setOfflineLicensesOf] = useState<LicenseDto | null>(null);
+
+  const actions: LicenseActions = {
+    onEdit: (license) => setPanel({ mode: 'edit', license }),
+    onOpenOfflineLicenses: setOfflineLicensesOf,
+  };
 
   return (
     <div className="flex flex-col gap-lg pb-xl">
@@ -120,17 +92,21 @@ export function LicensesPage() {
       </div>
 
       <SuspenseQuery query={listLicensesQueryOptions()} fallback={<LicensesSkeleton />} errorComponent={LicensesError}>
-        {(licenses) => <LicensesList licenses={licenses} onEdit={(license) => setPanel({ mode: 'edit', license })} />}
+        {(licenses) => <LicensesList licenses={licenses} actions={actions} />}
       </SuspenseQuery>
 
       <LicensePanel state={panel} onOpenChange={(open) => (open ? null : setPanel(null))} />
+      <OfflineLicensesPanel
+        license={offlineLicensesOf}
+        onOpenChange={(open) => (open ? null : setOfflineLicensesOf(null))}
+      />
     </div>
   );
 }
 
 /* ---------------------------------- List ----------------------------------- */
 
-function LicensesList({ licenses, onEdit }: { licenses: LicenseDto[]; onEdit: (license: LicenseDto) => void }) {
+function LicensesList({ licenses, actions }: { licenses: LicenseDto[]; actions: LicenseActions }) {
   const now = Date.now();
   const [search, setSearch] = useState('');
 
@@ -194,10 +170,10 @@ function LicensesList({ licenses, onEdit }: { licenses: LicenseDto[]; onEdit: (l
             tone="attention"
             licenses={sections.attention}
             now={now}
-            onEdit={onEdit}
+            actions={actions}
           />
-          <LicenseSection title="Active" licenses={sections.active} now={now} onEdit={onEdit} />
-          <LicenseSection title="Suspended" licenses={sections.suspended} now={now} onEdit={onEdit} />
+          <LicenseSection title="Active" licenses={sections.active} now={now} actions={actions} />
+          <LicenseSection title="Suspended" licenses={sections.suspended} now={now} actions={actions} />
         </div>
       )}
     </div>
@@ -210,14 +186,14 @@ function LicenseSection({
   tone,
   licenses,
   now,
-  onEdit,
+  actions,
 }: {
   title: string;
   icon?: 'warning';
   tone?: 'attention';
   licenses: LicenseDto[];
   now: number;
-  onEdit: (license: LicenseDto) => void;
+  actions: LicenseActions;
 }) {
   if (licenses.length === 0) return null;
 
@@ -235,14 +211,14 @@ function LicenseSection({
       </div>
       <ul className="divide-y divide-grey-border bg-surface-card border-grey-border flex flex-col rounded-lg border">
         {licenses.map((license) => (
-          <LicenseRow key={license.id} license={license} now={now} onEdit={() => onEdit(license)} />
+          <LicenseRow key={license.id} license={license} now={now} actions={actions} />
         ))}
       </ul>
     </section>
   );
 }
 
-function LicenseRow({ license, now, onEdit }: { license: LicenseDto; now: number; onEdit: () => void }) {
+function LicenseRow({ license, now, actions }: { license: LicenseDto; now: number; actions: LicenseActions }) {
   const status = getStatus(license, now);
   const tag = STATUS_TAG[status];
   const count = enabledCount(license.license_entitlements);
@@ -286,8 +262,8 @@ function LicenseRow({ license, now, onEdit }: { license: LicenseDto; now: number
       </span>
 
       <div className="flex items-center gap-xs justify-self-start sm:justify-self-end">
-        <SecretValue value={license.key} />
-        <Button variant="secondary" size="small" onClick={onEdit}>
+        <SecretValue value={license.key} label="license key" />
+        <Button variant="secondary" size="small" onClick={() => actions.onEdit(license)}>
           <Icon icon="edit-square" className="size-4" />
           Edit
         </Button>
@@ -299,6 +275,9 @@ function LicenseRow({ license, now, onEdit }: { license: LicenseDto; now: number
           </MenuCommand.Trigger>
           <MenuCommand.Content sideOffset={4} align="end">
             <MenuCommand.List>
+              <MenuCommand.Item value="offline-licenses" onSelect={() => actions.onOpenOfflineLicenses(license)}>
+                Offline licences
+              </MenuCommand.Item>
               {license.suspended_at ? (
                 <MenuCommand.Item value="reactivate" onSelect={() => toggleSuspend(false)}>
                   Reactivate
@@ -313,62 +292,6 @@ function LicenseRow({ license, now, onEdit }: { license: LicenseDto; now: number
         </MenuCommand.Menu>
       </div>
     </li>
-  );
-}
-
-/* ------------------------------- Secret value ------------------------------ */
-
-function SecretValue({
-  value,
-  defaultRevealed = false,
-  className,
-}: {
-  value: string;
-  defaultRevealed?: boolean;
-  className?: string;
-}) {
-  const [revealed, setRevealed] = useState(defaultRevealed);
-  const [copied, setCopied] = useState(false);
-
-  const copy = () => {
-    navigator.clipboard.writeText(value).then(() => {
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    });
-  };
-
-  return (
-    <span
-      className={cn(
-        'border-grey-border bg-surface-page inline-flex items-center gap-xs rounded-md border px-sm py-xs',
-        className,
-      )}
-    >
-      <span
-        className={cn('text-grey-primary font-mono text-xs', revealed ? 'min-w-0 flex-1 truncate' : 'tracking-widest')}
-      >
-        {revealed ? value : '••••••••'}
-      </span>
-      <button
-        type="button"
-        onClick={() => setRevealed((current) => !current)}
-        aria-label={revealed ? 'Hide license key' : 'Reveal license key'}
-        className="text-grey-secondary hover:text-grey-primary transition-colors"
-      >
-        <Icon icon={revealed ? 'eye-slash' : 'eye'} className="size-4" />
-      </button>
-      <button
-        type="button"
-        onClick={copy}
-        aria-label={copied ? 'Copied' : 'Copy license key'}
-        className={cn(
-          'transition-colors',
-          copied ? 'text-green-primary' : 'text-grey-secondary hover:text-grey-primary',
-        )}
-      >
-        <Icon icon={copied ? 'tick' : 'copy'} className="size-4" />
-      </button>
-    </span>
   );
 }
 
@@ -412,12 +335,6 @@ type LicenseFormValues = z.infer<typeof licenseFormSchema>;
 
 const FORM_ID = 'license-form';
 
-function toDateInputValue(iso: string) {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return '';
-  return date.toISOString().slice(0, 10);
-}
-
 function LicensePanel({ state, onOpenChange }: { state: PanelState; onOpenChange: (open: boolean) => void }) {
   return (
     <Panel.Root open={state !== null} onOpenChange={onOpenChange}>
@@ -444,7 +361,7 @@ function LicensePanelBody({ state, onClose }: { state: NonNullable<PanelState>; 
       organization_name: existing?.organization_name ?? '',
       description: existing?.description ?? '',
       expiration_date: existing ? toDateInputValue(existing.expiration_date) : '',
-      license_entitlements: existing?.license_entitlements ?? emptyEntitlements(),
+      license_entitlements: existing?.license_entitlements ?? allEntitlements(false),
     } as LicenseFormValues,
     validators: {
       onMount: licenseFormSchema,
@@ -469,12 +386,6 @@ function LicensePanelBody({ state, onClose }: { state: NonNullable<PanelState>; 
   if (createdLicense) {
     return <CreatedLicenseStep license={createdLicense} onDone={onClose} />;
   }
-
-  const setAllEntitlements = (enabled: boolean) =>
-    form.setFieldValue(
-      'license_entitlements',
-      Object.fromEntries(ENTITLEMENT_KEYS.map((key) => [key, enabled])) as LicenseEntitlementsDto,
-    );
 
   return (
     <>
@@ -537,47 +448,9 @@ function LicensePanelBody({ state, onClose }: { state: NonNullable<PanelState>; 
           )}
         </form.Field>
 
-        <div className="flex flex-col gap-sm">
-          <div className="flex items-center justify-between gap-md">
-            <span className="text-grey-primary text-s font-medium">Entitlements</span>
-            <div className="flex items-center gap-xs">
-              <Button variant="secondary" size="small" appearance="link" onClick={() => setAllEntitlements(true)}>
-                Enable all
-              </Button>
-              <span className="text-grey-border">·</span>
-              <Button variant="secondary" size="small" appearance="link" onClick={() => setAllEntitlements(false)}>
-                Clear
-              </Button>
-            </div>
-          </div>
-
-          <form.Field name="license_entitlements">
-            {(field) => (
-              <div className="flex flex-col gap-md">
-                {ENTITLEMENT_GROUPS.map((group) => (
-                  <div key={group.title} className="flex flex-col gap-xs">
-                    <span className="text-grey-secondary text-2xs font-semibold uppercase tracking-wider">
-                      {group.title}
-                    </span>
-                    <div className="divide-y divide-grey-border border-grey-border flex flex-col rounded-md border px-md">
-                      {group.items.map((item) => (
-                        <label key={item.key} className="flex cursor-pointer items-center justify-between gap-md py-sm">
-                          <span className="text-grey-primary text-s">{item.label}</span>
-                          <Switch
-                            checked={field.state.value[item.key]}
-                            onCheckedChange={(checked) =>
-                              field.handleChange({ ...field.state.value, [item.key]: checked })
-                            }
-                          />
-                        </label>
-                      ))}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </form.Field>
-        </div>
+        <form.Field name="license_entitlements">
+          {(field) => <EntitlementsField value={field.state.value} onChange={field.handleChange} />}
+        </form.Field>
 
         {isEdit ? (
           <label className="border-grey-border flex items-center justify-between gap-md rounded-md border px-md py-sm">
@@ -629,7 +502,7 @@ function CreatedLicenseStep({ license, onDone }: { license: LicenseDto; onDone: 
           <span className="text-s">Licence for {license.organization_name} is ready.</span>
         </div>
         <Field label="Licence key">
-          <SecretValue value={license.key} defaultRevealed className="w-full" />
+          <SecretValue value={license.key} label="license key" defaultRevealed className="w-full" />
         </Field>
       </div>
 
@@ -637,14 +510,5 @@ function CreatedLicenseStep({ license, onDone }: { license: LicenseDto; onDone: 
         <Panel.FooterButton label="Done" variant="primary" onClick={onDone} />
       </Panel.Footer>
     </>
-  );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <label className="flex flex-col gap-xs">
-      <span className="text-grey-primary text-s font-medium">{label}</span>
-      {children}
-    </label>
   );
 }

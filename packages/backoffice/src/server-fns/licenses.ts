@@ -1,5 +1,6 @@
 import { env } from '@bo/env';
 import { needAuth } from '@bo/middlewares/auth';
+import { isRedirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { backofficeApi } from 'marble-api';
 import { z } from 'zod/v4';
@@ -73,4 +74,56 @@ export const updateLicenseFn = createServerFn({ method: 'POST' })
     });
 
     return license;
+  });
+
+export const listOfflineLicensesFn = createServerFn({ method: 'GET' })
+  .middleware([needAuth])
+  .validator(z.object({ licenseId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    return backofficeApi.listOfflineLicenses(data.licenseId, {
+      baseUrl: env.API_BASE_URL,
+      fetch: context.authFetch,
+    });
+  });
+
+const createOfflineLicenseFnInputSchema = z.object({
+  licenseId: z.uuid(),
+  expiration_date: z.iso.datetime(),
+  entitlements: licenseEntitlementsSchema,
+});
+
+export type CreateOfflineLicenseInput = z.infer<typeof createOfflineLicenseFnInputSchema>;
+
+const BAD_REQUEST_STATUS = 400;
+const NOT_IMPLEMENTED_STATUS = 501;
+
+const errorStatus = (error: unknown) => (error instanceof Error ? (error as { status?: number }).status : undefined);
+
+// The backend explains why it refuses to sign (suspended parent, out-of-range expiry) in `{ message }`.
+const badRequestMessage = (error: unknown) => {
+  const message = (error as { data?: { message?: unknown } }).data?.message;
+  return typeof message === 'string' && message ? message : null;
+};
+
+export const createOfflineLicenseFn = createServerFn({ method: 'POST' })
+  .middleware([needAuth])
+  .validator(createOfflineLicenseFnInputSchema)
+  .handler(async ({ context, data: { licenseId, ...payload } }) => {
+    try {
+      return await backofficeApi.createOfflineLicense(licenseId, payload, {
+        baseUrl: env.API_BASE_URL,
+        fetch: context.authFetch,
+      });
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+
+      switch (errorStatus(error)) {
+        case BAD_REQUEST_STATUS:
+          throw new Error(badRequestMessage(error) ?? 'The offline licence request was rejected.');
+        case NOT_IMPLEMENTED_STATUS:
+          throw new Error('Offline licence signing is not configured on this server.');
+        default:
+          throw new Error('Could not sign the offline licence.');
+      }
+    }
   });

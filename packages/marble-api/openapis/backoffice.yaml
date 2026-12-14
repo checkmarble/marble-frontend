@@ -286,6 +286,79 @@ paths:
         "403":
           $ref: "#/components/responses/403"
 
+  /licenses/{licenseId}/offline:
+    get:
+      summary: Retrieve offline licenses
+      description: Returns the offline licenses signed from a license
+      operationId: listOfflineLicenses
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: licenseId
+          description: The license id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: List of offline licenses
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/OfflineLicenseDto"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+    post:
+      summary: Sign an offline license
+      description: Signs a new offline license from a license, defaulting to its entitlements
+      operationId: createOfflineLicense
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: licenseId
+          description: The license id
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        description: The offline license to sign
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                expiration_date:
+                  type: string
+                  format: date-time
+                entitlements:
+                  $ref: "#/components/schemas/LicenseEntitlementsDto"
+      responses:
+        "201":
+          description: Offline license signed response
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineLicenseDto"
+        "400":
+          $ref: "#/components/responses/400"
+        "401":
+          $ref: "#/components/responses/401"
+        "403":
+          $ref: "#/components/responses/403"
+        "404":
+          $ref: "#/components/responses/404"
+        "501":
+          description: Offline license signing is not configured on this server
+
   /feature-flags:
     get:
       summary: Retrieve the feature flags
@@ -435,6 +508,39 @@ components:
         - organization_name
         - description
         - license_entitlements
+    OfflineLicenseDto:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        license_id:
+          type: string
+          format: uuid
+        kid:
+          type: string
+        signed_at:
+          type: string
+          format: date-time
+        expiration_date:
+          type: string
+          format: date-time
+        signed_by:
+          type: string
+          format: uuid
+        entitlements:
+          $ref: "#/components/schemas/LicenseEntitlementsDto"
+        token:
+          type: string
+      required:
+        - id
+        - license_id
+        - kid
+        - signed_at
+        - expiration_date
+        - signed_by
+        - entitlements
+        - token
 
   responses:
     "400":
