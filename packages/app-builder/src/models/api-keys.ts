@@ -4,6 +4,7 @@ export const apiKeyRoleOptions = ['API_CLIENT'] as const;
 
 export interface ApiKey {
   id: string;
+  createdAt?: string;
   description: string;
   organizationId: string;
   prefix: string;
@@ -13,6 +14,7 @@ export interface ApiKey {
 export function adaptApiKey(apiKeyDto: ApiKeyDto): ApiKey {
   return {
     id: apiKeyDto.id,
+    createdAt: apiKeyDto.created_at,
     description: apiKeyDto.description,
     organizationId: apiKeyDto.organization_id,
     prefix: apiKeyDto.prefix,

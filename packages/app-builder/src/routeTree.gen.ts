@@ -27,6 +27,7 @@ import { Route as AppAuthEmailVerificationRouteImport } from './routes/_app/_aut
 import { Route as AppAuthSignInRouteImport } from './routes/_app/_auth/sign-in'
 import { Route as AppAuthSignInEmailRouteImport } from './routes/_app/_auth/sign-in-email'
 import { Route as AppAuthSignInOidcRouteImport } from './routes/_app/_auth/sign-in-oidc'
+import { Route as AppAuthSsoTestCompleteRouteImport } from './routes/_app/_auth/sso-test-complete'
 import { Route as AppBuilderAccountRouteImport } from './routes/_app/_builder/account'
 import { Route as AppBuilderAnalyticsLegacyRouteImport } from './routes/_app/_builder/analytics-legacy'
 import { Route as AppBuilderCasesRouteImport } from './routes/_app/_builder/cases'
@@ -68,6 +69,7 @@ import { Route as AppBuilderSettingsRolesRouteImport } from './routes/_app/_buil
 import { Route as AppBuilderSettingsScenariosRouteImport } from './routes/_app/_builder/settings/scenarios'
 import { Route as AppBuilderSettingsScreeningProvidersRouteImport } from './routes/_app/_builder/settings/screening-providers'
 import { Route as AppBuilderSettingsSessionsRouteImport } from './routes/_app/_builder/settings/sessions'
+import { Route as AppBuilderSettingsSsoRouteImport } from './routes/_app/_builder/settings/sso'
 import { Route as AppBuilderSettingsTagsRouteImport } from './routes/_app/_builder/settings/tags'
 import { Route as AppBuilderSettingsUsersRouteImport } from './routes/_app/_builder/settings/users'
 import { Route as AppBuilderSettingsWebhooksRouteImport } from './routes/_app/_builder/settings/webhooks'
@@ -215,6 +217,11 @@ const AppAuthSignInEmailRoute = AppAuthSignInEmailRouteImport.update({
 const AppAuthSignInOidcRoute = AppAuthSignInOidcRouteImport.update({
   id: '/sign-in-oidc',
   path: '/sign-in-oidc',
+  getParentRoute: () => AppAuthRoute,
+} as any)
+const AppAuthSsoTestCompleteRoute = AppAuthSsoTestCompleteRouteImport.update({
+  id: '/sso-test-complete',
+  path: '/sso-test-complete',
   getParentRoute: () => AppAuthRoute,
 } as any)
 const AppBuilderAccountRoute = AppBuilderAccountRouteImport.update({
@@ -444,6 +451,11 @@ const AppBuilderSettingsSessionsRoute =
     path: '/sessions',
     getParentRoute: () => AppBuilderSettingsRoute,
   } as any)
+const AppBuilderSettingsSsoRoute = AppBuilderSettingsSsoRouteImport.update({
+  id: '/sso',
+  path: '/sso',
+  getParentRoute: () => AppBuilderSettingsRoute,
+} as any)
 const AppBuilderSettingsTagsRoute = AppBuilderSettingsTagsRouteImport.update({
   id: '/tags',
   path: '/tags',
@@ -835,6 +847,7 @@ export interface FileRoutesByFullPath {
   '/sign-in': typeof AppAuthSignInRoute
   '/sign-in-email': typeof AppAuthSignInEmailRoute
   '/sign-in-oidc': typeof AppAuthSignInOidcRoute
+  '/sso-test-complete': typeof AppAuthSsoTestCompleteRoute
   '/account': typeof AppBuilderAccountRoute
   '/analytics-legacy': typeof AppBuilderAnalyticsLegacyRoute
   '/cases': typeof AppBuilderCasesRouteWithChildren
@@ -868,6 +881,7 @@ export interface FileRoutesByFullPath {
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
+  '/settings/sso': typeof AppBuilderSettingsSsoRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
   '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -951,6 +965,7 @@ export interface FileRoutesByTo {
   '/sign-in': typeof AppAuthSignInRoute
   '/sign-in-email': typeof AppAuthSignInEmailRoute
   '/sign-in-oidc': typeof AppAuthSignInOidcRoute
+  '/sso-test-complete': typeof AppAuthSsoTestCompleteRoute
   '/account': typeof AppBuilderAccountRoute
   '/analytics-legacy': typeof AppBuilderAnalyticsLegacyRoute
   '/lost': typeof AppBuilderLostRoute
@@ -971,6 +986,7 @@ export interface FileRoutesByTo {
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
+  '/settings/sso': typeof AppBuilderSettingsSsoRoute
   '/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/settings/users': typeof AppBuilderSettingsUsersRoute
   '/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -1050,6 +1066,7 @@ export interface FileRoutesById {
   '/_app/_auth/sign-in': typeof AppAuthSignInRoute
   '/_app/_auth/sign-in-email': typeof AppAuthSignInEmailRoute
   '/_app/_auth/sign-in-oidc': typeof AppAuthSignInOidcRoute
+  '/_app/_auth/sso-test-complete': typeof AppAuthSsoTestCompleteRoute
   '/_app/_builder/account': typeof AppBuilderAccountRoute
   '/_app/_builder/analytics-legacy': typeof AppBuilderAnalyticsLegacyRoute
   '/_app/_builder/cases': typeof AppBuilderCasesRouteWithChildren
@@ -1084,6 +1101,7 @@ export interface FileRoutesById {
   '/_app/_builder/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/_app/_builder/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
   '/_app/_builder/settings/sessions': typeof AppBuilderSettingsSessionsRoute
+  '/_app/_builder/settings/sso': typeof AppBuilderSettingsSsoRoute
   '/_app/_builder/settings/tags': typeof AppBuilderSettingsTagsRoute
   '/_app/_builder/settings/users': typeof AppBuilderSettingsUsersRoute
   '/_app/_builder/settings/webhooks': typeof AppBuilderSettingsWebhooksRoute
@@ -1170,6 +1188,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-in-email'
     | '/sign-in-oidc'
+    | '/sso-test-complete'
     | '/account'
     | '/analytics-legacy'
     | '/cases'
@@ -1203,6 +1222,7 @@ export interface FileRouteTypes {
     | '/settings/scenarios'
     | '/settings/screening-providers'
     | '/settings/sessions'
+    | '/settings/sso'
     | '/settings/tags'
     | '/settings/users'
     | '/settings/webhooks'
@@ -1286,6 +1306,7 @@ export interface FileRouteTypes {
     | '/sign-in'
     | '/sign-in-email'
     | '/sign-in-oidc'
+    | '/sso-test-complete'
     | '/account'
     | '/analytics-legacy'
     | '/lost'
@@ -1306,6 +1327,7 @@ export interface FileRouteTypes {
     | '/settings/scenarios'
     | '/settings/screening-providers'
     | '/settings/sessions'
+    | '/settings/sso'
     | '/settings/tags'
     | '/settings/users'
     | '/settings/webhooks'
@@ -1384,6 +1406,7 @@ export interface FileRouteTypes {
     | '/_app/_auth/sign-in'
     | '/_app/_auth/sign-in-email'
     | '/_app/_auth/sign-in-oidc'
+    | '/_app/_auth/sso-test-complete'
     | '/_app/_builder/account'
     | '/_app/_builder/analytics-legacy'
     | '/_app/_builder/cases'
@@ -1418,6 +1441,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/settings/scenarios'
     | '/_app/_builder/settings/screening-providers'
     | '/_app/_builder/settings/sessions'
+    | '/_app/_builder/settings/sso'
     | '/_app/_builder/settings/tags'
     | '/_app/_builder/settings/users'
     | '/_app/_builder/settings/webhooks'
@@ -1633,6 +1657,13 @@ declare module '@tanstack/react-router' {
       path: '/sign-in-oidc'
       fullPath: '/sign-in-oidc'
       preLoaderRoute: typeof AppAuthSignInOidcRouteImport
+      parentRoute: typeof AppAuthRoute
+    }
+    '/_app/_auth/sso-test-complete': {
+      id: '/_app/_auth/sso-test-complete'
+      path: '/sso-test-complete'
+      fullPath: '/sso-test-complete'
+      preLoaderRoute: typeof AppAuthSsoTestCompleteRouteImport
       parentRoute: typeof AppAuthRoute
     }
     '/_app/_builder/account': {
@@ -1920,6 +1951,13 @@ declare module '@tanstack/react-router' {
       path: '/sessions'
       fullPath: '/settings/sessions'
       preLoaderRoute: typeof AppBuilderSettingsSessionsRouteImport
+      parentRoute: typeof AppBuilderSettingsRoute
+    }
+    '/_app/_builder/settings/sso': {
+      id: '/_app/_builder/settings/sso'
+      path: '/sso'
+      fullPath: '/settings/sso'
+      preLoaderRoute: typeof AppBuilderSettingsSsoRouteImport
       parentRoute: typeof AppBuilderSettingsRoute
     }
     '/_app/_builder/settings/tags': {
@@ -2352,6 +2390,7 @@ interface AppAuthRouteChildren {
   AppAuthSignInRoute: typeof AppAuthSignInRoute
   AppAuthSignInEmailRoute: typeof AppAuthSignInEmailRoute
   AppAuthSignInOidcRoute: typeof AppAuthSignInOidcRoute
+  AppAuthSsoTestCompleteRoute: typeof AppAuthSsoTestCompleteRoute
 }
 
 const AppAuthRouteChildren: AppAuthRouteChildren = {
@@ -2361,6 +2400,7 @@ const AppAuthRouteChildren: AppAuthRouteChildren = {
   AppAuthSignInRoute: AppAuthSignInRoute,
   AppAuthSignInEmailRoute: AppAuthSignInEmailRoute,
   AppAuthSignInOidcRoute: AppAuthSignInOidcRoute,
+  AppAuthSsoTestCompleteRoute: AppAuthSsoTestCompleteRoute,
 }
 
 const AppAuthRouteWithChildren =
@@ -2820,6 +2860,7 @@ interface AppBuilderSettingsRouteChildren {
   AppBuilderSettingsScenariosRoute: typeof AppBuilderSettingsScenariosRoute
   AppBuilderSettingsScreeningProvidersRoute: typeof AppBuilderSettingsScreeningProvidersRoute
   AppBuilderSettingsSessionsRoute: typeof AppBuilderSettingsSessionsRoute
+  AppBuilderSettingsSsoRoute: typeof AppBuilderSettingsSsoRoute
   AppBuilderSettingsTagsRoute: typeof AppBuilderSettingsTagsRoute
   AppBuilderSettingsUsersRoute: typeof AppBuilderSettingsUsersRoute
   AppBuilderSettingsWebhooksRoute: typeof AppBuilderSettingsWebhooksRoute
@@ -2839,6 +2880,7 @@ const AppBuilderSettingsRouteChildren: AppBuilderSettingsRouteChildren = {
   AppBuilderSettingsScreeningProvidersRoute:
     AppBuilderSettingsScreeningProvidersRoute,
   AppBuilderSettingsSessionsRoute: AppBuilderSettingsSessionsRoute,
+  AppBuilderSettingsSsoRoute: AppBuilderSettingsSsoRoute,
   AppBuilderSettingsTagsRoute: AppBuilderSettingsTagsRoute,
   AppBuilderSettingsUsersRoute: AppBuilderSettingsUsersRoute,
   AppBuilderSettingsWebhooksRoute: AppBuilderSettingsWebhooksRoute,

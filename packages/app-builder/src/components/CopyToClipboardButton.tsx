@@ -33,6 +33,7 @@ const variances = cva(
 type CopyToClipboardButtonProps = ComponentPropsWithoutRef<'button'> &
   VariantProps<typeof variances> & {
     toCopy: string;
+    secret?: boolean;
   };
 
 export const CopyToClipboardButton = function CopyToClipboardButton({
@@ -40,6 +41,7 @@ export const CopyToClipboardButton = function CopyToClipboardButton({
   children,
   className,
   toCopy,
+  secret,
   dimmed,
   size,
   rounded,
@@ -50,7 +52,7 @@ export const CopyToClipboardButton = function CopyToClipboardButton({
     <button
       ref={ref}
       className={variances({ dimmed, className, size, rounded })}
-      {...getCopyToClipboardProps(toCopy)}
+      {...getCopyToClipboardProps(toCopy, { secret })}
       {...props}
     >
       {children}

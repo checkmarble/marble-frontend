@@ -4,6 +4,7 @@ import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser } from '@app-builder/models/user';
 import {
   canAccessInboxesSettings,
+  canConfigureSso,
   canEditAnalyticsFilters,
   canManageTags,
   canReadApiKey,
@@ -32,6 +33,7 @@ export type Sections = {
   case_manager: Section;
   audit: Section;
   ip_whitelisting: Section;
+  sso: Section;
   screening_providers: Section;
   sessions: Section;
 };
@@ -90,6 +92,10 @@ export function getSettingsAccess(
           ? [{ title: 'ip_whitelisting', to: '/settings/ip-whitelisting' }]
           : []),
       ],
+    },
+    sso: {
+      icon: 'lock',
+      settings: [...(canConfigureSso(user, appConfig) ? [{ title: 'oidc_sso', to: '/settings/sso' }] : [])],
     },
     screening_providers: {
       icon: 'search',
