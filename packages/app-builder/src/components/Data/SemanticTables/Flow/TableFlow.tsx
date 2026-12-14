@@ -5,13 +5,11 @@ import { type DataModel } from '@app-builder/models/data-model';
 import { useIsomorphicLayoutEffect } from '@app-builder/utils/hooks/use-isomorphic-layout-effect';
 import Dagre from '@dagrejs/dagre';
 import {
-  applyEdgeChanges,
-  applyNodeChanges,
   Controls,
   type Edge,
-  type EdgeChange,
+  EdgeChangeset,
   type Node,
-  type NodeChange,
+  NodeChangeset,
   ReactFlow,
   ReactFlowProvider,
   useNodesInitialized,
@@ -106,13 +104,19 @@ function DataModelFlowImpl({ dataModel, children }: TableFlowProps) {
     dimensions: { width: containerWidth, height: containerHeight },
   } = useResizeObserver();
 
-  const onNodesChange = useCallback((changes: NodeChange<Node<DataModelNodeData>>[]) => {
-    const allowedChanges = changes.filter((change) => change.type !== 'remove');
-    setNodes((nds) => applyNodeChanges(allowedChanges, nds));
+  const onNodesChange = useCallback((changes: NodeChangeset<Node<DataModelNodeData>>) => {
+    const allowedChanges =
+      changes.getByType('remove').length > 0
+        ? new NodeChangeset(changes.toArray().filter((change) => change.type !== 'remove'))
+        : changes;
+    setNodes((nds) => allowedChanges.applyTo(nds));
   }, []);
-  const onEdgesChange = useCallback((changes: EdgeChange<Edge<DataModelEdgeData>>[]) => {
-    const allowedChanges = changes.filter((change) => change.type !== 'remove');
-    setEdges((eds) => applyEdgeChanges(allowedChanges, eds));
+  const onEdgesChange = useCallback((changes: EdgeChangeset<Edge<DataModelEdgeData>>) => {
+    const allowedChanges =
+      changes.getByType('remove').length > 0
+        ? new EdgeChangeset(changes.toArray().filter((change) => change.type !== 'remove'))
+        : changes;
+    setEdges((eds) => allowedChanges.applyTo(eds));
   }, []);
 
   const { fitView, getEdges, getNodes } = useDataModelReactFlow();
@@ -357,7 +361,7 @@ function DataModelFlowImpl({ dataModel, children }: TableFlowProps) {
         onNodeDragStop={onNodeDragStop}
         defaultEdgeOptions={defaultDataModelEdgeOptions}
         connectionLineStyle={defaultDataModelEdgeOptions.style}
-        colorMode={theme.theme}
+        forceColorMode={theme.theme}
       >
         <Controls position="bottom-left" className="z-10">
           <CustomControls onAutoLayout={onAutoLayout} />
