@@ -3,7 +3,7 @@ import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton
 import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type DataModel, type TableModel } from '@app-builder/models/data-model';
-import { type Sar, type SarCandidate, type SarSelectedObject } from '@app-builder/models/sar';
+import { isSarLocked, type Sar, type SarCandidate, type SarSelectedObject } from '@app-builder/models/sar';
 import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -113,7 +113,7 @@ export function SarInputsStep({
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto overscroll-y-contain p-md">
-        {lockState === 'permanent' ? (
+        {isSarLocked(sar) ? null : lockState === 'permanent' ? (
           <Callout color="purple" icon="lock" iconColor="purple" bordered>
             <div className="flex flex-1 items-center justify-between gap-md">
               <span>{t('sar:inputs.frozen')}</span>

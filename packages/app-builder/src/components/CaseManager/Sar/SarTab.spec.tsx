@@ -11,6 +11,7 @@ import {
   type SarExport,
   type SarQuestion,
   type SarSelectedObject,
+  type SarSummary,
 } from '@app-builder/models/sar';
 import candidatesDto from '@app-builder/models/sar-fixtures/candidates.json';
 import draftDto from '@app-builder/models/sar-fixtures/declaration.draft.json';
@@ -32,6 +33,7 @@ import {
   dismissSarQuestionFn,
   generateSarFn,
   getSarExportContentFn,
+  getSarExportSnapshotFn,
   getSarFn,
   getSarFormatParametersFn,
   getSarInputMappingsFn,
@@ -43,17 +45,25 @@ import {
   listSarExportsFn,
   listSarFormatsFn,
   listSarQuestionsFn,
+  listSarTransitionsFn,
   markSarReviewedFn,
   navigateSarFn,
   removeSarItemFn,
   resumeSarJobFn,
   startSarReviewCheckFn,
+  transitionSarFn,
   updateSarFieldsFn,
   updateSarInputTextFn,
   updateSarSelectionFn,
+  uploadSarAcknowledgmentFn,
 } from '@app-builder/server-fns/sar';
 import { DataModelContextProvider } from '@app-builder/services/data/data-model';
 import { type DataModelPermissions } from '@app-builder/services/data/data-model-permissions';
+import {
+  SAR_CAPABILITIES_OFF,
+  type SarCapabilities,
+  SarCapabilitiesContext,
+} from '@app-builder/services/sar-capabilities';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
@@ -67,6 +77,7 @@ import {
 } from 'marble-api';
 import { useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
+import { Temporal } from 'temporal-polyfill';
 import { Tabs } from 'ui-design-system';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SarCreateAction, SarTabLink } from './SarCaseNavigation';
@@ -83,6 +94,7 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   dismissSarQuestionFn: vi.fn(),
   generateSarFn: vi.fn(),
   getSarExportContentFn: vi.fn(),
+  getSarExportSnapshotFn: vi.fn(),
   getSarFn: vi.fn(),
   getSarFormatParametersFn: vi.fn(),
   getSarInputMappingsFn: vi.fn(),
@@ -94,14 +106,17 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   listSarExportsFn: vi.fn(),
   listSarFormatsFn: vi.fn(),
   listSarQuestionsFn: vi.fn(),
+  listSarTransitionsFn: vi.fn(),
   markSarReviewedFn: vi.fn(),
   navigateSarFn: vi.fn(),
   removeSarItemFn: vi.fn(),
   resumeSarJobFn: vi.fn(),
   startSarReviewCheckFn: vi.fn(),
+  transitionSarFn: vi.fn(),
   updateSarFieldsFn: vi.fn(),
   updateSarInputTextFn: vi.fn(),
   updateSarSelectionFn: vi.fn(),
+  uploadSarAcknowledgmentFn: vi.fn(),
 }));
 vi.mock('@app-builder/server-fns/data', () => ({ getObjectDetailsFn: vi.fn() }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
@@ -212,8 +227,18 @@ const readOnlyDataModel: DataModelPermissions = {
   canDeleteDataModelPivot: false,
 };
 
-function summaryOf(sar: Sar) {
-  return { id: sar.id, caseId: sar.caseId, formatKey: sar.formatKey, version: sar.version, createdAt: '2026-11-16' };
+function summaryOf(sar: Sar): SarSummary {
+  return {
+    id: sar.id,
+    caseId: sar.caseId,
+    formatKey: sar.formatKey,
+    version: sar.version,
+    createdAt: '2026-11-16',
+    status: sar.status,
+    filedAt: sar.filing?.filedAt ?? null,
+    receiptReference: sar.filing?.receiptReference ?? null,
+    cancelledAt: sar.cancelledAt,
+  };
 }
 
 const onSearchChange = vi.fn<(search: SarTabSearch) => void>();
@@ -269,6 +294,9 @@ function renderTab({
   canEditFormatParameters = true,
   caseDetail,
   caseClients,
+  capabilities = SAR_CAPABILITIES_OFF,
+  summaries,
+  onCaseChanged,
   ...initialSearch
 }: {
   sar?: Sar | null;
@@ -276,8 +304,11 @@ function renderTab({
   canEditFormatParameters?: boolean;
   caseDetail?: CaseDetail;
   caseClients?: CaseClient[];
-} & Partial<SarTabSearch> = {}) {
-  vi.mocked(listCaseSarsFn).mockResolvedValue(sar ? [summaryOf(sar)] : []);
+  capabilities?: SarCapabilities;
+  summaries?: SarSummary[];
+  onCaseChanged?: () => void;
+} & Partial<Omit<SarTabSearch, 'sar'>> = {}) {
+  vi.mocked(listCaseSarsFn).mockResolvedValue(summaries ?? (sar ? [summaryOf(sar)] : []));
   if (sar) vi.mocked(getSarFn).mockResolvedValue(sar);
   vi.mocked(getSarSelectionFn).mockResolvedValue(selected);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
@@ -297,7 +328,12 @@ function renderTab({
           }}
           onGoToCase={onGoToCase}
           canEditFormatParameters={canEditFormatParameters}
+          inboxName="PEP Sanctions"
+          onCaseChanged={onCaseChanged}
         />
+        <Tabs.Nav>
+          <SarTabLink caseId={fresh.caseId} />
+        </Tabs.Nav>
         <Toaster />
       </>
     );
@@ -306,7 +342,9 @@ function renderTab({
     <QueryClientProvider client={queryClient}>
       <FormatContext.Provider value={{ locale: 'en', timezone: 'UTC' }}>
         <DataModelContextProvider dataModel={dataModel} permissions={readOnlyDataModel}>
-          <Harness />
+          <SarCapabilitiesContext.Provider value={capabilities}>
+            <Harness />
+          </SarCapabilitiesContext.Provider>
         </DataModelContextProvider>
       </FormatContext.Provider>
     </QueryClientProvider>,
@@ -1698,12 +1736,14 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       sarId: draft.id,
       version: 2,
       createdAt: '2026-11-15T08:00:00Z',
+      xsdCheck: null,
     };
     const latestExport: SarExport = {
       id: EXPORT_NEW_ID,
       sarId: draft.id,
       version: draft.version,
       createdAt: '2026-11-16T14:30:00Z',
+      xsdCheck: null,
     };
     const latestXml = '<declaration><id>latest</id></declaration>';
     const olderXml = '<declaration><id>older</id></declaration>';
@@ -1859,6 +1899,289 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     fireEvent.click(warnings);
     expect(warnings.getAttribute('aria-pressed')).toBe('true');
     cleanup();
+  });
+});
+
+describe('SAR life cycle, with its proposed contract switched on', () => {
+  const ALL_ON: SarCapabilities = {
+    lifecycle: true,
+    factSchema: false,
+    exportRecap: true,
+    exportChecks: true,
+    filing: true,
+    validation: true,
+  };
+  const exportOf = (id: string, version: number, xsdCheck: SarExport['xsdCheck']): SarExport => ({
+    id,
+    sarId: draft.id,
+    version,
+    createdAt: version === draft.version ? '2026-12-10T10:00:00Z' : '2026-12-09T10:00:00Z',
+    xsdCheck,
+  });
+  const passed = exportOf(EXPORT_NEW_ID, draft.version, { status: 'passed', errors: [] });
+  const failed = exportOf(EXPORT_OLD_ID, draft.version - 1, {
+    status: 'failed',
+    errors: [{ message: "Element 'montant' is not a valid decimal.", line: 42, path: 'operations[0].montant' }],
+  });
+  const exported: Sar = { ...draft, exportsCount: 2, lastExportAt: passed.createdAt };
+
+  beforeEach(() => {
+    vi.mocked(listSarExportsFn).mockResolvedValue([passed, failed]);
+    vi.mocked(getSarExportContentFn).mockResolvedValue('<declaration />');
+    vi.mocked(listSarTransitionsFn).mockResolvedValue([]);
+    vi.mocked(getSarExportSnapshotFn).mockImplementation(async ({ data }) => ({
+      exportId: data.exportId,
+      version: data.exportId === passed.id ? passed.version : failed.version,
+      formatKey: draft.formatKey,
+      values: draft.values,
+      items: draft.items,
+      itemSources: draft.itemSources,
+    }));
+  });
+
+  it('opens Filed and Cancelled SARs from the history read-only and offers Create SAR again', async () => {
+    const filed = adaptSar({
+      ...(draftDto as SarDeclarationDto),
+      exports_count: 2,
+      status: 'filed',
+      allowed_actions: [],
+      filing: {
+        export_id: passed.id,
+        receipt_reference: 'TRF-2026-0042',
+        filed_at: '2026-12-11',
+        filed_by: 'validator',
+        acknowledgment: { id: '5a700000-0000-4000-8000-000000000301', file_name: 'ar.pdf', size: 1200, created_at: '' },
+      },
+    });
+    vi.mocked(getSarFn).mockResolvedValue(filed);
+    renderTab({
+      sar: null,
+      summaries: [
+        {
+          ...summaryOf(fresh),
+          id: '5a700000-0000-4000-8000-0000000000c1',
+          status: 'cancelled',
+          createdAt: '2026-11-01',
+        },
+        { ...summaryOf(draft), status: 'filed', filedAt: '2026-12-11', receiptReference: 'TRF-2026-0042' },
+      ],
+      capabilities: ALL_ON,
+      caseDetail: { ...sampleCaseDetail, id: fresh.caseId },
+    });
+
+    const history = await screen.findByRole('region', { name: 'sar:history.title:2' });
+    const [newest, oldest] = within(history).getAllByRole('listitem');
+    expect(newest!.textContent).toContain('TRF-2026-0042');
+    expect(oldest!.textContent).toContain('sar:status.cancelled');
+    expect(screen.getByText('sar:history.no_current')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'sar:create.button' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'sar:tab_history:sar:status.filed' })).toBeTruthy();
+
+    fireEvent.click(within(newest!).getByRole('button', { name: 'sar:history.open' }));
+    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'review', sar: draft.id });
+    expect((await screen.findAllByText(/sar:state.filed:TRACFIN,Dec 11, 2026,TRF-2026-0042/)).length).toBe(1);
+    const artifacts = screen.getByRole('region', { name: 'sar:filing.artifacts' });
+    expect(within(artifacts).getByRole('link', { name: 'sar:filing.download_acknowledgment' })).toBeTruthy();
+    expect(
+      within(artifacts)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      `/ressources/sar/export/${draft.id}/${passed.id}`,
+      `/ressources/sar/acknowledgment/${draft.id}/${filed.filing!.acknowledgment!.id}`,
+    ]);
+    expect(screen.queryByRole('button', { name: /sar:filing|sar:actions/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'sar:review.back' }));
+    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'draft', sar: draft.id });
+    const lieu = within(await findRow(LIEU_NAISSANCE)).getByRole<HTMLInputElement>('textbox');
+    expect(lieu.disabled).toBe(true);
+    expect(screen.queryByText('sar:draft.read_only')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sar:draft.value.accept' })).toBeNull();
+    fireEvent.keyDown(document, { key: 'Enter', code: 'Enter' });
+    fireEvent.keyDown(document, { key: 'e', code: 'KeyE' });
+    expect(updateSarFieldsFn).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'sar:history.back' }));
+    expect(await screen.findByText('sar:history.no_current')).toBeTruthy();
+  });
+
+  it('blocks cancellation on a failed Analysis save and cancels with the saved version on retry', async () => {
+    const pending: Sar = { ...draft, status: 'pending', allowedActions: ['cancel'] };
+    const saved = { ...pending, inputText: 'Final analysis', version: pending.version + 1 };
+    const cancelled: Sar = { ...saved, status: 'cancelled', allowedActions: [], cancelReason: 'Duplicate' };
+    vi.mocked(updateSarInputTextFn).mockRejectedValueOnce(new Error('network')).mockResolvedValue({ sar: saved });
+    renderTab({ sar: pending, step: 'draft', tab: 'context', capabilities: ALL_ON });
+    const analysis = await screen.findByRole('textbox', { name: 'sar:draft.analysis' });
+    fireEvent.change(analysis, { target: { value: saved.inputText } });
+    fireEvent.click(screen.getByRole('button', { name: 'sar:actions.cancel' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Duplicate' } });
+    const confirm = dialog.getByRole('button', { name: 'sar:actions.cancel_confirm' });
+    fireEvent.click(confirm);
+    await screen.findByText('sar:save.blocked_by_error');
+    expect(transitionSarFn).not.toHaveBeenCalled();
+
+    vi.mocked(transitionSarFn).mockResolvedValueOnce({ sar: cancelled });
+    vi.mocked(listCaseSarsFn).mockResolvedValue([summaryOf(cancelled)]);
+    vi.mocked(getSarFn).mockResolvedValue(cancelled);
+    fireEvent.click(confirm);
+    expect(await screen.findByRole('button', { name: 'sar:history.back' })).toBeTruthy();
+    expect(transitionSarFn).toHaveBeenCalledWith({
+      data: { action: 'cancel', sarId: pending.id, version: saved.version, reason: 'Duplicate' },
+    });
+    expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'draft', tab: 'context', sar: pending.id });
+    expect(screen.queryByText('sar:save.error')).toBeNull();
+  });
+
+  it.each(['pending', 'in_review'] as const)(
+    'files only an eligible export from %s and reuses the uploaded proof on retry',
+    async (status) => {
+      const validation = status === 'in_review';
+      const fileLabel = validation ? 'sar:filing.file' : 'sar:filing.mark_as_filed';
+      const current: Sar = {
+        ...exported,
+        status,
+        allowedActions: validation ? ['send_back', 'file', 'cancel'] : ['file', 'cancel'],
+      };
+      const onCaseChanged = vi.fn();
+      renderTab({ sar: current, step: 'review', capabilities: { ...ALL_ON, validation }, onCaseChanged });
+
+      expect(await screen.findByRole('link', { name: `sar:tab_state:sar:status.${status},3,3` })).toBeTruthy();
+      expect(Boolean(screen.queryByRole('button', { name: 'sar:actions.send_back' }))).toBe(validation);
+      expect(screen.getByRole('button', { name: 'sar:actions.cancel' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'sar:actions.send_for_review' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /sar:actions.recall/ })).toBeNull();
+      expect(await screen.findByRole('region', { name: 'sar:recap.persons' })).toBeTruthy();
+      expect(screen.getByText(`sar:recap.source:${draft.version}`)).toBeTruthy();
+      expect(screen.getByText('sar:xsd.passed_hint')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('tab', { name: 'sar:review.tabs.download' }));
+      const exportsSection = await screen.findByRole('region', { name: 'sar:review.exports.title' });
+      fireEvent.click(within(exportsSection).getAllByRole('button')[1]!);
+      expect(await screen.findByText("Element 'montant' is not a valid decimal.")).toBeTruthy();
+      expect(Boolean(screen.queryByRole('button', { name: 'sar:xsd.fix' }))).toBe(!validation);
+      for (const blocker of ['outdated', 'not_latest', 'xsd_failed']) {
+        expect(screen.getByText(`sar:filing.blocked.${blocker}`)).toBeTruthy();
+      }
+      expect(screen.getByRole<HTMLButtonElement>('button', { name: fileLabel }).disabled).toBe(true);
+
+      fireEvent.click(within(exportsSection).getAllByRole('button')[0]!);
+      const fileButton = screen.getByRole<HTMLButtonElement>('button', { name: fileLabel });
+      await waitFor(() => expect(fileButton.disabled).toBe(false));
+      fireEvent.click(fileButton);
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(within(dialog).getByLabelText('sar:filing.receipt_reference'), { target: { value: ' TRF-1 ' } });
+      const proof = new File(['%PDF'], 'ar.pdf', { type: 'application/pdf' });
+      fireEvent.change(within(dialog).getByLabelText('sar:filing.acknowledgment'), { target: { files: [proof] } });
+
+      const acknowledgment = { id: '5a700000-0000-4000-8000-000000000301', fileName: 'ar.pdf', size: 4, createdAt: '' };
+      vi.mocked(uploadSarAcknowledgmentFn)
+        .mockResolvedValueOnce({ error: 'sar_version_conflict', issues: [] })
+        .mockResolvedValue({ acknowledgment });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'sar:filing.submit' }));
+      expect(await within(dialog).findByText('sar:filing.upload_failed')).toBeTruthy();
+      expect(onCaseChanged).toHaveBeenCalledOnce();
+      expect(listSarExportsFn).toHaveBeenCalledTimes(2);
+      expect(transitionSarFn).not.toHaveBeenCalled();
+
+      vi.mocked(transitionSarFn).mockRejectedValueOnce(new Error('network'));
+      fireEvent.click(within(dialog).getByRole('button', { name: 'sar:filing.retry' }));
+      expect(await within(dialog).findByText('sar:filing.file_failed')).toBeTruthy();
+
+      const filedSar: Sar = {
+        ...current,
+        status: 'filed',
+        allowedActions: [],
+        filing: {
+          exportId: passed.id,
+          receiptReference: 'TRF-1',
+          filedAt: Temporal.Now.plainDateISO().toString(),
+          filedBy: validation ? 'validator' : 'analyst',
+          acknowledgment,
+        },
+      };
+      vi.mocked(listCaseSarsFn).mockResolvedValue([summaryOf(filedSar)]);
+      vi.mocked(transitionSarFn).mockResolvedValueOnce({ sar: filedSar });
+      vi.mocked(getSarFn).mockResolvedValue(filedSar);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'sar:filing.retry' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(await screen.findByRole('button', { name: 'sar:history.back' })).toBeTruthy();
+      expect(screen.getByRole('region', { name: 'sar:filing.artifacts' }).textContent).toContain('TRF-1');
+      expect(uploadSarAcknowledgmentFn).toHaveBeenCalledTimes(2);
+      expect(transitionSarFn).toHaveBeenCalledTimes(2);
+      expect(transitionSarFn).toHaveBeenLastCalledWith({
+        data: {
+          action: 'file',
+          sarId: draft.id,
+          version: draft.version,
+          exportId: passed.id,
+          receiptReference: 'TRF-1',
+          filedAt: Temporal.Now.plainDateISO().toString(),
+          acknowledgmentId: acknowledgment.id,
+        },
+      });
+      expect(onCaseChanged).toHaveBeenCalled();
+    },
+  );
+
+  it("shows the validator's comment back in Pending, sends for review with Mod+Enter, recalls, and keeps the old flow with every switch off", async () => {
+    const pending: Sar = { ...exported, status: 'pending', allowedActions: ['send_for_review', 'cancel'] };
+    vi.mocked(listSarTransitionsFn).mockResolvedValue([
+      {
+        id: 't1',
+        action: 'send_for_review',
+        from: 'pending',
+        to: 'in_review',
+        actorId: 'analyst',
+        createdAt: '2026-12-08T09:00:00Z',
+        note: null,
+        exportId: null,
+      },
+      {
+        id: 't2',
+        action: 'send_back',
+        from: 'in_review',
+        to: 'pending',
+        actorId: 'validator',
+        createdAt: '2026-12-09T09:00:00Z',
+        note: 'Add the IBAN of the second account.',
+        exportId: null,
+      },
+    ]);
+    renderTab({ sar: pending, step: 'review', capabilities: { ...ALL_ON, filing: false, exportRecap: false } });
+
+    expect(await screen.findByText('Add the IBAN of the second account.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sar:filing.mark_as_filed' })).toBeNull();
+    const mod = /mac/i.test(`${navigator.platform} ${navigator.userAgent}`) ? { metaKey: true } : { ctrlKey: true };
+    await screen.findByRole('button', { name: 'sar:actions.send_for_review' });
+    fireEvent.keyDown(document, { key: 'Enter', code: 'Enter', ...mod });
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'IBAN added.' } });
+
+    const inReview: Sar = { ...pending, status: 'in_review', allowedActions: ['recall'] };
+    vi.mocked(transitionSarFn).mockResolvedValue({ sar: inReview });
+    vi.mocked(getSarFn).mockResolvedValue(inReview);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'sar:actions.send_for_review' }));
+    await waitFor(() =>
+      expect(transitionSarFn).toHaveBeenCalledWith({
+        data: { action: 'send_for_review', note: 'IBAN added.', sarId: draft.id, version: draft.version },
+      }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /sar:actions.recall/ }));
+    await waitFor(() =>
+      expect(transitionSarFn).toHaveBeenLastCalledWith({
+        data: { action: 'recall', sarId: draft.id, version: draft.version },
+      }),
+    );
+
+    cleanup();
+    renderTab({ sar: pending, step: 'review' });
+    expect(await screen.findByRole('region', { name: 'sar:review.xml_section' })).toBeTruthy();
+    expect(screen.getByRole('link', { name: /sar:tab_progress/ })).toBeTruthy();
+    expect(screen.queryByText(/sar:status\./)).toBeNull();
+    expect(screen.queryByText('Add the IBAN of the second account.')).toBeNull();
+    expect(screen.queryByText(/sar:xsd\./)).toBeNull();
+    expect(screen.queryByRole('button', { name: /sar:actions|sar:filing/ })).toBeNull();
   });
 });
 

@@ -1,4 +1,11 @@
-import { type SarCodeListDto, type SarSpecDto, type SarSpecNodeDto } from 'marble-api';
+import {
+  type SarCodeListDto,
+  type SarFactCodeListDto,
+  type SarFactNodeDto,
+  type SarFactSchemaDto,
+  type SarSpecDto,
+  type SarSpecNodeDto,
+} from 'marble-api';
 
 type SarFieldType = NonNullable<SarSpecNodeDto['type']>;
 type SarFieldNature = NonNullable<SarSpecNodeDto['nature']>;
@@ -34,6 +41,8 @@ export type SarSchemaField = SarSchemaNodeBase & {
   editable: boolean;
   minLength: number | null;
   maxLength: number | null;
+  pattern: string | null;
+  fractionDigits: number | null;
   codeList: SarCodeList | null;
   codeOrText: boolean;
   refOrText: boolean;
@@ -174,6 +183,8 @@ export function adaptSarSchema(dto: SarSpecDto): SarSchema {
         editable: acceptsManualValue(node),
         minLength: node.min_length || null,
         maxLength: node.max_length || null,
+        pattern: node.pattern || null,
+        fractionDigits: node.fraction_digits ?? null,
         codeList: (node.code_list && codeLists.get(node.code_list)) || null,
         codeOrText: node.code_or_text ?? false,
         refOrText: node.ref_or_text ?? false,
@@ -205,6 +216,89 @@ export function adaptSarSchema(dto: SarSpecDto): SarSchema {
     if (precision?.kind === 'field') precision.precisionOf = field.template;
   }
   return { formatKey: dto.format_key, sections, fields, nodes };
+}
+
+function adaptFactCodeList(dto: SarFactCodeListDto): SarCodeList {
+  const unknownCode = dto.unknown_code || null;
+  const codes = dto.codes.map((c) => ({ code: c.code, label: c.label }));
+  return {
+    name: dto.name,
+    codes: codes.filter((c) => c.code !== unknownCode),
+    unknown: codes.find((c) => c.code === unknownCode) ?? null,
+    otherCodes: dto.other_codes ?? [],
+  };
+}
+
+const factSourceNature = {
+  copied: 'copied',
+  judgment: 'judgment',
+  format_parameter: 'setting',
+  computed: 'computed',
+  narrative: 'analyst',
+} as const satisfies Record<NonNullable<SarFactNodeDto['source']>, SarFieldNature>;
+
+/**
+ * The Fact schema as the generic schema the SAR components render. Facts carry a generic key and label, but a node's
+ * `name` stays the Format slot (`field_name`) so every read and write keeps its concrete Format path.
+ */
+export function adaptSarFactSchema(dto: SarFactSchemaDto): SarSchema {
+  const codeLists = new Map(
+    Object.entries(dto.code_lists ?? {}).map(([name, list]) => [name, adaptFactCodeList(list)]),
+  );
+  const fields: SarSchemaField[] = [];
+  const nodes: Record<string, SarSchemaNode> = {};
+
+  function adaptNode(node: SarFactNodeDto): SarSchemaNode {
+    const max = node.max ?? null;
+    const base: SarSchemaNodeBase = {
+      name: node.field_name || node.template.split('.').at(-1)?.replace('[]', '') || node.template,
+      template: node.template,
+      fact: node.key || undefined,
+      label: node.label || node.field_name || node.template,
+      required: node.kind === 'fact' ? (node.required ?? node.min > 0) : node.min > 0,
+      repeatable: node.repeatable ?? (max === null || max > 1),
+      maxItems: max,
+      exported: node.exported ?? true,
+    };
+    if (node.kind === 'fact') {
+      const field: SarSchemaField = {
+        ...base,
+        kind: 'field',
+        description: node.description || null,
+        type: node.type === 'reference' ? 'ref' : (node.type ?? 'string'),
+        nature: node.source ? factSourceNature[node.source] : 'copied',
+        editable: node.editable ?? false,
+        minLength: node.min_length || null,
+        maxLength: node.max_length || null,
+        pattern: node.pattern || null,
+        fractionDigits: node.fraction_digits ?? null,
+        codeList: (node.code_list && codeLists.get(node.code_list)) || null,
+        codeOrText: node.code_or_text ?? false,
+        refOrText: node.ref_or_text ?? false,
+        refTargets: node.ref_targets ?? [],
+        otherPrecision: node.other_precision_template || null,
+        precisionOf: null,
+      };
+      fields.push(field);
+      nodes[field.template] = field;
+      return field;
+    }
+    const group: SarSchemaGroup = {
+      ...base,
+      kind: 'group',
+      itemsEditable: node.items_editable ?? false,
+      children: (node.children ?? []).map(adaptNode),
+    };
+    nodes[group.template] = group;
+    return group;
+  }
+
+  const sections = dto.sections.map(adaptNode);
+  for (const field of fields) {
+    const precision = field.otherPrecision ? nodes[field.otherPrecision] : undefined;
+    if (precision?.kind === 'field') precision.precisionOf = field.template;
+  }
+  return { formatKey: dto.format_key ?? '', sections, fields, nodes };
 }
 
 export function sarInputTextField(schema: SarSchema): SarSchemaField | null {

@@ -839,6 +839,311 @@
       '409':
         $ref: '#/components/responses/SarError'
 
+/sar-declarations/{declarationId}/send-for-review:
+  post:
+    tags:
+      - SAR generation
+    summary: Send a Pending SAR to a validator
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: sendSarForReview
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarSendForReviewBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/recall:
+  post:
+    tags:
+      - SAR generation
+    summary: Recall an In review SAR to Pending
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: recallSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarVersionBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/send-back:
+  post:
+    tags:
+      - SAR generation
+    summary: Send an In review SAR back to Pending with a comment
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: sendSarBack
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarSendBackBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/file:
+  post:
+    tags:
+      - SAR generation
+    summary: Record that the regulator received an export of the SAR
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: fileSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarFileBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/cancel:
+  post:
+    tags:
+      - SAR generation
+    summary: Cancel a Pending or In review SAR with a reason
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: cancelSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarCancelBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/history:
+  get:
+    tags:
+      - SAR generation
+    summary: List the state transitions of a SAR, oldest first
+    description: Proposed in MAR-2545, not served yet.
+    operationId: listSarTransitions
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The transitions of the declaration
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarTransitionDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/acknowledgments:
+  post:
+    tags:
+      - SAR generation
+    summary: Upload the regulator's acknowledgment of receipt before filing
+    description: Proposed in MAR-2545, not served yet. The upload does not file the SAR; `file` refers to it by id.
+    operationId: uploadSarAcknowledgment
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+    responses:
+      '201':
+        description: The stored acknowledgment
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarAcknowledgmentDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/acknowledgments/{acknowledgmentId}/download:
+  get:
+    tags:
+      - SAR generation
+    summary: Download the acknowledgment of receipt of a SAR
+    description: Proposed in MAR-2545, not served yet.
+    operationId: downloadSarAcknowledgment
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: acknowledgmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The acknowledgment file
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/exports/{exportId}/snapshot:
+  get:
+    tags:
+      - SAR generation
+    summary: Get the document saved with an export, for the Report recap
+    description: Proposed in MAR-2545, not served yet. Later Draft edits never change it.
+    operationId: getSarExportSnapshot
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: exportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The saved document of the export
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarExportSnapshotDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
 components:
   parameters:
     caseId:
@@ -951,27 +1256,96 @@ components:
                     fact_path: { type: string }
     SarFactSchemaDto:
       type: object
+      description: The format as generic Facts in report order (core.BuildSchema). Values stay addressed by concrete Format paths; a node's template is the path with every item key emptied to `[]`.
       required: [sections]
       properties:
+        format_key:
+          type: string
         sections:
           type: array
           items:
             $ref: '#/components/schemas/SarFactNodeDto'
+        code_lists:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SarFactCodeListDto'
     SarFactNodeDto:
       type: object
+      description: A group (section, person, address) or a fact, filled in one field of the format.
       required: [kind, template, min]
       properties:
         kind: { type: string, enum: [group, fact] }
+        key:
+          type: string
+          description: The generic fact key; it describes meaning and never identifies a value.
+        label:
+          type: string
+          description: The generic fact label, in English.
+        field_name:
+          type: string
+          description: The name of the format's slot.
+        description:
+          type: string
         template: { type: string }
+        exported: { type: boolean }
+        repeatable: { type: boolean }
         min: { type: integer }
+        max:
+          type: integer
+          nullable: true
+          description: Null when unbounded.
+        items_editable: { type: boolean }
         object_backed: { type: boolean }
+        type:
+          type: string
+          enum: [string, date, decimal, integer, boolean, code, reference]
         required: { type: boolean }
+        editable: { type: boolean }
+        source:
+          type: string
+          enum: [copied, judgment, format_parameter, computed, narrative]
+        min_length: { type: integer }
+        max_length: { type: integer }
+        pattern: { type: string }
+        fraction_digits: { type: integer }
+        code_list: { type: string }
+        code_or_text: { type: boolean }
+        other_precision_template: { type: string }
+        ref_targets:
+          type: array
+          items:
+            type: string
+        ref_or_text: { type: boolean }
+        mappable: { type: boolean }
         fact_path: { type: string }
         item_kind: { type: string }
         children:
           type: array
           items:
             $ref: '#/components/schemas/SarFactNodeDto'
+    SarFactCodeListDto:
+      type: object
+      required: [name, codes]
+      properties:
+        name:
+          type: string
+        codes:
+          type: array
+          items:
+            type: object
+            required: [code, label]
+            properties:
+              code: { type: string }
+              label: { type: string }
+        unknown_code:
+          type: string
+          nullable: true
+        other_codes:
+          type: array
+          items:
+            type: string
+        unavailable:
+          type: boolean
     SarSpecNodeDto:
       type: object
       required: [name, template, kind, min, max, export]
@@ -1353,6 +1727,36 @@ components:
           type: object
           additionalProperties:
             type: string
+        status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        allowed_actions:
+          type: array
+          description: Proposed in MAR-2545. The transitions the current user may make now.
+          items:
+            $ref: '#/components/schemas/SarDeclarationActionDto'
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          nullable: true
+        filing:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarFilingDto'
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_by:
+          type: string
+          format: uuid
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
 
     SarDeclarationSummaryDto:
       type: object
@@ -1374,6 +1778,19 @@ components:
         updated_at:
           type: string
           format: date-time
+        status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        filed_at:
+          type: string
+          format: date
+          nullable: true
+        receipt_reference:
+          type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
 
     SarCreateDeclarationBodyDto:
       type: object
@@ -1502,6 +1919,11 @@ components:
         created_at:
           type: string
           format: date-time
+        xsd_check:
+          description: Proposed in MAR-2545. The check of the file against the format's XSD; absent when it did not run.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarXsdCheckDto'
 
     SarLinkOptionDto:
       type: object
@@ -1769,3 +2191,170 @@ components:
           type: string
           format: date-time
           nullable: true
+
+    SarDeclarationStatusDto:
+      type: string
+      description: Proposed in MAR-2545. Pending and In review are current; Filed and Cancelled are history.
+      enum: [pending, in_review, filed, cancelled]
+
+    SarDeclarationActionDto:
+      type: string
+      enum: [send_for_review, recall, send_back, file, cancel]
+
+    SarAcknowledgmentDto:
+      type: object
+      required: [id, file_name, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    SarFilingDto:
+      type: object
+      required: [export_id, receipt_reference, filed_at, filed_by, acknowledgment]
+      properties:
+        export_id:
+          type: string
+          format: uuid
+        receipt_reference:
+          type: string
+        filed_at:
+          type: string
+          format: date
+          description: The date the regulator received the SAR.
+        filed_by:
+          type: string
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        acknowledgment:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarAcknowledgmentDto'
+
+    SarTransitionDto:
+      type: object
+      required: [id, action, from_status, to_status, actor_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/SarDeclarationActionDto'
+        from_status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        to_status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        actor_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        note:
+          type: string
+          description: The note sent for review, the comment sent back, or the cancel reason.
+        export_id:
+          type: string
+          format: uuid
+
+    SarSendForReviewBodyDto:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+        note:
+          type: string
+          maxLength: 2000
+
+    SarSendBackBodyDto:
+      type: object
+      required: [version, comment]
+      properties:
+        version:
+          type: integer
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    SarCancelBodyDto:
+      type: object
+      required: [version, reason]
+      properties:
+        version:
+          type: integer
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    SarFileBodyDto:
+      type: object
+      required: [version, export_id, receipt_reference, filed_at, acknowledgment_id]
+      properties:
+        version:
+          type: integer
+        export_id:
+          type: string
+          format: uuid
+          description: The export sent to the regulator; it must be the latest export of the current version whose XSD check has not failed (a missing result does not block).
+        receipt_reference:
+          type: string
+          minLength: 1
+          maxLength: 200
+        filed_at:
+          type: string
+          format: date
+        acknowledgment_id:
+          type: string
+          format: uuid
+
+    SarXsdErrorDto:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        line:
+          type: integer
+        path:
+          type: string
+          description: The concrete Format path the error points to, when known.
+
+    SarXsdCheckDto:
+      type: object
+      required: [status, errors]
+      properties:
+        status:
+          type: string
+          enum: [passed, failed]
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarXsdErrorDto'
+
+    SarExportSnapshotDto:
+      type: object
+      required: [export_id, declaration_version, format_key, document]
+      properties:
+        export_id:
+          type: string
+          format: uuid
+        declaration_version:
+          type: integer
+        format_key:
+          type: string
+        document:
+          $ref: '#/components/schemas/SarDocumentDto'

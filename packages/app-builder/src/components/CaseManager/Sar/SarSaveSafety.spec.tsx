@@ -2,6 +2,7 @@ import { adaptSar } from '@app-builder/models/sar';
 import draftDto from '@app-builder/models/sar-fixtures/declaration.draft.json';
 import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
 import { adaptSarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
+import { sarQueryKey } from '@app-builder/queries/sar/sar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createBrowserHistory,
@@ -157,6 +158,14 @@ describe('SAR edit safety and save progress', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(router.state.location.pathname).toBe('/cases/s/case-1/sar');
 
+    queryClient.setQueryData(sarQueryKey(baseDraft.id), { ...baseDraft, status: 'in_review' });
+    const lockedUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(lockedUnload);
+    expect(lockedUnload.defaultPrevented).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Go to Inputs' }));
+    await waitFor(() => expect(router.state.location.search).toEqual({ step: 'inputs' }));
+
+    queryClient.setQueryData(sarQueryKey(baseDraft.id), baseDraft);
     fireEvent.click(screen.getByRole('button', { name: 'Go to Case' }));
     const caseDialog = await screen.findByRole('dialog');
     fireEvent.click(within(caseDialog).getByRole('button', { name: 'sar:save.leave.discard' }));

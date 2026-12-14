@@ -2,8 +2,10 @@ import { type MarbleCoreApi } from '@app-builder/infra/marblecore-api';
 import { isHttpError } from '@app-builder/models/http-errors';
 import {
   adaptSar,
+  adaptSarAcknowledgment,
   adaptSarCandidate,
   adaptSarExport,
+  adaptSarExportSnapshot,
   adaptSarFormat,
   adaptSarFormatParameters,
   adaptSarInputMappings,
@@ -13,9 +15,12 @@ import {
   adaptSarRefusal,
   adaptSarSelectedObject,
   adaptSarSummary,
+  adaptSarTransition,
   type Sar,
+  type SarAcknowledgment,
   type SarCandidate,
   type SarExport,
+  type SarExportSnapshot,
   type SarFormat,
   type SarFormatParameters,
   type SarInputMappings,
@@ -26,8 +31,9 @@ import {
   type SarSelectedObject,
   type SarSelectionChange,
   type SarSummary,
+  type SarTransition,
 } from '@app-builder/models/sar';
-import { adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
+import { adaptSarFactSchema, adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
 import { getServerEnv } from '@app-builder/utils/environment';
 import { isRedirect } from '@tanstack/react-router';
 import { createFetchWithAuthMiddleware, type TokenService } from 'marble-api';
@@ -75,7 +81,14 @@ export async function listSarFormats(api: MarbleCoreApi): Promise<SarFormat[]> {
   return (await api.listSarFormats()).map(adaptSarFormat);
 }
 
-export async function getSarSchema(api: MarbleCoreApi, formatKey: string): Promise<SarSchema> {
+type SarSchemaSource = 'spec' | 'facts';
+
+export async function getSarSchema(
+  api: MarbleCoreApi,
+  formatKey: string,
+  source: SarSchemaSource = 'spec',
+): Promise<SarSchema> {
+  if (source === 'facts') return adaptSarFactSchema(await api.getSarFactSchema(formatKey));
   return adaptSarSchema(await api.getSarFormatSpec(formatKey));
 }
 
@@ -260,6 +273,97 @@ export async function proxySarExportDownload({
       'Content-Type': upstream.headers.get('Content-Type') ?? 'application/xml',
       'Content-Disposition':
         upstream.headers.get('Content-Disposition') ?? `attachment; filename="sar-export-${exportId}.xml"`,
+    },
+  });
+}
+
+// SAR life cycle (MAR-2545, proposed): every transition carries the version the user acted on.
+
+export async function listSarTransitions(api: MarbleCoreApi, sarId: string): Promise<SarTransition[]> {
+  return (await api.listSarTransitions(sarId)).map(adaptSarTransition);
+}
+
+export type SarTransitionRequest =
+  | { action: 'send_for_review'; sarId: string; version: number; note?: string }
+  | { action: 'recall'; sarId: string; version: number }
+  | { action: 'send_back'; sarId: string; version: number; comment: string }
+  | { action: 'cancel'; sarId: string; version: number; reason: string }
+  | {
+      action: 'file';
+      sarId: string;
+      version: number;
+      exportId: string;
+      receiptReference: string;
+      filedAt: string;
+      acknowledgmentId: string;
+    };
+
+export async function transitionSar(api: MarbleCoreApi, request: SarTransitionRequest): Promise<Sar> {
+  const { sarId, version } = request;
+  switch (request.action) {
+    case 'send_for_review':
+      return adaptSar(await api.sendSarForReview(sarId, { version, ...(request.note ? { note: request.note } : {}) }));
+    case 'recall':
+      return adaptSar(await api.recallSar(sarId, { version }));
+    case 'send_back':
+      return adaptSar(await api.sendSarBack(sarId, { version, comment: request.comment }));
+    case 'cancel':
+      return adaptSar(await api.cancelSar(sarId, { version, reason: request.reason }));
+    case 'file':
+      return adaptSar(
+        await api.fileSar(sarId, {
+          version,
+          export_id: request.exportId,
+          receipt_reference: request.receiptReference,
+          filed_at: request.filedAt,
+          acknowledgment_id: request.acknowledgmentId,
+        }),
+      );
+  }
+}
+
+export async function uploadSarAcknowledgment(
+  api: MarbleCoreApi,
+  sarId: string,
+  file: Blob,
+): Promise<SarAcknowledgment> {
+  return adaptSarAcknowledgment(await api.uploadSarAcknowledgment(sarId, { file }));
+}
+
+export async function getSarExportSnapshot(
+  api: MarbleCoreApi,
+  sarId: string,
+  exportId: string,
+): Promise<SarExportSnapshot> {
+  return adaptSarExportSnapshot(await api.getSarExportSnapshot(sarId, exportId));
+}
+
+export async function proxySarAcknowledgmentDownload({
+  request,
+  tokenService,
+  sarId,
+  acknowledgmentId,
+}: {
+  request: Request;
+  tokenService: TokenService<string>;
+  sarId: string;
+  acknowledgmentId: string;
+}): Promise<Response> {
+  const authFetch = createFetchWithAuthMiddleware({
+    request,
+    tokenService,
+    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
+  });
+  const url = `${getServerEnv('MARBLE_API_URL')}/sar-declarations/${encodeURIComponent(sarId)}/acknowledgments/${encodeURIComponent(acknowledgmentId)}/download`;
+  const upstream = await authFetch(url);
+  return new Response(upstream.body, {
+    status: upstream.status,
+    headers: {
+      'Content-Type': 'application/octet-stream',
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Disposition':
+        upstream.headers.get('Content-Disposition')?.replace(/^[^;]*/, 'attachment') ||
+        `attachment; filename="sar-acknowledgment-${acknowledgmentId}"`,
     },
   });
 }

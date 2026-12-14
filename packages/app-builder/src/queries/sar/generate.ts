@@ -1,4 +1,4 @@
-import { type Sar, type SarJob, type SarRefusal } from '@app-builder/models/sar';
+import { isSarLocked, type Sar, type SarJob, type SarRefusal } from '@app-builder/models/sar';
 import { generateSarFn, resumeSarJobFn, startSarReviewCheckFn } from '@app-builder/server-fns/sar';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -29,8 +29,9 @@ function useGuardSarPendingWrites(sar: Sar) {
   const { t } = useTranslation(['sar']);
   const queryClient = useQueryClient();
   return async (): Promise<boolean> => {
+    if (isSarLocked(queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar)) return false;
     const flushed = await flushPendingSarWrites(queryClient, sar.id);
-    if (flushed.ok) return true;
+    if (flushed.ok) return !isSarLocked(queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar);
     toast.error(t(flushed.reason === 'save_failed' ? 'sar:save.blocked_by_error' : 'sar:save.blocked_by_unsaved'), {
       id: `sar-save-blocked-${sar.id}`,
     });

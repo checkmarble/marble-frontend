@@ -2,18 +2,29 @@ import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton
 import { isTypingTarget, ShortcutScope, useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel } from '@app-builder/models/data-model';
-import { isSarStepReachable, SAR_STEPS, type Sar, type SarDraftTab, type SarStep } from '@app-builder/models/sar';
-import { useCurrentCaseSarQuery } from '@app-builder/queries/sar/case-sars';
+import {
+  isSarLocked,
+  isSarStepReachable,
+  SAR_STEPS,
+  type Sar,
+  type SarDraftTab,
+  type SarStep,
+} from '@app-builder/models/sar';
+import { useCaseSarsQuery } from '@app-builder/queries/sar/case-sars';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useTrackSarJob } from '@app-builder/queries/sar/job';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
+import { SarCaseChangeContext } from '@app-builder/queries/sar/sar-write';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { type ParseKeys } from 'i18next';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { CreateSarPopover } from './CreateSarPopover';
 import { SarDraftStep } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
+import { SarCancelAction, SarHistory, SarStateBanner, SarStatusTag } from './SarLifecycle';
 import { SarReviewStep } from './SarReviewStep';
 import { SarShortcutHelp } from './SarShortcutHelp';
 import { SarSidePanel, type SarSidePanelTab } from './SarSidePanel';
@@ -26,7 +37,8 @@ const sarStepLabelKey = {
   review: 'sar:steps.review',
 } as const satisfies Record<SarStep, ParseKeys<['sar']>>;
 
-export type SarTabSearch = { step: SarStep; tab?: SarDraftTab } & SarInputsPlace;
+/** `sar` opens a SAR of the history, read-only; without it the tab shows the current SAR. */
+export type SarTabSearch = { step: SarStep; tab?: SarDraftTab; sar?: string } & SarInputsPlace;
 
 type SarTabProps = {
   caseId: string;
@@ -37,6 +49,9 @@ type SarTabProps = {
   canEditFormatParameters: boolean;
   caseDetail?: CaseDetail;
   caseClients?: CaseClient[];
+  inboxName?: string;
+  /** Refreshes the case (header, list entry, timeline) after a SAR transition. */
+  onCaseChanged?: () => void;
 };
 
 export function SarTab({
@@ -48,26 +63,88 @@ export function SarTab({
   canEditFormatParameters,
   caseDetail,
   caseClients,
+  inboxName,
+  onCaseChanged,
 }: SarTabProps) {
   const { t } = useTranslation(['sar', 'common']);
-  const currentSarQuery = useCurrentCaseSarQuery(caseId);
+  const { lifecycle } = useSarCapabilities();
+  const caseSarsQuery = useCaseSarsQuery(caseId);
 
-  if (currentSarQuery.isPending) return <SarSkeleton />;
-  if (currentSarQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
-  if (!currentSarQuery.data) return <p className="text-grey-secondary p-md">{t('sar:empty')}</p>;
-  return (
-    <ShortcutScope scope="sar">
+  if (caseSarsQuery.isPending) return <SarSkeleton />;
+  if (caseSarsQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
+  const { current, history } = caseSarsQuery.data;
+  // A SAR of the history opens read-only; any other id falls back to the current SAR.
+  const opened = history.find((summary) => summary.id === search.sar) ?? null;
+  const shownId = opened?.id ?? current?.id ?? null;
+  const changeSearch = (next: SarTabSearch) => onSearchChange(opened ? { ...next, sar: opened.id } : next);
+
+  function handleCaseChanged(transitioned?: Sar) {
+    if (transitioned?.status === 'filed' || transitioned?.status === 'cancelled') {
+      onSearchChange(
+        transitioned.status === 'filed'
+          ? { step: 'review', sar: transitioned.id }
+          : { ...search, sar: transitioned.id },
+      );
+    }
+    onCaseChanged?.();
+  }
+
+  const workspace = shownId ? (
+    <SarCaseChangeContext value={handleCaseChanged}>
       <SarWorkspace
-        key={currentSarQuery.data.id}
-        sarId={currentSarQuery.data.id}
+        key={shownId}
+        sarId={shownId}
         dataModel={dataModel}
         search={search}
-        onSearchChange={onSearchChange}
+        onSearchChange={changeSearch}
         onGoToCase={onGoToCase}
         canEditFormatParameters={canEditFormatParameters}
         caseDetail={caseDetail}
         caseClients={caseClients}
       />
+    </SarCaseChangeContext>
+  ) : null;
+
+  if (!lifecycle) {
+    if (!workspace) return <p className="text-grey-secondary p-md">{t('sar:empty')}</p>;
+    return <ShortcutScope scope="sar">{workspace}</ShortcutScope>;
+  }
+  return (
+    <ShortcutScope scope="sar">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-md">
+        {opened ? (
+          <div className="flex shrink-0 items-center gap-sm">
+            <Button variant="secondary" size="small" onClick={() => onSearchChange({ step: 'inputs' })}>
+              <Icon icon="arrow-left" className="size-4 rtl:-scale-x-100" aria-hidden />
+              {current ? t('sar:history.back_to_current') : t('sar:history.back')}
+            </Button>
+          </div>
+        ) : null}
+        <SarHistory
+          history={history}
+          openId={opened?.id ?? null}
+          onOpen={(sarId) => onSearchChange({ step: 'review', sar: sarId })}
+        />
+        {!current && !opened ? (
+          <div className="flex shrink-0 flex-wrap items-center justify-between gap-sm">
+            <p className="text-grey-secondary text-s">
+              {history.length > 0 ? t('sar:history.no_current') : t('sar:empty')}
+            </p>
+            {caseDetail ? (
+              <CreateSarPopover
+                caseId={caseId}
+                caseName={caseDetail.name}
+                inboxName={inboxName ?? ''}
+                onCreated={() => {
+                  onSearchChange({ step: 'inputs' });
+                  onCaseChanged?.();
+                }}
+              />
+            ) : null}
+          </div>
+        ) : null}
+        {workspace}
+      </div>
     </ShortcutScope>
   );
 }
@@ -101,8 +178,9 @@ function SarWorkspace({
   canEditFormatParameters,
   caseDetail,
   caseClients,
-}: Omit<SarTabProps, 'caseId'> & { sarId: string }) {
+}: Omit<SarTabProps, 'caseId' | 'inboxName' | 'onCaseChanged'> & { sarId: string }) {
   const { t } = useTranslation(['sar', 'common']);
+  const { lifecycle } = useSarCapabilities();
   const sarQuery = useSarQuery(sarId);
   const [sidePanelOpen, setSidePanelOpen] = useState(true);
   const { place } = useSarNavigation(sarId, search);
@@ -201,6 +279,8 @@ function SarWorkspace({
             <div className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-b px-md py-md">
               <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange(place(next))} />
               <div className="flex items-center gap-sm">
+                {lifecycle ? <SarStatusTag status={sar.status} /> : null}
+                <SarCancelAction sar={sar} />
                 <ShortcutButton
                   tone="ghost"
                   size="small"
@@ -214,6 +294,13 @@ function SarWorkspace({
                 {!sidePanelOpen ? <SidePanelToggle sar={sar} onOpen={() => setSidePanelOpen(true)} /> : null}
               </div>
             </div>
+            {isSarLocked(sar) ? (
+              <div className="shrink-0 px-md pt-md">
+                <SarStateBanner sar={sar} />
+              </div>
+            ) : lifecycle ? (
+              <SarSentBackBanner sar={sar} />
+            ) : null}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {step === 'inputs' ? (
                 <SarInputsStep
@@ -240,7 +327,9 @@ function SarWorkspace({
                   onFieldJumpHandled={clearFieldJump}
                 />
               ) : null}
-              {step === 'review' ? <SarReviewStep sar={sar} onBack={() => onSearchChange(place('draft'))} /> : null}
+              {step === 'review' ? (
+                <SarReviewStep sar={sar} onBack={() => onSearchChange(place('draft'))} onFixPath={handleJumpToField} />
+              ) : null}
             </div>
           </Card>
           {sidePanelOpen ? (
@@ -264,7 +353,7 @@ function SarWorkspace({
             />
           ) : null}
         </div>
-        <SarShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
+        <SarShortcutHelp sar={sar} open={helpOpen} onOpenChange={setHelpOpen} />
       </div>
     </InputsProvider>
   );
@@ -368,5 +457,14 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
         })}
       </ol>
     </nav>
+  );
+}
+
+function SarSentBackBanner({ sar }: { sar: Sar }) {
+  if (sar.status !== 'pending') return null;
+  return (
+    <div className="shrink-0 px-md pt-md empty:hidden">
+      <SarStateBanner sar={sar} />
+    </div>
   );
 }

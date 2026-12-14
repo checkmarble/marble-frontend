@@ -28,7 +28,7 @@ import {
   type TagEntityAnnotationDto,
   type UpdateCaseBodyDto,
 } from 'marble-api';
-import { match } from 'ts-pattern';
+import { match, P } from 'ts-pattern';
 import { adaptContinuousScreening, ContinuousScreening } from './continuous-screening';
 import {
   adaptClientObjectDetail,
@@ -158,6 +158,12 @@ const caseEventTypes = exhaustiveUnionList<CaseEventType>()([
   'sar_deleted',
   'sar_status_changed',
   'sar_file_uploaded',
+  'sar_declaration_created',
+  'sar_declaration_sent_for_review',
+  'sar_declaration_recalled',
+  'sar_declaration_sent_back',
+  'sar_declaration_filed',
+  'sar_declaration_cancelled',
   'entity_annotated',
   'entity_added',
   'entity_removed',
@@ -263,6 +269,23 @@ export interface SarFileUploadedEvent extends CaseEventBase<'sar_file_uploaded'>
   filename: string;
 }
 
+/** A SAR (SAR generation) changed state; separate from the Legacy SAR report events above. */
+export type SarDeclarationEventType = Extract<
+  CaseEventType,
+  | 'sar_declaration_created'
+  | 'sar_declaration_sent_for_review'
+  | 'sar_declaration_recalled'
+  | 'sar_declaration_sent_back'
+  | 'sar_declaration_filed'
+  | 'sar_declaration_cancelled'
+>;
+
+export interface SarDeclarationEvent extends CaseEventBase<SarDeclarationEventType> {
+  userId?: string;
+  sarId: string;
+  detail: string | null;
+}
+
 export interface EntityAnnotatedEvent extends CaseEventBase<'entity_annotated'> {
   userId?: string;
   annotation: TagEntityAnnotationDto | CommentEntityAnnotationDto | FileEntityAnnotationDto;
@@ -325,6 +348,7 @@ export type CaseEvent =
   | SarDeletedEvent
   | SarStatusChangedEvent
   | SarFileUploadedEvent
+  | SarDeclarationEvent
   | EntityAnnotatedEvent
   | CaseEntityAddedEvent
   | CaseEntityRemovedEvent
@@ -455,6 +479,25 @@ async function adaptCaseEventDto(caseEventDto: CaseEventDto, marbleCoreApiClient
       sarId: dto.resource_id,
       filename: dto.new_value,
     }))
+    .with(
+      {
+        event_type: P.union(
+          'sar_declaration_created',
+          'sar_declaration_sent_for_review',
+          'sar_declaration_recalled',
+          'sar_declaration_sent_back',
+          'sar_declaration_filed',
+          'sar_declaration_cancelled',
+        ),
+      },
+      async (dto) => ({
+        ...baseEvent,
+        eventType: dto.event_type,
+        userId: dto.user_id,
+        sarId: dto.resource_id,
+        detail: dto.new_value || null,
+      }),
+    )
     .with({ event_type: 'entity_added' }, async (dto) => ({
       ...baseEvent,
       eventType: dto.event_type,

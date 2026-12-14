@@ -1,6 +1,8 @@
+import { isSarLocked, type Sar } from '@app-builder/models/sar';
 import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { isRedirect } from '@tanstack/react-router';
 import { useCallback, useSyncExternalStore } from 'react';
+import { sarQueryKey } from './sar';
 
 export const SAR_INPUT_TEXT_WRITE_KEY = 'input-text';
 const SAR_DRAFT_SCOPE_PREFIX = 'sar-draft-';
@@ -66,15 +68,23 @@ const EMPTY_SNAPSHOT: SarSaveSnapshot = Object.freeze({
 
 const storesByClient = new WeakMap<QueryClient, Map<string, SarSaveChannel>>();
 
+function isLocked(client: QueryClient, sarId: string) {
+  const sar = client.getQueryData<Sar>(sarQueryKey(sarId));
+  return sar !== undefined && isSarLocked(sar);
+}
+
 function getClientStore(queryClient: QueryClient): Map<string, SarSaveChannel> {
   let store = storesByClient.get(queryClient);
   if (!store) {
     store = new Map();
     storesByClient.set(queryClient, store);
     queryClient.getQueryCache().subscribe((event) => {
-      if (event.type !== 'removed') return;
       const [domain, resource, id] = event.query.queryKey;
-      if (domain === 'sar' && resource === 'declaration' && typeof id === 'string') store?.delete(id);
+      if (domain !== 'sar' || resource !== 'declaration' || typeof id !== 'string') return;
+      if (event.type === 'removed') store?.delete(id);
+      if (event.type === 'updated' && event.action.type === 'success' && isLocked(queryClient, id)) {
+        clearAllSarFailedWrites(queryClient, id);
+      }
     });
     queryClient.getMutationCache().subscribe((event) => {
       const scopeId = event.mutation?.options.scope?.id;
@@ -327,7 +337,9 @@ export async function trackSarWrite<T>(
     failed = !isRedirect(error);
     throw error;
   } finally {
-    if (failed) channel.failedWrites.set(options.key, { key: options.key, retry: options.retry });
+    if (failed && !isLocked(queryClient, sarId)) {
+      channel.failedWrites.set(options.key, { key: options.key, retry: options.retry });
+    }
     channel.running--;
     emit(channel);
   }

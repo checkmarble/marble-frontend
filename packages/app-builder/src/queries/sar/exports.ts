@@ -6,10 +6,8 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { sarQuestionsQueryKey } from './draft';
 import { sarQueryKey } from './sar';
-import { isSarRefusal, useSettleSarWrite } from './sar-write';
+import { isSarRefusal, sarExportsQueryKey, useSettleSarWrite } from './sar-write';
 import { flushPendingSarWrites } from './save-state';
-
-const sarExportsQueryKey = (sarId: string) => ['sar', 'exports', sarId] as const;
 
 export function sarExportDownloadUrl(sarId: string, exportId: string): string {
   return `/ressources/sar/export/${encodeURIComponent(sarId)}/${encodeURIComponent(exportId)}`;

@@ -139,6 +139,18 @@ SarStatusChangedEventDto:
   $ref: cases.yml#/components/schemas/SarStatusChangedEventDto
 SarFileUploadedEventDto:
   $ref: cases.yml#/components/schemas/SarFileUploadedEventDto
+SarDeclarationCreatedEventDto:
+  $ref: cases.yml#/components/schemas/SarDeclarationCreatedEventDto
+SarDeclarationSentForReviewEventDto:
+  $ref: cases.yml#/components/schemas/SarDeclarationSentForReviewEventDto
+SarDeclarationRecalledEventDto:
+  $ref: cases.yml#/components/schemas/SarDeclarationRecalledEventDto
+SarDeclarationSentBackEventDto:
+  $ref: cases.yml#/components/schemas/SarDeclarationSentBackEventDto
+SarDeclarationFiledEventDto:
+  $ref: cases.yml#/components/schemas/SarDeclarationFiledEventDto
+SarDeclarationCancelledEventDto:
+  $ref: cases.yml#/components/schemas/SarDeclarationCancelledEventDto
 EntityAnnotatedEventDto:
   $ref: cases.yml#/components/schemas/EntityAnnotatedEventDto
 CaseSnoozedDto:
@@ -307,6 +319,32 @@ SarQuestionOptionDto:
   $ref: sar-generation.yml#/components/schemas/SarQuestionOptionDto
 SarQuestionDto:
   $ref: sar-generation.yml#/components/schemas/SarQuestionDto
+SarFactCodeListDto:
+  $ref: sar-generation.yml#/components/schemas/SarFactCodeListDto
+SarDeclarationStatusDto:
+  $ref: sar-generation.yml#/components/schemas/SarDeclarationStatusDto
+SarDeclarationActionDto:
+  $ref: sar-generation.yml#/components/schemas/SarDeclarationActionDto
+SarAcknowledgmentDto:
+  $ref: sar-generation.yml#/components/schemas/SarAcknowledgmentDto
+SarFilingDto:
+  $ref: sar-generation.yml#/components/schemas/SarFilingDto
+SarTransitionDto:
+  $ref: sar-generation.yml#/components/schemas/SarTransitionDto
+SarSendForReviewBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarSendForReviewBodyDto
+SarSendBackBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarSendBackBodyDto
+SarCancelBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarCancelBodyDto
+SarFileBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarFileBodyDto
+SarXsdErrorDto:
+  $ref: sar-generation.yml#/components/schemas/SarXsdErrorDto
+SarXsdCheckDto:
+  $ref: sar-generation.yml#/components/schemas/SarXsdCheckDto
+SarExportSnapshotDto:
+  $ref: sar-generation.yml#/components/schemas/SarExportSnapshotDto
 
 # TAGS
 

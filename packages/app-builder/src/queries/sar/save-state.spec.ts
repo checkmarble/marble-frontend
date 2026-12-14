@@ -1,5 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { describe, expect, it } from 'vitest';
+import { sarQueryKey } from './sar';
 import {
   flushPendingSarWrites,
   getSarSaveSnapshot,
@@ -25,6 +26,16 @@ function write(client: QueryClient, key: string, outcome: 'ok' | 'refused' | 'th
 
 describe('SAR save state', () => {
   it.each([
+    [
+      'a failed write when another user locks the declaration',
+      async (client: QueryClient) => {
+        await expect(write(client, 'fields:analysis', 'throws')).rejects.toThrow();
+        expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(1);
+        client.setQueryData(sarQueryKey(SAR_ID), { status: 'in_review' });
+        expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(0);
+        await expect(write(client, 'fields:late', 'throws')).rejects.toThrow();
+      },
+    ],
     ['a refused write', async (client: QueryClient) => void (await write(client, 'choose-question:q-1', 'refused'))],
     [
       'a failed write whose retry is refused',

@@ -1,7 +1,15 @@
-import { type SarSpecDto } from 'marble-api';
+import { type SarFactSchemaDto, type SarSpecDto } from 'marble-api';
 import { describe, expect, it } from 'vitest';
+import factSchemaDto from './sar-fixtures/schema.tracfin.json';
 import specDto from './sar-fixtures/spec.tracfin.json';
-import { adaptSarSchema, type SarSchemaField, type SarSchemaGroup, type SarSchemaNode } from './sar-schema';
+import {
+  adaptSarFactSchema,
+  adaptSarSchema,
+  type SarSchema,
+  type SarSchemaField,
+  type SarSchemaGroup,
+  type SarSchemaNode,
+} from './sar-schema';
 
 const schema = adaptSarSchema(specDto as SarSpecDto);
 
@@ -81,3 +89,93 @@ describe('adaptSarSchema on the TRACFIN 1.4.0 spec', () => {
     expect(fieldAt('personnes.pp[].etatCivil.sexe').otherPrecision).toBeNull();
   });
 });
+
+describe('adaptSarFactSchema on the TRACFIN 1.4.0 Fact schema', () => {
+  // Both fixtures come from marble-backend 0cd8013e (draft PR #2192): `dto.AdaptSarSpecDto` and `core.BuildSchema`.
+  const facts = adaptSarFactSchema(factSchemaDto as SarFactSchemaDto);
+
+  function shape(node: SarSchemaNode): unknown {
+    const common = {
+      name: node.name,
+      template: node.template,
+      required: node.required,
+      repeatable: node.repeatable,
+      maxItems: node.maxItems,
+      exported: node.exported,
+    };
+    if (node.kind === 'group') {
+      return { ...common, kind: node.kind, itemsEditable: node.itemsEditable, children: node.children.map(shape) };
+    }
+    return {
+      ...common,
+      kind: node.kind,
+      type: node.type,
+      nature: node.nature,
+      editable: node.editable,
+      minLength: node.minLength,
+      maxLength: node.maxLength,
+      pattern: node.pattern,
+      fractionDigits: node.fractionDigits,
+      codeOrText: node.codeOrText,
+      refOrText: node.refOrText,
+      refTargets: node.refTargets,
+      otherPrecision: node.otherPrecision,
+      precisionOf: node.precisionOf,
+      hasCodeList: node.codeList !== null,
+    };
+  }
+
+  it('preserves Format structure, paths, constraints and code lists including scoped lists', () => {
+    expect(facts.formatKey).toBe(schema.formatKey);
+    expect(facts.sections.map(shape)).toEqual(schema.sections.map(shape));
+    expect(Object.keys(facts.nodes)).toEqual(Object.keys(schema.nodes));
+    expect(fieldOf(facts, 'personnes.pp[].etatCivil.dateNaissance')).toMatchObject({
+      fact: 'birth_date',
+      name: 'dateNaissance',
+    });
+    expect(facts.sections[0]).toMatchObject({ label: 'Reporting institution', name: 'organisme' });
+    checkCodeLists();
+  });
+
+  function checkCodeLists() {
+    const scoped: string[] = [];
+    for (const field of schema.fields) {
+      const fromFacts = facts.nodes[field.template];
+      if (fromFacts?.kind !== 'field' || !field.codeList || !fromFacts.codeList) continue;
+      expect(fromFacts.codeList.unknown, field.template).toEqual(field.codeList.unknown);
+      if (fromFacts.codeList.name === field.codeList.name) {
+        expect(fromFacts.codeList.codes, field.template).toEqual(field.codeList.codes);
+        expect(fromFacts.codeList.otherCodes, field.template).toEqual(field.codeList.otherCodes);
+      } else {
+        // A scoped list keeps only the codes, and "other" codes, of the full list that the fact allows.
+        scoped.push(field.template);
+        const allowed = field.codeList.codes.map((c) => c.code);
+        const scopedCodes = fromFacts.codeList.codes.map((c) => c.code);
+        expect(
+          scopedCodes.every((code) => allowed.includes(code)),
+          field.template,
+        ).toBe(true);
+        expect(
+          fromFacts.codeList.otherCodes.every(
+            (code) => field.codeList?.otherCodes.includes(code) && scopedCodes.includes(code),
+          ),
+          field.template,
+        ).toBe(true);
+      }
+    }
+    expect(fieldOf(facts, 'personnes.pp[].etatCivil.sexe').codeList?.unknown).toEqual({
+      code: 'SEX3',
+      label: 'Inconnu',
+    });
+    expect(fieldOf(facts, 'personnes.pp[].lienAutrePp[].typeRelation[].sousCategorieRelation').otherPrecision).toBe(
+      'personnes.pp[].lienAutrePp[].typeRelation[].sousCategorieRelationAutre',
+    );
+    expect(scoped).toContain('personnes.pp[].lienAutrePersonneDejaDeclaree[].typeRelation[].categorieRelation');
+  }
+});
+
+function fieldOf(target: SarSchema, template: string): SarSchemaField {
+  const node = target.nodes[template];
+  if (node?.kind !== 'field') throw new Error(`no field ${template}`);
+  return node;
+}

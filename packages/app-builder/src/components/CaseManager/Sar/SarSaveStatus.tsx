@@ -1,3 +1,4 @@
+import { isSarLocked, type Sar } from '@app-builder/models/sar';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
 import {
   clearAllSarFailedWrites,
@@ -23,21 +24,28 @@ export function SarLeaveGuard({ sarId }: { sarId: string }) {
   const queryClient = useQueryClient();
   const saveState = useSarSaveState(sarId);
   const [savingBeforeLeave, setSavingBeforeLeave] = useState(false);
+  function shouldGuard() {
+    const sar = queryClient.getQueryData<Sar>(sarQueryKey(sarId));
+    return (!sar || !isSarLocked(sar)) && hasUnsavedSarChanges(queryClient, sarId);
+  }
   const blocker = Router.useBlocker({
     withResolver: true,
-    enableBeforeUnload: () => hasUnsavedSarChanges(queryClient, sarId),
+    enableBeforeUnload: shouldGuard,
     shouldBlockFn: async ({ current, next }) => {
-      if (!hasUnsavedSarChanges(queryClient, sarId)) return false;
+      if (!shouldGuard()) return false;
       if (
         current.pathname === next.pathname &&
         'step' in current.search &&
         'step' in next.search &&
-        current.search.step === next.search.step
+        current.search.step === next.search.step &&
+        ('sar' in current.search ? current.search.sar : undefined) ===
+          ('sar' in next.search ? next.search.sar : undefined)
       )
         return false;
       // Clicking a link blurs the edited field and starts its save: ask only if work remains.
       // Unsaved editors are never saved here, so the analyst keeps the choice to discard.
-      return (await settleSarWrites(queryClient, sarId)).hasUnsavedChanges;
+      await settleSarWrites(queryClient, sarId);
+      return shouldGuard();
     },
   });
 

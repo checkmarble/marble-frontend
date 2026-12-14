@@ -1,9 +1,15 @@
+import { exhaustiveUnionList } from '@app-builder/utils/types';
 import {
+  type SarAcknowledgmentDto,
   type SarCandidateDto,
+  type SarDeclarationActionDto,
   type SarDeclarationDto,
+  type SarDeclarationStatusDto,
   type SarDeclarationSummaryDto,
+  type SarDocumentDto,
   type SarErrorDto,
   type SarExportDto,
+  type SarExportSnapshotDto,
   type SarFactNodeDto,
   type SarFactSchemaDto,
   type SarFormatDto,
@@ -16,7 +22,9 @@ import {
   type SarReachedFromDto,
   type SarSelectedObjectDto,
   type SarTodoDto,
+  type SarTransitionDto,
   type SarValueDto,
+  type SarXsdCheckDto,
 } from 'marble-api';
 import { type DataModelObjectValue } from './data-model';
 
@@ -165,11 +173,18 @@ export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
   };
 }
 
+/** The check of an export's file against the format's XSD. Null when the backend gave no result: never "passed". */
+export type SarXsdCheck = {
+  status: SarXsdCheckDto['status'];
+  errors: { message: string; line: number | null; path: string | null }[];
+};
+
 export type SarExport = {
   id: string;
   sarId: string;
   version: number;
   createdAt: string;
+  xsdCheck: SarXsdCheck | null;
 };
 
 export function adaptSarExport(dto: SarExportDto): SarExport {
@@ -178,10 +193,46 @@ export function adaptSarExport(dto: SarExportDto): SarExport {
     sarId: dto.declaration_id,
     version: dto.declaration_version,
     createdAt: dto.created_at,
+    xsdCheck: dto.xsd_check
+      ? {
+          status: dto.xsd_check.status,
+          errors: (dto.xsd_check.errors ?? []).map((error) => ({
+            message: error.message,
+            line: error.line ?? null,
+            path: error.path || null,
+          })),
+        }
+      : null,
   };
 }
 
 type SarJobStatus = SarJobDto['status'];
+
+/** Pending and In review are current, Filed and Cancelled are history (MAR-2545, proposed). */
+export type SarStatus = SarDeclarationStatusDto;
+
+type SarAction = SarDeclarationActionDto;
+const SAR_ACTIONS = exhaustiveUnionList<SarAction>()(['send_for_review', 'recall', 'send_back', 'file', 'cancel']);
+
+function isCurrentSarStatus(status: SarStatus): boolean {
+  return status === 'pending' || status === 'in_review';
+}
+
+export const SAR_ACKNOWLEDGMENT_MAX_BYTES = 20 * 1024 * 1024;
+
+export type SarAcknowledgment = { id: string; fileName: string; size: number | null; createdAt: string };
+
+export function adaptSarAcknowledgment(dto: SarAcknowledgmentDto): SarAcknowledgment {
+  return { id: dto.id, fileName: dto.file_name, size: dto.size ?? null, createdAt: dto.created_at };
+}
+
+type SarFiling = {
+  exportId: string;
+  receiptReference: string;
+  filedAt: string;
+  filedBy: string;
+  acknowledgment: SarAcknowledgment | null;
+};
 
 export type SarGeneration = { status: SarJobStatus; jobId: string; error: string | null };
 
@@ -204,7 +255,41 @@ export type Sar = {
   itemSources: Record<string, SarObjectRef[]>;
   issues: SarIssue[];
   todos: SarTodo[];
+  /** Null while the backend returns no state: the SAR then behaves as Pending. */
+  status: SarStatus | null;
+  allowedActions: SarAction[] | null;
+  submittedAt: string | null;
+  filing: SarFiling | null;
+  cancelledAt: string | null;
+  cancelReason: string | null;
 };
+
+type SarDocument = Pick<Sar, 'values' | 'items' | 'itemSources'>;
+
+function adaptSarDocument(dto: SarDocumentDto): SarDocument {
+  return {
+    values: Object.fromEntries(Object.entries(dto.values).map(([path, v]) => [path, adaptSarValue(v)])),
+    items: dto.items,
+    itemSources: Object.fromEntries(
+      Object.entries(dto.item_sources).map(([path, refs]) => [
+        path,
+        refs.map((r) => ({ table: r.table, objectId: r.object_id })),
+      ]),
+    ),
+  };
+}
+
+/** The document saved with an export: what the regulator's file holds, whatever the Draft became since. */
+export type SarExportSnapshot = SarDocument & { exportId: string; version: number; formatKey: string };
+
+export function adaptSarExportSnapshot(dto: SarExportSnapshotDto): SarExportSnapshot {
+  return {
+    exportId: dto.export_id,
+    version: dto.declaration_version,
+    formatKey: dto.format_key,
+    ...adaptSarDocument(dto.document),
+  };
+}
 
 export function adaptSar(dto: SarDeclarationDto): Sar {
   return {
@@ -223,17 +308,33 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     generation: dto.generation
       ? { status: dto.generation.status, jobId: dto.generation.job_id, error: dto.generation.error }
       : null,
-    values: Object.fromEntries(Object.entries(dto.document.values).map(([path, v]) => [path, adaptSarValue(v)])),
-    items: dto.document.items,
-    itemSources: Object.fromEntries(
-      Object.entries(dto.document.item_sources).map(([path, refs]) => [
-        path,
-        refs.map((r) => ({ table: r.table, objectId: r.object_id })),
-      ]),
-    ),
+    ...adaptSarDocument(dto.document),
     issues: (dto.issues ?? []).map(adaptSarIssue),
     todos: (dto.todo ?? []).map(adaptSarTodo),
+    status: dto.status ?? null,
+    allowedActions: dto.allowed_actions ? SAR_ACTIONS.filter((action) => dto.allowed_actions?.includes(action)) : null,
+    submittedAt: dto.submitted_at ?? null,
+    filing: dto.filing
+      ? {
+          exportId: dto.filing.export_id,
+          receiptReference: dto.filing.receipt_reference,
+          filedAt: dto.filing.filed_at,
+          filedBy: dto.filing.filed_by,
+          acknowledgment: dto.filing.acknowledgment ? adaptSarAcknowledgment(dto.filing.acknowledgment) : null,
+        }
+      : null,
+    cancelledAt: dto.cancelled_at ?? null,
+    cancelReason: dto.cancel_reason ?? null,
   };
+}
+
+export function isSarLocked(sar: Pick<Sar, 'status'>): boolean {
+  return sar.status !== null && sar.status !== 'pending';
+}
+
+/** The backend decides who may do what: an action is offered only when `allowed_actions` lists it. */
+export function isSarActionAllowed(sar: Pick<Sar, 'allowedActions'>, action: SarAction): boolean {
+  return sar.allowedActions?.includes(action) ?? false;
 }
 
 /** The SAR cache only moves forward: a response older than the SAR on screen never replaces it. */
@@ -241,7 +342,17 @@ export function newestSar(cached: Sar | undefined, incoming: Sar): Sar {
   return cached && cached.id === incoming.id && cached.version > incoming.version ? cached : incoming;
 }
 
-export type SarSummary = { id: string; caseId: string; formatKey: string; version: number; createdAt: string };
+export type SarSummary = {
+  id: string;
+  caseId: string;
+  formatKey: string;
+  version: number;
+  createdAt: string;
+  status: SarStatus | null;
+  filedAt: string | null;
+  receiptReference: string | null;
+  cancelledAt: string | null;
+};
 
 export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
   return {
@@ -250,19 +361,89 @@ export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
     formatKey: dto.format_key,
     version: dto.version,
     createdAt: dto.created_at,
+    status: dto.status ?? null,
+    filedAt: dto.filed_at ?? null,
+    receiptReference: dto.receipt_reference ?? null,
+    cancelledAt: dto.cancelled_at ?? null,
   };
 }
 
-/** Without SAR states, the most recently created SAR of the case is its current one. */
-export function currentSarSummary(summaries: SarSummary[]): SarSummary | null {
+function newestCreated(summaries: SarSummary[]): SarSummary | null {
   return summaries.reduce<SarSummary | null>(
     (latest, s) => (latest === null || s.createdAt > latest.createdAt ? s : latest),
     null,
   );
 }
 
+type CaseSars = { current: SarSummary | null; history: SarSummary[] };
+
+/** With states on, only a Pending or In review SAR is current; without them, the newest SAR, as before states. */
+export function caseSars(summaries: SarSummary[], { lifecycle }: { lifecycle: boolean }): CaseSars {
+  if (!lifecycle) return { current: newestCreated(summaries), history: [] };
+  const current = newestCreated(summaries.filter((s) => isCurrentSarStatus(s.status ?? 'pending')));
+  const history = summaries
+    .filter((s) => s.status === 'filed' || s.status === 'cancelled')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { current, history };
+}
+
+export type SarTransition = {
+  id: string;
+  action: SarAction;
+  from: SarStatus;
+  to: SarStatus;
+  actorId: string;
+  createdAt: string;
+  note: string | null;
+  exportId: string | null;
+};
+
+export function adaptSarTransition(dto: SarTransitionDto): SarTransition {
+  return {
+    id: dto.id,
+    action: dto.action,
+    from: dto.from_status,
+    to: dto.to_status,
+    actorId: dto.actor_id,
+    createdAt: dto.created_at,
+    note: dto.note?.trim() || null,
+    exportId: dto.export_id ?? null,
+  };
+}
+
+/** The validator's comment to show the analyst: only while the SAR is back in Pending from a send back. */
+export function sarSendBackComment(sar: Pick<Sar, 'status'>, transitions: SarTransition[]): SarTransition | null {
+  if (sar.status !== 'pending') return null;
+  const last = transitions.reduce<SarTransition | null>(
+    (latest, t) => (latest === null || t.createdAt >= latest.createdAt ? t : latest),
+    null,
+  );
+  return last?.action === 'send_back' ? last : null;
+}
+
+/** Why an export cannot be filed. An export whose XSD check is missing is not blocked, but never shown as passed. */
+export type SarFilingBlocker = 'no_export' | 'outdated' | 'not_latest' | 'xsd_failed';
+
+export function sarFilingBlockers({
+  sar,
+  selected,
+  latest,
+}: {
+  sar: Pick<Sar, 'version'>;
+  selected: SarExport | null;
+  latest: SarExport | null;
+}): SarFilingBlocker[] {
+  if (!selected) return ['no_export'];
+  const blockers: SarFilingBlocker[] = [];
+  if (selected.version !== sar.version) blockers.push('outdated');
+  if (latest && selected.id !== latest.id) blockers.push('not_latest');
+  if (selected.xsdCheck?.status === 'failed') blockers.push('xsd_failed');
+  return blockers;
+}
+
 export function isSarSelectionFrozen(sar: Sar): boolean {
   return (
+    isSarLocked(sar) ||
     sar.activeJobId !== null ||
     (sar.generation !== null && isSarJobRunning(sar.generation.status)) ||
     (sar.selectionFrozen ?? sar.generation !== null)
@@ -444,6 +625,11 @@ const SAR_REFUSAL_CODES = [
   'sar_question_blocking',
   'sar_ai_unavailable',
   'sar_ai_not_configured',
+  'sar_transition_not_allowed',
+  'sar_locked',
+  'sar_export_outdated',
+  'sar_export_invalid',
+  'sar_current_exists',
 ] as const;
 export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
 

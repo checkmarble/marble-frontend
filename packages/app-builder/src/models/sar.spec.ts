@@ -5,10 +5,15 @@ import {
   adaptSarFormatParameters,
   adaptSarInputMappings,
   adaptSarJob,
+  adaptSarSummary,
+  caseSars,
   generateDraftBlockers,
   isSarJobStuck,
   isSarSelectionFrozen,
   SAR_JOB_STUCK_AFTER_MS,
+  type SarExport,
+  type SarSummary,
+  sarFilingBlockers,
 } from './sar';
 import { buildSarDraft, groupSarExportBlockers, sarConfidenceSummary, sarItemLabel, sarValueStatus } from './sar-draft';
 import draftDto from './sar-fixtures/declaration.draft.json';
@@ -16,6 +21,7 @@ import jobFailedDto from './sar-fixtures/job.failed.json';
 import jobRunningDto from './sar-fixtures/job.running.json';
 import settingsIncompleteDto from './sar-fixtures/settings.incomplete.json';
 import specDto from './sar-fixtures/spec.tracfin.json';
+import { buildSarRecap } from './sar-recap';
 import { adaptSarSchema } from './sar-schema';
 
 describe('isSarJobStuck', () => {
@@ -195,9 +201,87 @@ describe('SAR declaration contract', () => {
     expect(isSarSelectionFrozen({ ...sar, selectionFrozen: true })).toBe(true);
   });
 
+  it('recaps the saved Analysis and Other precision without requiring absent optional groups', () => {
+    const sar = adaptSar(dto);
+    const analysis = sar.values['analyse']!;
+    const container = 'context.natureSoupcon.natureSoupconPenale';
+    const precision = 'context.natureSoupcon.autreNatureSoupconPenale';
+    const snapshot = {
+      ...sar,
+      exportId: 'snapshot',
+      items: { ...sar.items, [container]: ['1'] },
+      values: {
+        ...sar.values,
+        analyse: { ...analysis, value: 'Original analysis' },
+        [`${container}[1]`]: { ...analysis, value: 'NSP15' },
+        [precision]: { ...analysis, value: 'Other reason' },
+      },
+    };
+    const fields = buildSarRecap(schema, sar, snapshot).sections.flatMap((section) => section.fields);
+    expect(fields.find((f) => f.path === 'analyse')?.display).toBe('Original analysis');
+    expect(fields.find((f) => f.path === precision)?.display).toBe('Other reason');
+    expect(fields.some((f) => f.path.startsWith('contact.coordonnees.'))).toBe(false);
+    expect(fields.some((f) => f.path.includes('.ppe.politiquementExpose'))).toBe(false);
+  });
+
   it('labels people from the current values while retaining a unique rank', () => {
     const sar = adaptSar(dto);
     expect(sarItemLabel(schema, sar, 'personnes.pp[pp-1]')).toBe('Paul Martin · Personne physique 1');
     expect(sarItemLabel(schema, { ...sar, values: {} }, 'personnes.pp[pp-1]')).toBe('Personne physique 1');
+  });
+});
+
+describe('caseSars', () => {
+  const summary = (id: string, createdAt: string, status: NonNullable<SarSummary['status']>) =>
+    adaptSarSummary({
+      id,
+      case_id: 'case',
+      format_key: 'tracfin:FR:1.4.0',
+      version: 1,
+      created_at: createdAt,
+      updated_at: createdAt,
+      status,
+      filed_at: status === 'filed' ? createdAt : null,
+      receipt_reference: status === 'filed' ? 'R-1' : null,
+      cancelled_at: status === 'cancelled' ? createdAt : null,
+    });
+  const filed = summary('filed', '2026-12-03', 'filed');
+  const cancelled = summary('cancelled', '2026-12-01', 'cancelled');
+  const inReview = summary('in-review', '2026-11-20', 'in_review');
+
+  it('keeps a Pending or In review SAR current, even under a newer filed one, and lists the rest newest first', () => {
+    expect(filed).toMatchObject({ receiptReference: 'R-1', filedAt: '2026-12-03' });
+    expect(cancelled.cancelledAt).toBe('2026-12-01');
+    expect(caseSars([cancelled, inReview, filed], { lifecycle: true })).toEqual({
+      current: inReview,
+      history: [filed, cancelled],
+    });
+    expect(caseSars([cancelled, filed], { lifecycle: true })).toEqual({ current: null, history: [filed, cancelled] });
+    // A SAR without a state behaves as Pending, and the switch off keeps the newest SAR whatever its state.
+    const stateless = { ...inReview, status: null };
+    expect(caseSars([stateless, filed], { lifecycle: true }).current).toBe(stateless);
+    expect(caseSars([inReview, filed], { lifecycle: false })).toEqual({ current: filed, history: [] });
+  });
+});
+
+describe('sarFilingBlockers', () => {
+  const exportOf = (id: string, version: number, xsdCheck: SarExport['xsdCheck']): SarExport => ({
+    id,
+    sarId: 'sar',
+    version,
+    createdAt: '2026-12-10T10:00:00Z',
+    xsdCheck,
+  });
+  const failed = { status: 'failed' as const, errors: [{ message: 'bad', line: 3, path: null }] };
+
+  it.each([
+    ['no export', null, null, ['no_export']],
+    ['a newer version than the loaded SAR', exportOf('c', 5, null), null, ['outdated']],
+    ['an unchecked latest export of the current version', exportOf('b', 4, null), null, []],
+    ['a passed export', exportOf('b', 4, { status: 'passed', errors: [] }), null, []],
+    ['a failed export', exportOf('b', 4, failed), null, ['xsd_failed']],
+    ['an older export of an older version', exportOf('a', 3, null), exportOf('b', 4, null), ['outdated', 'not_latest']],
+  ])('%s', (_, selected, latest, expected) => {
+    expect(sarFilingBlockers({ sar: { version: 4 }, selected, latest: latest ?? selected })).toEqual(expected);
   });
 });

@@ -3,7 +3,7 @@ import { IngestedObjectDetailModal } from '@app-builder/components/Data/Ingested
 import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
 import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
-import { type Sar, type SarDraftTab, type SarIssue, type SarObjectRef } from '@app-builder/models/sar';
+import { isSarLocked, type Sar, type SarDraftTab, type SarIssue, type SarObjectRef } from '@app-builder/models/sar';
 import {
   buildSarDraft,
   findSarDraftRows,
@@ -980,7 +980,7 @@ function SarDraftEditor({
   return (
     <SarDraftContext.Provider value={actions}>
       <div className="@container/draft flex flex-col gap-md p-md">
-        {readOnly ? (
+        {readOnly && !isSarLocked(sar) ? (
           <Callout color="purple" icon="lock" bordered>
             {t('sar:draft.read_only')}
           </Callout>

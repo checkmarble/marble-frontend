@@ -98,6 +98,7 @@ import { Route as AppBuilderSettingsAnalyticsFiltersRouteImport } from './routes
 import { Route as AppBuilderSettingsWebhooksWebhookIdRouteImport } from './routes/_app/_builder/settings/webhooks_.$webhookId'
 import { Route as AppBuilderUserScoringRecordTypeVersionRouteImport } from './routes/_app/_builder/user-scoring/$recordType.$version'
 import { Route as RessourcesAnnotationsDownloadFileAnnotationIdFileIdRouteImport } from './routes/ressources/annotations/download-file.$annotationId.$fileId'
+import { Route as RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRouteImport } from './routes/ressources/sar/acknowledgment.$sarId.$acknowledgmentId'
 import { Route as RessourcesSarExportSarIdExportIdRouteImport } from './routes/ressources/sar/export.$sarId.$exportId'
 import { Route as RessourcesScreeningsDownloadScreeningIdFileIdRouteImport } from './routes/ressources/screenings/download.$screeningId.$fileId'
 import { Route as AppBuilderCasesCaseIdDDecisionIdRouteImport } from './routes/_app/_builder/cases/$caseId/d/$decisionId'
@@ -623,6 +624,12 @@ const RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute =
     path: '/ressources/annotations/download-file/$annotationId/$fileId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute =
+  RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRouteImport.update({
+    id: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId',
+    path: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const RessourcesSarExportSarIdExportIdRoute =
   RessourcesSarExportSarIdExportIdRouteImport.update({
     id: '/ressources/sar/export/$sarId/$exportId',
@@ -918,6 +925,7 @@ export interface FileRoutesByFullPath {
   '/settings/webhooks/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
   '/ressources/sar/export/$sarId/$exportId': typeof RessourcesSarExportSarIdExportIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   '/cases/$caseId/': typeof AppBuilderCasesCaseIdIndexRoute
@@ -1022,6 +1030,7 @@ export interface FileRoutesByTo {
   '/settings/webhooks/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
   '/ressources/sar/export/$sarId/$exportId': typeof RessourcesSarExportSarIdExportIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   '/cases/$caseId': typeof AppBuilderCasesCaseIdIndexRoute
@@ -1140,6 +1149,7 @@ export interface FileRoutesById {
   '/_app/_builder/settings/webhooks_/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/_app/_builder/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
   '/ressources/sar/export/$sarId/$exportId': typeof RessourcesSarExportSarIdExportIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   '/_app/_builder/cases/$caseId/': typeof AppBuilderCasesCaseIdIndexRoute
@@ -1262,6 +1272,7 @@ export interface FileRouteTypes {
     | '/settings/webhooks/$webhookId'
     | '/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
+    | '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
     | '/ressources/sar/export/$sarId/$exportId'
     | '/ressources/screenings/download/$screeningId/$fileId'
     | '/cases/$caseId/'
@@ -1366,6 +1377,7 @@ export interface FileRouteTypes {
     | '/settings/webhooks/$webhookId'
     | '/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
+    | '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
     | '/ressources/sar/export/$sarId/$exportId'
     | '/ressources/screenings/download/$screeningId/$fileId'
     | '/cases/$caseId'
@@ -1483,6 +1495,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/settings/webhooks_/$webhookId'
     | '/_app/_builder/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
+    | '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
     | '/ressources/sar/export/$sarId/$exportId'
     | '/ressources/screenings/download/$screeningId/$fileId'
     | '/_app/_builder/cases/$caseId/'
@@ -1541,6 +1554,7 @@ export interface RootRouteChildren {
   RessourcesCasesNextUnassignedCaseIdRoute: typeof RessourcesCasesNextUnassignedCaseIdRoute
   RessourcesListsDownloadCsvFileListIdRoute: typeof RessourcesListsDownloadCsvFileListIdRoute
   RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute: typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute: typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
   RessourcesSarExportSarIdExportIdRoute: typeof RessourcesSarExportSarIdExportIdRoute
   RessourcesScreeningsDownloadScreeningIdFileIdRoute: typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   RessourcesCasesSarDownloadCaseIdReportIdRoute: typeof RessourcesCasesSarDownloadCaseIdReportIdRoute
@@ -2169,6 +2183,13 @@ declare module '@tanstack/react-router' {
       path: '/ressources/annotations/download-file/$annotationId/$fileId'
       fullPath: '/ressources/annotations/download-file/$annotationId/$fileId'
       preLoaderRoute: typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': {
+      id: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+      path: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+      fullPath: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+      preLoaderRoute: typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ressources/sar/export/$sarId/$exportId': {
@@ -3018,6 +3039,8 @@ const rootRouteChildren: RootRouteChildren = {
     RessourcesListsDownloadCsvFileListIdRoute,
   RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute:
     RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute,
+  RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute:
+    RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute,
   RessourcesSarExportSarIdExportIdRoute: RessourcesSarExportSarIdExportIdRoute,
   RessourcesScreeningsDownloadScreeningIdFileIdRoute:
     RessourcesScreeningsDownloadScreeningIdFileIdRoute,

@@ -215,6 +215,24 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1answer
   /sar-questions/{questionId}/dismiss:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1dismiss
+  /sar-declarations/{declarationId}/send-for-review:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1send-for-review
+  /sar-declarations/{declarationId}/recall:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1recall
+  /sar-declarations/{declarationId}/send-back:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1send-back
+  /sar-declarations/{declarationId}/file:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1file
+  /sar-declarations/{declarationId}/cancel:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1cancel
+  /sar-declarations/{declarationId}/history:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1history
+  /sar-declarations/{declarationId}/acknowledgments:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1acknowledgments
+  /sar-declarations/{declarationId}/acknowledgments/{acknowledgmentId}/download:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1acknowledgments~1{acknowledgmentId}~1download
+  /sar-declarations/{declarationId}/exports/{exportId}/snapshot:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1exports~1{exportId}~1snapshot
 
   # TAGS
 

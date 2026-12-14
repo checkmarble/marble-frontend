@@ -1,4 +1,6 @@
 import { ShortcutHelp, type ShortcutHelpGroup } from '@app-builder/components/Shortcuts/ShortcutHelp';
+import { type Sar } from '@app-builder/models/sar';
+import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useTranslation } from 'react-i18next';
 
 const SAR_SHORTCUT_HELP = [
@@ -62,8 +64,25 @@ const SAR_SHORTCUT_HELP = [
   },
 ] as const satisfies readonly ShortcutHelpGroup[];
 
-export function SarShortcutHelp({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+export function SarShortcutHelp({
+  sar,
+  open,
+  onOpenChange,
+}: {
+  sar: Sar;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
   const { t } = useTranslation(['sar']);
+  const { primary } = sarReviewActions(sar, useSarCapabilities());
+  const reviewLabel =
+    primary === 'file'
+      ? sar.status === 'in_review'
+        ? t('sar:filing.file')
+        : t('sar:filing.mark_as_filed')
+      : primary === 'send_for_review'
+        ? t('sar:actions.send_for_review')
+        : null;
   return (
     <ShortcutHelp
       open={open}
@@ -72,7 +91,11 @@ export function SarShortcutHelp({ open, onOpenChange }: { open: boolean; onOpenC
       closeLabel={t('sar:shortcuts.back')}
       groups={SAR_SHORTCUT_HELP}
       groupLabel={(group) => t(`sar:shortcuts.groups.${group}`)}
-      rowLabel={(name) => t(`sar:shortcuts.${name}`)}
+      rowLabel={(name) =>
+        name === 'primary_action' && reviewLabel
+          ? `${t('sar:shortcuts.primary_action')} · ${reviewLabel}`
+          : t(`sar:shortcuts.${name}`)
+      }
     />
   );
 }

@@ -1,4 +1,5 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
+import { SAR_ACKNOWLEDGMENT_MAX_BYTES } from '@app-builder/models/sar';
 import {
   addSarItem,
   answerSarQuestion,
@@ -9,6 +10,7 @@ import {
   generateSar,
   getSar,
   getSarExportContent,
+  getSarExportSnapshot,
   getSarFormatParameters,
   getSarInputMappings,
   getSarJob,
@@ -19,15 +21,18 @@ import {
   listSarExports,
   listSarFormats,
   listSarQuestions,
+  listSarTransitions,
   markSarReviewed,
   navigateSar,
   putSarFormatParameters,
   removeSarItem,
   resumeSarJob,
   startSarReviewCheck,
+  transitionSar,
   updateSarFields,
   updateSarInputText,
   updateSarSelection,
+  uploadSarAcknowledgment,
   withSarRefusal,
 } from '@app-builder/server/sar';
 import { hasSarGenerationEntitlement } from '@app-builder/services/entitlements';
@@ -54,10 +59,10 @@ export const listSarFormatsFn = createServerFn({ method: 'GET' })
 
 export const getSarSchemaFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ formatKey: z.string().min(1) }))
+  .validator(z.object({ formatKey: z.string().min(1), source: z.enum(['spec', 'facts']).optional() }))
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
-    return getSarSchema(context.api, data.formatKey);
+    return getSarSchema(context.api, data.formatKey, data.source);
   });
 
 export const getSarInputMappingsFn = createServerFn({ method: 'GET' })
@@ -99,7 +104,8 @@ export const createSarFn = createServerFn({ method: 'POST' })
   .validator(z.object({ caseId: z.uuid(), formatKey: z.string().min(1) }))
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
-    return createSar(context.api, data.caseId, data.formatKey);
+    // A case keeps at most one current SAR: the backend refuses a second one with `sar_current_exists`.
+    return withSarRefusal(() => createSar(context.api, data.caseId, data.formatKey));
   });
 
 export const getSarFn = createServerFn({ method: 'GET' })
@@ -307,4 +313,64 @@ export const getSarExportContentFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarExportContent(context.api, data.sarId, data.exportId);
+  });
+
+// SAR life cycle (MAR-2545, proposed). The UI calls these only behind their capability switches.
+
+export const listSarTransitionsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ sarId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return listSarTransitions(context.api, data.sarId);
+  });
+
+const sarNoteSchema = z.string().trim().max(2000);
+
+const sarTransitionSchema = z.discriminatedUnion('action', [
+  sarWriteSchema.extend({ action: z.literal('send_for_review'), note: sarNoteSchema.optional() }),
+  sarWriteSchema.extend({ action: z.literal('recall') }),
+  sarWriteSchema.extend({ action: z.literal('send_back'), comment: sarNoteSchema.min(1) }),
+  sarWriteSchema.extend({ action: z.literal('cancel'), reason: sarNoteSchema.min(1) }),
+  sarWriteSchema.extend({
+    action: z.literal('file'),
+    exportId: z.uuid(),
+    receiptReference: z.string().trim().min(1).max(200),
+    filedAt: z.iso.date(),
+    acknowledgmentId: z.uuid(),
+  }),
+]);
+
+export const transitionSarFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(sarTransitionSchema)
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ sar: await transitionSar(context.api, data) }));
+  });
+
+export const uploadSarAcknowledgmentFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new Error('Expected FormData');
+    const sarId = z.uuid().parse(data.get('sarId'));
+    const file = data.get('file');
+    if (!(file instanceof Blob) || file.size === 0 || file.size > SAR_ACKNOWLEDGMENT_MAX_BYTES) {
+      throw new Error('Expected an acknowledgment file');
+    }
+    return { sarId, file };
+  })
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({
+      acknowledgment: await uploadSarAcknowledgment(context.api, data.sarId, data.file),
+    }));
+  });
+
+export const getSarExportSnapshotFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ sarId: z.uuid(), exportId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return getSarExportSnapshot(context.api, data.sarId, data.exportId);
   });

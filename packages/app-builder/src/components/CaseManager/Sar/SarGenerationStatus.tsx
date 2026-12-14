@@ -1,6 +1,6 @@
 import { Callout } from '@app-builder/components/Callout';
 import { Spinner } from '@app-builder/components/Spinner';
-import { isSarJobStuck, type Sar, type SarGeneration } from '@app-builder/models/sar';
+import { isSarJobStuck, isSarLocked, type Sar, type SarGeneration } from '@app-builder/models/sar';
 import { useResumeSarJobMutation } from '@app-builder/queries/sar/generate';
 import { useSarJobQuery } from '@app-builder/queries/sar/job';
 import toast from 'react-hot-toast';
@@ -22,7 +22,7 @@ function TrackedJob({ sar, jobId, generation }: { sar: Sar; jobId: string; gener
   const job = jobQuery.data;
   const status = job?.status ?? generation?.status ?? 'running';
   const isReview = job?.kind === 'review' || (job === undefined && generation === null);
-  const resumeButton = (
+  const resumeButton = isSarLocked(sar) ? null : (
     <Button
       variant="secondary"
       disabled={resume.isPending}
