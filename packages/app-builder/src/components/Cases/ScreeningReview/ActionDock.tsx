@@ -3,6 +3,7 @@ import {
   TentativeReviewSummary,
   TentativeReviewTag,
 } from '@app-builder/components/CaseManager/ContinuousScreening/TentativeReview';
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
 import type { ScreeningMatchComment, ScreeningMatchStatus } from '@app-builder/models/screening';
 import {
   awaitsEscalation,
@@ -31,7 +32,6 @@ import { Button, Card, cn, Tag, TextArea } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { EscalationTooltip, type ScreeningReviewEscalationTarget } from './EscalationTooltip';
 import { useFlushPendingDecision, useOpenCaseInNewTab } from './pending-decision';
-import { ShortcutButton } from './ShortcutButton';
 
 export interface ScreeningReviewDraft {
   decision?: ScreeningReviewDecision;

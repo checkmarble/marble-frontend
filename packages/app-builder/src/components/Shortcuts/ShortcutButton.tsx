@@ -22,6 +22,7 @@ export function ShortcutButton({
   children,
   ...props
 }: Omit<ButtonV2Props, 'variant' | 'appearance' | 'color'> & {
+  ref?: React.Ref<HTMLButtonElement>;
   tone: ShortcutButtonTone;
   hotkeys: readonly ShortcutHotkey[];
 }) {

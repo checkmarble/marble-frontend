@@ -1,7 +1,9 @@
 import { type AppConfig } from '@app-builder/models/app-config';
+import { type FeatureAccesses } from '@app-builder/models/feature-access';
 import { type FeatureFlags } from '@app-builder/models/feature-flags';
 import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser } from '@app-builder/models/user';
+import { canEditSarSettings } from '@app-builder/services/navigation-access';
 import {
   canAccessInboxesSettings,
   canEditAnalyticsFilters,
@@ -34,10 +36,12 @@ export type Sections = {
   ip_whitelisting: Section;
   screening_providers: Section;
   sessions: Section;
+  sar: Section;
 };
 
 export function getSettingsAccess(
   user: CurrentUser,
+  entitlements: FeatureAccesses,
   appConfig: AppConfig,
   inboxes: Inbox[],
   featureFlags: FeatureFlags,
@@ -102,6 +106,10 @@ export function getSettingsAccess(
     sessions: {
       icon: 'lock',
       settings: [...(canUpdateOrganization(user) ? [{ title: 'sessions', to: '/settings/sessions' }] : [])],
+    },
+    sar: {
+      icon: 'case-manager',
+      settings: [...(canEditSarSettings(user, entitlements) ? [{ title: 'sar', to: '/settings/sar' }] : [])],
     },
   };
 

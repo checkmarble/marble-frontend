@@ -12,6 +12,7 @@ import filters from '@app-builder/locales/en/filters.json';
 import graph from '@app-builder/locales/en/graph.json';
 import lists from '@app-builder/locales/en/lists.json';
 import navigation from '@app-builder/locales/en/navigation.json';
+import sar from '@app-builder/locales/en/sar.json';
 import scenarios from '@app-builder/locales/en/scenarios.json';
 import screeningTopics from '@app-builder/locales/en/screening-topics.json';
 import screenings from '@app-builder/locales/en/screenings.json';
@@ -37,6 +38,7 @@ export const en = {
   auth,
   screenings,
   screeningTopics,
+  sar,
   scenarios,
   settings,
   upload,

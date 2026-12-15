@@ -12,6 +12,7 @@ import { NameUpdatedDetail } from '@app-builder/components/Cases/Events/NameUpda
 import { OutcomeUpdatedDetail } from '@app-builder/components/Cases/Events/OutcomeUpdated';
 import { RuleSnoozeCreatedDetail } from '@app-builder/components/Cases/Events/RuleSnoozed';
 import { SarCreatedDetail } from '@app-builder/components/Cases/Events/SarCreated';
+import { SarDeclarationTransitionedDetail } from '@app-builder/components/Cases/Events/SarDeclarationTransitioned';
 import { SarDeletedDetail } from '@app-builder/components/Cases/Events/SarDeleted';
 import { SarFileUploadedDetail } from '@app-builder/components/Cases/Events/SarFileUploaded';
 import { SarStatusChangedDetail } from '@app-builder/components/Cases/Events/SarStatusChanged';
@@ -26,7 +27,7 @@ import { EventTimeSuffixContext } from '@app-builder/components/Cases/Events/Tim
 import { type CaseEvent } from '@app-builder/models/cases';
 import { type Inbox } from '@app-builder/models/inbox';
 import { Trans } from 'react-i18next';
-import { match } from 'ts-pattern';
+import { match, P } from 'ts-pattern';
 import { CaseEntityAddedDetail } from './CaseEntityAddedDetail';
 import { CaseEntityRemovedDetail } from './CaseEntityRemovedDetail';
 
@@ -62,6 +63,19 @@ export function CaseEventDetail({
     .with({ eventType: 'sar_deleted' }, (e) => <SarDeletedDetail event={e} />)
     .with({ eventType: 'sar_status_changed' }, (e) => <SarStatusChangedDetail event={e} />)
     .with({ eventType: 'sar_file_uploaded' }, (e) => <SarFileUploadedDetail event={e} />)
+    .with(
+      {
+        eventType: P.union(
+          'sar_declaration_created',
+          'sar_declaration_sent_for_review',
+          'sar_declaration_recalled',
+          'sar_declaration_sent_back',
+          'sar_declaration_filed',
+          'sar_declaration_cancelled',
+        ),
+      },
+      (e) => <SarDeclarationTransitionedDetail event={e} />,
+    )
     .with({ eventType: 'entity_annotated' }, (e) => <EntityAnnotated event={e} />)
     .with({ eventType: 'entity_added' }, (e) => <CaseEntityAddedDetail event={e} />)
     .with({ eventType: 'entity_removed' }, (e) => <CaseEntityRemovedDetail event={e} />)

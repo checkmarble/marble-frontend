@@ -46,7 +46,7 @@ const appBuilderLayoutLoader = createServerFn({ method: 'GET' })
         getOrganizationFeatureFlags(api),
       ]);
 
-    const settingsSections = getSettingsAccess(user, context.appConfig, inboxes, featureFlags);
+    const settingsSections = getSettingsAccess(user, entitlements, context.appConfig, inboxes, featureFlags);
     const firstSetting = Object.values(settingsSections).find((s) => s.settings.length > 0)?.settings[0];
     return {
       user,
