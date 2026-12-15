@@ -184,8 +184,11 @@ describe('getRuleAggregateExploration on synthetic formulas', () => {
     },
   });
   const gt = (left: NodeDto, right: NodeDto): NodeDto => ({ name: '>', children: [left, right] });
-  const ev = (value: unknown, children?: NodeEvaluationDto[]): NodeEvaluationDto => ({
-    return_value: { value: value as NodeEvaluationDto['return_value']['value'], is_omitted: false },
+  const ev = (
+    value: NodeEvaluationDto['return_value']['value'],
+    children?: NodeEvaluationDto[],
+  ): NodeEvaluationDto => ({
+    return_value: { value, is_omitted: false },
     errors: null,
     children,
   });
