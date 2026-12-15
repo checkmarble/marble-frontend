@@ -1,4 +1,5 @@
 import { Scenario } from '@app-builder/models/scenario';
+import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { Link } from '@tanstack/react-router';
 import { type TFunction } from 'i18next';
 import type { JSX } from 'react';
@@ -130,6 +131,20 @@ function ScenarioIterationContent({ labelledScenarioIteration, scenario }: Scena
             </MenuCommand.Item>
           ))}
         </MenuCommand.Group>
+        <MenuCommand.Separator />
+        <MenuCommand.Item
+          value="version-history"
+          keywords={[t('scenarios:history.title')]}
+          asChild
+          className="bg-surface-card aria-selected:border-purple-primary h-auto py-xs px-sm"
+        >
+          <Link to="/detection/scenarios/$scenarioId/history" params={{ scenarioId: fromUUIDtoSUUID(scenario.id) }}>
+            <span className="text-s flex items-center gap-xs">
+              <Icon icon="history" className="size-4" aria-hidden />
+              {t('scenarios:history.title')}
+            </span>
+          </Link>
+        </MenuCommand.Item>
         <MenuCommand.Empty>
           <div className="text-grey-disabled w-full text-center">{t('common:help_center.no_results')}</div>
         </MenuCommand.Empty>
