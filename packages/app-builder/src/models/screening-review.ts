@@ -960,7 +960,7 @@ export type ScreeningReviewScreeningState =
   | 'load_more'
   | 'confirmed_hit'
   | 'case_closed'
-  /** `no_hit` with the case still open: the next load closes it. */
+  /** `no_hit` with the case still open: it was reopened, or another of its screenings isn't over. */
   | 'closure_pending'
   | 'escalated'
   /** The case calls for escalation, but its escalation failed: the next load retries it. */
@@ -1043,7 +1043,7 @@ export function canEscalateScreeningReviewCase(items: readonly ScreeningReviewIt
   return caseItems.some(awaitsEscalation) && !caseItems.some(isPendingReviewItem);
 }
 
-/** Every screening ended at `no_hit` but the case is still open, after a failed closure. */
+/** Every screening ended at `no_hit` but the case is still open. Act on it after a write only: it may have been reopened. */
 export function needsFalsePositiveClosure(caseDetail: ScreeningReviewCase) {
   return (
     caseDetail.type === 'continuous_screening' &&
@@ -1053,14 +1053,13 @@ export function needsFalsePositiveClosure(caseDetail: ScreeningReviewCase) {
   );
 }
 
-type ScreeningReviewCaseFollowUp = 'close' | 'escalate' | 'none';
+type ScreeningReviewCaseFollowUp = 'escalate' | 'none';
 
 /** Escalating unassigns the case, so only a write by its assignee escalates it. */
 export function screeningReviewCaseFollowUp(
   caseDetail: ScreeningReviewCase,
   userId: string,
 ): ScreeningReviewCaseFollowUp {
-  if (needsFalsePositiveClosure(caseDetail)) return 'close';
   if (caseDetail.type !== 'continuous_screening' || caseDetail.status === 'closed' || caseDetail.assignedTo !== userId)
     return 'none';
   const inReview = caseDetail.continuousScreenings.filter((screening) => screening.status === 'in_review');

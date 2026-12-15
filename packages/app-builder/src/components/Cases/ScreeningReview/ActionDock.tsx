@@ -410,7 +410,7 @@ function ScreeningActions({
   );
 }
 
-/** What happens next for a screening: finish in the case, wait for closure, or load more matches. */
+/** What happens next for a screening: finish or close it in the case, or load more matches. */
 export function ScreeningStateNote({
   item,
   state,
@@ -429,7 +429,7 @@ export function ScreeningStateNote({
           inbox: actions.escalationTarget(item).escalationInboxName,
         })}
       </span>
-      {state === 'confirmed_hit' ? <OpenCaseLink caseId={item.caseId} /> : null}
+      {state === 'confirmed_hit' || state === 'closure_pending' ? <OpenCaseLink caseId={item.caseId} /> : null}
       {state === 'load_more' || state === 'escalation_pending' ? (
         <ScreeningActions item={item} actions={actions} loadable={state === 'load_more'} />
       ) : null}

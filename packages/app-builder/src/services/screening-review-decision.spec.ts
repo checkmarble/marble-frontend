@@ -149,7 +149,7 @@ describe('screening review decision', () => {
     expect(repos.cases.updateCase).not.toHaveBeenCalled();
   });
 
-  it('reports a failed closure as an open case, so the next load retries it', async () => {
+  it('reports a failed closure as an open case', async () => {
     const repos = repositories(reviewCase('case'), finished('no_hit'));
     repos.cases.updateCase.mockRejectedValue(new Error('network'));
     expect(await reviewScreeningReviewMatch(apiFor(repos), 'analyst', input)).toEqual({
@@ -366,32 +366,6 @@ describe('screening review case closure', () => {
     repos.continuousScreening.dismiss.mockRejectedValue(error);
     expect(await closeScreeningReviewCase(apiFor(repos), 'analyst', closeInput)).toEqual({ ok: false, reason });
     expect(repos.cases.updateCase).not.toHaveBeenCalled();
-  });
-});
-
-describe('closure recovery on load', () => {
-  it('closes a no_hit case left open by a failed closure and lists none of its hits', async () => {
-    const leftOpen = finished('no_hit');
-    const repository = {
-      listScreeningReviewCases: vi
-        .fn<CaseHelpers['listScreeningReviewCases']>()
-        .mockResolvedValue({ items: [leftOpen], hasNextPage: false, nextCursor: null }),
-      getCase: vi.fn<CaseHelpers['getCase']>().mockResolvedValue(leftOpen),
-      escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
-      updateCase: vi.fn<CaseHelpers['updateCase']>().mockRejectedValue(new Error('still failing')),
-    };
-    expect(await readScreeningReviewPage(apiFor({ cases: repository }), 'analyst', 50, null)).toEqual({
-      items: [],
-      nextCursor: null,
-      failed: false,
-      // The closure failed again, so the case stays open.
-      closedCaseIds: [],
-      escalations: [],
-    });
-    expect(repository.updateCase).toHaveBeenCalledExactlyOnceWith({
-      caseId: 'case',
-      body: { status: 'closed', outcome: 'false_positive' },
-    });
   });
 });
 
@@ -687,7 +661,7 @@ describe('overlapping escalation follow-ups', () => {
       followUpScreeningReviewCase(followUpApi, ready, 'analyst'),
     ]);
     expect(cases.escalateCase).toHaveBeenCalledExactlyOnceWith({ caseId: 'case' });
-    expect([first.escalation, second.escalation].filter((escalation) => escalation === 'escalated')).toHaveLength(1);
-    expect([first.escalation, second.escalation].filter((escalation) => escalation === undefined)).toHaveLength(1);
+    expect([first, second].filter((escalation) => escalation === 'escalated')).toHaveLength(1);
+    expect([first, second].filter((escalation) => escalation === undefined)).toHaveLength(1);
   });
 });
