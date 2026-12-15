@@ -1,0 +1,3513 @@
+/sar-formats:
+  get:
+    tags:
+      - SAR generation
+    summary: List the SAR formats
+    operationId: listSarFormats
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: The available SAR formats
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarFormatDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+
+/sar-formats/{formatKey}/spec:
+  get:
+    tags:
+      - SAR generation
+    summary: Get the spec of a SAR format
+    operationId: getSarFormatSpec
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/formatKey'
+    responses:
+      '200':
+        description: The node tree, code lists and rules of the format
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarSpecDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-formats/{formatKey}/schema:
+  get:
+    tags:
+      - SAR generation
+    summary: Get the facts in report order
+    operationId: getSarFactSchema
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/formatKey'
+    responses:
+      '200':
+        description: The facts and their mapping targets
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarFactSchemaDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-data-model-mappings:
+  get:
+    tags: [SAR generation]
+    summary: Get the organization's effective SAR table and field mappings
+    operationId: getSarDataModelMappings
+    security:
+      - bearerAuth: []
+    responses:
+      '200':
+        description: The effective mappings
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarMappingsDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+
+/sar-format-settings/{family}:
+  get:
+    tags:
+      - SAR generation
+    summary: Get the format parameters of a format family
+    operationId: getSarFormatSettings
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/family'
+    responses:
+      '200':
+        description: The format parameters and their readiness
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarFormatSettingsDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  put:
+    tags:
+      - SAR generation
+    summary: Replace the format parameters of a format family
+    operationId: putSarFormatSettings
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/family'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarFormatSettingsBodyDto'
+    responses:
+      '200':
+        description: The stored format parameters and their readiness
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarFormatSettingsDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+
+/cases/{caseId}/sar-declarations:
+  get:
+    tags:
+      - SAR generation
+    summary: List the SAR declarations of a case
+    operationId: listSarDeclarations
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/caseId'
+    responses:
+      '200':
+        description: The SAR declarations of the case
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarDeclarationSummaryDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  post:
+    tags:
+      - SAR generation
+    summary: Create a SAR declaration on a case
+    operationId: createSarDeclaration
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/caseId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarCreateDeclarationBodyDto'
+    responses:
+      '201':
+        description: The created declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}:
+  get:
+    tags:
+      - SAR generation
+    summary: Get a SAR declaration
+    operationId: getSarDeclaration
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/fields:
+  patch:
+    tags:
+      - SAR generation
+    summary: Write values of a SAR declaration
+    operationId: updateSarFields
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateFieldsBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/items:
+  post:
+    tags:
+      - SAR generation
+    summary: Add an item to a repeatable group of a SAR declaration
+    operationId: addSarItem
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarAddItemBodyDto'
+    responses:
+      '201':
+        description: The added item and the updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarAddItemResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+  delete:
+    tags:
+      - SAR generation
+    summary: Remove an item from a repeatable group of a SAR declaration
+    operationId: removeSarItem
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarRemoveItemBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/mark-reviewed:
+  post:
+    tags:
+      - SAR generation
+    summary: Mark values of a SAR declaration as reviewed
+    operationId: markSarReviewed
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarMarkReviewedBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/exports:
+  get:
+    tags:
+      - SAR generation
+    summary: List the exports of a SAR declaration
+    operationId: listSarExports
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The exports of the declaration
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarExportDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  post:
+    tags:
+      - SAR generation
+    summary: Generate the regulator's file of a SAR declaration
+    operationId: createSarExport
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarVersionBodyDto'
+    responses:
+      '201':
+        description: The created export
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarExportDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/exports/{exportId}/download:
+  get:
+    tags:
+      - SAR generation
+    summary: Download the file of a SAR export
+    operationId: downloadSarExport
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: exportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The regulator's file
+        content:
+          application/xml:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/analysis:
+  put:
+    tags:
+      - SAR generation
+    summary: Write the input text of a SAR declaration
+    operationId: updateSarAnalysis
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateAnalysisBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/candidates:
+  get:
+    tags:
+      - SAR generation
+    summary: List the objects a SAR declaration can be about
+    operationId: listSarCandidates
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The candidate objects
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarCandidateDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/navigate:
+  get:
+    tags:
+      - SAR generation
+    summary: List the objects reached by following a link from an object
+    operationId: navigateSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: table
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: object_id
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: link
+        in: query
+        required: true
+        schema:
+          type: string
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          minimum: 1
+          maximum: 100
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          type: string
+    responses:
+      '200':
+        description: A page of linked objects
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarNavigateResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/selection:
+  get:
+    tags:
+      - SAR generation
+    summary: List the objects selected as inputs of a SAR declaration
+    operationId: getSarSelection
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The selected objects
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarSelectedObjectDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  patch:
+    tags:
+      - SAR generation
+    summary: Add and remove objects of the selection of a SAR declaration
+    operationId: updateSarSelection
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateSelectionBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/generate:
+  post:
+    tags:
+      - SAR generation
+    summary: Start the generation of the draft of a SAR declaration
+    operationId: generateSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '202':
+        description: The started job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-generation-jobs/{jobId}:
+  get:
+    tags:
+      - SAR generation
+    summary: Get the progress of a SAR generation job
+    operationId: getSarJob
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/jobId'
+    responses:
+      '200':
+        description: The job and its tasks
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-generation-jobs/{jobId}/resume:
+  post:
+    tags:
+      - SAR generation
+    summary: Resume a failed or stuck SAR generation job
+    operationId: resumeSarJob
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/jobId'
+    responses:
+      '202':
+        description: The resumed job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/review-check:
+  post:
+    tags:
+      - SAR generation
+    summary: Ask the Case Agent to review the whole draft of a SAR declaration
+    operationId: startSarReviewCheck
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '202':
+        description: The started job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/questions:
+  get:
+    tags:
+      - SAR generation
+    summary: List the questions of a SAR declaration
+    operationId: listSarQuestions
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The questions of the declaration
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarQuestionDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-questions/{questionId}/choose:
+  post:
+    tags:
+      - SAR generation
+    summary: Answer a question with one of its options
+    operationId: chooseSarQuestionOption
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/questionId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarChooseOptionBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-questions/{questionId}/answer:
+  post:
+    tags:
+      - SAR generation
+    summary: Answer a question with a free value
+    operationId: answerSarQuestion
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/questionId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarAnswerQuestionBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-questions/{questionId}/dismiss:
+  post:
+    tags:
+      - SAR generation
+    summary: Dismiss a non-blocking question
+    operationId: dismissSarQuestion
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/questionId'
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarDismissQuestionBodyDto'
+    responses:
+      '204':
+        description: The question was dismissed
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/send-for-review:
+  post:
+    tags:
+      - SAR generation
+    summary: Send a Pending SAR to a validator
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: sendSarForReview
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarSendForReviewBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/recall:
+  post:
+    tags:
+      - SAR generation
+    summary: Recall an In review SAR to Pending
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: recallSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarVersionBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/send-back:
+  post:
+    tags:
+      - SAR generation
+    summary: Send an In review SAR back to Pending with a comment
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: sendSarBack
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarSendBackBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/file:
+  post:
+    tags:
+      - SAR generation
+    summary: Record that the regulator received an export of the SAR
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: fileSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarFileBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/cancel:
+  post:
+    tags:
+      - SAR generation
+    summary: Cancel a Pending or In review SAR with a reason
+    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    operationId: cancelSar
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarCancelBodyDto'
+    responses:
+      '200':
+        description: The declaration in its new state
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/history:
+  get:
+    tags:
+      - SAR generation
+    summary: List the state transitions of a SAR, oldest first
+    description: Proposed in MAR-2545, not served yet.
+    operationId: listSarTransitions
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The transitions of the declaration
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarTransitionDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/acknowledgments:
+  post:
+    tags:
+      - SAR generation
+    summary: Upload the regulator's acknowledgment of receipt before filing
+    description: Proposed in MAR-2545, not served yet. The upload does not file the SAR; `file` refers to it by id.
+    operationId: uploadSarAcknowledgment
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        multipart/form-data:
+          schema:
+            type: object
+            required: [file]
+            properties:
+              file:
+                type: string
+                format: binary
+    responses:
+      '201':
+        description: The stored acknowledgment
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarAcknowledgmentDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/acknowledgments/{acknowledgmentId}/download:
+  get:
+    tags:
+      - SAR generation
+    summary: Download the acknowledgment of receipt of a SAR
+    description: Proposed in MAR-2545, not served yet.
+    operationId: downloadSarAcknowledgment
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: acknowledgmentId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The acknowledgment file
+        content:
+          application/octet-stream:
+            schema:
+              type: string
+              format: binary
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/exports/{exportId}/snapshot:
+  get:
+    tags:
+      - SAR generation
+    summary: Get the document saved with an export, for the Report recap
+    description: Proposed in MAR-2545, not served yet. Later Draft edits never change it.
+    operationId: getSarExportSnapshot
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: exportId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+    responses:
+      '200':
+        description: The saved document of the export
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarExportSnapshotDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/documents:
+  get:
+    tags:
+      - SAR generation
+    summary: List case files and their SAR attachment metadata and limits
+    description: Proposed in MAR-2545 (MAR-2547), not served yet.
+    operationId: listSarDocuments
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: Case files, link state, attachment metadata and format constraints
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDocumentsResponseDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  patch:
+    tags:
+      - SAR generation
+    summary: Select, deselect or update attachment details of case files on a SAR
+    description: Proposed in MAR-2545 (MAR-2547), not served yet.
+    operationId: updateSarDocuments
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateDocumentsBodyDto'
+    responses:
+      '200':
+        description: The updated SAR and document list
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarUpdateDocumentsResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/structured-context:
+  put:
+    tags:
+      - SAR generation
+    summary: Edit or accept one section (Analysis or Actions) of Structured context
+    description: Proposed in MAR-2545 (MAR-2547), not served yet. The backend composes the Format output.
+    operationId: updateSarStructuredContext
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateStructuredContextBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/structured-context/{section}/rewrite:
+  post:
+    tags:
+      - SAR generation
+    summary: Ask the Case Agent for a proposed revision of Analysis or Actions
+    description: Proposed in MAR-2545 (MAR-2547), not served yet. Returns a proposal without writing it.
+    operationId: rewriteSarStructuredContextSection
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: section
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarRewriteStructuredContextBodyDto'
+    responses:
+      '200':
+        description: The Case Agent proposal for this section
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarStructuredContextProposalDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/confidence-ratings/{sectionKey}:
+  put:
+    tags:
+      - SAR generation
+    summary: Record the acting user's Confidence rating for one SAR section
+    description: Proposed in MAR-2545 (MAR-2547), not served yet. Does not modify locked SAR content or bump version.
+    operationId: putSarConfidenceRating
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: sectionKey
+        in: path
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarPutConfidenceRatingBodyDto'
+    responses:
+      '200':
+        description: The updated declaration with the recorded rating
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/pre-fill:
+  post:
+    tags:
+      - SAR generation
+    summary: Start the standalone pre-fill of a SAR's Inputs
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. Suggests Inputs from the case and raises early Questions before
+      the first Draft. The backend may also start it when the SAR is created.
+    operationId: startSarPrefill
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '202':
+        description: The started pre-fill job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-generation-jobs/{jobId}/cancel:
+  post:
+    tags:
+      - SAR generation
+    summary: Stop a running pre-fill, Draft or Re-check job
+    description: >-
+      Proposed in MAR-2570 (MAR-2548), not served yet. Values already written stay; Human values are never touched.
+    operationId: cancelSarJob
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/jobId'
+    responses:
+      '200':
+        description: The stopped job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/suggestions:
+  patch:
+    tags:
+      - SAR generation
+    summary: Exclude a suggested input, or restore an excluded suggestion
+    description: Proposed in MAR-2545 (MAR-2548), not served yet. Including a suggestion goes through the selection.
+    operationId: updateSarSuggestions
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateSuggestionsBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/issues/ignore:
+  post:
+    tags:
+      - SAR generation
+    summary: Ignore Warnings, or restore ignored ones
+    description: >-
+      Proposed in MAR-2570 (MAR-2548), not served yet. Persisted on the SAR, apart from Question dismissal. Blocking
+      issues are refused.
+    operationId: ignoreSarIssues
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarIgnoreIssuesBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-questions/{questionId}/undo:
+  post:
+    tags:
+      - SAR generation
+    summary: Undo the answer to a Question
+    description: >-
+      Proposed in MAR-2570 (MAR-2548), not served yet. Restores the values the answer wrote and reopens the Question in
+      one write, or refuses with sar_version_conflict when the SAR changed since.
+    operationId: undoSarQuestion
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/questionId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarVersionBodyDto'
+    responses:
+      '200':
+        description: The restored declaration and the reopened Question
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarUndoQuestionResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/messages:
+  get:
+    tags:
+      - SAR generation
+    summary: List the Case Agent chat of a SAR
+    description: Proposed in MAR-2545 (MAR-2548), not served yet.
+    operationId: listSarMessages
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The messages, oldest first
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarMessageDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  post:
+    tags:
+      - SAR generation
+    summary: Ask the Case Agent a question about the SAR, optionally scoped to one Fact
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. The reply cites its sources and may propose changes; a proposal
+      is never applied until the analyst accepts it.
+    operationId: postSarMessage
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarPostMessageBodyDto'
+    responses:
+      '200':
+        description: The analyst's message and the Case Agent's reply
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarPostMessageResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/messages/{messageId}/actions/{actionId}:
+  post:
+    tags:
+      - SAR generation
+    summary: Accept or refuse a change the Case Agent proposed in the chat
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. Accepting writes the change with the given version and refuses
+      with sar_version_conflict on a stale one. It never replaces a Human value the proposal did not name.
+    operationId: decideSarMessageAction
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: actionId
+        in: path
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarDecideMessageActionBodyDto'
+    responses:
+      '200':
+        description: The updated message, and the declaration when the change was applied
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDecideMessageActionResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/audit-trail:
+  get:
+    tags:
+      - SAR generation
+    summary: List every recorded event of a SAR for its Audit trail
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. Questions, answers, edits, decisions, chat messages, jobs and
+      transitions, oldest first. The case timeline keeps only the SAR's transitions.
+    operationId: listSarAuditTrail
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The events, oldest first
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarAuditEventDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
+components:
+  parameters:
+    caseId:
+      name: caseId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    declarationId:
+      name: declarationId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    jobId:
+      name: jobId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    questionId:
+      name: questionId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    formatKey:
+      name: formatKey
+      description: family:country:version, e.g. tracfin:FR:1.4.0
+      in: path
+      required: true
+      schema:
+        type: string
+    family:
+      name: family
+      description: The format family, e.g. tracfin
+      in: path
+      required: true
+      schema:
+        type: string
+
+  responses:
+    SarError:
+      description: A refused SAR generation operation
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarErrorDto'
+
+  schemas:
+    SarErrorDto:
+      type: object
+      required: [message, error_code]
+      properties:
+        message:
+          type: string
+        error_code:
+          type: string
+        details:
+          type: object
+          properties:
+            issues:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarIssueDto'
+
+    SarFormatStatusDto:
+      type: string
+      enum: [active, deprecated, retired]
+
+    SarFormatDto:
+      type: object
+      required: [format_key, family, country, version, status]
+      properties:
+        format_key:
+          type: string
+        family:
+          type: string
+        country:
+          type: string
+        version:
+          type: string
+        status:
+          $ref: '#/components/schemas/SarFormatStatusDto'
+
+    SarMappingsDto:
+      type: object
+      required: [tables]
+      properties:
+        tables:
+          type: array
+          items:
+            type: object
+            required: [table, item_kind, fields]
+            properties:
+              table: { type: string }
+              item_kind: { type: string, nullable: true }
+              fields:
+                type: array
+                items:
+                  type: object
+                  required: [field, item_kind, fact_path]
+                  properties:
+                    field: { type: string }
+                    item_kind: { type: string }
+                    fact_path: { type: string }
+    SarFactSchemaDto:
+      type: object
+      description: The format as generic Facts in report order (core.BuildSchema). Values stay addressed by concrete Format paths; a node's template is the path with every item key emptied to `[]`.
+      required: [sections]
+      properties:
+        format_key:
+          type: string
+        sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarFactNodeDto'
+        code_lists:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SarFactCodeListDto'
+    SarFactNodeDto:
+      type: object
+      description: A group (section, person, address) or a fact, filled in one field of the format.
+      required: [kind, template, min]
+      properties:
+        kind: { type: string, enum: [group, fact] }
+        key:
+          type: string
+          description: The generic fact key; it describes meaning and never identifies a value.
+        label:
+          type: string
+          description: The generic fact label, in English.
+        field_name:
+          type: string
+          description: The name of the format's slot.
+        description:
+          type: string
+        template: { type: string }
+        exported: { type: boolean }
+        repeatable: { type: boolean }
+        min: { type: integer }
+        max:
+          type: integer
+          nullable: true
+          description: Null when unbounded.
+        items_editable: { type: boolean }
+        object_backed: { type: boolean }
+        type:
+          type: string
+          enum: [string, date, decimal, integer, boolean, code, reference]
+        required: { type: boolean }
+        editable: { type: boolean }
+        source:
+          type: string
+          enum: [copied, judgment, format_parameter, computed, narrative]
+        min_length: { type: integer }
+        max_length: { type: integer }
+        pattern: { type: string }
+        fraction_digits: { type: integer }
+        code_list: { type: string }
+        code_or_text: { type: boolean }
+        other_precision_template: { type: string }
+        ref_targets:
+          type: array
+          items:
+            type: string
+        ref_or_text: { type: boolean }
+        mappable: { type: boolean }
+        fact_path: { type: string }
+        item_kind: { type: string }
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarFactNodeDto'
+    SarFactCodeListDto:
+      type: object
+      required: [name, codes]
+      properties:
+        name:
+          type: string
+        codes:
+          type: array
+          items:
+            type: object
+            required: [code, label]
+            properties:
+              code: { type: string }
+              label: { type: string }
+        unknown_code:
+          type: string
+          nullable: true
+        other_codes:
+          type: array
+          items:
+            type: string
+        unavailable:
+          type: boolean
+    SarSpecNodeDto:
+      type: object
+      required: [name, template, kind, min, max, export]
+      properties:
+        name:
+          type: string
+        template:
+          type: string
+        kind:
+          type: string
+          enum: [group, field]
+        min:
+          type: integer
+        max:
+          type: integer
+          description: -1 when unbounded
+        attribute:
+          type: boolean
+        export:
+          type: boolean
+        export_id:
+          type: boolean
+        type:
+          type: string
+          enum: [string, date, decimal, integer, boolean, code, ref]
+        nature:
+          type: string
+          enum: [copied, judgment, setting, computed, analyst]
+        min_length:
+          type: integer
+        max_length:
+          type: integer
+        pattern:
+          type: string
+        fraction_digits:
+          type: integer
+        code_list:
+          type: string
+        ref_targets:
+          type: array
+          items:
+            type: string
+        ref_or_text:
+          type: boolean
+        code_or_text:
+          type: boolean
+        fact:
+          type: string
+          description: Semantic key of this field or group in the format.
+        other_precision:
+          type: string
+          description: On a code field whose code list has other codes, the template of the field that takes the free-text precision when one of them is chosen.
+        label:
+          type: string
+        description:
+          type: string
+        children:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSpecNodeDto'
+
+    SarCodeDto:
+      type: object
+      required: [value, label]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+
+    SarCodeListDto:
+      type: object
+      required: [name]
+      properties:
+        name:
+          type: string
+        codes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarCodeDto'
+        unavailable:
+          type: boolean
+        source:
+          type: string
+        unknown_code:
+          type: string
+        other_codes:
+          type: array
+          items:
+            type: string
+
+    SarRuleDto:
+      type: object
+      required: [id, kind, description, severity]
+      properties:
+        id:
+          type: string
+        kind:
+          type: string
+        scope:
+          type: string
+        description:
+          type: string
+        severity:
+          $ref: '#/components/schemas/SarIssueSeverityDto'
+
+    SarSpecDto:
+      type: object
+      required: [format_key, root, code_lists, rules]
+      properties:
+        format_key:
+          type: string
+        root:
+          $ref: '#/components/schemas/SarSpecNodeDto'
+        code_lists:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SarCodeListDto'
+        rules:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarRuleDto'
+
+    SarIssueSeverityDto:
+      type: string
+      enum: [blocking, warning]
+
+    SarIssueDto:
+      type: object
+      required: [path, code, message, severity]
+      properties:
+        path:
+          type: string
+        code:
+          type: string
+        message:
+          type: string
+        severity:
+          $ref: '#/components/schemas/SarIssueSeverityDto'
+        rule_id:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+        ignored:
+          type: boolean
+          description: Proposed in MAR-2570 (MAR-2548). A Warning the analyst chose to ignore.
+
+    SarFormatSettingsDto:
+      type: object
+      required: [values, issues, missing, invalid, complete]
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            type: string
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarIssueDto'
+        missing:
+          type: array
+          items:
+            type: string
+        invalid:
+          type: array
+          items:
+            type: string
+        complete:
+          type: boolean
+
+    SarFormatSettingsBodyDto:
+      type: object
+      required: [values]
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            type: string
+
+    SarSourceRefDto:
+      type: object
+      required: [table, object_id, field, raw_value]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        field:
+          type: string
+        raw_value:
+          type: string
+
+    SarComputationDto:
+      type: object
+      required: [name, inputs]
+      properties:
+        name:
+          type: string
+        inputs:
+          type: array
+          items:
+            type: string
+
+    SarValueDto:
+      type: object
+      required: [value, origin, sources, reviewed, cleared]
+      properties:
+        value:
+          type: string
+        origin:
+          type: string
+          enum: [llm, org_setting, computed, manual, mapping]
+        human_value:
+          type: boolean
+          description: The value was entered or confirmed by a person.
+        sources:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarSourceRefDto'
+        justification:
+          type: string
+        confidence:
+          type: string
+          enum: [low, medium, high]
+        reviewed:
+          type: boolean
+        computation:
+          $ref: '#/components/schemas/SarComputationDto'
+        task_id:
+          type: string
+          format: uuid
+        cleared:
+          type: boolean
+        alternatives:
+          type: array
+          description: Proposed in MAR-2570 (MAR-2548). Ranked runner-up values, best first.
+          items:
+            $ref: '#/components/schemas/SarValueAlternativeDto'
+
+    SarObjectRefDto:
+      type: object
+      required: [table, object_id]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+
+    SarDocumentDto:
+      type: object
+      required: [values, items, item_sources]
+      properties:
+        values:
+          type: object
+          additionalProperties:
+            $ref: '#/components/schemas/SarValueDto'
+        items:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+        item_sources:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              $ref: '#/components/schemas/SarObjectRefDto'
+
+    SarTodoDto:
+      type: object
+      required: [kind, severity, paths, message]
+      properties:
+        kind:
+          type: string
+          enum: [issue, low_confidence, question, review_finding]
+        severity:
+          type: string
+          enum: [blocking, review, warning]
+        code:
+          type: string
+        paths:
+          type: array
+          nullable: true
+          items:
+            type: string
+        message:
+          type: string
+        params:
+          type: object
+          additionalProperties:
+            type: string
+        ref_id:
+          type: string
+          format: uuid
+
+    SarJobStatusDto:
+      type: string
+      enum: [pending, running, done, failed]
+
+    SarGenerationStateDto:
+      type: object
+      required: [status, job_id, error]
+      properties:
+        status:
+          $ref: '#/components/schemas/SarJobStatusDto'
+        job_id:
+          type: string
+          format: uuid
+        error:
+          type: string
+          nullable: true
+
+    SarDeclarationDto:
+      type: object
+      required:
+        - id
+        - case_id
+        - format_key
+        - format_status
+        - version
+        - analysis
+        - extra_info
+        - exports_count
+        - last_export_at
+        - active_job_id
+        - generation
+        - document
+        - issues
+        - todo
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        format_key:
+          type: string
+        format_status:
+          type: string
+        version:
+          type: integer
+        selection_frozen:
+          type: boolean
+          description: A generation finished or wrote to the document. Active jobs can also temporarily lock edits.
+        context_truncated:
+          type: boolean
+          description: The selection update reached the limit on linked objects added for context.
+        narrative_draft:
+          type: string
+          description: The original narrative generated by the Case Agent, when available.
+        analysis:
+          type: string
+        extra_info:
+          type: string
+        exports_count:
+          type: integer
+        last_export_at:
+          type: string
+          format: date-time
+          nullable: true
+        active_job_id:
+          type: string
+          format: uuid
+          nullable: true
+        generation:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarGenerationStateDto'
+        prefill:
+          nullable: true
+          description: Proposed in MAR-2548. The latest standalone pre-fill of the Inputs.
+          allOf:
+            - $ref: '#/components/schemas/SarGenerationStateDto'
+        document:
+          $ref: '#/components/schemas/SarDocumentDto'
+        issues:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarIssueDto'
+        todo:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarTodoDto'
+        resolved:
+          type: object
+          additionalProperties:
+            type: string
+        status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        allowed_actions:
+          type: array
+          description: Proposed in MAR-2545. The transitions the current user may make now.
+          items:
+            $ref: '#/components/schemas/SarDeclarationActionDto'
+        submitted_at:
+          type: string
+          format: date-time
+          nullable: true
+        submitted_by:
+          type: string
+          format: uuid
+          nullable: true
+        filing:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarFilingDto'
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        cancelled_by:
+          type: string
+          format: uuid
+          nullable: true
+        cancel_reason:
+          type: string
+          nullable: true
+        structured_context:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarStructuredContextDto'
+        confidence_ratings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarConfidenceRatingDto'
+        rating_sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarRatingSectionDto'
+        linked_documents_count:
+          type: integer
+        complement_of:
+          type: string
+          format: uuid
+          nullable: true
+        complement_of_receipt_reference:
+          type: string
+          nullable: true
+
+    SarDeclarationSummaryDto:
+      type: object
+      required: [id, case_id, format_key, version, created_at, updated_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        case_id:
+          type: string
+          format: uuid
+        format_key:
+          type: string
+        version:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        filed_at:
+          type: string
+          format: date
+          nullable: true
+        receipt_reference:
+          type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          format: date-time
+          nullable: true
+        complement_of:
+          type: string
+          format: uuid
+          nullable: true
+        complement_of_receipt_reference:
+          type: string
+          nullable: true
+
+    SarCreateDeclarationBodyDto:
+      type: object
+      required: [format_key]
+      properties:
+        format_key:
+          type: string
+        complement_of:
+          type: string
+          format: uuid
+          description: Optional Filed SAR id to start a pre-filled Complement from.
+
+    SarFieldInputDto:
+      type: object
+      required: [path, value]
+      properties:
+        path:
+          type: string
+        value:
+          type: string
+
+    SarUpdateFieldsBodyDto:
+      type: object
+      required: [version, fields]
+      properties:
+        version:
+          type: integer
+        fields:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarFieldInputDto'
+
+    SarAddItemBodyDto:
+      type: object
+      required: [version, container]
+      properties:
+        version:
+          type: integer
+        container:
+          type: string
+
+    SarAddItemResponseDto:
+      type: object
+      required: [item, state]
+      properties:
+        item:
+          type: string
+        state:
+          $ref: '#/components/schemas/SarDeclarationDto'
+
+    SarRemoveItemBodyDto:
+      type: object
+      required: [version, item]
+      properties:
+        version:
+          type: integer
+        item:
+          type: string
+
+    SarMarkReviewedBodyDto:
+      type: object
+      required: [version, paths]
+      properties:
+        version:
+          type: integer
+        paths:
+          type: array
+          items:
+            type: string
+
+    SarVersionBodyDto:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+
+    SarUpdateAnalysisBodyDto:
+      type: object
+      required: [version, analysis, extra_info]
+      properties:
+        version:
+          type: integer
+        analysis:
+          type: string
+        extra_info:
+          type: string
+          maxLength: 10000
+
+    SarChooseOptionBodyDto:
+      type: object
+      required: [version, option_index]
+      properties:
+        version:
+          type: integer
+        option_index:
+          type: integer
+          minimum: 0
+
+    SarAnswerQuestionBodyDto:
+      type: object
+      required: [version, value]
+      properties:
+        version:
+          type: integer
+        value:
+          type: string
+          maxLength: 10000
+        path:
+          type: string
+
+    SarExportDto:
+      type: object
+      required: [id, declaration_id, declaration_version, sha256, created_by, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        declaration_id:
+          type: string
+          format: uuid
+        declaration_version:
+          type: integer
+        sha256:
+          type: string
+        created_by:
+          type: string
+          format: uuid
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        xsd_check:
+          description: Proposed in MAR-2545. The check of the file against the format's XSD; absent when it did not run.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarXsdCheckDto'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarExportDocumentDto'
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarExportArtifactDto'
+
+    SarLinkOptionDto:
+      type: object
+      required: [name, kind, target_table]
+      properties:
+        name:
+          type: string
+        kind:
+          type: string
+          enum: [to_single, to_many]
+        target_table:
+          type: string
+
+    SarReachedFromDto:
+      type: object
+      required: [table, object_id, link]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        link:
+          type: string
+
+    SarCandidateDto:
+      type: object
+      required: [table, object_id, reason, data, links, selected, context_only, reached_from]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        reason:
+          type: string
+          enum: [trigger_object, pivot, case_entity, linked]
+        data:
+          type: object
+          nullable: true
+          additionalProperties: true
+        links:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarLinkOptionDto'
+        selected:
+          type: boolean
+        context_only:
+          type: boolean
+        reached_from:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarReachedFromDto'
+        suggestion:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarSuggestionDto'
+
+    SarNavigateResponseDto:
+      type: object
+      required: [objects, next_cursor]
+      properties:
+        objects:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarCandidateDto'
+        next_cursor:
+          type: string
+          nullable: true
+
+    SarSelectionAddDto:
+      type: object
+      required: [table, object_id]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        reached_from:
+          $ref: '#/components/schemas/SarReachedFromDto'
+
+    SarSelectionRemoveDto:
+      type: object
+      required: [table, object_id]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+
+    SarUpdateSelectionBodyDto:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+        add:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSelectionAddDto'
+        remove:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSelectionRemoveDto'
+
+    SarSelectedObjectDto:
+      type: object
+      required: [table, object_id, snapshot, origin, reached_from, context_only, created_at]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        snapshot:
+          type: object
+          nullable: true
+          additionalProperties: true
+        origin:
+          type: string
+          enum: [decision, ingested]
+        reached_from:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarReachedFromDto'
+        context_only:
+          type: boolean
+        created_at:
+          type: string
+          format: date-time
+
+    SarTaskDto:
+      type: object
+      required: [id, kind, target_path, status, attempts, started_at, finished_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+        target_path:
+          type: string
+        status:
+          $ref: '#/components/schemas/SarJobStatusDto'
+        attempts:
+          type: integer
+        error:
+          type: string
+        started_at:
+          type: string
+          format: date-time
+          nullable: true
+        finished_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    SarJobDto:
+      type: object
+      required:
+        - id
+        - declaration_id
+        - kind
+        - status
+        - done
+        - total
+        - attempt
+        - max_attempts
+        - tasks
+        - created_at
+        - updated_at
+      properties:
+        id:
+          type: string
+          format: uuid
+        declaration_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          description: prefill is proposed in MAR-2548.
+          enum: [generate, review, prefill]
+        status:
+          $ref: '#/components/schemas/SarJobStatusDto'
+        done:
+          type: integer
+        total:
+          type: integer
+        last_error:
+          type: string
+        attempt:
+          type: integer
+        max_attempts:
+          type: integer
+        tasks:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarTaskDto'
+        created_at:
+          type: string
+          format: date-time
+        updated_at:
+          type: string
+          format: date-time
+
+    SarQuestionOptionFillDto:
+      type: object
+      required: [path, value]
+      properties:
+        path:
+          type: string
+        value:
+          type: string
+
+    SarQuestionOptionDto:
+      type: object
+      required: [label, fills]
+      properties:
+        label:
+          type: string
+        fills:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarQuestionOptionFillDto'
+        remove_item:
+          type: string
+        clear:
+          type: array
+          nullable: true
+          items:
+            type: string
+
+    SarQuestionDto:
+      type: object
+      required: [id, declaration_id, kind, status, paths, text, options, created_at, closed_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        declaration_id:
+          type: string
+          format: uuid
+        kind:
+          type: string
+          enum: [question, review_finding]
+        status:
+          type: string
+          enum: [open, resolved, dismissed, replaced]
+        severity:
+          type: string
+          enum: [blocking, major, minor]
+          description: major or minor for a review finding, blocking for a question that blocks the export
+        paths:
+          type: array
+          nullable: true
+          items:
+            type: string
+        text:
+          type: string
+        options:
+          type: array
+          nullable: true
+          items:
+            $ref: '#/components/schemas/SarQuestionOptionDto'
+        reason:
+          type: string
+          description: Proposed in MAR-2548. Why the Case Agent asks.
+        objects:
+          type: array
+          description: Proposed in MAR-2548. The Inputs the Question is about, for Questions raised before the first Draft.
+          items:
+            $ref: '#/components/schemas/SarObjectRefDto'
+        sources:
+          type: array
+          description: Proposed in MAR-2570 (MAR-2548). What the Question cites.
+          items:
+            $ref: '#/components/schemas/SarCitationDto'
+        created_at:
+          type: string
+          format: date-time
+        closed_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    SarDeclarationStatusDto:
+      type: string
+      description: Proposed in MAR-2545. Pending and In review are current; Filed and Cancelled are history.
+      enum: [pending, in_review, filed, cancelled]
+
+    SarDeclarationActionDto:
+      type: string
+      enum: [send_for_review, recall, send_back, file, cancel, draft_complement]
+
+    SarAcknowledgmentDto:
+      type: object
+      required: [id, file_name, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        content_type:
+          type: string
+        size:
+          type: integer
+        created_at:
+          type: string
+          format: date-time
+
+    SarFilingDto:
+      type: object
+      required: [export_id, receipt_reference, filed_at, filed_by, acknowledgment]
+      properties:
+        export_id:
+          type: string
+          format: uuid
+        receipt_reference:
+          type: string
+        filed_at:
+          type: string
+          format: date
+          description: The date the regulator received the SAR.
+        filed_by:
+          type: string
+          format: uuid
+        recorded_at:
+          type: string
+          format: date-time
+        acknowledgment:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarAcknowledgmentDto'
+        documents:
+          type: array
+          description: Frozen list of supporting documents attached at filing.
+          items:
+            $ref: '#/components/schemas/SarExportDocumentDto'
+        case_event_id:
+          type: string
+          format: uuid
+          description: Proposed in MAR-2548. The case timeline event recorded for the filing.
+        package_downloaded_at:
+          type: string
+          format: date-time
+          description: Proposed in MAR-2548. Set only when the backend recorded the package download.
+        reminder_at:
+          type: string
+          format: date
+          description: Proposed in MAR-2548. Set only when the backend scheduled a follow-up reminder.
+
+    SarTransitionDto:
+      type: object
+      required: [id, action, from_status, to_status, actor_id, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        action:
+          $ref: '#/components/schemas/SarDeclarationActionDto'
+        from_status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        to_status:
+          $ref: '#/components/schemas/SarDeclarationStatusDto'
+        actor_id:
+          type: string
+          format: uuid
+        created_at:
+          type: string
+          format: date-time
+        note:
+          type: string
+          description: The note sent for review, the comment sent back, or the cancel reason.
+        export_id:
+          type: string
+          format: uuid
+
+    SarSendForReviewBodyDto:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+        note:
+          type: string
+          maxLength: 2000
+
+    SarSendBackBodyDto:
+      type: object
+      required: [version, comment]
+      properties:
+        version:
+          type: integer
+        comment:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    SarCancelBodyDto:
+      type: object
+      required: [version, reason]
+      properties:
+        version:
+          type: integer
+        reason:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    SarFileBodyDto:
+      type: object
+      required: [version, export_id, receipt_reference, filed_at, acknowledgment_id]
+      properties:
+        version:
+          type: integer
+        export_id:
+          type: string
+          format: uuid
+          description: The export sent to the regulator; it must be the latest export of the current version whose XSD check has not failed (a missing result does not block).
+        receipt_reference:
+          type: string
+          minLength: 1
+          maxLength: 200
+        filed_at:
+          type: string
+          format: date
+        acknowledgment_id:
+          type: string
+          format: uuid
+
+    SarXsdErrorDto:
+      type: object
+      required: [message]
+      properties:
+        message:
+          type: string
+        line:
+          type: integer
+        path:
+          type: string
+          description: The concrete Format path the error points to, when known.
+
+    SarXsdCheckDto:
+      type: object
+      required: [status, errors]
+      properties:
+        status:
+          type: string
+          enum: [passed, failed]
+        errors:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarXsdErrorDto'
+
+    SarExportSnapshotDto:
+      type: object
+      required: [export_id, declaration_version, format_key, document]
+      properties:
+        export_id:
+          type: string
+          format: uuid
+        declaration_version:
+          type: integer
+        format_key:
+          type: string
+        document:
+          $ref: '#/components/schemas/SarDocumentDto'
+
+    SarDocumentDeliveryModeDto:
+      type: string
+      enum: [embedded_xml, zip_package, listed_only]
+
+    SarDocumentIdentityDetailsDto:
+      type: object
+      properties:
+        document_number:
+          type: string
+          nullable: true
+        issuing_authority:
+          type: string
+          nullable: true
+        issuing_country:
+          type: string
+          nullable: true
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+
+    SarDocumentConstraintsDto:
+      type: object
+      properties:
+        max_count:
+          type: integer
+          nullable: true
+        max_file_size_bytes:
+          type: integer
+          nullable: true
+        max_total_size_bytes:
+          type: integer
+          nullable: true
+        allowed_mime_types:
+          type: array
+          items:
+            type: string
+        label_max_length:
+          type: integer
+          nullable: true
+        type_code_list:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarFactCodeListDto'
+        identity_type_codes:
+          type: array
+          items:
+            type: string
+
+    SarDeclarationDocumentDto:
+      type: object
+      required: [case_file_id, file_name, mime_type, source, created_at, selected]
+      properties:
+        case_file_id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        size:
+          type: integer
+          nullable: true
+        source:
+          type: string
+          enum: [case_file, comment, screening, uploaded]
+        source_label:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        selected:
+          type: boolean
+        delivery_mode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+        attachment_type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        identity_details:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentIdentityDetailsDto'
+
+    SarDocumentsResponseDto:
+      type: object
+      required: [version, frozen, delivery_modes, constraints, documents]
+      properties:
+        version:
+          type: integer
+        frozen:
+          type: boolean
+        delivery_modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+        constraints:
+          $ref: '#/components/schemas/SarDocumentConstraintsDto'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDeclarationDocumentDto'
+        export_invalidated:
+          type: boolean
+
+    SarDocumentUpdateDto:
+      type: object
+      required: [case_file_id, selected]
+      properties:
+        case_file_id:
+          type: string
+          format: uuid
+        selected:
+          type: boolean
+        delivery_mode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+        attachment_type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        identity_details:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentIdentityDetailsDto'
+
+    SarUpdateDocumentsBodyDto:
+      type: object
+      required: [version, updates]
+      properties:
+        version:
+          type: integer
+        updates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDocumentUpdateDto'
+
+    SarUpdateDocumentsResponseDto:
+      type: object
+      required: [sar, documents]
+      properties:
+        sar:
+          $ref: '#/components/schemas/SarDeclarationDto'
+        documents:
+          $ref: '#/components/schemas/SarDocumentsResponseDto'
+
+    SarExportDocumentDto:
+      type: object
+      required: [case_file_id, file_name, mime_type]
+      properties:
+        case_file_id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        size:
+          type: integer
+          nullable: true
+        attachment_type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        delivery_mode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+
+    SarExportArtifactDto:
+      type: object
+      required: [kind, file_name]
+      properties:
+        kind:
+          type: string
+          enum: [xml, package, manifest]
+        file_name:
+          type: string
+        size:
+          type: integer
+          nullable: true
+        download_path:
+          type: string
+          nullable: true
+
+    SarStructuredContextSectionKeyDto:
+      type: string
+      enum: [analysis, actions]
+
+    SarStructuredContextSectionDto:
+      type: object
+      required: [text, origin, reviewed]
+      properties:
+        text:
+          type: string
+        draft_text:
+          type: string
+          nullable: true
+        origin:
+          type: string
+          enum: [llm, manual]
+        reviewed:
+          type: boolean
+        human_value:
+          type: boolean
+        max_length:
+          type: integer
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    SarStructuredContextDto:
+      type: object
+      required: [analysis, actions]
+      properties:
+        analysis:
+          $ref: '#/components/schemas/SarStructuredContextSectionDto'
+        actions:
+          $ref: '#/components/schemas/SarStructuredContextSectionDto'
+        composed_max_length:
+          type: integer
+          nullable: true
+        composed_length:
+          type: integer
+          nullable: true
+        rewrite_supported:
+          type: boolean
+
+    SarUpdateStructuredContextBodyDto:
+      type: object
+      required: [version, section]
+      properties:
+        version:
+          type: integer
+        section:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+        text:
+          type: string
+        accept:
+          type: boolean
+
+    SarRewriteStructuredContextBodyDto:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+        instructions:
+          type: string
+          maxLength: 2000
+
+    SarStructuredContextProposalDto:
+      type: object
+      required: [section, proposed_text]
+      properties:
+        section:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+        proposed_text:
+          type: string
+        rationale:
+          type: string
+          nullable: true
+
+    SarConfidenceLevelDto:
+      type: string
+      enum: [high, medium, low]
+
+    SarConfidenceRatingRoleDto:
+      type: string
+      enum: [analyst, validator]
+
+    SarConfidenceRatingDto:
+      type: object
+      required: [section_key, role, user_id, rating, updated_at]
+      properties:
+        section_key:
+          type: string
+        role:
+          $ref: '#/components/schemas/SarConfidenceRatingRoleDto'
+        user_id:
+          type: string
+          format: uuid
+        rating:
+          $ref: '#/components/schemas/SarConfidenceLevelDto'
+        note:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    SarRatingSectionDto:
+      type: object
+      required: [key, label]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+
+    SarPutConfidenceRatingBodyDto:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          $ref: '#/components/schemas/SarConfidenceLevelDto'
+        note:
+          type: string
+          maxLength: 2000
+          nullable: true
+
+    SarCitationDto:
+      type: object
+      description: Proposed in MAR-2548. Something a Question, suggestion or chat reply relies on.
+      required: [kind, label]
+      properties:
+        kind:
+          type: string
+          enum: [object, alert, document, rule, note]
+        label:
+          type: string
+        table:
+          type: string
+        object_id:
+          type: string
+        reference:
+          type: string
+          description: A rule or guide reference, or a case file id.
+
+    SarSuggestionDto:
+      type: object
+      description: Proposed in MAR-2548. Why the pre-fill suggests an input, and what the analyst decided.
+      required: [state, reason]
+      properties:
+        state:
+          type: string
+          enum: [suggested, included, excluded]
+        reason:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarCitationDto'
+
+    SarValueAlternativeDto:
+      type: object
+      description: Proposed in MAR-2548. A ranked runner-up for a Case Agent value, with categorical confidence only.
+      required: [value, confidence]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+        confidence:
+          $ref: '#/components/schemas/SarConfidenceLevelDto'
+
+    SarSuggestionUpdateDto:
+      type: object
+      required: [table, object_id, state]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        state:
+          type: string
+          enum: [suggested, excluded]
+
+    SarUpdateSuggestionsBodyDto:
+      type: object
+      required: [version, updates]
+      properties:
+        version:
+          type: integer
+        updates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSuggestionUpdateDto'
+
+    SarIssueRefDto:
+      type: object
+      required: [path, code]
+      properties:
+        path:
+          type: string
+        code:
+          type: string
+
+    SarIgnoreIssuesBodyDto:
+      type: object
+      required: [version, issues, ignored]
+      properties:
+        version:
+          type: integer
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarIssueRefDto'
+        ignored:
+          type: boolean
+
+    SarDismissQuestionBodyDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 2000
+          description: Proposed in MAR-2570 (MAR-2548). Why the analyst keeps their Human value.
+
+    SarUndoQuestionResponseDto:
+      type: object
+      required: [declaration, question]
+      properties:
+        declaration:
+          $ref: '#/components/schemas/SarDeclarationDto'
+        question:
+          $ref: '#/components/schemas/SarQuestionDto'
+
+    SarProposedChangeDto:
+      type: object
+      required: [path, to]
+      properties:
+        path:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+        replaces_human_value:
+          type: boolean
+
+    SarProposedActionDto:
+      type: object
+      description: Proposed in MAR-2548. A change the Case Agent offers in the chat, applied only once accepted.
+      required: [id, label, kind, status]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+          enum: [set_values, include_object, exclude_object, update_structured_context]
+        status:
+          type: string
+          enum: [proposed, accepted, refused, expired]
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarProposedChangeDto'
+        object:
+          $ref: '#/components/schemas/SarObjectRefDto'
+        section:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+        text:
+          type: string
+
+    SarMessageDto:
+      type: object
+      description: Proposed in MAR-2548. One message of the Case Agent chat.
+      required: [id, role, text, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [analyst, agent]
+        author_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        path:
+          type: string
+          description: The Fact the message is scoped to.
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarCitationDto'
+        proposed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarProposedActionDto'
+        created_at:
+          type: string
+          format: date-time
+
+    SarPostMessageBodyDto:
+      type: object
+      required: [version, text]
+      properties:
+        version:
+          type: integer
+        text:
+          type: string
+          maxLength: 4000
+        path:
+          type: string
+
+    SarPostMessageResponseDto:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarMessageDto'
+
+    SarDecideMessageActionBodyDto:
+      type: object
+      required: [version, decision]
+      properties:
+        version:
+          type: integer
+        decision:
+          type: string
+          enum: [accept, refuse]
+
+    SarDecideMessageActionResponseDto:
+      type: object
+      required: [message]
+      properties:
+        message:
+          $ref: '#/components/schemas/SarMessageDto'
+        declaration:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDeclarationDto'
+
+    SarAuditEventDto:
+      type: object
+      description: Proposed in MAR-2548. One event of the SAR's Audit trail.
+      required: [id, step, kind, actor, summary, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        step:
+          type: string
+          enum: [inputs, draft, review]
+        kind:
+          type: string
+          enum: [question, answer, edit, decision, message, transition, job]
+        actor:
+          type: string
+          enum: [agent, analyst, system]
+        actor_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        path:
+          type: string
+        detail:
+          type: string
+        created_at:
+          type: string
+          format: date-time

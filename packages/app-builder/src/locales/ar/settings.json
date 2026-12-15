@@ -179,6 +179,7 @@
   "ip_whitelisting.save_confirm.content": "لقد حذفت بعض الشبكات. هل ترغب في حفظ التغييرات؟",
   "offline_mode_description": "سيتم تمييزك كغير متاح حتى التاريخ المحدد.",
   "offline_mode.title": "عيّن نفسك كغير متاح",
+  "sar": "تقارير النشاط المشبوه",
   "save-settings": "حفظ الإعدادات",
   "scenario_default_timezone.change_warning": "سيؤثر تغيير هذه القيمة على الفور على جميع إصدارات السيناريو المباشر.",
   "scenario_default_timezone.label": "المنطقة الزمنية الافتراضية لتفسير الطابع الزمني",

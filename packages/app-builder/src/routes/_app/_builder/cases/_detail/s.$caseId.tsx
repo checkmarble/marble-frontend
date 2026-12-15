@@ -10,6 +10,8 @@ import { getCase } from '@app-builder/server/cases';
 import { getClient360Tables } from '@app-builder/server/client-360';
 import { getDataModel } from '@app-builder/server/data-model';
 import { getDataModelPermissions } from '@app-builder/services/data/data-model-permissions';
+import { hasSarGenerationEntitlement } from '@app-builder/services/entitlements';
+import { canEditSarSettings } from '@app-builder/services/navigation-access';
 import { fromSUUIDtoUUID } from '@app-builder/utils/short-uuid';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -42,6 +44,8 @@ const beforeLoadFn = createServerFn({ method: 'GET' })
       client360Tables,
       userScoringEntitlement,
       entitlements: context.entitlements,
+      sarAvailable: hasSarGenerationEntitlement(context.entitlements),
+      canEditSarFormatParameters: canEditSarSettings(context.user, context.entitlements),
     };
   });
 
@@ -59,6 +63,7 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId')({
 
 function RouteComponent() {
   const routeContext = Route.useRouteContext();
+  const { inbox } = Route.useLoaderData();
   const caseId = routeContext.caseDetail.id;
   // The route stays mounted when only $caseId changes, so the investigated client is
   // stored with the case it was opened on and dropped as soon as another case is shown.
@@ -71,7 +76,7 @@ function RouteComponent() {
 
   return (
     <CommentContext.Provider value={{ info: currentlyInvestigated, set: setCurrentlyInvestigated }}>
-      <CaseManagerPageLayout {...routeContext}>
+      <CaseManagerPageLayout {...routeContext} inboxName={inbox.name}>
         <Outlet />
       </CaseManagerPageLayout>
     </CommentContext.Provider>

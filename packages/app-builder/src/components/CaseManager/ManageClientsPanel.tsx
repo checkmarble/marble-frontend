@@ -1,5 +1,6 @@
-import { type DataModel, type DataModelObjectValue } from '@app-builder/models';
+import { type DataModelObjectValue } from '@app-builder/models';
 import { type CaseClient, type CaseObjectReference, CaseStatus } from '@app-builder/models/cases';
+import { getObjectName } from '@app-builder/models/data-model';
 import { isMaxRiskLevelInRange } from '@app-builder/models/scoring';
 import { useAddObjectsToCaseMutation } from '@app-builder/queries/cases/add-objects-to-case';
 import { useRemoveObjectsFromCaseMutation } from '@app-builder/queries/cases/remove-objects-from-case';
@@ -318,19 +319,7 @@ function ObjectRiskLevel({ objectType, objectId }: { objectType: string; objectI
   return <RiskLevelBadge riskLevel={riskLevel} maxRiskLevel={maxRiskLevel} />;
 }
 
-export function getObjectName(
-  dataModel: DataModel,
-  tableName: string,
-  data: Record<string, DataModelObjectValue>,
-  fallbackId: string,
-) {
-  const table = dataModel.find((t) => t.name === tableName);
-  const nameField = table?.fields.find((field) => field.semanticType === 'name');
-  const value = nameField ? data[nameField.name] : undefined;
-  if (typeof value === 'string' && value.trim()) return value.trim();
-  if (typeof value === 'number') return String(value);
-  return fallbackId;
-}
+export { getObjectName };
 
 const OBJECT_ID_SEARCH_DEBOUNCE_MS = 500;
 
