@@ -1,0 +1,68 @@
+{
+  "id": "5a700000-0000-4000-8000-000000000005",
+  "declaration_id": "5a700000-0000-4000-8000-000000000001",
+  "kind": "generate",
+  "status": "running",
+  "done": 5,
+  "total": 6,
+  "attempt": 1,
+  "max_attempts": 5,
+  "tasks": [
+    {
+      "id": "5a700000-0000-4000-8000-000000000009",
+      "kind": "understanding",
+      "target_path": "",
+      "status": "done",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:03:00Z",
+      "finished_at": "2026-11-16T12:03:20Z"
+    },
+    {
+      "id": "5a700000-0000-4000-8000-000000000010",
+      "kind": "placement",
+      "target_path": "personnes",
+      "status": "done",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:03:20Z",
+      "finished_at": "2026-11-16T12:03:40Z"
+    },
+    {
+      "id": "5a700000-0000-4000-8000-000000000006",
+      "kind": "fill_person",
+      "target_path": "personnes.pp[pp-1]",
+      "status": "done",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:03:40Z",
+      "finished_at": "2026-11-16T12:04:00Z"
+    },
+    {
+      "id": "5a700000-0000-4000-8000-000000000007",
+      "kind": "fill_transaction",
+      "target_path": "work.transactions",
+      "status": "done",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:04:00Z",
+      "finished_at": "2026-11-16T12:04:20Z"
+    },
+    {
+      "id": "5a700000-0000-4000-8000-000000000011",
+      "kind": "compute",
+      "target_path": "operations",
+      "status": "done",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:04:20Z",
+      "finished_at": "2026-11-16T12:04:20Z"
+    },
+    {
+      "id": "5a700000-0000-4000-8000-000000000012",
+      "kind": "judgment",
+      "target_path": "context",
+      "status": "running",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:04:20Z",
+      "finished_at": null
+    }
+  ],
+  "created_at": "2026-11-16T12:02:00Z",
+  "updated_at": "2026-11-16T12:03:00Z"
+}

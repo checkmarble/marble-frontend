@@ -1,16 +1,14 @@
-import { isNotFoundHttpError, type TableModel } from '@app-builder/models';
+import { isNotFoundHttpError } from '@app-builder/models';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
 import { useTranslation } from 'react-i18next';
 import { Modal } from 'ui-design-system';
 import { DataFields } from './DataVisualisation/DataFields';
 
 export function IngestedObjectDetailModal({
-  dataModel,
   tableName,
   objectId,
   onClose,
 }: {
-  dataModel: TableModel[];
   tableName: string;
   objectId: string;
   onClose: () => void;
@@ -33,7 +31,7 @@ export function IngestedObjectDetailModal({
     >
       <Modal.Content size="large">
         <Modal.Title>{tableName}</Modal.Title>
-        <div className="overflow-y-auto max-h-[calc(100vh-140px)]">
+        <div className="overflow-y-auto max-h-[calc(100vh-140px)] p-lg">
           {object && !noObjectFound ? (
             <DataFields table={tableName} object={object} options={{ hideLinks: true }} />
           ) : (

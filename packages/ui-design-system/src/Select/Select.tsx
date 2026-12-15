@@ -1,6 +1,5 @@
 import { cva, type VariantProps } from 'class-variance-authority';
-import { isValidElement, ReactNode, useRef, useState } from 'react';
-import { isNullish } from 'remeda';
+import { Fragment, isValidElement, ReactNode, useRef, useState } from 'react';
 import { Icon, IconName } from 'ui-icons';
 import { ExpandableGroupTagLine } from '../ExpandableGroupTagLine/ExpandableGroupTagLine';
 import { MenuCommand } from '../MenuCommand/MenuCommand';
@@ -35,15 +34,20 @@ export type SelectOption<T> = {
   value: T;
   rowValue?: string;
   disabled?: boolean;
+  separated?: boolean;
 };
 
 type SelectV2BaseProps<T, O extends SelectOption<T>> = {
+  id?: string;
   placeholder: string;
   options: O[];
   size?: 'small' | 'medium' | 'large';
   'aria-label'?: string;
   disabled?: boolean;
   readOnly?: boolean;
+  hasError?: boolean;
+  searchable?: boolean;
+  searchPlaceholder?: string;
   className?: string;
   displayedValue?: (option: O) => ReactNode;
   selectedIcon?: IconName;
@@ -90,11 +94,15 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
 ) {
   const {
     ref,
+    id,
     size,
     options,
     placeholder,
     disabled,
     readOnly,
+    hasError,
+    searchable,
+    searchPlaceholder,
     className,
     displayedValue,
     selectedIcon,
@@ -134,14 +142,14 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
 
   const selectedOptions = props.multiple ? options.filter((o) => props.value.some((v) => v === o.value)) : null;
 
+  const currentOption = !props.multiple ? options.find((o) => o.value === props.value) : undefined;
   const singleValueLabel = !props.multiple
-    ? (() => {
-        const currentOption = options.find((o) => o.value === props.value);
-        return currentOption ? renderOptionLabel(currentOption, displayedValue) : placeholder;
-      })()
+    ? currentOption
+      ? renderOptionLabel(currentOption, displayedValue)
+      : placeholder
     : null;
 
-  const isPlaceholderShown = props.multiple ? props.value.length === 0 : isNullish(props.value);
+  const isPlaceholderShown = props.multiple ? props.value.length === 0 : !currentOption;
   const renderTriggerContent = () => {
     if (props.multiple && selectedOptions && selectedOptions.length > 0) {
       return (
@@ -156,7 +164,7 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
         />
       );
     }
-    return <span>{singleValueLabel ?? placeholder}</span>;
+    return <span className="truncate">{singleValueLabel ?? placeholder}</span>;
   };
 
   const triggerAccessibleName =
@@ -175,9 +183,12 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
       <MenuCommand.Trigger>
         {variant === 'default' ? (
           <MenuCommand.SelectButton
+            id={id}
             size={size}
             role="combobox"
             aria-label={triggerAccessibleName}
+            aria-invalid={hasError || undefined}
+            hasError={hasError}
             ref={ref}
             disabled={disabled}
             readOnly={readOnly}
@@ -188,6 +199,7 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
           </MenuCommand.SelectButton>
         ) : (
           <button
+            id={id}
             ref={ref}
             aria-label={triggerAccessibleName}
             disabled={disabled}
@@ -221,6 +233,7 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
         size={variant === 'tag' ? 'small' : undefined}
         className={menuClassName}
       >
+        {searchable ? <MenuCommand.Combobox placeholder={searchPlaceholder} /> : null}
         <MenuCommand.List>
           {options.map((option, idx) => {
             const isPrimitiveValue = ['number', 'string', 'bool'].includes(typeof option.value);
@@ -228,19 +241,21 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
               option.rowValue !== undefined ? option.rowValue : isPrimitiveValue ? String(option.value) : undefined;
 
             return (
-              <MenuCommand.Item
-                role="option"
-                key={idx}
-                disabled={option.disabled}
-                onSelect={() => handleSelect(option.value)}
-                className="group-[[data-size='small']]/menu-command-content:h-6"
-                value={itemValue}
-              >
-                <span>{typeof option.label === 'function' ? option.label() : option.label}</span>
-                {isSelected(option.value) && (
-                  <Icon icon={selectedIcon ?? 'tick'} className="size-5 text-purple-primary" />
-                )}
-              </MenuCommand.Item>
+              <Fragment key={idx}>
+                {option.separated ? <MenuCommand.Separator /> : null}
+                <MenuCommand.Item
+                  role="option"
+                  disabled={option.disabled}
+                  onSelect={() => handleSelect(option.value)}
+                  className="group-[data-size='small']/menu-command-content:h-6"
+                  value={itemValue}
+                >
+                  <span>{typeof option.label === 'function' ? option.label() : option.label}</span>
+                  {isSelected(option.value) && (
+                    <Icon icon={selectedIcon ?? 'tick'} className="size-5 shrink-0 text-purple-primary" />
+                  )}
+                </MenuCommand.Item>
+              </Fragment>
             );
           })}
         </MenuCommand.List>

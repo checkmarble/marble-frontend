@@ -1019,3 +1019,17 @@ export function createTableValueToCreateTableBody(value: CreateTableValue): Crea
     lifecycle: value.lifecycle,
   };
 }
+
+export function getObjectName(
+  dataModel: DataModel,
+  tableName: string,
+  data: Record<string, unknown>,
+  fallbackId: string,
+): string {
+  const table = dataModel.find((t) => t.name === tableName);
+  const nameField = table?.fields.find((field) => field.semanticType === 'name');
+  const value = nameField ? data[nameField.name] : undefined;
+  if (typeof value === 'string' && value.trim()) return value.trim();
+  if (typeof value === 'number') return String(value);
+  return fallbackId;
+}

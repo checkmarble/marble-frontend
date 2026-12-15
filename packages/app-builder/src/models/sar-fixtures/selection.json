@@ -1,0 +1,128 @@
+[
+  {
+    "table": "transactions",
+    "object_id": "tx-1001",
+    "snapshot": {
+      "account_id": "acc-7",
+      "amount": 9500,
+      "counterparty": "Société Beta SARL",
+      "counterparty_iban": "FR7612345987650123456789014",
+      "country_from": "BE",
+      "country_to": "FR",
+      "currency": "EUR",
+      "date": "2026-03-01",
+      "direction": "credit",
+      "object_id": "tx-1001",
+      "type_label": "virement reçu"
+    },
+    "origin": "decision",
+    "reached_from": null,
+    "auto_added": false,
+    "context_only": false,
+    "created_at": "2026-11-16T12:02:00Z"
+  },
+  {
+    "table": "transactions",
+    "object_id": "tx-1002",
+    "snapshot": {
+      "account_id": "acc-7",
+      "amount": 9800,
+      "counterparty": "Société Beta SARL",
+      "counterparty_iban": "FR7612345987650123456789014",
+      "country_from": "BE",
+      "country_to": "FR",
+      "currency": "EUR",
+      "date": "2026-03-03",
+      "direction": "credit",
+      "object_id": "tx-1002",
+      "type_label": "virement reçu"
+    },
+    "origin": "decision",
+    "reached_from": null,
+    "auto_added": false,
+    "context_only": false,
+    "created_at": "2026-11-16T12:02:00Z"
+  },
+  {
+    "table": "clients",
+    "object_id": "cl-77",
+    "snapshot": {
+      "birth_date": "1975-11-23",
+      "first_name": "Sophie",
+      "last_name": "Bernard",
+      "object_id": "cl-77",
+      "segment": "retail"
+    },
+    "origin": "ingested",
+    "reached_from": null,
+    "auto_added": false,
+    "context_only": false,
+    "created_at": "2026-11-16T12:02:00Z"
+  },
+  {
+    "table": "accounts",
+    "object_id": "acc-7",
+    "snapshot": {
+      "client_id": "cl-42",
+      "iban": "FR7630006000011234567890189",
+      "object_id": "acc-7",
+      "opened_at": "2019-06-12"
+    },
+    "origin": "ingested",
+    "reached_from": {
+      "table": "transactions",
+      "object_id": "tx-1001",
+      "link": "account"
+    },
+    "auto_added": true,
+    "context_only": true,
+    "created_at": "2026-11-16T12:02:00Z"
+  },
+  {
+    "table": "clients",
+    "object_id": "cl-42",
+    "snapshot": {
+      "birth_date": "1980-04-01",
+      "birth_place": "Lyon",
+      "first_name": "Paul",
+      "last_name": "Martin",
+      "object_id": "cl-42",
+      "segment": "retail"
+    },
+    "origin": "ingested",
+    "reached_from": {
+      "table": "accounts",
+      "object_id": "acc-7",
+      "link": "holder"
+    },
+    "auto_added": true,
+    "context_only": false,
+    "created_at": "2026-11-16T12:02:00Z"
+  },
+  {
+    "table": "transactions",
+    "object_id": "tx-1004",
+    "snapshot": {
+      "account_id": "acc-7",
+      "amount": 9700,
+      "counterparty": "Société Gamma SAS",
+      "counterparty_iban": "FR7630004000031234567890143",
+      "country_from": "FR",
+      "country_to": "DE",
+      "currency": "EUR",
+      "date": "2026-03-06",
+      "direction": "debit",
+      "object_id": "tx-1004",
+      "type_label": "virement émis"
+    },
+    "origin": "ingested",
+    "reached_from": {
+      "table": "accounts",
+      "object_id": "acc-7",
+      "link": "transactions.account_id"
+    },
+    "auto_added": false,
+    "context_only": false,
+    "created_at": "2026-11-16T12:02:00Z"
+  }
+]

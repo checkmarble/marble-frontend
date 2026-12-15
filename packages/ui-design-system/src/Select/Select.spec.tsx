@@ -105,4 +105,39 @@ describe('Select', () => {
 
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('supports searchable filtering, option separators, id, and error state', async () => {
+    const onChange = vi.fn();
+
+    render(
+      <SelectV2
+        id="country-select"
+        hasError
+        searchable
+        searchPlaceholder="Search options"
+        placeholder="Select a value..."
+        value=""
+        onChange={onChange}
+        options={[
+          { label: 'FR · France', value: 'FR', rowValue: 'FR · France' },
+          { label: 'BE · Belgium', value: 'BE', rowValue: 'BE · Belgium' },
+          { label: 'XX · Unknown', value: 'XX', rowValue: 'XX · Unknown', separated: true },
+        ]}
+      />,
+    );
+
+    const combobox = screen.getByRole('combobox', { name: 'Select a value...' });
+    expect(combobox).toHaveAttribute('id', 'country-select');
+    expect(combobox).toHaveAttribute('aria-invalid', 'true');
+
+    await userEvent.click(combobox);
+    expect(screen.getByRole('separator')).toBeInTheDocument();
+
+    await userEvent.type(screen.getByPlaceholderText('Search options'), 'France');
+    expect(screen.getByRole('option', { name: 'FR · France' })).toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'BE · Belgium' })).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('option', { name: 'FR · France' }));
+    expect(onChange).toHaveBeenCalledWith('FR');
+  });
 });

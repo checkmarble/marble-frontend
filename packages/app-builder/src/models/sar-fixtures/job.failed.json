@@ -1,0 +1,34 @@
+{
+  "id": "5a700000-0000-4000-8000-000000000021",
+  "declaration_id": "5a700000-0000-4000-8000-000000000019",
+  "kind": "generate",
+  "status": "failed",
+  "done": 1,
+  "total": 2,
+  "last_error": "technical error of the LLM provider",
+  "attempt": 5,
+  "max_attempts": 5,
+  "tasks": [
+    {
+      "id": "5a700000-0000-4000-8000-000000000022",
+      "kind": "understanding",
+      "target_path": "",
+      "status": "done",
+      "attempts": 1,
+      "started_at": "2026-11-16T12:01:00Z",
+      "finished_at": "2026-11-16T12:01:20Z"
+    },
+    {
+      "id": "5a700000-0000-4000-8000-000000000023",
+      "kind": "placement",
+      "target_path": "personnes",
+      "status": "failed",
+      "attempts": 1,
+      "error": "technical error of the LLM provider",
+      "started_at": "2026-11-16T12:01:20Z",
+      "finished_at": null
+    }
+  ],
+  "created_at": "2026-11-16T12:00:00Z",
+  "updated_at": "2026-11-16T12:01:40Z"
+}

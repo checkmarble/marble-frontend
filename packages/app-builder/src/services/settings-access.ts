@@ -1,7 +1,9 @@
 import { type AppConfig } from '@app-builder/models/app-config';
+import { type FeatureAccesses } from '@app-builder/models/feature-access';
 import { type FeatureFlags } from '@app-builder/models/feature-flags';
 import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser } from '@app-builder/models/user';
+import { canEditSarSettings } from '@app-builder/services/navigation-access';
 import {
   canAccessInboxesSettings,
   canEditAnalyticsFilters,
@@ -23,6 +25,7 @@ export type SettingsItemKey =
   | 'screening_providers'
   | 'inboxes'
   | 'tags'
+  | 'sar'
   | 'api_keys'
   | 'webhooks'
   | 'sessions'
@@ -46,6 +49,7 @@ type SettingsGroupDefinition = {
 
 export function getSettingsAccess(
   user: CurrentUser,
+  entitlements: FeatureAccesses,
   appConfig: AppConfig,
   inboxes: Inbox[],
   featureFlags: FeatureFlags,
@@ -83,6 +87,7 @@ export function getSettingsAccess(
       items: [
         { key: 'inboxes', to: '/settings/inboxes', allowed: canAccessInboxesSettings(user, inboxes) },
         { key: 'tags', to: '/settings/tags', allowed: canManageTags(user) },
+        { key: 'sar', to: '/settings/sar', allowed: canEditSarSettings(user, entitlements) },
       ],
     },
     {

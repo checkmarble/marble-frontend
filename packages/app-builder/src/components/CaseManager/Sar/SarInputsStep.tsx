@@ -1,0 +1,257 @@
+import { Callout } from '@app-builder/components/Callout';
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
+import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
+import { Spinner } from '@app-builder/components/Spinner';
+import { type DataModel, type TableModel } from '@app-builder/models/data-model';
+import { isSarLocked, type Sar, type SarCandidate, type SarSelectedObject } from '@app-builder/models/sar';
+import { useUpdateSarSuggestionsMutation } from '@app-builder/queries/sar/agent';
+import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { useId, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Button, cn, Tabs, Tag } from 'ui-design-system';
+import { Icon } from 'ui-icons';
+import { SarGenerateBlockers } from './SarGenerateBlockers';
+import { SarTableTab } from './SarTableTab';
+import { useSarInputs } from './useSarInputs';
+
+/** Where the analyst is in the Inputs: the table tab, and its active object. */
+export type SarInputsPlace = { table?: string; object?: string };
+
+type SarInputsStepProps = {
+  sar: Sar;
+  dataModel: DataModel;
+  place: SarInputsPlace;
+  onPlaceChange: (place: SarInputsPlace) => void;
+  onOpenDraft: () => void;
+  canEditFormatParameters: boolean;
+};
+
+type TableCounts = { selected: number; declared: number; contextOnly: number; candidates: number };
+
+function countTables(
+  dataModel: DataModel,
+  selection: readonly SarSelectedObject[],
+  candidates: readonly SarCandidate[],
+): Map<string, TableCounts> {
+  const counts = new Map<string, TableCounts>(
+    dataModel.map((table) => [table.name, { selected: 0, declared: 0, contextOnly: 0, candidates: 0 }]),
+  );
+  for (const item of selection) {
+    const entry = counts.get(item.table);
+    if (!entry) continue;
+    entry.selected++;
+    if (item.contextOnly) entry.contextOnly++;
+    else entry.declared++;
+  }
+  for (const candidate of candidates) {
+    const entry = counts.get(candidate.table);
+    if (entry) entry.candidates++;
+  }
+  return counts;
+}
+
+function tableTier(counts: TableCounts | undefined): number {
+  if (!counts) return 2;
+  if (counts.selected > 0) return 0;
+  if (counts.candidates > 0) return 1;
+  return 2;
+}
+
+function orderTablesByRelevance(dataModel: DataModel, counts: ReadonlyMap<string, TableCounts>): TableModel[] {
+  return [...dataModel].sort((a, b) => tableTier(counts.get(a.name)) - tableTier(counts.get(b.name)));
+}
+
+function rankOf(order: string[], name: string): number {
+  const index = order.indexOf(name);
+  return index === -1 ? order.length : index;
+}
+
+export function SarInputsStep({
+  sar,
+  dataModel,
+  place,
+  onPlaceChange,
+  onOpenDraft,
+  canEditFormatParameters,
+}: SarInputsStepProps) {
+  const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
+  const freezeNoticeId = useId();
+  const { prefill } = useSarCapabilities();
+  const candidatesQuery = useSarCandidatesQuery(sar.id);
+  const updateSuggestions = useUpdateSarSuggestionsMutation(sar);
+  const {
+    canGenerate,
+    startGeneration,
+    blockers,
+    selection,
+    generating,
+    frozen,
+    lockState,
+    selectionPending,
+    selectionLoading,
+    selectionError,
+    contextTruncated,
+    declaredCount,
+    contextOnlyCount,
+    tableCount,
+    toggleSelected,
+  } = useSarInputs();
+
+  const candidates = candidatesQuery.data ?? [];
+  const tableCounts = countTables(dataModel, selection, candidates);
+  // Ranked once: re-ranking on each toggle would switch the active table mid-selection.
+  const [tableOrder, setTableOrder] = useState<string[] | null>(null);
+  const ready = candidatesQuery.isSuccess && !selectionLoading && !selectionError;
+  if (tableOrder === null && ready) {
+    setTableOrder(orderTablesByRelevance(dataModel, tableCounts).map((table) => table.name));
+  }
+  const orderedTables = tableOrder
+    ? [...dataModel].sort((a, b) => rankOf(tableOrder, a.name) - rankOf(tableOrder, b.name))
+    : orderTablesByRelevance(dataModel, tableCounts);
+  const activeTable = orderedTables.find((table) => table.name === place.table) ?? orderedTables[0];
+  const selectionDisabled = frozen || generating;
+  const changeSuggestion =
+    prefill && !selectionDisabled
+      ? (object: { table: string; objectId: string }, state: 'suggested' | 'excluded') =>
+          void runAction(() => updateSuggestions.mutateAsync([{ ...object, state }]))
+      : undefined;
+
+  useShortcuts([{ hotkey: 'Mod+Enter', action: () => void startGeneration(), enabled: canGenerate }]);
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto overscroll-y-contain p-md">
+        {isSarLocked(sar) ? null : lockState === 'permanent' ? (
+          <Callout color="purple" icon="lock" iconColor="purple" bordered>
+            <div className="flex flex-1 items-center justify-between gap-md">
+              <span>{t('sar:inputs.frozen')}</span>
+              {sar.generation !== null ? (
+                <Button variant="secondary" onClick={onOpenDraft}>
+                  {t('sar:inputs.open_draft')}
+                </Button>
+              ) : null}
+            </div>
+          </Callout>
+        ) : lockState === 'temporary' ? (
+          <Callout color="orange" icon="lock" iconColor="orange" bordered role="status">
+            <div className="flex flex-1 items-center justify-between gap-md">
+              <span>{t('sar:inputs.temporarily_locked')}</span>
+              {sar.generation !== null ? (
+                <Button variant="secondary" onClick={onOpenDraft}>
+                  {t('sar:inputs.open_draft')}
+                </Button>
+              ) : null}
+            </div>
+          </Callout>
+        ) : null}
+
+        {contextTruncated ? (
+          <Callout color="orange" icon="warning" iconColor="orange" bordered role="status">
+            <span>{t('sar:inputs.context_truncated')}</span>
+          </Callout>
+        ) : null}
+
+        {!selectionLoading && !selectionError ? (
+          <div
+            aria-label={t('sar:inputs.summary.label')}
+            className="border-grey-border bg-grey-background-light flex flex-wrap items-center justify-between gap-sm rounded-lg border px-sm py-xs text-xs"
+          >
+            <div className="flex flex-wrap items-center gap-xs">
+              <Tag size="small" color={declaredCount > 0 ? 'green' : 'grey'}>
+                {t('sar:inputs.summary.declared', { count: declaredCount })}
+              </Tag>
+              <Tag size="small" color="grey">
+                {t('sar:inputs.summary.context_only', { count: contextOnlyCount })}
+              </Tag>
+              <span className="text-grey-secondary">{t('sar:inputs.summary.tables', { count: tableCount })}</span>
+              {contextOnlyCount > 0 ? (
+                <span className="text-grey-secondary">· {t('sar:inputs.summary.context_hint')}</span>
+              ) : null}
+            </div>
+            {selectionPending ? (
+              <span role="status" className="flex items-center gap-xs text-grey-secondary">
+                <Spinner className="size-3.5" />
+                {t('sar:inputs.saving')}
+              </span>
+            ) : null}
+          </div>
+        ) : null}
+
+        <Tabs variant="pills" value={activeTable?.name} onValueChange={(table) => onPlaceChange({ table })}>
+          {orderedTables.map((table) => {
+            const counts = tableCounts.get(table.name);
+            const selectedCount = counts?.selected ?? 0;
+            const candidateCount = counts?.candidates ?? 0;
+            const isEmpty = selectedCount === 0 && candidateCount === 0;
+            const breakdownTitle =
+              counts && selectedCount > 0
+                ? t('sar:inputs.summary.table_breakdown', {
+                    declared: counts.declared,
+                    contextOnly: counts.contextOnly,
+                  })
+                : undefined;
+            return (
+              <Tabs.Button
+                key={table.name}
+                value={table.name}
+                title={breakdownTitle}
+                className={cn(isEmpty && 'opacity-70')}
+              >
+                {table.name}
+                {selectedCount > 0 ? <Tabs.Count>{selectedCount}</Tabs.Count> : null}
+              </Tabs.Button>
+            );
+          })}
+        </Tabs>
+
+        {activeTable ? (
+          candidatesQuery.isPending || selectionLoading ? (
+            <Spinner className="size-5" />
+          ) : candidatesQuery.isError || selectionError ? (
+            <p className="text-red-primary">{t('common:global_error')}</p>
+          ) : (
+            <SarTableTab
+              key={activeTable.name}
+              sarId={sar.id}
+              formatKey={sar.formatKey}
+              table={activeTable}
+              candidates={candidates}
+              selection={selection}
+              disabled={selectionDisabled}
+              activeObjectId={place.object}
+              onActiveObjectChange={(object) => onPlaceChange({ table: activeTable.name, object })}
+              onGoTo={(object) => onPlaceChange({ table: object.table, object: object.objectId })}
+              onToggle={toggleSelected}
+              onSuggestionChange={changeSuggestion}
+            />
+          )
+        ) : null}
+      </div>
+      {frozen ? null : (
+        <footer className="border-grey-border flex shrink-0 items-center gap-md border-t px-md py-sm">
+          <div className="flex flex-1 flex-col gap-2xs">
+            <SarGenerateBlockers blockers={blockers} canEditFormatParameters={canEditFormatParameters} />
+            <p id={freezeNoticeId} className="flex items-center gap-xs text-xs text-grey-secondary">
+              <Icon icon="lock" className="size-3.5 shrink-0" aria-hidden />
+              <span>{t('sar:inputs.freeze_notice')}</span>
+            </p>
+          </div>
+          <ShortcutButton
+            tone="primary"
+            hotkeys={['Mod+Enter']}
+            aria-label={t('sar:inputs.generate')}
+            aria-keyshortcuts="Meta+Enter Control+Enter"
+            aria-describedby={freezeNoticeId}
+            disabled={!canGenerate}
+            onClick={() => void startGeneration()}
+          >
+            {t('sar:inputs.generate')}
+          </ShortcutButton>
+        </footer>
+      )}
+    </div>
+  );
+}

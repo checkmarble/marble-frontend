@@ -1,0 +1,28 @@
+{
+  "values": {
+    "declarant.coordonnees.nom": "Dupont",
+    "declarant.coordonnees.prenom": "Jean",
+    "organisme.adresse.codePostal": "75002",
+    "organisme.adresse.nomVoie": "Rue de la Paix",
+    "organisme.adresse.pays": "FR",
+    "organisme.adresse.ville": "Paris",
+    "organisme.libelle": "Banque Exemple SA",
+    "organisme.numIdPro": "123456789",
+    "organisme.profession": "BANQUE"
+  },
+  "issues": [
+    {
+      "path": "organisme.profession",
+      "code": "unknown_code",
+      "message": "unknown code in list liste_ref_professions.csv",
+      "severity": "blocking",
+      "params": {
+        "code_list": "liste_ref_professions.csv",
+        "value": "BANQUE"
+      }
+    }
+  ],
+  "missing": ["declarant.coordonnees.courriel", "declarant.coordonnees.tel", "organisme.adresse.tel"],
+  "invalid": ["organisme.profession"],
+  "complete": false
+}

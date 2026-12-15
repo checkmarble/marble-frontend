@@ -1,4 +1,5 @@
 import { type AppConfig } from '@app-builder/models/app-config';
+import { emptyFeatureAccesses } from '@app-builder/models/feature-access';
 import { noFeatureFlags } from '@app-builder/models/feature-flags';
 import { adaptCurrentUser } from '@app-builder/models/user';
 import { describe, expect, it } from 'vitest';
@@ -23,8 +24,8 @@ describe('custom roles settings access', () => {
     const without = adaptCurrentUser({ credentials: { ...credentials, roles: ['ADMIN'] } });
     const withPermission = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
-    expect(findSetting(getSettingsAccess(without, config, [], flags), 'roles')).toBeUndefined();
-    const sections = getSettingsAccess(withPermission, config, [], flags);
+    expect(findSetting(getSettingsAccess(without, emptyFeatureAccesses(), config, [], flags), 'roles')).toBeUndefined();
+    const sections = getSettingsAccess(withPermission, emptyFeatureAccesses(), config, [], flags);
     expect(findSetting(sections, 'roles')?.to).toBe('/settings/roles');
     expect(findSetting(sections, 'users')).toBeUndefined();
   });
@@ -32,7 +33,9 @@ describe('custom roles settings access', () => {
   it('hides custom roles when the feature flag is off', () => {
     const user = adaptCurrentUser({ credentials: { ...credentials, permissions: ['MANAGE_ROLES'] } });
 
-    expect(findSetting(getSettingsAccess(user, config, [], noFeatureFlags), 'roles')).toBeUndefined();
+    expect(
+      findSetting(getSettingsAccess(user, emptyFeatureAccesses(), config, [], noFeatureFlags), 'roles'),
+    ).toBeUndefined();
   });
 });
 
@@ -49,12 +52,14 @@ describe('settings gated by permission rather than the ADMIN role', () => {
   it('gates each entry on its backend check: permissions, and the ADMIN role for audit logs', () => {
     const custom = getSettingsAccess(
       adaptCurrentUser({ credentials: { ...credentials, permissions: ['ORGANIZATIONS_UPDATE'] } }),
+      emptyFeatureAccesses(),
       config,
       [],
       noFeatureFlags,
     );
     const admin = getSettingsAccess(
       adaptCurrentUser({ credentials: { ...credentials, roles: ['ADMIN'] } }),
+      emptyFeatureAccesses(),
       config,
       [],
       noFeatureFlags,
@@ -72,9 +77,15 @@ describe('settings gated by permission rather than the ADMIN role', () => {
     const inboxEditor = adaptCurrentUser({ credentials: { ...credentials, permissions: ['INBOX_EDITOR'] } });
 
     expect(
-      getSettingsAccess(reader, config, [], noFeatureFlags).find((group) => group.key === 'case_manager'),
+      getSettingsAccess(reader, emptyFeatureAccesses(), config, [], noFeatureFlags).find(
+        (group) => group.key === 'case_manager',
+      ),
     ).toBeUndefined();
-    expect(findSetting(getSettingsAccess(tagManager, config, [], noFeatureFlags), 'tags')).toBeDefined();
-    expect(findSetting(getSettingsAccess(inboxEditor, config, [], noFeatureFlags), 'inboxes')).toBeDefined();
+    expect(
+      findSetting(getSettingsAccess(tagManager, emptyFeatureAccesses(), config, [], noFeatureFlags), 'tags'),
+    ).toBeDefined();
+    expect(
+      findSetting(getSettingsAccess(inboxEditor, emptyFeatureAccesses(), config, [], noFeatureFlags), 'inboxes'),
+    ).toBeDefined();
   });
 });
