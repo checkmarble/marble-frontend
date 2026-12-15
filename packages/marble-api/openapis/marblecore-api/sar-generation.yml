@@ -825,6 +825,12 @@
       - bearerAuth: []
     parameters:
       - $ref: '#/components/parameters/questionId'
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarDismissQuestionBodyDto'
     responses:
       '204':
         description: The question was dismissed
@@ -1317,6 +1323,315 @@
       '409':
         $ref: '#/components/responses/SarError'
 
+/sar-declarations/{declarationId}/pre-fill:
+  post:
+    tags:
+      - SAR generation
+    summary: Start the standalone pre-fill of a SAR's Inputs
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. Suggests Inputs from the case and raises early Questions before
+      the first Draft. The backend may also start it when the SAR is created.
+    operationId: startSarPrefill
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '202':
+        description: The started pre-fill job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-generation-jobs/{jobId}/cancel:
+  post:
+    tags:
+      - SAR generation
+    summary: Stop a running pre-fill, Draft or Re-check job
+    description: >-
+      Proposed in MAR-2570 (MAR-2548), not served yet. Values already written stay; Human values are never touched.
+    operationId: cancelSarJob
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/jobId'
+    responses:
+      '200':
+        description: The stopped job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/suggestions:
+  patch:
+    tags:
+      - SAR generation
+    summary: Exclude a suggested input, or restore an excluded suggestion
+    description: Proposed in MAR-2545 (MAR-2548), not served yet. Including a suggestion goes through the selection.
+    operationId: updateSarSuggestions
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateSuggestionsBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/issues/ignore:
+  post:
+    tags:
+      - SAR generation
+    summary: Ignore Warnings, or restore ignored ones
+    description: >-
+      Proposed in MAR-2570 (MAR-2548), not served yet. Persisted on the SAR, apart from Question dismissal. Blocking
+      issues are refused.
+    operationId: ignoreSarIssues
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarIgnoreIssuesBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-questions/{questionId}/undo:
+  post:
+    tags:
+      - SAR generation
+    summary: Undo the answer to a Question
+    description: >-
+      Proposed in MAR-2570 (MAR-2548), not served yet. Restores the values the answer wrote and reopens the Question in
+      one write, or refuses with sar_version_conflict when the SAR changed since.
+    operationId: undoSarQuestion
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/questionId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarVersionBodyDto'
+    responses:
+      '200':
+        description: The restored declaration and the reopened Question
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarUndoQuestionResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/messages:
+  get:
+    tags:
+      - SAR generation
+    summary: List the Case Agent chat of a SAR
+    description: Proposed in MAR-2545 (MAR-2548), not served yet.
+    operationId: listSarMessages
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The messages, oldest first
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarMessageDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  post:
+    tags:
+      - SAR generation
+    summary: Ask the Case Agent a question about the SAR, optionally scoped to one Fact
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. The reply cites its sources and may propose changes; a proposal
+      is never applied until the analyst accepts it.
+    operationId: postSarMessage
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarPostMessageBodyDto'
+    responses:
+      '200':
+        description: The analyst's message and the Case Agent's reply
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarPostMessageResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/messages/{messageId}/actions/{actionId}:
+  post:
+    tags:
+      - SAR generation
+    summary: Accept or refuse a change the Case Agent proposed in the chat
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. Accepting writes the change with the given version and refuses
+      with sar_version_conflict on a stale one. It never replaces a Human value the proposal did not name.
+    operationId: decideSarMessageAction
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: messageId
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - name: actionId
+        in: path
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarDecideMessageActionBodyDto'
+    responses:
+      '200':
+        description: The updated message, and the declaration when the change was applied
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDecideMessageActionResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/audit-trail:
+  get:
+    tags:
+      - SAR generation
+    summary: List every recorded event of a SAR for its Audit trail
+    description: >-
+      Proposed in MAR-2545 (MAR-2548), not served yet. Questions, answers, edits, decisions, chat messages, jobs and
+      transitions, oldest first. The case timeline keeps only the SAR's transitions.
+    operationId: listSarAuditTrail
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The events, oldest first
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarAuditEventDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
 components:
   parameters:
     caseId:
@@ -1664,6 +1979,9 @@ components:
           type: object
           additionalProperties:
             type: string
+        ignored:
+          type: boolean
+          description: Proposed in MAR-2570 (MAR-2548). A Warning the analyst chose to ignore.
 
     SarFormatSettingsDto:
       type: object
@@ -1752,6 +2070,11 @@ components:
           format: uuid
         cleared:
           type: boolean
+        alternatives:
+          type: array
+          description: Proposed in MAR-2570 (MAR-2548). Ranked runner-up values, best first.
+          items:
+            $ref: '#/components/schemas/SarValueAlternativeDto'
 
     SarObjectRefDto:
       type: object
@@ -1882,6 +2205,11 @@ components:
           nullable: true
         generation:
           nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarGenerationStateDto'
+        prefill:
+          nullable: true
+          description: Proposed in MAR-2548. The latest standalone pre-fill of the Inputs.
           allOf:
             - $ref: '#/components/schemas/SarGenerationStateDto'
         document:
@@ -2189,6 +2517,10 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/SarReachedFromDto'
+        suggestion:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarSuggestionDto'
 
     SarNavigateResponseDto:
       type: object
@@ -2312,7 +2644,8 @@ components:
           format: uuid
         kind:
           type: string
-          enum: [generate, review]
+          description: prefill is proposed in MAR-2548.
+          enum: [generate, review, prefill]
         status:
           $ref: '#/components/schemas/SarJobStatusDto'
         done:
@@ -2397,6 +2730,19 @@ components:
           nullable: true
           items:
             $ref: '#/components/schemas/SarQuestionOptionDto'
+        reason:
+          type: string
+          description: Proposed in MAR-2548. Why the Case Agent asks.
+        objects:
+          type: array
+          description: Proposed in MAR-2548. The Inputs the Question is about, for Questions raised before the first Draft.
+          items:
+            $ref: '#/components/schemas/SarObjectRefDto'
+        sources:
+          type: array
+          description: Proposed in MAR-2570 (MAR-2548). What the Question cites.
+          items:
+            $ref: '#/components/schemas/SarCitationDto'
         created_at:
           type: string
           format: date-time
@@ -2459,6 +2805,18 @@ components:
           description: Frozen list of supporting documents attached at filing.
           items:
             $ref: '#/components/schemas/SarExportDocumentDto'
+        case_event_id:
+          type: string
+          format: uuid
+          description: Proposed in MAR-2548. The case timeline event recorded for the filing.
+        package_downloaded_at:
+          type: string
+          format: date-time
+          description: Proposed in MAR-2548. Set only when the backend recorded the package download.
+        reminder_at:
+          type: string
+          format: date
+          description: Proposed in MAR-2548. Set only when the backend scheduled a follow-up reminder.
 
     SarTransitionDto:
       type: object
@@ -2903,3 +3261,254 @@ components:
           type: string
           maxLength: 2000
           nullable: true
+
+    SarCitationDto:
+      type: object
+      description: Proposed in MAR-2548. Something a Question, suggestion or chat reply relies on.
+      required: [kind, label]
+      properties:
+        kind:
+          type: string
+          enum: [object, alert, document, rule, note]
+        label:
+          type: string
+        table:
+          type: string
+        object_id:
+          type: string
+        reference:
+          type: string
+          description: A rule or guide reference, or a case file id.
+
+    SarSuggestionDto:
+      type: object
+      description: Proposed in MAR-2548. Why the pre-fill suggests an input, and what the analyst decided.
+      required: [state, reason]
+      properties:
+        state:
+          type: string
+          enum: [suggested, included, excluded]
+        reason:
+          type: string
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarCitationDto'
+
+    SarValueAlternativeDto:
+      type: object
+      description: Proposed in MAR-2548. A ranked runner-up for a Case Agent value, with categorical confidence only.
+      required: [value, confidence]
+      properties:
+        value:
+          type: string
+        label:
+          type: string
+        confidence:
+          type: string
+          enum: [low, medium, high]
+
+    SarSuggestionUpdateDto:
+      type: object
+      required: [table, object_id, state]
+      properties:
+        table:
+          type: string
+        object_id:
+          type: string
+        state:
+          type: string
+          enum: [suggested, excluded]
+
+    SarUpdateSuggestionsBodyDto:
+      type: object
+      required: [version, updates]
+      properties:
+        version:
+          type: integer
+        updates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarSuggestionUpdateDto'
+
+    SarIssueRefDto:
+      type: object
+      required: [path, code]
+      properties:
+        path:
+          type: string
+        code:
+          type: string
+
+    SarIgnoreIssuesBodyDto:
+      type: object
+      required: [version, issues, ignored]
+      properties:
+        version:
+          type: integer
+        issues:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarIssueRefDto'
+        ignored:
+          type: boolean
+
+    SarDismissQuestionBodyDto:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 2000
+          description: Proposed in MAR-2570 (MAR-2548). Why the analyst keeps their Human value.
+
+    SarUndoQuestionResponseDto:
+      type: object
+      required: [declaration, question]
+      properties:
+        declaration:
+          $ref: '#/components/schemas/SarDeclarationDto'
+        question:
+          $ref: '#/components/schemas/SarQuestionDto'
+
+    SarProposedChangeDto:
+      type: object
+      required: [path, to]
+      properties:
+        path:
+          type: string
+        from:
+          type: string
+          nullable: true
+        to:
+          type: string
+        replaces_human_value:
+          type: boolean
+
+    SarProposedActionDto:
+      type: object
+      description: Proposed in MAR-2548. A change the Case Agent offers in the chat, applied only once accepted.
+      required: [id, label, kind, status]
+      properties:
+        id:
+          type: string
+        label:
+          type: string
+        kind:
+          type: string
+          enum: [set_values, include_object, exclude_object, update_structured_context]
+        status:
+          type: string
+          enum: [proposed, accepted, refused, expired]
+        changes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarProposedChangeDto'
+        object:
+          $ref: '#/components/schemas/SarObjectRefDto'
+        section:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+        text:
+          type: string
+
+    SarMessageDto:
+      type: object
+      description: Proposed in MAR-2548. One message of the Case Agent chat.
+      required: [id, role, text, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        role:
+          type: string
+          enum: [analyst, agent]
+        author_id:
+          type: string
+          format: uuid
+        text:
+          type: string
+        path:
+          type: string
+          description: The Fact the message is scoped to.
+        sources:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarCitationDto'
+        proposed_actions:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarProposedActionDto'
+        created_at:
+          type: string
+          format: date-time
+
+    SarPostMessageBodyDto:
+      type: object
+      required: [version, text]
+      properties:
+        version:
+          type: integer
+        text:
+          type: string
+          maxLength: 4000
+        path:
+          type: string
+
+    SarPostMessageResponseDto:
+      type: object
+      required: [messages]
+      properties:
+        messages:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarMessageDto'
+
+    SarDecideMessageActionBodyDto:
+      type: object
+      required: [version, decision]
+      properties:
+        version:
+          type: integer
+        decision:
+          type: string
+          enum: [accept, refuse]
+
+    SarDecideMessageActionResponseDto:
+      type: object
+      required: [message]
+      properties:
+        message:
+          $ref: '#/components/schemas/SarMessageDto'
+        declaration:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDeclarationDto'
+
+    SarAuditEventDto:
+      type: object
+      description: Proposed in MAR-2548. One event of the SAR's Audit trail.
+      required: [id, step, kind, actor, summary, created_at]
+      properties:
+        id:
+          type: string
+          format: uuid
+        step:
+          type: string
+          enum: [inputs, draft, review]
+        kind:
+          type: string
+          enum: [question, answer, edit, decision, message, transition, job]
+        actor:
+          type: string
+          enum: [agent, analyst, system]
+        actor_id:
+          type: string
+          format: uuid
+        summary:
+          type: string
+        path:
+          type: string
+        detail:
+          type: string
+        created_at:
+          type: string
+          format: date-time

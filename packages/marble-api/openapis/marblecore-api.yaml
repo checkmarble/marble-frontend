@@ -241,6 +241,22 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1structured-context~1{section}~1rewrite
   /sar-declarations/{declarationId}/confidence-ratings/{sectionKey}:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1confidence-ratings~1{sectionKey}
+  /sar-declarations/{declarationId}/pre-fill:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1pre-fill
+  /sar-generation-jobs/{jobId}/cancel:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-generation-jobs~1{jobId}~1cancel
+  /sar-declarations/{declarationId}/suggestions:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1suggestions
+  /sar-declarations/{declarationId}/issues/ignore:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1issues~1ignore
+  /sar-questions/{questionId}/undo:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1undo
+  /sar-declarations/{declarationId}/messages:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1messages
+  /sar-declarations/{declarationId}/messages/{messageId}/actions/{actionId}:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1messages~1{messageId}~1actions~1{actionId}
+  /sar-declarations/{declarationId}/audit-trail:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1audit-trail
 
   # TAGS
 

@@ -33,6 +33,9 @@ export function SarGenerateBlockers({
                   t('sar:inputs.blockers.format_parameters_incomplete_ask_admin')
                 ),
               )
+              .with({ reason: 'blocking_questions' }, ({ count }) =>
+                t('sar:inputs.blockers.blocking_questions', { count }),
+              )
               .exhaustive()}
           </span>
         </li>

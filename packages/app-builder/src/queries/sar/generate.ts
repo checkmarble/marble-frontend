@@ -1,5 +1,11 @@
 import { isSarLocked, type Sar, type SarJob, type SarRefusal } from '@app-builder/models/sar';
-import { generateSarFn, resumeSarJobFn, startSarReviewCheckFn } from '@app-builder/server-fns/sar';
+import {
+  cancelSarJobFn,
+  generateSarFn,
+  resumeSarJobFn,
+  startSarPrefillFn,
+  startSarReviewCheckFn,
+} from '@app-builder/server-fns/sar';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import toast from 'react-hot-toast';
@@ -8,6 +14,7 @@ import { sarJobQueryKey } from './job';
 import { sarQueryKey } from './sar';
 import { isSarRefusal, useSettleSarWrite } from './sar-write';
 import { flushPendingSarWrites } from './save-state';
+import { sarInputsQueryKey } from './selection';
 
 /** Settles a job write: the job goes to the cache and the SAR is refetched to carry its new generation. */
 function useSettleSarJobWrite(sar: Sar) {
@@ -74,6 +81,35 @@ export function useStartSarReviewCheckMutation(sar: Sar) {
     mutationFn: async () => {
       if (!(await guard())) return null;
       return settle(await startSarReviewCheck({ data: { sarId: sar.id } }));
+    },
+  });
+}
+
+/** The standalone pre-fill suggests Inputs and raises early Questions; the Inputs stay browsable while it runs. */
+export function useStartSarPrefillMutation(sar: Sar) {
+  const startSarPrefill = useServerFn(startSarPrefillFn);
+  const guard = useGuardSarPendingWrites(sar);
+  const settle = useSettleSarJobWrite(sar);
+  return useMutation({
+    mutationKey: ['sar', 'prefill', sar.id],
+    mutationFn: async () => {
+      if (!(await guard())) return null;
+      return settle(await startSarPrefill({ data: { sarId: sar.id } }));
+    },
+  });
+}
+
+/** Stopping keeps what the job already wrote; the SAR and its Inputs are refetched to show it. */
+export function useCancelSarJobMutation(sar: Sar) {
+  const cancelSarJob = useServerFn(cancelSarJobFn);
+  const queryClient = useQueryClient();
+  const settle = useSettleSarJobWrite(sar);
+  return useMutation({
+    mutationKey: ['sar', 'cancel-job', sar.id],
+    mutationFn: async (jobId: string) => {
+      const job = await settle(await cancelSarJob({ data: { jobId } }));
+      if (job) await queryClient.invalidateQueries({ queryKey: sarInputsQueryKey(sar.id) });
+      return job;
     },
   });
 }

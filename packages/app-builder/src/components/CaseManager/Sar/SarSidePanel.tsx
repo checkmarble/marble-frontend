@@ -14,6 +14,7 @@ import {
 } from '@app-builder/models/sar';
 import {
   isSarDraftReadOnly,
+  sarConfidenceSummary,
   sarFieldAtPath,
   sarPathLabel,
   sarQuestionAnswerablePaths,
@@ -36,7 +37,7 @@ import { useSarExportsQuery } from '@app-builder/queries/sar/exports';
 import { sarRefusalMessageKey } from '@app-builder/queries/sar/sar-write';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
-import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { canDraftSarComplement, sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { useIsMutating } from '@tanstack/react-query';
@@ -44,7 +45,7 @@ import { isRedirect, Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cn, Input, Tabs, Tag, Typo } from 'ui-design-system';
+import { Button, Card, cn, Input, Tabs, Tag, TextArea, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import {
   AnswerUndoBanner,
@@ -55,8 +56,12 @@ import {
   type SarLastAnswerUndo,
   WorkingJobCard,
 } from './SarAgentCards';
+import { SAR_CHAT_INPUT_ID, SarAgentChat, SarCitations } from './SarAgentChat';
+import { SarAuditTrailTab, SarFoldedSteps } from './SarAuditTrail';
 import { ExpandableText, truncateAtWordBoundary } from './SarExpandableText';
 import { SarFieldInput } from './SarFieldInput';
+import { SarDraftComplementAction, useFormatSarDate } from './SarLifecycle';
+import { PrefillCard } from './SarPrefillCard';
 import {
   buildQuestionAnswerUndo,
   buildQuestionOptionUndo,
@@ -64,7 +69,7 @@ import {
   questionOptionDestructiveness,
 } from './sarAgentUndo';
 
-export type SarSidePanelTab = 'questions' | 'case';
+export type SarSidePanelTab = 'questions' | 'case' | 'audit';
 
 function sarQuestionDomId(questionId: string): string {
   return `sar-question-${questionId}`;
@@ -95,6 +100,8 @@ type SarSidePanelProps = {
   caseClients?: CaseClient[];
   dataModel: DataModel;
   onTriggerReviewAction?: () => void;
+  hasCurrentSar?: boolean;
+  onComplementCreated?: (created: Sar) => void;
 };
 
 const PANEL_TAB_BUTTON_CLASS = 'h-6 rounded-md px-sm text-xs';
@@ -117,11 +124,18 @@ export function SarSidePanel({
   caseClients,
   dataModel,
   onTriggerReviewAction,
+  hasCurrentSar = false,
+  onComplementCreated,
 }: SarSidePanelProps) {
   const { t } = useTranslation(['sar']);
+  const capabilities = useSarCapabilities();
   const tabsId = useId();
   const questionsQuery = useSarQuestionsQuery(sar);
+  const schemaQuery = useSarSchemaQuery(sar.formatKey);
+  const questionsEnabled = sar.generation !== null || (capabilities.prefill && sar.prefill !== null);
   const openQuestions = (questionsQuery.data ?? []).filter((question) => question.status === 'open');
+  const [auditStep, setAuditStep] = useState<SarStep | null>(null);
+  const shownTab = tab === 'audit' && !capabilities.auditTrail ? 'questions' : tab;
   const [guided, setGuided] = useState(true);
   const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
@@ -171,8 +185,11 @@ export function SarSidePanel({
           <Tabs
             id={tabsId}
             variant="pills"
-            value={tab}
-            onValueChange={(next) => onTabChange(next === 'case' ? 'case' : 'questions')}
+            value={shownTab}
+            onValueChange={(next) => {
+              if (next === 'audit') setAuditStep(null);
+              onTabChange(next === 'case' || next === 'audit' ? next : 'questions');
+            }}
           >
             <Tabs.Button value="case" className={PANEL_TAB_BUTTON_CLASS}>
               {t('sar:panel.tabs.case')}
@@ -181,6 +198,11 @@ export function SarSidePanel({
               {t('sar:panel.tabs.case_agent')}
               {openQuestions.length > 0 ? <Tabs.Count>{openQuestions.length}</Tabs.Count> : null}
             </Tabs.Button>
+            {capabilities.auditTrail ? (
+              <Tabs.Button value="audit" className={PANEL_TAB_BUTTON_CLASS}>
+                {t('sar:panel.tabs.audit_trail')}
+              </Tabs.Button>
+            ) : null}
           </Tabs>
           <Button
             variant="secondary"
@@ -200,16 +222,25 @@ export function SarSidePanel({
     >
       <Tabs.Panel
         tabsId={tabsId}
-        value={tab}
+        value={shownTab}
         className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto overscroll-y-contain p-3"
       >
-        {tab === 'questions' ? (
+        {shownTab === 'audit' ? (
+          <SarAuditTrailTab
+            key={auditStep ?? 'all'}
+            sar={sar}
+            schema={schemaQuery.data}
+            initialStep={auditStep}
+            onJumpToField={onJumpToField}
+          />
+        ) : shownTab === 'questions' ? (
           <CaseAgentTab
             sar={sar}
             step={step}
             activeJobId={activeJobId}
             questions={openQuestions}
-            isPending={sar.generation !== null && questionsQuery.isPending}
+            questionsEnabled={questionsEnabled}
+            isPending={questionsEnabled && questionsQuery.isPending}
             isError={questionsQuery.isError}
             guided={guided}
             onGuidedChange={setGuided}
@@ -226,6 +257,12 @@ export function SarSidePanel({
             onJumpToField={onJumpToField}
             onJumpToObject={onJumpToObject}
             onTriggerReviewAction={onTriggerReviewAction}
+            hasCurrentSar={hasCurrentSar}
+            onComplementCreated={onComplementCreated}
+            onShowStep={(step) => {
+              setAuditStep(step);
+              onTabChange('audit');
+            }}
           />
         ) : (
           <CaseTab caseDetail={caseDetail} caseClients={caseClients} dataModel={dataModel} />
@@ -257,11 +294,19 @@ function CaseAgentTab({
   onJumpToField,
   onJumpToObject,
   onTriggerReviewAction,
+  questionsEnabled,
+  hasCurrentSar,
+  onComplementCreated,
+  onShowStep,
 }: {
   sar: Sar;
   step: SarStep;
   activeJobId: string | null;
   questions: SarQuestion[];
+  questionsEnabled: boolean;
+  hasCurrentSar: boolean;
+  onComplementCreated?: (created: Sar) => void;
+  onShowStep: (step: SarStep) => void;
   isPending: boolean;
   isError: boolean;
   guided: boolean;
@@ -281,21 +326,13 @@ function CaseAgentTab({
   onTriggerReviewAction?: () => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
-  const { confidenceRatings } = useSarCapabilities();
+  const capabilities = useSarCapabilities();
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   const selectionQuery = useSarSelectionQuery(sar.id);
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
   const tableNames = dataModel.map((table) => table.name);
   const knownObjects = collectKnownObjects(sar, selectionQuery.data, caseClients);
-
-  if (sar.generation === null) {
-    return (
-      <>
-        <InputsReadyCard canEditFormatParameters={canEditFormatParameters} />
-        <p className="text-xs text-grey-secondary">{t('sar:panel.questions.before_draft')}</p>
-      </>
-    );
-  }
+  const beforeDraft = sar.generation === null;
 
   const orderedQuestions = [...questions].sort((a, b) => questionPriority(a) - questionPriority(b));
   const activeQuestion =
@@ -308,6 +345,8 @@ function CaseAgentTab({
   const guideToQuestionField = (question: SarQuestion | undefined) => {
     if (step === 'draft' && question?.paths[0]) {
       onJumpToField(question.paths[0]);
+    } else if (step === 'inputs' && question?.objects?.[0]) {
+      onJumpToObject(question.objects[0]);
     }
   };
 
@@ -348,12 +387,26 @@ function CaseAgentTab({
 
   return (
     <>
+      {capabilities.auditTrail ? <SarFoldedSteps sar={sar} step={step} onShow={onShowStep} /> : null}
       {activeJobId ? <WorkingJobCard sar={sar} schema={schemaQuery.data} jobId={activeJobId} /> : null}
+      {beforeDraft && capabilities.prefill ? (
+        <PrefillCard sar={sar} questions={questions} onJumpToObject={onJumpToObject} />
+      ) : null}
+      {beforeDraft ? <InputsReadyCard canEditFormatParameters={canEditFormatParameters} /> : null}
       {lastAnswerUndo ? (
-        <AnswerUndoBanner sar={sar} undo={lastAnswerUndo} onDone={() => onLastAnswerUndoChange(null)} />
+        <AnswerUndoBanner
+          sar={sar}
+          undo={lastAnswerUndo}
+          onDone={() => onLastAnswerUndoChange(null)}
+          onShowSaved={sar.generation !== null ? onJumpToField : undefined}
+        />
       ) : null}
 
-      {isPending ? (
+      {!questionsEnabled ? (
+        beforeDraft && !capabilities.prefill ? (
+          <p className="text-xs text-grey-secondary">{t('sar:panel.questions.before_draft')}</p>
+        ) : null
+      ) : isPending ? (
         <Spinner className="size-5" />
       ) : isError ? (
         <p className="text-xs text-red-primary">{t('common:global_error')}</p>
@@ -440,6 +493,7 @@ function CaseAgentTab({
           path={focusedFieldPath}
           onClose={onClearFocusedField}
           onPreviewObject={setPreviewed}
+          onAskAbout={capabilities.chat ? () => document.getElementById(SAR_CHAT_INPUT_ID)?.focus() : undefined}
         />
       ) : null}
 
@@ -461,8 +515,23 @@ function CaseAgentTab({
         />
       ) : null}
 
-      {step === 'review' && confidenceRatings ? (
+      {step === 'review' && (capabilities.confidenceRatings || capabilities.lifecycle) ? (
         <ReviewReadinessPanelCard sar={sar} schema={schemaQuery.data} onTriggerReviewAction={onTriggerReviewAction} />
+      ) : null}
+
+      {step === 'review' ? (
+        <FiledFollowUpCard sar={sar} hasCurrentSar={hasCurrentSar} onComplementCreated={onComplementCreated} />
+      ) : null}
+
+      {capabilities.chat ? (
+        <SarAgentChat
+          sar={sar}
+          schema={schemaQuery.data}
+          step={step}
+          focusedFieldPath={focusedFieldPath}
+          onJumpToField={onJumpToField}
+          onJumpToObject={onJumpToObject}
+        />
       ) : null}
 
       {previewed ? (
@@ -476,6 +545,10 @@ function CaseAgentTab({
   );
 }
 
+/**
+ * Figma A11 · Before sending: the actual checks, attachments and Human values, when known, and the footer's action
+ * behind the same send, filing and rating gates.
+ */
 function ReviewReadinessPanelCard({
   sar,
   schema,
@@ -493,14 +566,13 @@ function ReviewReadinessPanelCard({
   const exporting = useIsMutating({ mutationKey: ['sar', 'create-export', sar.id] }) > 0;
   const { primary } = sarReviewActions(sar, capabilities);
 
-  if (!capabilities.confidenceRatings) return null;
-  const sections = sarRatableSections(sar, schema);
-  const role = actingConfidenceRatingRole(sar, capabilities);
+  const sections = capabilities.confidenceRatings ? sarRatableSections(sar, schema) : [];
+  const role = capabilities.confidenceRatings ? actingConfidenceRatingRole(sar, capabilities) : null;
   const progress =
     role && sections.length > 0
       ? sarConfidenceRatingsProgress({ sections, ratings: sar.confidenceRatings, role })
       : null;
-  if (!progress && isSarLocked(sar)) return null;
+  if (isSarLocked(sar) && !progress) return null;
 
   const exports = exportsQuery.data ?? [];
   const latest = exports[0] ?? null;
@@ -513,6 +585,12 @@ function ReviewReadinessPanelCard({
   const ratingsBlocked = Boolean(progress && !progress.complete);
   const actionBlocked = exporting || ratingsBlocked || (primary === 'file' && filingBlockers.length > 0);
   const linkedCount = documentsQuery.data?.documents.filter((doc) => doc.selected).length ?? sar.linkedDocumentsCount;
+  const blockingCount = sar.issues.filter((issue) => issue.severity === 'blocking').length;
+  const warningCount = sar.issues.filter(
+    (issue) => issue.severity === 'warning' && !(capabilities.warningTriage && issue.ignored),
+  ).length;
+  const { humanCount } = sarConfidenceSummary(sar);
+  const xsdCheck = latest && latest.version === sar.version ? latest.xsdCheck : null;
   const actionLabel =
     primary === 'file'
       ? sar.status === 'in_review'
@@ -537,15 +615,44 @@ function ReviewReadinessPanelCard({
           </Tag>
         ) : null}
       </div>
-      {capabilities.documents && linkedCount !== null && linkedCount !== undefined ? (
-        <p className="text-grey-secondary">{t('sar:documents.linked_count', { count: linkedCount })}</p>
-      ) : null}
+      <ul aria-label={t('sar:panel.review.checks')} className="flex flex-col gap-1 text-grey-primary">
+        {xsdCheck ? (
+          <li className="flex items-center gap-xs">
+            <Icon
+              icon={xsdCheck.status === 'failed' ? 'cross' : 'tick'}
+              className={cn(
+                'size-3.5 shrink-0',
+                xsdCheck.status === 'failed' ? 'text-red-primary' : 'text-green-primary',
+              )}
+              aria-hidden
+            />
+            {xsdCheck.status === 'failed'
+              ? t('sar:panel.review.xsd_failed', { count: xsdCheck.errors.length })
+              : t('sar:panel.review.xsd_passed')}
+          </li>
+        ) : null}
+        <li className="flex items-center gap-xs">
+          <Icon
+            icon={blockingCount > 0 ? 'cross' : 'tick'}
+            className={cn('size-3.5 shrink-0', blockingCount > 0 ? 'text-red-primary' : 'text-green-primary')}
+            aria-hidden
+          />
+          {t('sar:panel.review.blocking', { count: blockingCount })}
+          {warningCount > 0 ? (
+            <span className="text-grey-secondary">· {t('sar:panel.review.warnings', { count: warningCount })}</span>
+          ) : null}
+        </li>
+        {capabilities.documents && linkedCount !== null && linkedCount !== undefined ? (
+          <li className="text-grey-secondary">{t('sar:documents.linked_count', { count: linkedCount })}</li>
+        ) : null}
+        <li className="text-grey-secondary">{t('sar:panel.review.human_values', { count: humanCount })}</li>
+      </ul>
       {ratingsBlocked && progress ? (
         <p id={reasonId} className="text-orange-primary">
           {t('sar:ratings.blocked_summary', { rated: progress.rated, total: progress.total })}
         </p>
       ) : null}
-      {actionLabel && onTriggerReviewAction ? (
+      {actionLabel && onTriggerReviewAction && capabilities.confidenceRatings ? (
         <Button
           variant="primary"
           size="small"
@@ -556,6 +663,60 @@ function ReviewReadinessPanelCard({
         >
           {actionLabel}
         </Button>
+      ) : null}
+    </Card>
+  );
+}
+
+/**
+ * Figma A12 · After filing: the receipt, the case, and the permitted Complement. A timeline event, a package download
+ * or a reminder shows only when the backend recorded it.
+ */
+function FiledFollowUpCard({
+  sar,
+  hasCurrentSar,
+  onComplementCreated,
+}: {
+  sar: Sar;
+  hasCurrentSar: boolean;
+  onComplementCreated?: (created: Sar) => void;
+}) {
+  const { t } = useTranslation(['sar']);
+  const capabilities = useSarCapabilities();
+  const formatDateTime = useFormatDateTime();
+  const formatSarDate = useFormatSarDate();
+  const filing = sar.filing;
+  if (!capabilities.lifecycle || sar.status !== 'filed' || !filing) return null;
+  const canComplement = Boolean(onComplementCreated) && canDraftSarComplement(sar, capabilities, hasCurrentSar);
+
+  return (
+    <Card as="section" aria-label={t('sar:panel.filed.title')} className="flex flex-col gap-sm p-2.5 text-xs">
+      <span className="text-2xs text-green-primary font-semibold uppercase">{t('sar:panel.filed.title')}</span>
+      <ul className="flex flex-col gap-1 text-grey-primary">
+        <li>
+          {t('sar:panel.filed.receipt', { receipt: filing.receiptReference, date: formatSarDate(filing.filedAt) })}
+        </li>
+        {filing.caseEventId ? <li>{t('sar:panel.filed.timeline')}</li> : null}
+        {filing.packageDownloadedAt ? (
+          <li>
+            {t('sar:panel.filed.package_downloaded', {
+              date: formatDateTime(filing.packageDownloadedAt, { dateStyle: 'medium', timeStyle: 'short' }),
+            })}
+          </li>
+        ) : null}
+        {filing.reminderAt ? (
+          <li>{t('sar:panel.filed.reminder', { date: formatSarDate(filing.reminderAt) })}</li>
+        ) : null}
+      </ul>
+      <Link
+        to="/cases/s/$caseId/principal"
+        params={{ caseId: fromUUIDtoSUUID(sar.caseId) }}
+        className="text-xs text-purple-primary self-start hover:underline"
+      >
+        {t('sar:panel.case.open_case')}
+      </Link>
+      {canComplement && onComplementCreated ? (
+        <SarDraftComplementAction sar={sar} onCreated={onComplementCreated} />
       ) : null}
     </Card>
   );
@@ -684,6 +845,7 @@ function PanelQuestionCard({
   onJumpToObject: (object: SarObjectRef) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
+  const { warningTriage } = useSarCapabilities();
   const readOnly = isSarDraftReadOnly(sar);
   const chooseOption = useChooseSarQuestionOptionMutation(sar);
   const answerQuestion = useAnswerSarQuestionMutation(sar);
@@ -693,6 +855,17 @@ function PanelQuestionCard({
   const [selectedPath, setSelectedPath] = useState<string | undefined>(answerablePaths[0]);
   const [dismissError, setDismissError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const [keepReason, setKeepReason] = useState<string | null>(null);
+  const humanPaths = question.paths.filter((path) => sar.values[path]?.humanValue);
+  const canKeepWithReason =
+    warningTriage && question.kind === 'review_finding' && !question.blocking && humanPaths.length > 0;
+  const humanLabelReplacedBy = (option: SarQuestion['options'][number]): string | null => {
+    const fill = option.fills?.find((f) => {
+      const current = sar.values[f.path];
+      return current?.humanValue && current.value !== f.value;
+    });
+    return fill ? (schema ? sarPathLabel(schema, sar, fill.path) : fill.path) : null;
+  };
   const busy = readOnly || chooseOption.isPending || answerQuestion.isPending || dismissQuestion.isPending;
   const targetPath = selectedPath && answerablePaths.includes(selectedPath) ? selectedPath : answerablePaths[0];
   const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
@@ -760,6 +933,7 @@ function PanelQuestionCard({
           sarBefore,
           sarAfter: updated,
           schema,
+          questionId: question.id,
           targetPath,
           answer: trimmed,
         }),
@@ -767,11 +941,12 @@ function PanelQuestionCard({
     }
   }
 
-  async function handleDismiss() {
+  async function handleDismiss(reason?: string) {
     setDismissError(null);
     try {
-      const result = await dismissQuestion.mutateAsync(question.id);
+      const result = await dismissQuestion.mutateAsync(reason ? { questionId: question.id, reason } : question.id);
       if (result.ok) {
+        setKeepReason(null);
         onDismissed();
         return;
       }
@@ -864,6 +1039,29 @@ function PanelQuestionCard({
         </Button>
       ) : null}
 
+      {question.reason ? (
+        <p className="text-xs text-grey-secondary">{t('sar:panel.questions.reason', { reason: question.reason })}</p>
+      ) : null}
+      {question.sources && question.sources.length > 0 ? (
+        <SarCitations citations={question.sources} onJumpToObject={onJumpToObject} />
+      ) : null}
+      {question.objects && question.objects.length > 0 ? (
+        <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
+          <span>{t('sar:panel.questions.objects')}</span>
+          {question.objects.map((object) => (
+            <button
+              key={`${object.table}/${object.objectId}`}
+              type="button"
+              className="text-purple-primary max-w-full cursor-pointer truncate font-medium hover:underline"
+              aria-label={t('sar:inputs.table.go_to', { table: object.table, id: object.objectId })}
+              onClick={() => onJumpToObject(object)}
+            >
+              {object.table} · {object.objectId}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
       {question.paths.length > 0 ? (
         <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
           <span>{t('sar:panel.questions.fields')}</span>
@@ -891,6 +1089,7 @@ function PanelQuestionCard({
             const destructiveness = questionOptionDestructiveness(option);
             const isRemove = destructiveness === 'remove';
             const isClearOnly = destructiveness === 'clear' && (option.fills?.length ?? 0) === 0;
+            const replacedHuman = humanLabelReplacedBy(option);
             return (
               <Button
                 key={option.label}
@@ -903,12 +1102,22 @@ function PanelQuestionCard({
                   isRemove && 'border-red-primary text-red-primary enabled:hover:bg-red-background',
                   isClearOnly && 'border-orange-primary text-orange-primary enabled:hover:bg-orange-background',
                 )}
-                title={option.label}
+                title={
+                  replacedHuman
+                    ? `${option.label} · ${t('sar:panel.questions.replaces_human', { label: replacedHuman })}`
+                    : option.label
+                }
+                aria-description={
+                  replacedHuman ? t('sar:panel.questions.replaces_human', { label: replacedHuman }) : undefined
+                }
                 aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
                 data-sar-question-option
                 onClick={() => void handleChoose(index)}
               >
                 {isRemove ? <Icon icon="delete" className="size-3.5 shrink-0" aria-hidden /> : null}
+                {replacedHuman ? (
+                  <Icon icon="warning" className="size-3.5 shrink-0 text-orange-primary" aria-hidden />
+                ) : null}
                 <span className="truncate">{option.label}</span>
               </Button>
             );
@@ -991,12 +1200,46 @@ function PanelQuestionCard({
         >
           {t('sar:panel.questions.dismiss')}
         </Button>
+        {canKeepWithReason && keepReason === null ? (
+          <Button variant="secondary" appearance="link" size="small" disabled={busy} onClick={() => setKeepReason('')}>
+            {t('sar:panel.questions.keep_mine')}
+          </Button>
+        ) : null}
         {onSkip ? (
           <Button variant="secondary" appearance="link" size="small" disabled={busy} onClick={onSkip}>
             {t('sar:panel.agent.guided.skip')}
           </Button>
         ) : null}
       </div>
+
+      {canKeepWithReason && keepReason !== null ? (
+        <form
+          className="flex flex-col gap-1.5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (keepReason.trim()) void handleDismiss(keepReason.trim());
+          }}
+        >
+          <TextArea
+            rows={2}
+            maxLength={2000}
+            className="text-xs"
+            aria-label={t('sar:panel.questions.keep_reason')}
+            placeholder={t('sar:panel.questions.keep_reason')}
+            value={keepReason}
+            disabled={busy}
+            onChange={(event) => setKeepReason(event.target.value)}
+          />
+          <div className="flex items-center gap-xs">
+            <Button type="submit" variant="primary" size="small" disabled={busy || !keepReason.trim()}>
+              {t('sar:panel.questions.keep_submit')}
+            </Button>
+            <Button variant="secondary" appearance="link" size="small" onClick={() => setKeepReason(null)}>
+              {t('common:cancel')}
+            </Button>
+          </div>
+        </form>
+      ) : null}
 
       {dismissError ? (
         <p role="alert" className="text-xs text-red-primary">

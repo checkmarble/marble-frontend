@@ -371,6 +371,8 @@ function SarWorkspace({
               caseClients={caseClients}
               dataModel={dataModel}
               onTriggerReviewAction={() => setPanelActionRequest((count) => count + 1)}
+              hasCurrentSar={hasCurrentSar}
+              onComplementCreated={onComplementCreated}
             />
           ) : null}
         </div>

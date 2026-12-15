@@ -5,11 +5,14 @@ import {
   answerSarQuestionFn,
   chooseSarQuestionOptionFn,
   dismissSarQuestionFn,
+  ignoreSarIssuesFn,
   listSarQuestionsFn,
   markSarReviewedFn,
   removeSarItemFn,
+  undoSarQuestionFn,
   updateSarFieldsFn,
 } from '@app-builder/server-fns/sar';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { sarQueryKey } from './sar';
@@ -117,10 +120,11 @@ type SarQuestionWriteOptions = { onSend?: (before: Sar) => void };
 /** The Questions of the SAR, fetched again whenever the SAR changes, as answering one may raise another. */
 export function useSarQuestionsQuery(sar: Sar) {
   const listSarQuestions = useServerFn(listSarQuestionsFn);
+  const { prefill } = useSarCapabilities();
   return useQuery({
     queryKey: sarQuestionsQueryKey(sar.id, sar.version),
     queryFn: () => listSarQuestions({ data: { sarId: sar.id } }),
-    enabled: sar.generation !== null,
+    enabled: sar.generation !== null || (prefill && sar.prefill !== null),
     placeholderData: (previous) => previous,
   });
 }
@@ -182,12 +186,13 @@ export function useDismissSarQuestionMutation(sar: Sar) {
   return useMutation({
     mutationKey: ['sar', 'dismiss-question', sar.id],
     scope,
-    mutationFn: async (questionId: string): Promise<DismissSarQuestionResult> => {
+    mutationFn: async (input: string | { questionId: string; reason?: string }): Promise<DismissSarQuestionResult> => {
+      const { questionId, reason } = typeof input === 'string' ? { questionId: input, reason: undefined } : input;
       const attempt = (): Promise<DismissSarQuestionResult> =>
         trackSarWrite(queryClient, sar.id, {
           key: `dismiss-question:${questionId}`,
           run: async () => {
-            const result = await dismissSarQuestion({ data: { questionId } });
+            const result = await dismissSarQuestion({ data: { questionId, ...(reason ? { reason } : {}) } });
             if (!result) return { ok: false, refusal: null };
             await Promise.all([
               queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) }),
@@ -201,5 +206,37 @@ export function useDismissSarQuestionMutation(sar: Sar) {
         });
       return attempt();
     },
+  });
+}
+
+/** Ignoring is a versioned write on the SAR: Warnings come back with `ignored`, Blocking issues are refused. */
+export function useIgnoreSarIssuesMutation(sar: Sar) {
+  const ignoreSarIssues = useServerFn(ignoreSarIssuesFn);
+  const { scope, runWrite } = useSarDraftWrite(sar);
+  return useMutation({
+    mutationKey: ['sar', 'ignore-issues', sar.id],
+    scope,
+    mutationFn: async ({ issues, ignored }: { issues: { path: string; code: string }[]; ignored: boolean }) =>
+      runWrite(`ignore-issues:${issues.map((issue) => `${issue.path}/${issue.code}`).join(',')}`, (version) =>
+        ignoreSarIssues({ data: { sarId: sar.id, version, issues, ignored } }),
+      ),
+  });
+}
+
+/** Restores what the answer wrote and reopens the Question in one write; a stale version is refused. */
+export function useUndoSarQuestionMutation(sar: Sar) {
+  const undoSarQuestion = useServerFn(undoSarQuestionFn);
+  const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
+  return useMutation({
+    mutationKey: ['sar', 'undo-question', sar.id],
+    scope,
+    mutationFn: async ({ questionId, version }: { questionId: string; version: number }) =>
+      runWrite(
+        `undo-question:${questionId}`,
+        () => undoSarQuestion({ data: { questionId, version } }),
+        () => {
+          void queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) });
+        },
+      ),
   });
 }

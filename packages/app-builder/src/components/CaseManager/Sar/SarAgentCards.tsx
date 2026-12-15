@@ -1,15 +1,21 @@
 import { Spinner } from '@app-builder/components/Spinner';
 import { isSarJobRunning, type Sar, type SarObjectRef, type SarValue } from '@app-builder/models/sar';
-import { isSarDraftReadOnly, sarConfidenceSummary, sarPathLabel } from '@app-builder/models/sar-draft';
+import { isSarDraftReadOnly, sarConfidenceSummary, sarFieldAtPath, sarPathLabel } from '@app-builder/models/sar-draft';
 import { type SarSchema } from '@app-builder/models/sar-schema';
-import { useMarkSarReviewedMutation, useUpdateSarFieldsMutation } from '@app-builder/queries/sar/draft';
+import {
+  useMarkSarReviewedMutation,
+  useUndoSarQuestionMutation,
+  useUpdateSarFieldsMutation,
+} from '@app-builder/queries/sar/draft';
+import { useCancelSarJobMutation } from '@app-builder/queries/sar/generate';
 import { useSarJobQuery } from '@app-builder/queries/sar/job';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
 import { hasUnsavedSarChanges, useSarSaveState } from '@app-builder/queries/sar/save-state';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag } from 'ui-design-system';
@@ -69,11 +75,14 @@ export function InputsReadyCard({ canEditFormatParameters }: { canEditFormatPara
 
 /** Figma A7 · Live task checklist card shown in the side panel while a draft or re-check job runs. */
 export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSchema | undefined; jobId: string }) {
-  const { t } = useTranslation(['sar']);
+  const { t } = useTranslation(['sar', 'common']);
+  const { stopJob } = useSarCapabilities();
+  const cancelJob = useCancelSarJobMutation(sar);
   const jobQuery = useSarJobQuery(jobId);
   const [showAllTasks, setShowAllTasks] = useState(false);
   const job = jobQuery.data;
-  const isReview = job?.kind === 'review' || (job === undefined && sar.generation?.jobId !== jobId);
+  const isPrefill = job?.kind === 'prefill' || (job === undefined && sar.prefill?.jobId === jobId);
+  const isReview = !isPrefill && (job?.kind === 'review' || (job === undefined && sar.generation?.jobId !== jobId));
   const { humanCount } = sarConfidenceSummary(sar);
   const progress = job && job.total > 0 ? Math.min(100, Math.round((job.done / job.total) * 100)) : 0;
 
@@ -92,14 +101,40 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
       <div className="flex items-center justify-between gap-xs">
         <span className="text-2xs text-purple-primary flex items-center gap-xs font-semibold uppercase">
           <Spinner className="size-3.5" />
-          {t(isReview ? 'sar:panel.agent.working.recheck_title' : 'sar:panel.agent.working.title')}
+          {t(
+            isPrefill
+              ? 'sar:panel.agent.working.prefill_title'
+              : isReview
+                ? 'sar:panel.agent.working.recheck_title'
+                : 'sar:panel.agent.working.title',
+          )}
         </span>
-        {job && job.total > 0 ? (
-          <span className="text-2xs text-grey-secondary">
-            {job.done}/{job.total}
-          </span>
-        ) : null}
+        <span className="flex items-center gap-xs">
+          {job && job.total > 0 ? (
+            <span className="text-2xs text-grey-secondary">
+              {job.done}/{job.total}
+            </span>
+          ) : null}
+          {stopJob ? (
+            <Button
+              variant="secondary"
+              appearance="link"
+              size="small"
+              disabled={cancelJob.isPending}
+              title={t('sar:panel.agent.working.stop_hint')}
+              onClick={() =>
+                void cancelJob.mutateAsync(jobId).catch((error: unknown) => {
+                  if (isRedirect(error)) throw error;
+                  toast.error(t('common:errors.unknown'));
+                })
+              }
+            >
+              {t('sar:panel.agent.working.stop')}
+            </Button>
+          ) : null}
+        </span>
       </div>
+      {isPrefill ? <p className="text-grey-secondary">{t('sar:panel.agent.prefill.browsable')}</p> : null}
       {visibleTasks.length > 0 || doneTasks.length > 0 ? (
         <ul className="flex flex-col gap-1">
           {!showAllTasks && doneTasks.length > 0 ? (
@@ -156,21 +191,49 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
   );
 }
 
-/** Figma A4 · Post-answer confirmation card with version- and path-guarded Undo. */
-export function AnswerUndoBanner({ sar, undo, onDone }: { sar: Sar; undo: SarLastAnswerUndo; onDone: () => void }) {
+export function AnswerUndoBanner({
+  sar,
+  undo,
+  onDone,
+  onShowSaved,
+}: {
+  sar: Sar;
+  undo: SarLastAnswerUndo;
+  onDone: () => void;
+  onShowSaved?: (path: string) => void;
+}) {
   const { t } = useTranslation(['sar', 'common']);
+  const { questionUndo } = useSarCapabilities();
   const queryClient = useQueryClient();
   const updateFields = useUpdateSarFieldsMutation(sar);
+  const undoQuestion = useUndoSarQuestionMutation(sar);
   const readOnly = isSarDraftReadOnly(sar);
 
   const { hasUnsavedChanges } = useSarSaveState(sar.id);
   if (isUndoStale(sar, undo)) return null;
 
-  const canUndo = canExecuteUndo(sar, undo);
+  const fullUndo = questionUndo && undo.questionId !== undefined;
+  const offerUndo = fullUndo || undo.previousWrites.length > 0;
+  const canUndo = fullUndo ? sar.id === undo.sarId && sar.version === undo.afterVersion : canExecuteUndo(sar, undo);
+  const pending = updateFields.isPending || undoQuestion.isPending;
 
   const handleUndo = async () => {
     if (hasUnsavedSarChanges(queryClient, sar.id)) return;
     const latestSar = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
+    if (fullUndo && undo.questionId) {
+      if (latestSar.version !== undo.afterVersion) {
+        onDone();
+        return;
+      }
+      try {
+        const updated = await undoQuestion.mutateAsync({ questionId: undo.questionId, version: undo.afterVersion });
+        if (updated) onDone();
+      } catch (error) {
+        if (isRedirect(error)) throw error;
+        toast.error(t('common:errors.unknown'));
+      }
+      return;
+    }
     if (!canExecuteUndo(latestSar, undo)) {
       onDone();
       return;
@@ -204,12 +267,24 @@ export function AnswerUndoBanner({ sar, undo, onDone }: { sar: Sar; undo: SarLas
         <span className="text-grey-primary break-words">{message}</span>
       </div>
       <div className="flex shrink-0 items-center gap-xs">
-        {undo.previousWrites.length > 0 ? (
+        {undo.path && onShowSaved ? (
+          <Button
+            variant="secondary"
+            appearance="link"
+            size="small"
+            aria-label={t('sar:panel.agent.undo.show_saved', { label: undo.label })}
+            onClick={() => undo.path && onShowSaved(undo.path)}
+          >
+            {t('sar:panel.agent.undo.show')}
+          </Button>
+        ) : null}
+        {offerUndo ? (
           <Button
             variant="primary"
             appearance="link"
             size="small"
-            disabled={readOnly || hasUnsavedChanges || updateFields.isPending || !canUndo}
+            title={fullUndo ? t('sar:panel.agent.undo.reopens') : undefined}
+            disabled={readOnly || hasUnsavedChanges || pending || !canUndo}
             onClick={() => void handleUndo()}
           >
             {t('sar:draft.value.undo')}
@@ -418,18 +493,21 @@ export function FieldFocusCard({
   path,
   onClose,
   onPreviewObject,
+  onAskAbout,
 }: {
   sar: Sar;
   schema: SarSchema | undefined;
   path: string;
   onClose: () => void;
   onPreviewObject: (ref: SarObjectRef) => void;
+  onAskAbout?: () => void;
 }) {
   const { t } = useTranslation(['sar']);
   const [showAllSources, setShowAllSources] = useState(false);
   const value = sar.values[path];
   if (!value) return null;
   const label = schema ? sarPathLabel(schema, sar, path) : path;
+  const editable = !isSarDraftReadOnly(sar) && (schema ? sarFieldAtPath(schema, path)?.editable === true : false);
   const hasMoreSources = value.sources.length > COMPACT_SOURCES_LIMIT;
   const visibleSources =
     hasMoreSources && !showAllSources ? value.sources.slice(0, COMPACT_SOURCES_LIMIT) : value.sources;
@@ -491,6 +569,108 @@ export function FieldFocusCard({
           ) : null}
         </div>
       ) : null}
+      {(value.alternatives?.length ?? 0) > 0 ? (
+        <ValueAlternatives sar={sar} path={path} value={value} editable={editable} />
+      ) : null}
+      {onAskAbout ? (
+        <Button variant="primary" appearance="link" size="small" className="self-start" onClick={onAskAbout}>
+          <Icon icon="ai-stars" className="size-3.5" aria-hidden />
+          {t('sar:panel.agent.focus.ask_about', { label })}
+        </Button>
+      ) : null}
     </Card>
+  );
+}
+
+/** Figma A9 · Ranked runner-up values. Using one replaces the value only after confirmation, never silently. */
+function ValueAlternatives({
+  sar,
+  path,
+  value,
+  editable,
+}: {
+  sar: Sar;
+  path: string;
+  value: SarValue;
+  editable: boolean;
+}) {
+  const { t } = useTranslation(['sar', 'common']);
+  const headingId = useId();
+  const updateFields = useUpdateSarFieldsMutation(sar);
+  const [confirming, setConfirming] = useState<string | null>(null);
+
+  const handleUse = async (next: string) => {
+    try {
+      const updated = await updateFields.mutateAsync([{ path, value: next }]);
+      if (updated) setConfirming(null);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      toast.error(t('common:errors.unknown'));
+    }
+  };
+
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-1">
+      <span id={headingId} className="text-2xs text-grey-secondary">
+        {t('sar:panel.agent.focus.alternatives')}
+      </span>
+      <ol className="flex flex-col gap-1">
+        {(value.alternatives ?? []).map((alternative, index) => (
+          <li
+            key={`${alternative.value}/${index}`}
+            className="border-grey-border flex flex-col gap-1 rounded-md border px-2 py-1"
+          >
+            <div className="flex items-center justify-between gap-xs">
+              <span className="min-w-0 truncate text-grey-primary">
+                {index + 1}. {alternative.label ?? alternative.value}
+              </span>
+              <span className="flex shrink-0 items-center gap-xs">
+                <Tag
+                  color={
+                    alternative.confidence === 'low' ? 'orange' : alternative.confidence === 'high' ? 'green' : 'purple'
+                  }
+                  size="xs"
+                >
+                  {t(confidenceLabelKey[alternative.confidence])}
+                </Tag>
+                {editable && confirming !== alternative.value ? (
+                  <Button
+                    variant="secondary"
+                    appearance="link"
+                    size="small"
+                    aria-label={t('sar:panel.agent.focus.use_alternative', {
+                      value: alternative.label ?? alternative.value,
+                    })}
+                    onClick={() => setConfirming(alternative.value)}
+                  >
+                    {t('sar:panel.agent.focus.use')}
+                  </Button>
+                ) : null}
+              </span>
+            </div>
+            {confirming === alternative.value ? (
+              <div role="group" className="flex flex-wrap items-center gap-xs">
+                <span className="text-grey-secondary">
+                  {t(value.humanValue ? 'sar:panel.agent.focus.replace_human' : 'sar:panel.agent.focus.replace', {
+                    value: value.value || '—',
+                  })}
+                </span>
+                <Button
+                  variant="primary"
+                  size="small"
+                  disabled={updateFields.isPending}
+                  onClick={() => void handleUse(alternative.value)}
+                >
+                  {t('sar:panel.agent.focus.confirm_use')}
+                </Button>
+                <Button variant="secondary" appearance="link" size="small" onClick={() => setConfirming(null)}>
+                  {t('common:cancel')}
+                </Button>
+              </div>
+            ) : null}
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }

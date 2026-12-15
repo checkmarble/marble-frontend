@@ -955,6 +955,8 @@ export type SarIssueDto = {
     params?: {
         [key: string]: string;
     };
+    /** Proposed in MAR-2570 (MAR-2548). A Warning the analyst chose to ignore. */
+    ignored?: boolean;
 };
 export type SarErrorDto = {
     message: string;
@@ -1076,6 +1078,11 @@ export type SarComputationDto = {
     name: string;
     inputs: string[];
 };
+export type SarValueAlternativeDto = {
+    value: string;
+    label?: string;
+    confidence: "low" | "medium" | "high";
+};
 export type SarValueDto = {
     value: string;
     origin: "llm" | "org_setting" | "computed" | "manual" | "mapping";
@@ -1088,6 +1095,8 @@ export type SarValueDto = {
     computation?: SarComputationDto;
     task_id?: string;
     cleared: boolean;
+    /** Proposed in MAR-2570 (MAR-2548). Ranked runner-up values, best first. */
+    alternatives?: SarValueAlternativeDto[];
 };
 export type SarObjectRefDto = {
     table: string;
@@ -1143,6 +1152,12 @@ export type SarFilingDto = {
     acknowledgment: (SarAcknowledgmentDto) | null;
     /** Frozen list of supporting documents attached at filing. */
     documents?: SarExportDocumentDto[];
+    /** Proposed in MAR-2548. The case timeline event recorded for the filing. */
+    case_event_id?: string;
+    /** Proposed in MAR-2548. Set only when the backend recorded the package download. */
+    package_downloaded_at?: string;
+    /** Proposed in MAR-2548. Set only when the backend scheduled a follow-up reminder. */
+    reminder_at?: string;
 };
 export type SarStructuredContextSectionDto = {
     text: string;
@@ -1192,6 +1207,8 @@ export type SarDeclarationDto = {
     last_export_at: string | null;
     active_job_id: string | null;
     generation: (SarGenerationStateDto) | null;
+    /** Proposed in MAR-2548. The latest standalone pre-fill of the Inputs. */
+    prefill?: (SarGenerationStateDto) | null;
     document: SarDocumentDto;
     issues: SarIssueDto[] | null;
     todo: SarTodoDto[] | null;
@@ -1284,6 +1301,19 @@ export type SarReachedFromDto = {
     object_id: string;
     link: string;
 };
+export type SarCitationDto = {
+    kind: "object" | "alert" | "document" | "rule" | "note";
+    label: string;
+    table?: string;
+    object_id?: string;
+    /** A rule or guide reference, or a case file id. */
+    reference?: string;
+};
+export type SarSuggestionDto = {
+    state: "suggested" | "included" | "excluded";
+    reason: string;
+    sources?: SarCitationDto[];
+};
 export type SarCandidateDto = {
     table: string;
     object_id: string;
@@ -1295,6 +1325,7 @@ export type SarCandidateDto = {
     selected: boolean;
     context_only: boolean;
     reached_from: (SarReachedFromDto) | null;
+    suggestion?: (SarSuggestionDto) | null;
 };
 export type SarNavigateResponseDto = {
     objects: SarCandidateDto[] | null;
@@ -1338,7 +1369,8 @@ export type SarTaskDto = {
 export type SarJobDto = {
     id: string;
     declaration_id: string;
-    kind: "generate" | "review";
+    /** prefill is proposed in MAR-2548. */
+    kind: "generate" | "review" | "prefill";
     status: SarJobStatusDto;
     done: number;
     total: number;
@@ -1369,6 +1401,12 @@ export type SarQuestionDto = {
     paths: string[] | null;
     text: string;
     options: SarQuestionOptionDto[] | null;
+    /** Proposed in MAR-2548. Why the Case Agent asks. */
+    reason?: string;
+    /** Proposed in MAR-2548. The Inputs the Question is about, for Questions raised before the first Draft. */
+    objects?: SarObjectRefDto[];
+    /** Proposed in MAR-2570 (MAR-2548). What the Question cites. */
+    sources?: SarCitationDto[];
     created_at: string;
     closed_at: string | null;
 };
@@ -1380,6 +1418,10 @@ export type SarAnswerQuestionBodyDto = {
     version: number;
     value: string;
     path?: string;
+};
+export type SarDismissQuestionBodyDto = {
+    /** Proposed in MAR-2570 (MAR-2548). Why the analyst keeps their Human value. */
+    reason?: string;
 };
 export type SarSendForReviewBodyDto = {
     version: number;
@@ -1491,6 +1533,82 @@ export type SarStructuredContextProposalDto = {
 export type SarPutConfidenceRatingBodyDto = {
     rating: SarConfidenceLevelDto;
     note?: string | null;
+};
+export type SarSuggestionUpdateDto = {
+    table: string;
+    object_id: string;
+    state: "suggested" | "excluded";
+};
+export type SarUpdateSuggestionsBodyDto = {
+    version: number;
+    updates: SarSuggestionUpdateDto[];
+};
+export type SarIssueRefDto = {
+    path: string;
+    code: string;
+};
+export type SarIgnoreIssuesBodyDto = {
+    version: number;
+    issues: SarIssueRefDto[];
+    ignored: boolean;
+};
+export type SarUndoQuestionResponseDto = {
+    declaration: SarDeclarationDto;
+    question: SarQuestionDto;
+};
+export type SarProposedChangeDto = {
+    path: string;
+    "from"?: string | null;
+    to: string;
+    replaces_human_value?: boolean;
+};
+export type SarProposedActionDto = {
+    id: string;
+    label: string;
+    kind: "set_values" | "include_object" | "exclude_object" | "update_structured_context";
+    status: "proposed" | "accepted" | "refused" | "expired";
+    changes?: SarProposedChangeDto[];
+    "object"?: SarObjectRefDto;
+    section?: SarStructuredContextSectionKeyDto;
+    text?: string;
+};
+export type SarMessageDto = {
+    id: string;
+    role: "analyst" | "agent";
+    author_id?: string;
+    text: string;
+    /** The Fact the message is scoped to. */
+    path?: string;
+    sources?: SarCitationDto[];
+    proposed_actions?: SarProposedActionDto[];
+    created_at: string;
+};
+export type SarPostMessageBodyDto = {
+    version: number;
+    text: string;
+    path?: string;
+};
+export type SarPostMessageResponseDto = {
+    messages: SarMessageDto[];
+};
+export type SarDecideMessageActionBodyDto = {
+    version: number;
+    decision: "accept" | "refuse";
+};
+export type SarDecideMessageActionResponseDto = {
+    message: SarMessageDto;
+    declaration?: (SarDeclarationDto) | null;
+};
+export type SarAuditEventDto = {
+    id: string;
+    step: "inputs" | "draft" | "review";
+    kind: "question" | "answer" | "edit" | "decision" | "message" | "transition" | "job";
+    actor: "agent" | "analyst" | "system";
+    actor_id?: string;
+    summary: string;
+    path?: string;
+    detail?: string;
+    created_at: string;
 };
 export type Tag = {
     id: string;
@@ -5239,7 +5357,7 @@ export function answerSarQuestion(questionId: string, sarAnswerQuestionBodyDto: 
 /**
  * Dismiss a non-blocking question
  */
-export function dismissSarQuestion(questionId: string, opts?: Oazapfts.RequestOpts) {
+export function dismissSarQuestion(questionId: string, sarDismissQuestionBodyDto?: SarDismissQuestionBodyDto, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{
         status: 204;
     } | {
@@ -5257,10 +5375,11 @@ export function dismissSarQuestion(questionId: string, opts?: Oazapfts.RequestOp
     } | {
         status: 409;
         data: SarErrorDto;
-    }>(`/sar-questions/${encodeURIComponent(questionId)}/dismiss`, {
+    }>(`/sar-questions/${encodeURIComponent(questionId)}/dismiss`, oazapfts.json({
         ...opts,
-        method: "POST"
-    }));
+        method: "POST",
+        body: sarDismissQuestionBodyDto
+    })));
 }
 /**
  * Send a Pending SAR to a validator
@@ -5623,6 +5742,240 @@ export function putSarConfidenceRating(declarationId: string, sectionKey: string
         method: "PUT",
         body: sarPutConfidenceRatingBodyDto
     })));
+}
+/**
+ * Start the standalone pre-fill of a SAR's Inputs
+ */
+export function startSarPrefill(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: SarJobDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/pre-fill`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Stop a running pre-fill, Draft or Re-check job
+ */
+export function cancelSarJob(jobId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarJobDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-generation-jobs/${encodeURIComponent(jobId)}/cancel`, {
+        ...opts,
+        method: "POST"
+    }));
+}
+/**
+ * Exclude a suggested input, or restore an excluded suggestion
+ */
+export function updateSarSuggestions(declarationId: string, sarUpdateSuggestionsBodyDto: SarUpdateSuggestionsBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/suggestions`, oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: sarUpdateSuggestionsBodyDto
+    })));
+}
+/**
+ * Ignore Warnings, or restore ignored ones
+ */
+export function ignoreSarIssues(declarationId: string, sarIgnoreIssuesBodyDto: SarIgnoreIssuesBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/issues/ignore`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarIgnoreIssuesBodyDto
+    })));
+}
+/**
+ * Undo the answer to a Question
+ */
+export function undoSarQuestion(questionId: string, sarVersionBodyDto: SarVersionBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarUndoQuestionResponseDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-questions/${encodeURIComponent(questionId)}/undo`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarVersionBodyDto
+    })));
+}
+/**
+ * List the Case Agent chat of a SAR
+ */
+export function listSarMessages(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarMessageDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/messages`, {
+        ...opts
+    }));
+}
+/**
+ * Ask the Case Agent a question about the SAR, optionally scoped to one Fact
+ */
+export function postSarMessage(declarationId: string, sarPostMessageBodyDto: SarPostMessageBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarPostMessageResponseDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/messages`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarPostMessageBodyDto
+    })));
+}
+/**
+ * Accept or refuse a change the Case Agent proposed in the chat
+ */
+export function decideSarMessageAction(declarationId: string, messageId: string, actionId: string, sarDecideMessageActionBodyDto: SarDecideMessageActionBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDecideMessageActionResponseDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/messages/${encodeURIComponent(messageId)}/actions/${encodeURIComponent(actionId)}`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarDecideMessageActionBodyDto
+    })));
+}
+/**
+ * List every recorded event of a SAR for its Audit trail
+ */
+export function listSarAuditTrail(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarAuditEventDto[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/audit-trail`, {
+        ...opts
+    }));
 }
 /**
  * List tags

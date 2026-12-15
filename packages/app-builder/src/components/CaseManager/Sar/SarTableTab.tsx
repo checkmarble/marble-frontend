@@ -11,6 +11,7 @@ import {
   type SarObjectRef,
   type SarReachedFrom,
   type SarSelectedObject,
+  type SarSuggestion,
 } from '@app-builder/models/sar';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
 import { useSarInputMappingsQuery } from '@app-builder/queries/sar/input-mappings';
@@ -21,6 +22,7 @@ import type { MarbleTableFeatures } from 'ui-design-system';
 import { Button, Checkbox, Input, Table, Tabs, Tag, useTable } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarAddObjectMenu } from './SarAddObjectMenu';
+import { SarCitations } from './SarAgentChat';
 import { SarColumnPicker, type SarFieldGroup } from './SarColumnPicker';
 
 type SarTableTabProps = {
@@ -34,7 +36,10 @@ type SarTableTabProps = {
   onActiveObjectChange: (objectId?: string) => void;
   onGoTo: (object: SarObjectRef) => void;
   onToggle: (object: SarObjectRef, reachedFrom?: SarReachedFrom, promote?: boolean, snapshot?: SarObjectData) => void;
+  onSuggestionChange?: (object: SarObjectRef, state: 'suggested' | 'excluded') => void;
 };
+
+type SarTableFilter = 'all' | 'suggested' | 'declared' | 'context';
 
 /** Show a single object in SAR order or select several objects from a table. */
 export function SarTableTab({
@@ -48,13 +53,14 @@ export function SarTableTab({
   onActiveObjectChange,
   onGoTo,
   onToggle,
+  onSuggestionChange,
 }: SarTableTabProps) {
   const { t } = useTranslation(['sar', 'common']);
   const selected = selection.filter((s) => s.table === table.name);
   const declared = selected.filter((s) => !s.contextOnly);
   const context = selected.filter((s) => s.contextOnly);
   const mappings = useSarInputMappingsQuery(formatKey);
-  const [filter, setFilter] = useState<'all' | 'declared' | 'context'>('all');
+  const [filter, setFilter] = useState<SarTableFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
   const [columnOverrides, setColumnOverrides] = useState<Record<string, boolean>>({});
   const available = candidates.filter((candidate) => candidate.table === table.name);
@@ -64,6 +70,17 @@ export function SarTableTab({
   const selectedById = new Map(selected.map((s) => [s.objectId, s]));
   const candidateById = new Map(available.map((c) => [c.objectId, c]));
   const activeSelected = activeId ? selectedById.get(activeId) : undefined;
+  const showSuggestions = onSuggestionChange !== undefined && available.some((candidate) => candidate.suggestion);
+  const suggestionOf = (id: string): SarSuggestion | null =>
+    showSuggestions ? (candidateById.get(id)?.suggestion ?? null) : null;
+  const suggestedIds = showSuggestions
+    ? available
+        .filter((candidate) => candidate.suggestion?.state === 'suggested' && !selectedById.has(candidate.objectId))
+        .map((candidate) => candidate.objectId)
+    : [];
+  const changeSuggestion = onSuggestionChange
+    ? (id: string, state: 'suggested' | 'excluded') => onSuggestionChange({ table: table.name, objectId: id }, state)
+    : undefined;
   const fieldMappings = mappings.data?.[table.name] ?? {};
   const groups: ReadonlyArray<SarFieldGroup> = [
     { key: 'required', fields: table.fields.filter((f) => fieldMappings[f.name]?.required) },
@@ -126,7 +143,9 @@ export function SarTableTab({
       ? declared.map((s) => s.objectId)
       : filter === 'context'
         ? context.map((s) => s.objectId)
-        : ids;
+        : filter === 'suggested'
+          ? suggestedIds
+          : ids;
 
   const baseRows: ObjectRow[] = filterIds.map((id) => {
     const entry = selectedById.get(id);
@@ -136,6 +155,7 @@ export function SarTableTab({
       entry,
       pivot: candidate?.reason === 'pivot',
       data: nonEmptyData(entry?.snapshot) ?? candidate?.data ?? {},
+      suggestion: suggestionOf(id),
     };
   });
 
@@ -154,10 +174,15 @@ export function SarTableTab({
               variant="fluid"
               value={filter}
               onValueChange={(tab) => {
-                if (tab === 'all' || tab === 'declared' || tab === 'context') setFilter(tab);
+                if (tab === 'all' || tab === 'suggested' || tab === 'declared' || tab === 'context') setFilter(tab);
               }}
             >
               <Tabs.Button value="all">{t('sar:inputs.table.all', { count: ids.length })}</Tabs.Button>
+              {showSuggestions ? (
+                <Tabs.Button value="suggested">
+                  {t('sar:inputs.table.suggested_tab', { count: suggestedIds.length })}
+                </Tabs.Button>
+              ) : null}
               <Tabs.Button value="declared">
                 {t('sar:inputs.table.declared_tab', { count: declared.length })}
               </Tabs.Button>
@@ -238,6 +263,7 @@ export function SarTableTab({
               rows={visibleRows}
               onToggle={(row) => toggle(row.id, row.entry?.contextOnly)}
               onOpen={onActiveObjectChange}
+              onSuggestionChange={changeSuggestion}
             />
           )}
           <div className="flex flex-wrap items-center justify-between gap-sm text-xs text-grey-secondary">
@@ -262,6 +288,8 @@ export function SarTableTab({
           disabled={disabled}
           onToggle={() => toggle(activeId)}
           onGoTo={onGoTo}
+          suggestion={suggestionOf(activeId)}
+          onSuggestionChange={changeSuggestion ? (state) => changeSuggestion(activeId, state) : undefined}
         />
       ) : null}
     </section>
@@ -273,6 +301,7 @@ type ObjectRow = {
   entry?: SarSelectedObject;
   pivot: boolean;
   data: SarObjectData;
+  suggestion: SarSuggestion | null;
 };
 
 function matchesRowSearch(row: ObjectRow, query: string): boolean {
@@ -300,6 +329,7 @@ function ObjectTable({
   disabled,
   onToggle,
   onOpen,
+  onSuggestionChange,
 }: {
   table: TableModel;
   fields: DataModelField[];
@@ -307,6 +337,7 @@ function ObjectTable({
   disabled: boolean;
   onToggle: (row: ObjectRow) => void;
   onOpen: (id: string) => void;
+  onSuggestionChange?: (id: string, state: 'suggested' | 'excluded') => void;
 }) {
   const { t } = useTranslation(['sar']);
   const columns: ColumnDef<MarbleTableFeatures, ObjectRow>[] = [
@@ -333,18 +364,39 @@ function ObjectTable({
     {
       id: 'sar-status',
       header: t('sar:inputs.table.in_sar'),
-      accessorFn: (row) => (row.entry ? (row.entry.contextOnly ? 1 : 2) : 0),
+      accessorFn: (row) =>
+        row.entry ? (row.entry.contextOnly ? 2 : 3) : row.suggestion?.state === 'suggested' ? 1 : 0,
       enableSorting: true,
       size: 180,
       cell: ({
         row: {
-          original: { entry },
+          original: { id, entry, suggestion },
         },
       }) =>
         entry ? (
           <Tag size="small" color={entry.contextOnly ? 'grey' : 'green'}>
             {t(entry.contextOnly ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
           </Tag>
+        ) : suggestion && suggestion.state !== 'included' ? (
+          <div className="flex min-w-0 items-center gap-xs">
+            <Tag size="small" color={suggestion.state === 'suggested' ? 'purple' : 'grey'} title={suggestion.reason}>
+              {t(suggestion.state === 'suggested' ? 'sar:inputs.table.suggested' : 'sar:inputs.table.excluded')}
+            </Tag>
+            {!disabled && onSuggestionChange ? (
+              <Button
+                size="small"
+                variant="secondary"
+                appearance="link"
+                aria-label={t(
+                  suggestion.state === 'suggested' ? 'sar:inputs.table.exclude_id' : 'sar:inputs.table.restore_id',
+                  { id },
+                )}
+                onClick={() => onSuggestionChange(id, suggestion.state === 'suggested' ? 'excluded' : 'suggested')}
+              >
+                {t(suggestion.state === 'suggested' ? 'sar:inputs.table.exclude' : 'sar:inputs.table.restore')}
+              </Button>
+            ) : null}
+          </div>
         ) : (
           '—'
         ),
@@ -404,6 +456,8 @@ type ActiveObjectProps = {
   disabled: boolean;
   onToggle: () => void;
   onGoTo: (object: SarObjectRef) => void;
+  suggestion: SarSuggestion | null;
+  onSuggestionChange?: (state: 'suggested' | 'excluded') => void;
 };
 
 /** Ingested values remain read-only, including those used as context. */
@@ -419,6 +473,8 @@ function ActiveObject({
   disabled,
   onToggle,
   onGoTo,
+  suggestion,
+  onSuggestionChange,
 }: ActiveObjectProps) {
   const { t } = useTranslation(['sar', 'common']);
   const [preview, setPreview] = useState<SarObjectRef | null>(null);
@@ -427,6 +483,43 @@ function ActiveObject({
 
   return (
     <div className="flex flex-col gap-sm">
+      {suggestion ? (
+        <Callout color={suggestion.state === 'excluded' ? 'grey' : 'purple'} icon="ai-stars" bordered>
+          <div className="flex flex-1 flex-col gap-xs">
+            <span>
+              {t(
+                suggestion.state === 'excluded'
+                  ? 'sar:inputs.table.excluded_reason'
+                  : suggestion.state === 'included'
+                    ? 'sar:inputs.table.included_reason'
+                    : 'sar:inputs.table.suggested_reason',
+                { reason: suggestion.reason },
+              )}
+            </span>
+            {suggestion.sources.length > 0 ? (
+              <SarCitations citations={suggestion.sources} onJumpToObject={onGoTo} />
+            ) : null}
+            {!disabled && !selected && suggestion.state !== 'included' && onSuggestionChange ? (
+              <div className="flex flex-wrap gap-xs">
+                {suggestion.state === 'suggested' ? (
+                  <>
+                    <Button size="small" variant="primary" onClick={onToggle}>
+                      {t('sar:inputs.table.include')}
+                    </Button>
+                    <Button size="small" variant="secondary" onClick={() => onSuggestionChange('excluded')}>
+                      {t('sar:inputs.table.exclude')}
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="small" variant="secondary" onClick={() => onSuggestionChange('suggested')}>
+                    {t('sar:inputs.table.restore')}
+                  </Button>
+                )}
+              </div>
+            ) : null}
+          </div>
+        </Callout>
+      ) : null}
       {selected && disabled ? null : (
         <div className="flex items-center justify-between gap-sm">
           {contextOnly ? (

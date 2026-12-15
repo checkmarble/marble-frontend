@@ -11,6 +11,8 @@ type SarUndoPathCheck = {
 
 export type SarLastAnswerUndo = {
   sarId: string;
+  questionId?: string;
+  path?: string | null;
   afterVersion: number;
   kind: 'saved' | 'applied' | 'cleared' | 'removed';
   label: string;
@@ -78,6 +80,7 @@ export function buildQuestionOptionUndo({
   const optionLabel = option?.label ?? '';
   const base = {
     sarId: sarAfter.id,
+    questionId: question.id,
     afterVersion: sarAfter.version,
     value: optionLabel,
   };
@@ -125,6 +128,7 @@ export function buildQuestionOptionUndo({
 
   return {
     ...base,
+    path: firstPath ?? null,
     kind: previousWrites.length > 0 ? 'saved' : 'applied',
     label,
     previousWrites,
@@ -137,9 +141,11 @@ export function buildQuestionAnswerUndo({
   sarBefore,
   sarAfter,
   schema,
+  questionId,
   targetPath,
   answer,
 }: {
+  questionId?: string;
   sarBefore: Sar;
   sarAfter: Sar;
   schema: SarSchema | undefined;
@@ -165,6 +171,8 @@ export function buildQuestionAnswerUndo({
 
   return {
     sarId: sarAfter.id,
+    questionId,
+    path: targetPath,
     afterVersion: sarAfter.version,
     kind: previousWrites.length > 0 ? 'saved' : 'applied',
     label,

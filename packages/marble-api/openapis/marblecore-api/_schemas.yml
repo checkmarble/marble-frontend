@@ -387,6 +387,40 @@ SarRatingSectionDto:
   $ref: sar-generation.yml#/components/schemas/SarRatingSectionDto
 SarPutConfidenceRatingBodyDto:
   $ref: sar-generation.yml#/components/schemas/SarPutConfidenceRatingBodyDto
+SarCitationDto:
+  $ref: sar-generation.yml#/components/schemas/SarCitationDto
+SarSuggestionDto:
+  $ref: sar-generation.yml#/components/schemas/SarSuggestionDto
+SarValueAlternativeDto:
+  $ref: sar-generation.yml#/components/schemas/SarValueAlternativeDto
+SarSuggestionUpdateDto:
+  $ref: sar-generation.yml#/components/schemas/SarSuggestionUpdateDto
+SarUpdateSuggestionsBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateSuggestionsBodyDto
+SarIssueRefDto:
+  $ref: sar-generation.yml#/components/schemas/SarIssueRefDto
+SarIgnoreIssuesBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarIgnoreIssuesBodyDto
+SarDismissQuestionBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarDismissQuestionBodyDto
+SarUndoQuestionResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarUndoQuestionResponseDto
+SarProposedChangeDto:
+  $ref: sar-generation.yml#/components/schemas/SarProposedChangeDto
+SarProposedActionDto:
+  $ref: sar-generation.yml#/components/schemas/SarProposedActionDto
+SarMessageDto:
+  $ref: sar-generation.yml#/components/schemas/SarMessageDto
+SarPostMessageBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarPostMessageBodyDto
+SarPostMessageResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarPostMessageResponseDto
+SarDecideMessageActionBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarDecideMessageActionBodyDto
+SarDecideMessageActionResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarDecideMessageActionResponseDto
+SarAuditEventDto:
+  $ref: sar-generation.yml#/components/schemas/SarAuditEventDto
 
 # TAGS
 

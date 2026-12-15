@@ -1,10 +1,12 @@
 import { isSarJobRunning, type Sar } from '@app-builder/models/sar';
 import { getSarJobFn } from '@app-builder/server-fns/sar';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useEffect, useRef, useState } from 'react';
 import { sarQuestionsQueryKey } from './draft';
 import { sarQueryKey } from './sar';
+import { sarInputsQueryKey } from './selection';
 
 const SAR_JOB_POLL_INTERVAL_MS = 2000;
 
@@ -26,10 +28,15 @@ export function useSarJobQuery(jobId: string | null, track = false) {
 // hidden the Case Agent panel. Both progress views subscribe to the same cache.
 export function useTrackSarJob(sar: Sar | undefined) {
   const client = useQueryClient();
+  const { prefill: prefillOn } = useSarCapabilities();
   const [reviewJobId, setReviewJobId] = useState<string | null>(null);
   const generation = sar?.generation;
+  const prefill = prefillOn ? sar?.prefill : null;
   const jobId =
-    sar?.activeJobId ?? reviewJobId ?? (generation && generation.status !== 'done' ? generation.jobId : null);
+    sar?.activeJobId ??
+    reviewJobId ??
+    (generation && generation.status !== 'done' ? generation.jobId : null) ??
+    (prefill && isSarJobRunning(prefill.status) ? prefill.jobId : null);
   const { data: job } = useSarJobQuery(jobId, true);
   const settled = useRef<string | null>(null);
   const sarId = sar?.id;
@@ -44,6 +51,9 @@ export function useTrackSarJob(sar: Sar | undefined) {
     if (job.kind === 'review') setReviewJobId(job.status === 'failed' ? job.id : null);
     void client.invalidateQueries({ queryKey: sarQueryKey(sarId) });
     void client.invalidateQueries({ queryKey: sarQuestionsQueryKey(sarId) });
+    if (job.kind === 'prefill') {
+      void client.invalidateQueries({ queryKey: sarInputsQueryKey(sarId) });
+    }
   }, [job, client, sarId]);
 
   // Before the job loads, a failed generation must not look running.
@@ -51,6 +61,7 @@ export function useTrackSarJob(sar: Sar | undefined) {
     ? isSarJobRunning(job.status)
     : sar?.activeJobId === jobId ||
       reviewJobId === jobId ||
-      (generation?.jobId === jobId && isSarJobRunning(generation.status));
+      (generation?.jobId === jobId && isSarJobRunning(generation.status)) ||
+      (prefill?.jobId === jobId && isSarJobRunning(prefill.status));
   return { jobId, activeJobId: jobId && running ? jobId : null, setReviewJobId };
 }

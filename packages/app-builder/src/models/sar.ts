@@ -2,6 +2,7 @@ import { exhaustiveUnionList } from '@app-builder/utils/types';
 import {
   type SarAcknowledgmentDto,
   type SarCandidateDto,
+  type SarCitationDto,
   type SarDeclarationActionDto,
   type SarDeclarationDto,
   type SarDeclarationStatusDto,
@@ -25,8 +26,10 @@ import {
   type SarStructuredContextProposalDto,
   type SarStructuredContextSectionDto,
   type SarStructuredContextSectionKeyDto,
+  type SarSuggestionDto,
   type SarTodoDto,
   type SarTransitionDto,
+  type SarValueAlternativeDto,
   type SarValueDto,
   type SarXsdCheckDto,
 } from 'marble-api';
@@ -72,10 +75,36 @@ export type SarIssue = {
   message: string;
   severity: SarIssueSeverity;
   params: Record<string, string>;
+  /** A Warning the analyst ignored, kept apart from Question dismissal. Never set on a Blocking issue. */
+  ignored?: boolean;
 };
 
 function adaptSarIssue(dto: SarIssueDto): SarIssue {
-  return { path: dto.path, code: dto.code, message: dto.message, severity: dto.severity, params: dto.params ?? {} };
+  return {
+    path: dto.path,
+    code: dto.code,
+    message: dto.message,
+    severity: dto.severity,
+    params: dto.params ?? {},
+    ignored: dto.severity === 'warning' && dto.ignored === true,
+  };
+}
+
+/** What a Question, a suggestion or a chat reply relies on: an Input, an alert, a document, a rule or a note. */
+export type SarCitation = {
+  kind: SarCitationDto['kind'];
+  label: string;
+  object: SarObjectRef | null;
+  reference: string | null;
+};
+
+export function adaptSarCitation(dto: SarCitationDto): SarCitation {
+  return {
+    kind: dto.kind,
+    label: dto.label,
+    object: dto.table && dto.object_id ? { table: dto.table, objectId: dto.object_id } : null,
+    reference: dto.reference || null,
+  };
 }
 
 export type SarFormatParameters = {
@@ -113,6 +142,14 @@ export type SarValue = {
   humanValue: boolean;
   cleared: boolean;
   computation: { name: string; inputs: string[] } | null;
+  /** Ranked runner-up values, best first, each with a categorical confidence. Empty unless the backend sends them. */
+  alternatives?: SarValueAlternative[];
+};
+
+type SarValueAlternative = {
+  value: string;
+  label: string | null;
+  confidence: SarValueAlternativeDto['confidence'];
 };
 
 function adaptSarValue(dto: SarValueDto): SarValue {
@@ -131,6 +168,11 @@ function adaptSarValue(dto: SarValueDto): SarValue {
     humanValue: dto.human_value ?? (dto.origin === 'manual' || dto.reviewed),
     cleared: dto.cleared,
     computation: dto.computation ?? null,
+    alternatives: (dto.alternatives ?? []).map((alternative) => ({
+      value: alternative.value,
+      label: alternative.label?.trim() || null,
+      confidence: alternative.confidence,
+    })),
   };
 }
 
@@ -169,6 +211,9 @@ export type SarQuestion = {
   paths: string[];
   text: string;
   options: { label: string; fills?: { path: string; value: string }[]; clear?: string[]; removeItem?: string }[];
+  reason?: string | null;
+  objects?: SarObjectRef[];
+  sources?: SarCitation[];
 };
 
 export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
@@ -186,6 +231,9 @@ export function adaptSarQuestion(dto: SarQuestionDto): SarQuestion {
       clear: option.clear ?? [],
       removeItem: option.remove_item,
     })),
+    reason: dto.reason?.trim() || null,
+    objects: (dto.objects ?? []).map((object) => ({ table: object.table, objectId: object.object_id })),
+    sources: (dto.sources ?? []).map(adaptSarCitation),
   };
 }
 
@@ -260,6 +308,10 @@ type SarFiling = {
   filedBy: string;
   acknowledgment: SarAcknowledgment | null;
   documents: SarExportDocument[];
+  /** Each is set only when the backend recorded it: the frontend never assumes a timeline event, download or reminder. */
+  caseEventId?: string | null;
+  packageDownloadedAt?: string | null;
+  reminderAt?: string | null;
 };
 
 export type SarStructuredContextSectionKey = SarStructuredContextSectionKeyDto;
@@ -334,6 +386,7 @@ export type Sar = {
   selectionFrozen?: boolean;
   contextTruncated?: boolean;
   generation: SarGeneration | null;
+  prefill: SarGeneration | null;
   values: Record<string, SarValue>;
   items: Record<string, string[]>;
   itemSources: Record<string, SarObjectRef[]>;
@@ -398,6 +451,7 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     generation: dto.generation
       ? { status: dto.generation.status, jobId: dto.generation.job_id, error: dto.generation.error }
       : null,
+    prefill: dto.prefill ? { status: dto.prefill.status, jobId: dto.prefill.job_id, error: dto.prefill.error } : null,
     ...adaptSarDocument(dto.document),
     issues: (dto.issues ?? []).map(adaptSarIssue),
     todos: (dto.todo ?? []).map(adaptSarTodo),
@@ -412,6 +466,9 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
           filedBy: dto.filing.filed_by,
           acknowledgment: dto.filing.acknowledgment ? adaptSarAcknowledgment(dto.filing.acknowledgment) : null,
           documents: (dto.filing.documents ?? []).map(adaptSarExportDocument),
+          caseEventId: dto.filing.case_event_id ?? null,
+          packageDownloadedAt: dto.filing.package_downloaded_at ?? null,
+          reminderAt: dto.filing.reminder_at ?? null,
         }
       : null,
     cancelledAt: dto.cancelled_at ?? null,
@@ -560,6 +617,7 @@ export function isSarSelectionFrozen(sar: Sar): boolean {
     isSarLocked(sar) ||
     sar.activeJobId !== null ||
     (sar.generation !== null && isSarJobRunning(sar.generation.status)) ||
+    (sar.prefill !== null && isSarJobRunning(sar.prefill.status)) ||
     (sar.selectionFrozen ?? sar.generation !== null)
   );
 }
@@ -585,7 +643,11 @@ export type SarCandidate = SarObjectRef & {
   selected: boolean;
   contextOnly: boolean;
   reachedFrom: SarReachedFrom | null;
+  /** Set when the pre-fill suggested the object: why, and whether the analyst included or excluded it. */
+  suggestion?: SarSuggestion | null;
 };
+
+export type SarSuggestion = { state: SarSuggestionDto['state']; reason: string; sources: SarCitation[] };
 
 export function adaptSarCandidate(dto: SarCandidateDto): SarCandidate {
   return {
@@ -597,6 +659,13 @@ export function adaptSarCandidate(dto: SarCandidateDto): SarCandidate {
     selected: dto.selected,
     contextOnly: dto.context_only,
     reachedFrom: adaptSarReachedFrom(dto.reached_from),
+    suggestion: dto.suggestion
+      ? {
+          state: dto.suggestion.state,
+          reason: dto.suggestion.reason,
+          sources: (dto.suggestion.sources ?? []).map(adaptSarCitation),
+        }
+      : null,
   };
 }
 
@@ -758,19 +827,28 @@ export function adaptSarRefusal(dto: SarErrorDto): SarRefusal | null {
   return { error: code, ...(message ? { message } : {}), issues: (dto.details?.issues ?? []).map(adaptSarIssue) };
 }
 
-export type GenerateDraftBlocker = { reason: 'nothing_selected' } | { reason: 'format_parameters_incomplete' };
+export type GenerateDraftBlocker =
+  | { reason: 'nothing_selected' }
+  | { reason: 'format_parameters_incomplete' }
+  | { reason: 'blocking_questions'; count: number };
 
-/** Format parameters that could not be read do not block: the backend checks them again on generate. */
+/**
+ * Format parameters that could not be read do not block: the backend checks them again on generate. Blocking Questions
+ * raised by the pre-fill block; optional checks can stay open.
+ */
 export function generateDraftBlockers({
   selectionCount,
   formatParameters,
+  blockingQuestions = 0,
 }: {
   selectionCount: number;
   formatParameters: SarFormatParameters | null;
+  blockingQuestions?: number;
 }): GenerateDraftBlocker[] {
   const blockers: GenerateDraftBlocker[] = [];
   if (selectionCount === 0) blockers.push({ reason: 'nothing_selected' });
   if (formatParameters && !formatParameters.complete) blockers.push({ reason: 'format_parameters_incomplete' });
+  if (blockingQuestions > 0) blockers.push({ reason: 'blocking_questions', count: blockingQuestions });
   return blockers;
 }
 

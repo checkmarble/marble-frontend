@@ -1,7 +1,11 @@
 import { type Sar, type SarIssue } from '@app-builder/models/sar';
-import { sarPathLabel } from '@app-builder/models/sar-draft';
+import { isSarDraftReadOnly, sarPathLabel } from '@app-builder/models/sar-draft';
 import { type SarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
+import { useIgnoreSarIssuesMutation } from '@app-builder/queries/sar/draft';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { isRedirect } from '@tanstack/react-router';
 import { useState } from 'react';
+import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -68,15 +72,34 @@ export function IssuesTriageCard({
   defaultOpen?: boolean;
   onJumpToField: (path: string) => void;
 }) {
-  const { t } = useTranslation(['sar']);
+  const { t } = useTranslation(['sar', 'common']);
+  const { warningTriage } = useSarCapabilities();
+  const ignoreIssues = useIgnoreSarIssuesMutation(sar);
   const [filter, setFilter] = useState<IssueFilter>('all');
   const [manualOpen, setManualOpen] = useState<boolean | null>(null);
+  const [showIgnored, setShowIgnored] = useState(false);
 
   if (sar.issues.length === 0) return null;
 
   const open = manualOpen ?? defaultOpen;
+  const canIgnore = warningTriage && !isSarDraftReadOnly(sar) && !ignoreIssues.isPending;
   const blocking = sar.issues.filter((issue) => issue.severity === 'blocking');
-  const warnings = sar.issues.filter((issue) => issue.severity === 'warning');
+  const allWarnings = sar.issues.filter((issue) => issue.severity === 'warning');
+  const ignored = warningTriage ? allWarnings.filter((issue) => issue.ignored) : [];
+  const warnings = warningTriage ? allWarnings.filter((issue) => !issue.ignored) : allWarnings;
+
+  const setIgnored = async (issues: SarIssue[], value: boolean) => {
+    if (issues.length === 0) return;
+    try {
+      await ignoreIssues.mutateAsync({
+        issues: issues.map((issue) => ({ path: issue.path, code: issue.code })),
+        ignored: value,
+      });
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      toast.error(t('common:errors.unknown'));
+    }
+  };
   const showBlocking = (filter === 'all' || filter === 'blocking') && blocking.length > 0;
   const showWarnings = (filter === 'all' || filter === 'warning') && warnings.length > 0;
   const blockingGroups = showBlocking ? groupIssuesBySection(blocking, schema) : [];
@@ -120,7 +143,7 @@ export function IssuesTriageCard({
           <div className="flex flex-wrap gap-1" role="group" aria-label={t('sar:panel.agent.issues.title')}>
             {(
               [
-                ['all', t('sar:panel.agent.issues.all', { count: sar.issues.length })],
+                ['all', t('sar:panel.agent.issues.all', { count: blocking.length + warnings.length })],
                 ['blocking', t('sar:panel.agent.issues.blocking', { count: blocking.length })],
                 ['warning', t('sar:panel.agent.issues.warnings', { count: warnings.length })],
               ] as const
@@ -201,9 +224,71 @@ export function IssuesTriageCard({
                     severity="warning"
                     defaultOpen={index === 0}
                     onJumpToField={onJumpToField}
+                    onIgnore={canIgnore ? (issue) => void setIgnored([issue], true) : undefined}
                   />
                 ))}
               </div>
+              {canIgnore ? (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  className="self-start"
+                  onClick={() => void setIgnored(warnings, true)}
+                >
+                  {t('sar:panel.agent.issues.ignore_all', { count: warnings.length })}
+                </Button>
+              ) : null}
+            </section>
+          ) : null}
+
+          {ignored.length > 0 && filter !== 'blocking' ? (
+            <section
+              className="border-grey-border flex flex-col gap-1.5 border-t pt-2"
+              aria-label={t('sar:panel.agent.issues.ignored', { count: ignored.length })}
+            >
+              <div className="flex items-center justify-between gap-xs">
+                <span className="text-2xs text-grey-secondary font-semibold uppercase">
+                  {t('sar:panel.agent.issues.ignored', { count: ignored.length })}
+                </span>
+                <Button
+                  variant="primary"
+                  appearance="link"
+                  size="small"
+                  aria-expanded={showIgnored}
+                  onClick={() => setShowIgnored((shown) => !shown)}
+                >
+                  {t(showIgnored ? 'sar:panel.agent.collapse' : 'sar:audit.show')}
+                </Button>
+              </div>
+              {showIgnored ? (
+                <ul className="flex flex-col gap-1">
+                  {ignored.map((issue, index) => (
+                    <li
+                      key={`${issue.path}/${issue.code}/${index}`}
+                      className="flex items-start justify-between gap-xs text-grey-secondary"
+                    >
+                      <span className="min-w-0 flex-1">
+                        <span className="font-medium">
+                          {schema ? sarPathLabel(schema, sar, issue.path) : issue.path}
+                        </span>
+                        {' · '}
+                        {issue.message}
+                      </span>
+                      {canIgnore ? (
+                        <Button
+                          variant="secondary"
+                          appearance="link"
+                          size="small"
+                          className="shrink-0"
+                          onClick={() => void setIgnored([issue], false)}
+                        >
+                          {t('sar:panel.agent.issues.restore')}
+                        </Button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </section>
           ) : null}
         </>
@@ -219,6 +304,7 @@ function IssueSectionDisclosure({
   severity,
   defaultOpen,
   onJumpToField,
+  onIgnore,
 }: {
   sar: Sar;
   schema: SarSchema | undefined;
@@ -226,6 +312,7 @@ function IssueSectionDisclosure({
   severity: 'blocking' | 'warning';
   defaultOpen: boolean;
   onJumpToField: (path: string) => void;
+  onIgnore?: (issue: SarIssue) => void;
 }) {
   const { t } = useTranslation(['sar']);
   const [open, setOpen] = useState(defaultOpen);
@@ -269,15 +356,22 @@ function IssueSectionDisclosure({
                   </div>
                   <ExpandableText text={issue.message} className="text-grey-secondary leading-snug" />
                 </div>
-                <Button
-                  variant="primary"
-                  appearance="link"
-                  size="small"
-                  className="shrink-0"
-                  onClick={() => onJumpToField(issue.path)}
-                >
-                  {t('sar:export.blocked.fix')}
-                </Button>
+                <div className="flex shrink-0 flex-col items-end">
+                  <Button variant="primary" appearance="link" size="small" onClick={() => onJumpToField(issue.path)}>
+                    {t('sar:export.blocked.fix')}
+                  </Button>
+                  {onIgnore ? (
+                    <Button
+                      variant="secondary"
+                      appearance="link"
+                      size="small"
+                      aria-label={t('sar:panel.agent.issues.ignore_one', { label })}
+                      onClick={() => onIgnore(issue)}
+                    >
+                      {t('sar:panel.agent.issues.ignore')}
+                    </Button>
+                  ) : null}
+                </div>
               </li>
             );
           })}

@@ -4,8 +4,12 @@ import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type DataModel, type TableModel } from '@app-builder/models/data-model';
 import { isSarLocked, type Sar, type SarCandidate, type SarSelectedObject } from '@app-builder/models/sar';
+import { useUpdateSarSuggestionsMutation } from '@app-builder/queries/sar/agent';
 import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { isRedirect } from '@tanstack/react-router';
 import { useId, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -75,7 +79,9 @@ export function SarInputsStep({
 }: SarInputsStepProps) {
   const { t } = useTranslation(['sar', 'common']);
   const freezeNoticeId = useId();
+  const { prefill } = useSarCapabilities();
   const candidatesQuery = useSarCandidatesQuery(sar.id);
+  const updateSuggestions = useUpdateSarSuggestionsMutation(sar);
   const {
     canGenerate,
     startGeneration,
@@ -107,6 +113,15 @@ export function SarInputsStep({
     : orderTablesByRelevance(dataModel, tableCounts);
   const activeTable = orderedTables.find((table) => table.name === place.table) ?? orderedTables[0];
   const selectionDisabled = frozen || generating;
+  const changeSuggestion =
+    prefill && !selectionDisabled
+      ? (object: { table: string; objectId: string }, state: 'suggested' | 'excluded') => {
+          updateSuggestions.mutateAsync([{ ...object, state }]).catch((error: unknown) => {
+            if (isRedirect(error)) throw error;
+            toast.error(t('common:errors.unknown'));
+          });
+        }
+      : undefined;
 
   useShortcuts([{ hotkey: 'Mod+Enter', action: () => void startGeneration(), enabled: canGenerate }]);
 
@@ -214,6 +229,7 @@ export function SarInputsStep({
               onActiveObjectChange={(object) => onPlaceChange({ table: activeTable.name, object })}
               onGoTo={(object) => onPlaceChange({ table: object.table, object: object.objectId })}
               onToggle={toggleSelected}
+              onSuggestionChange={changeSuggestion}
             />
           )
         ) : null}

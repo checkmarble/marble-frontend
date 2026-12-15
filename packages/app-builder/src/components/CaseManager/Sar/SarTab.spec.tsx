@@ -11,8 +11,10 @@ import {
   type SarExport,
   type SarQuestion,
   type SarSelectedObject,
+  type SarStep,
   type SarSummary,
 } from '@app-builder/models/sar';
+import { type SarAuditEvent } from '@app-builder/models/sar-agent';
 import { type SarDocumentsState } from '@app-builder/models/sar-documents';
 import candidatesDto from '@app-builder/models/sar-fixtures/candidates.json';
 import draftDto from '@app-builder/models/sar-fixtures/declaration.draft.json';
@@ -28,9 +30,11 @@ import { getObjectDetailsFn } from '@app-builder/server-fns/data';
 import {
   addSarItemFn,
   answerSarQuestionFn,
+  cancelSarJobFn,
   chooseSarQuestionOptionFn,
   createSarExportFn,
   createSarFn,
+  decideSarMessageActionFn,
   dismissSarQuestionFn,
   generateSarFn,
   getSarExportContentFn,
@@ -41,26 +45,33 @@ import {
   getSarJobFn,
   getSarSchemaFn,
   getSarSelectionFn,
+  ignoreSarIssuesFn,
   listCaseSarsFn,
+  listSarAuditTrailFn,
   listSarCandidatesFn,
   listSarDocumentsFn,
   listSarExportsFn,
   listSarFormatsFn,
+  listSarMessagesFn,
   listSarQuestionsFn,
   listSarTransitionsFn,
   markSarReviewedFn,
   navigateSarFn,
+  postSarMessageFn,
   putSarConfidenceRatingFn,
   removeSarItemFn,
   resumeSarJobFn,
   rewriteSarStructuredContextSectionFn,
+  startSarPrefillFn,
   startSarReviewCheckFn,
   transitionSarFn,
+  undoSarQuestionFn,
   updateSarDocumentsFn,
   updateSarFieldsFn,
   updateSarInputTextFn,
   updateSarSelectionFn,
   updateSarStructuredContextFn,
+  updateSarSuggestionsFn,
   uploadSarAcknowledgmentFn,
   uploadSarCaseDocumentFn,
 } from '@app-builder/server-fns/sar';
@@ -96,9 +107,11 @@ const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
 vi.mock('@app-builder/server-fns/sar', () => ({
   addSarItemFn: vi.fn(),
   answerSarQuestionFn: vi.fn(),
+  cancelSarJobFn: vi.fn(),
   chooseSarQuestionOptionFn: vi.fn(),
   createSarExportFn: vi.fn(),
   createSarFn: vi.fn(),
+  decideSarMessageActionFn: vi.fn(),
   dismissSarQuestionFn: vi.fn(),
   generateSarFn: vi.fn(),
   getSarExportContentFn: vi.fn(),
@@ -109,26 +122,33 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   getSarJobFn: vi.fn(),
   getSarSchemaFn: vi.fn(),
   getSarSelectionFn: vi.fn(),
+  ignoreSarIssuesFn: vi.fn(),
   listCaseSarsFn: vi.fn(),
+  listSarAuditTrailFn: vi.fn(),
   listSarCandidatesFn: vi.fn(),
   listSarDocumentsFn: vi.fn(),
   listSarExportsFn: vi.fn(),
   listSarFormatsFn: vi.fn(),
+  listSarMessagesFn: vi.fn(),
   listSarQuestionsFn: vi.fn(),
   listSarTransitionsFn: vi.fn(),
   markSarReviewedFn: vi.fn(),
   navigateSarFn: vi.fn(),
+  postSarMessageFn: vi.fn(),
   putSarConfidenceRatingFn: vi.fn(),
   removeSarItemFn: vi.fn(),
   resumeSarJobFn: vi.fn(),
   rewriteSarStructuredContextSectionFn: vi.fn(),
+  startSarPrefillFn: vi.fn(),
   startSarReviewCheckFn: vi.fn(),
   transitionSarFn: vi.fn(),
+  undoSarQuestionFn: vi.fn(),
   updateSarDocumentsFn: vi.fn(),
   updateSarFieldsFn: vi.fn(),
   updateSarInputTextFn: vi.fn(),
   updateSarSelectionFn: vi.fn(),
   updateSarStructuredContextFn: vi.fn(),
+  updateSarSuggestionsFn: vi.fn(),
   uploadSarAcknowledgmentFn: vi.fn(),
   uploadSarCaseDocumentFn: vi.fn(),
 }));
@@ -1934,6 +1954,12 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     structuredContext: false,
     confidenceRatings: false,
     complement: false,
+    prefill: false,
+    chat: false,
+    warningTriage: false,
+    auditTrail: false,
+    stopJob: false,
+    questionUndo: false,
   };
   const exportOf = (id: string, version: number, xsdCheck: SarExport['xsdCheck']): SarExport => ({
     id,
@@ -2238,6 +2264,12 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     structuredContext: true,
     confidenceRatings: true,
     complement: true,
+    prefill: false,
+    chat: false,
+    warningTriage: false,
+    auditTrail: false,
+    stopJob: false,
+    questionUndo: false,
   };
   const latestExport: SarExport = {
     id: EXPORT_NEW_ID,
@@ -2753,7 +2785,9 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     });
     fireEvent.click(await screen.findByRole('button', { name: 'sar:history.open' }));
 
-    const draftComplement = await screen.findByRole('button', { name: 'sar:complement.draft_button' });
+    const filedCard = await screen.findByRole('region', { name: 'sar:panel.filed.title' });
+    expect(within(filedCard).getByText('sar:panel.filed.receipt:ERMES-2026-001,Dec 14, 2026')).toBeTruthy();
+    const draftComplement = within(filedCard).getByRole('button', { name: 'sar:complement.draft_button' });
     vi.mocked(createSarFn).mockResolvedValueOnce(complementSar);
     vi.mocked(listCaseSarsFn).mockResolvedValue([summaryOf(complementSar), summaryOf(filedSar)]);
     vi.mocked(getSarFn).mockImplementation(async ({ data }) =>
@@ -3090,5 +3124,444 @@ describe('Keyboard shortcuts', () => {
     dialog.remove();
     press('t', 'KeyT');
     expect(toReviewSwitch().getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', () => {
+  const PREFILL_JOB_ID = '5a700000-0000-4000-8000-000000000601';
+  const MESSAGE_ID = '5a700000-0000-4000-8000-000000000602';
+  const SUGGESTED_QUESTION = '5a700000-0000-4000-8000-000000000603';
+  const on = (switches: Partial<SarCapabilities>): SarCapabilities => ({ ...SAR_CAPABILITIES_OFF, ...switches });
+  const prefilled: Sar = { ...fresh, prefill: { jobId: PREFILL_JOB_ID, status: 'done', error: null } };
+  const blockingBeforeDraft: SarQuestion = {
+    id: SUGGESTED_QUESTION,
+    kind: 'question',
+    status: 'open',
+    blocking: true,
+    severity: 'blocking',
+    paths: [],
+    text: 'Is tx-1003 part of the suspicion?',
+    options: [],
+    reason: 'Same counterparty as tx-1001.',
+    objects: [{ table: 'transactions', objectId: 'tx-1003' }],
+  };
+  const withSuggestion = (state: 'suggested' | 'excluded') =>
+    (candidatesDto as SarCandidateDto[])
+      .map(adaptSarCandidate)
+      .map((candidate) =>
+        candidate.objectId === 'tx-1003'
+          ? { ...candidate, suggestion: { state, reason: 'Same counterparty as tx-1001.', sources: [] } }
+          : candidate,
+      );
+
+  it('pre-fills before the first Draft, briefs blocking first, lets the analyst exclude a suggestion, and blocks Generate on an open blocking Question', async () => {
+    vi.mocked(startSarPrefillFn).mockResolvedValue({
+      job: { ...adaptSarJob(jobStartedDto as SarJobDto), id: PREFILL_JOB_ID, kind: 'prefill' },
+    });
+    renderTab({ sar: fresh, capabilities: on({ prefill: true }) });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    fireEvent.click(await within(panel).findByRole('button', { name: 'sar:panel.agent.prefill.start' }));
+    await waitFor(() => expect(startSarPrefillFn).toHaveBeenCalledWith({ data: { sarId: fresh.id } }));
+    cleanup();
+
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([blockingBeforeDraft]);
+    vi.mocked(listSarCandidatesFn).mockResolvedValue(withSuggestion('suggested'));
+    vi.mocked(updateSarSuggestionsFn).mockResolvedValue({ sar: { ...prefilled, version: fresh.version + 1 } });
+    renderTab({ sar: prefilled, capabilities: on({ prefill: true }) });
+    const briefing = await screen.findByRole('region', { name: 'sar:panel.agent.prefill.done' });
+    expect(await within(briefing).findByText('sar:panel.agent.prefill.suggested:1')).toBeTruthy();
+    expect(within(briefing).getByText('sar:panel.agent.prefill.blocking:1')).toBeTruthy();
+    const question = await screen.findByRole('article', { name: blockingBeforeDraft.text });
+    expect(within(question).getByText(/Same counterparty as tx-1001/)).toBeTruthy();
+    expect((await screen.findAllByText('sar:inputs.blockers.blocking_questions:1')).length).toBeGreaterThan(0);
+    for (const generate of screen.getAllByRole<HTMLButtonElement>('button', { name: /sar:inputs.generate/ })) {
+      expect(generate.disabled).toBe(true);
+    }
+
+    fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.table.suggested_tab:1' }));
+    expect(screen.getByRole('button', { name: 'tx-1003' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'tx-1001' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'sar:inputs.table.exclude_id:tx-1003' }));
+    await waitFor(() =>
+      expect(updateSarSuggestionsFn).toHaveBeenCalledWith({
+        data: {
+          sarId: fresh.id,
+          version: fresh.version,
+          updates: [{ table: 'transactions', objectId: 'tx-1003', state: 'excluded' }],
+        },
+      }),
+    );
+    cleanup();
+
+    vi.mocked(listSarQuestionsFn).mockClear();
+    renderTab({ sar: prefilled });
+    await screen.findByRole('button', { name: 'tx-1001' });
+    expect(screen.queryByRole('tab', { name: /sar:inputs.table.suggested_tab/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'sar:panel.agent.prefill.done' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.table.exclude_id:tx-1003' })).toBeNull();
+    expect(listSarQuestionsFn).not.toHaveBeenCalled();
+  });
+
+  it('stops a running job and, with full Question Undo, reopens the answered Question in one write', async () => {
+    vi.mocked(getSarJobFn).mockResolvedValue({
+      ...adaptSarJob(jobRunningDto as SarJobDto),
+      id: PREFILL_JOB_ID,
+      kind: 'prefill',
+    });
+    vi.mocked(cancelSarJobFn).mockResolvedValue({
+      job: { ...adaptSarJob(jobRunningDto as SarJobDto), id: PREFILL_JOB_ID, kind: 'prefill', status: 'failed' },
+    });
+    renderTab({
+      sar: {
+        ...fresh,
+        activeJobId: PREFILL_JOB_ID,
+        prefill: { jobId: PREFILL_JOB_ID, status: 'running', error: null },
+      },
+      capabilities: on({ prefill: true, stopJob: true }),
+    });
+    expect(await screen.findByText('sar:panel.agent.working.prefill_title')).toBeTruthy();
+    expect(screen.getByText('sar:panel.agent.prefill.browsable')).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'tx-1001' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'sar:panel.agent.working.stop' }));
+    await waitFor(() => expect(cancelSarJobFn).toHaveBeenCalledWith({ data: { jobId: PREFILL_JOB_ID } }));
+    cleanup();
+
+    const question: SarQuestion = {
+      id: BLOCKING_QUESTION,
+      kind: 'question',
+      status: 'open',
+      blocking: true,
+      severity: 'blocking',
+      paths: [LIEU_NAISSANCE],
+      text: 'Confirm place of birth.',
+      options: [],
+    };
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([question]);
+    const answered = written(draft, { [LIEU_NAISSANCE]: { value: 'Nice', origin: 'manual' } });
+    vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({ sar: answered });
+    vi.mocked(undoSarQuestionFn).mockResolvedValueOnce({ sar: written(answered, {}), question });
+    renderTab({ sar: draft, step: 'draft', capabilities: on({ questionUndo: true }) });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    fireEvent.change(await within(panel).findByRole('textbox', { name: 'sar:panel.questions.answer_input' }), {
+      target: { value: 'Nice' },
+    });
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([]);
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:panel.questions.answer_submit' }));
+    const undo = await within(panel).findByRole('button', { name: 'sar:draft.value.undo' });
+    expect(undo.getAttribute('title')).toBe('sar:panel.agent.undo.reopens');
+    fireEvent.click(within(panel).getByRole('button', { name: /sar:panel.agent.undo.show_saved/ }));
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf(LIEU_NAISSANCE)),
+    );
+    fireEvent.click(undo);
+    await waitFor(() =>
+      expect(undoSarQuestionFn).toHaveBeenCalledWith({
+        data: { questionId: BLOCKING_QUESTION, version: answered.version },
+      }),
+    );
+    expect(updateSarFieldsFn).not.toHaveBeenCalled();
+  });
+
+  it('asks the Case Agent about the focused Fact, cites sources, applies a proposal only after confirmation, refuses another, and refetches on a stale version', async () => {
+    const proposal = {
+      id: 'set-place',
+      label: 'Set place of birth',
+      kind: 'set_values' as const,
+      status: 'proposed' as const,
+      changes: [{ path: LIEU_NAISSANCE, from: 'Lyon', to: 'Lyon 3e', replacesHumanValue: false }],
+      object: null,
+      section: null,
+      text: null,
+    };
+    const contextProposal = {
+      ...proposal,
+      id: 'rewrite-context',
+      label: 'Rewrite the facts',
+      kind: 'update_structured_context' as const,
+      changes: [],
+      section: 'analysis' as const,
+      text: 'New facts.',
+    };
+    const reply = {
+      id: MESSAGE_ID,
+      role: 'agent' as const,
+      text: 'The ID document says Lyon 3e.',
+      path: LIEU_NAISSANCE,
+      sources: [
+        {
+          kind: 'object' as const,
+          label: 'tx-1001',
+          object: { table: 'transactions', objectId: 'tx-1001' },
+          reference: null,
+        },
+      ],
+      proposedActions: [proposal, contextProposal],
+      createdAt: '2026-12-15T09:00:00Z',
+    };
+    vi.mocked(listSarMessagesFn).mockResolvedValue([reply]);
+    vi.mocked(postSarMessageFn).mockResolvedValue({ messages: [] });
+    renderTab({ sar: draft, step: 'draft', capabilities: on({ chat: true }) });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    const chat = await within(panel).findByRole('region', { name: 'sar:chat.title' });
+    expect(await within(chat).findByText(reply.text)).toBeTruthy();
+    expect(within(chat).getByRole('button', { name: 'tx-1001' })).toBeTruthy();
+    const contextCard = within(chat).getByRole('article', { name: contextProposal.label });
+    expect(within(contextCard).queryByRole('button', { name: 'sar:chat.proposal.apply' })).toBeNull();
+
+    fireEvent.focus(rowOf(LIEU_NAISSANCE).querySelector<HTMLElement>('input, button')!);
+    const input = within(chat).getByRole('textbox', { name: 'sar:chat.input' });
+    fireEvent.change(input, { target: { value: 'Why Lyon?' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(postSarMessageFn).toHaveBeenCalledWith({
+        data: { sarId: draft.id, version: draft.version, text: 'Why Lyon?', path: LIEU_NAISSANCE },
+      }),
+    );
+
+    const card = within(chat).getByRole('article', { name: proposal.label });
+    fireEvent.click(within(card).getByRole('button', { name: 'sar:chat.proposal.apply' }));
+    expect(decideSarMessageActionFn).not.toHaveBeenCalled();
+    const accepted = written(draft, { [LIEU_NAISSANCE]: { value: 'Lyon 3e', origin: 'llm' } });
+    vi.mocked(decideSarMessageActionFn).mockResolvedValueOnce({
+      message: { ...reply, proposedActions: [{ ...proposal, status: 'accepted' }, contextProposal] },
+      sar: accepted,
+    });
+    fireEvent.click(
+      within(within(card).getByRole('group', { name: 'sar:chat.proposal.confirm_label' })).getByRole('button', {
+        name: 'sar:chat.proposal.confirm_apply',
+      }),
+    );
+    await waitFor(() =>
+      expect(decideSarMessageActionFn).toHaveBeenCalledWith({
+        data: {
+          sarId: draft.id,
+          version: draft.version,
+          messageId: MESSAGE_ID,
+          actionId: proposal.id,
+          decision: 'accept',
+        },
+      }),
+    );
+    expect(await within(card).findByText('sar:chat.proposal.status.accepted')).toBeTruthy();
+    expect(within(rowOf(LIEU_NAISSANCE)).getByDisplayValue('Lyon 3e')).toBeTruthy();
+    cleanup();
+
+    vi.mocked(decideSarMessageActionFn).mockReset();
+    vi.mocked(decideSarMessageActionFn).mockResolvedValueOnce({ error: 'sar_version_conflict', issues: [] });
+    renderTab({ sar: draft, step: 'draft', capabilities: on({ chat: true }) });
+    const staleCard = await screen.findByRole('article', { name: proposal.label });
+    vi.mocked(listSarMessagesFn).mockClear();
+    fireEvent.click(within(staleCard).getByRole('button', { name: 'sar:chat.proposal.refuse' }));
+    await waitFor(() =>
+      expect(decideSarMessageActionFn).toHaveBeenCalledWith({
+        data: {
+          sarId: draft.id,
+          version: draft.version,
+          messageId: MESSAGE_ID,
+          actionId: proposal.id,
+          decision: 'refuse',
+        },
+      }),
+    );
+    expect(await screen.findByText(/sar:refusal.sar_version_conflict/)).toBeTruthy();
+    await waitFor(() => expect(listSarMessagesFn).toHaveBeenCalled());
+    cleanup();
+
+    renderTab({
+      sar: { ...draft, status: 'in_review' },
+      step: 'draft',
+      capabilities: on({ chat: true, lifecycle: true }),
+    });
+    const locked = await screen.findByRole('article', { name: proposal.label });
+    expect(within(locked).queryByRole('button', { name: 'sar:chat.proposal.apply' })).toBeNull();
+    cleanup();
+    renderTab({ sar: draft, step: 'draft' });
+    await findRow(LIEU_NAISSANCE);
+    expect(screen.queryByRole('textbox', { name: 'sar:chat.input' })).toBeNull();
+  });
+
+  it('uses a ranked alternative only after confirming the replacement', async () => {
+    const withAlternatives: Sar = {
+      ...draft,
+      values: {
+        ...draft.values,
+        [LIEU_NAISSANCE]: {
+          ...draft.values[LIEU_NAISSANCE]!,
+          alternatives: [
+            { value: 'Lyon 3e', label: null, confidence: 'medium' },
+            { value: 'Villeurbanne', label: null, confidence: 'low' },
+          ],
+        },
+      },
+    };
+    vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({
+      sar: written(withAlternatives, { [LIEU_NAISSANCE]: { value: 'Lyon 3e', origin: 'manual' } }),
+    });
+    renderTab({ sar: withAlternatives, step: 'draft' });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    fireEvent.focus((await findRow(LIEU_NAISSANCE)).querySelector<HTMLElement>('input, button')!);
+    const alternatives = await within(panel).findByRole('region', { name: 'sar:panel.agent.focus.alternatives' });
+    expect(within(alternatives).getByText('sar:draft.confidence.medium')).toBeTruthy();
+    fireEvent.click(
+      within(alternatives).getByRole('button', { name: 'sar:panel.agent.focus.use_alternative:Lyon 3e' }),
+    );
+    expect(within(alternatives).getByText('sar:panel.agent.focus.replace:Lyon')).toBeTruthy();
+    expect(updateSarFieldsFn).not.toHaveBeenCalled();
+    fireEvent.click(within(alternatives).getByRole('button', { name: 'sar:panel.agent.focus.confirm_use' }));
+    await waitFor(() =>
+      expect(updateSarFieldsFn).toHaveBeenCalledWith({
+        data: { sarId: draft.id, version: draft.version, fields: [{ path: LIEU_NAISSANCE, value: 'Lyon 3e' }] },
+      }),
+    );
+  });
+
+  it('ignores and restores Warnings apart from Questions, never Blocking issues, and keeps a Human value with a reason', async () => {
+    const finding: SarQuestion = {
+      id: REVIEW_FINDING_ID,
+      kind: 'review_finding',
+      status: 'open',
+      blocking: false,
+      severity: 'minor',
+      paths: [LIEU_NAISSANCE],
+      text: 'Place of birth looks like free text.',
+      options: [{ label: 'Lyon (69)', fills: [{ path: LIEU_NAISSANCE, value: 'Lyon (69)' }] }],
+    };
+    const human = written(
+      draft,
+      { [LIEU_NAISSANCE]: { value: 'Lyon', origin: 'manual', humanValue: true } },
+      {
+        version: draft.version,
+      },
+    );
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([finding]);
+    const ignoredSar = {
+      ...human,
+      version: human.version + 1,
+      issues: human.issues.map((issue) => (issue.severity === 'warning' ? { ...issue, ignored: true } : issue)),
+    };
+    vi.mocked(ignoreSarIssuesFn).mockResolvedValueOnce({ sar: ignoredSar });
+    vi.mocked(ignoreSarIssuesFn).mockResolvedValueOnce({ sar: { ...human, version: human.version + 2 } });
+    vi.mocked(dismissSarQuestionFn).mockResolvedValue({ dismissed: true });
+    renderTab({ sar: human, step: 'draft', capabilities: on({ warningTriage: true }) });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+
+    const article = await within(panel).findByRole('article', { name: finding.text });
+    const option = within(article).getByRole('button', { name: /Lyon \(69\)/ });
+    expect(option.getAttribute('aria-description') ?? option.textContent).toMatch(/sar:panel.questions.replaces_human/);
+    fireEvent.click(within(article).getByRole('button', { name: 'sar:panel.questions.keep_mine' }));
+    fireEvent.change(within(article).getByRole('textbox', { name: 'sar:panel.questions.keep_reason' }), {
+      target: { value: 'Confirmed on the ID card.' },
+    });
+    fireEvent.click(within(article).getByRole('button', { name: 'sar:panel.questions.keep_submit' }));
+    await waitFor(() =>
+      expect(dismissSarQuestionFn).toHaveBeenCalledWith({
+        data: { questionId: REVIEW_FINDING_ID, reason: 'Confirmed on the ID card.' },
+      }),
+    );
+
+    fireEvent.click(within(panel).getByText('sar:panel.agent.issues.title'));
+    const blockingSection = within(panel).getByRole('region', { name: /sar:panel.agent.issues.blocking/ });
+    expect(within(blockingSection).queryByRole('button', { name: /sar:panel.agent.issues.ignore/ })).toBeNull();
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:panel.agent.issues.ignore_all:1' }));
+    await waitFor(() =>
+      expect(ignoreSarIssuesFn).toHaveBeenCalledWith({
+        data: {
+          sarId: draft.id,
+          version: human.version,
+          issues: [{ path: LIEU_NAISSANCE, code: 'free_text' }],
+          ignored: true,
+        },
+      }),
+    );
+    const ignored = await within(panel).findByRole('region', { name: 'sar:panel.agent.issues.ignored:1' });
+    fireEvent.click(within(ignored).getByRole('button', { name: 'sar:audit.show' }));
+    fireEvent.click(within(ignored).getByRole('button', { name: 'sar:panel.agent.issues.restore' }));
+    await waitFor(() =>
+      expect(ignoreSarIssuesFn).toHaveBeenLastCalledWith({
+        data: {
+          sarId: draft.id,
+          version: ignoredSar.version,
+          issues: [{ path: LIEU_NAISSANCE, code: 'free_text' }],
+          ignored: false,
+        },
+      }),
+    );
+    cleanup();
+
+    renderTab({ sar: human, step: 'draft' });
+    const offPanel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    const offArticle = await within(offPanel).findByRole('article', { name: finding.text });
+    expect(within(offArticle).queryByRole('button', { name: 'sar:panel.questions.keep_mine' })).toBeNull();
+    fireEvent.click(within(offPanel).getByText('sar:panel.agent.issues.title'));
+    expect(within(offPanel).queryByRole('button', { name: /sar:panel.agent.issues.ignore/ })).toBeNull();
+  });
+
+  it('folds earlier steps to their counts and opens them in a searchable, filterable Audit trail', async () => {
+    const event = (
+      id: string,
+      step: SarStep,
+      kind: SarAuditEvent['kind'],
+      actor: SarAuditEvent['actor'],
+      summary: string,
+      createdAt: string,
+      path: string | null = null,
+    ): SarAuditEvent => ({
+      id,
+      step,
+      kind,
+      actor,
+      actorId: null,
+      summary,
+      path,
+      detail: null,
+      createdAt,
+    });
+    vi.mocked(listSarAuditTrailFn).mockResolvedValue([
+      event('e4', 'draft', 'edit', 'analyst', 'Changed the place of birth', '2026-12-14T11:00:00Z', LIEU_NAISSANCE),
+      event('e1', 'inputs', 'job', 'agent', 'Pre-fill done', '2026-12-14T09:00:00Z'),
+      event('e2', 'inputs', 'question', 'agent', 'Asked about tx-1003', '2026-12-14T09:01:00Z'),
+      event('e3', 'inputs', 'answer', 'analyst', 'Included tx-1003', '2026-12-14T09:05:00Z'),
+    ]);
+    renderTab({ sar: draft, step: 'draft', capabilities: on({ auditTrail: true }) });
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    const folded = await within(panel).findByRole('list', { name: 'sar:audit.folded_label' });
+    expect(folded.textContent).toContain(
+      'sar:audit.step_heading:1,sar:steps.inputs · sar:audit.count.question:1 · sar:audit.count.answer:1 · sar:audit.count.job:1',
+    );
+    fireEvent.click(within(folded).getByRole('button', { name: 'sar:audit.show_step:sar:steps.inputs' }));
+
+    const trail = await within(panel).findByRole('region', { name: 'sar:audit.title' });
+    const inputs = within(trail).getByRole('region', { name: 'sar:steps.inputs' });
+    expect(
+      within(inputs)
+        .getAllByRole('listitem')
+        .map((item) => within(item).getByText(/tx-1003|Pre-fill/).textContent),
+    ).toEqual(['Pre-fill done', 'Asked about tx-1003', 'Included tx-1003']);
+    expect(within(trail).queryByRole('region', { name: 'sar:steps.draft' })).toBeNull();
+
+    fireEvent.change(within(trail).getByRole('combobox', { name: 'sar:audit.filter.step' }), {
+      target: { value: 'all' },
+    });
+    fireEvent.change(within(trail).getByRole('textbox', { name: 'sar:audit.search' }), { target: { value: 'place' } });
+    expect(within(trail).getByText('Changed the place of birth')).toBeTruthy();
+    expect(within(trail).queryByText('Pre-fill done')).toBeNull();
+    fireEvent.change(within(trail).getByRole('combobox', { name: 'sar:audit.filter.actor' }), {
+      target: { value: 'agent' },
+    });
+    expect(within(trail).getByText('sar:audit.no_match')).toBeTruthy();
+    fireEvent.click(within(trail).getByRole('button', { name: 'sar:audit.clear_filters' }));
+    expect(within(trail).getAllByRole('region')).toHaveLength(2);
+    fireEvent.click(within(within(trail).getByRole('region', { name: 'sar:steps.draft' })).getByRole('button'));
+    await waitFor(() =>
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf(LIEU_NAISSANCE)),
+    );
+    cleanup();
+
+    vi.mocked(listSarAuditTrailFn).mockClear();
+    renderTab({ sar: draft, step: 'draft' });
+    await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    expect(screen.queryByRole('tab', { name: 'sar:panel.tabs.audit_trail' })).toBeNull();
+    expect(screen.queryByRole('list', { name: 'sar:audit.folded_label' })).toBeNull();
+    expect(listSarAuditTrailFn).not.toHaveBeenCalled();
   });
 });

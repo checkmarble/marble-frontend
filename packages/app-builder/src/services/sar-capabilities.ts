@@ -27,6 +27,21 @@ export type SarCapabilities = {
   confidenceRatings: boolean;
   /** Draft a pre-filled Complement from a Filed SAR when no current SAR exists. Needs `lifecycle`. */
   complement: boolean;
+  /**
+   * Standalone pre-fill of the Inputs: live progress, a blocking-first briefing, suggested objects with their reason,
+   * and Questions before the first Draft.
+   */
+  prefill: boolean;
+  /** Case Agent chat: composer, contextual suggestions, sourced replies and changes applied only once accepted. */
+  chat: boolean;
+  /** Ignore Warnings on the SAR, apart from Question dismissal, and keep a Human value with a reason. */
+  warningTriage: boolean;
+  /** Audit trail tab and folded earlier steps: every recorded event by step, with actor, time, search and filters. */
+  auditTrail: boolean;
+  /** Stop a running job. Off until MAR-2570 settles what stopping keeps. */
+  stopJob: boolean;
+  /** Undo an answer by restoring its values and reopening the Question in one write. Off until MAR-2570. */
+  questionUndo: boolean;
 };
 
 export const SAR_CAPABILITIES_OFF: SarCapabilities = {
@@ -40,6 +55,12 @@ export const SAR_CAPABILITIES_OFF: SarCapabilities = {
   structuredContext: false,
   confidenceRatings: false,
   complement: false,
+  prefill: false,
+  chat: false,
+  warningTriage: false,
+  auditTrail: false,
+  stopJob: false,
+  questionUndo: false,
 };
 
 export const SAR_CAPABILITIES: SarCapabilities = {
@@ -53,6 +74,12 @@ export const SAR_CAPABILITIES: SarCapabilities = {
   structuredContext: false,
   confidenceRatings: false,
   complement: false,
+  prefill: false,
+  chat: false,
+  warningTriage: false,
+  auditTrail: false,
+  stopJob: false,
+  questionUndo: false,
 };
 
 export const SarCapabilitiesContext = createContext<SarCapabilities>(SAR_CAPABILITIES);

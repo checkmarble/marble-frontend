@@ -27,6 +27,7 @@ import {
   type SarInputMappings,
   type SarJob,
   type SarNavigatePage,
+  type SarObjectRef,
   type SarQuestion,
   type SarRefusal,
   type SarSelectedObject,
@@ -36,6 +37,12 @@ import {
   type SarSummary,
   type SarTransition,
 } from '@app-builder/models/sar';
+import {
+  adaptSarAuditEvent,
+  adaptSarMessage,
+  type SarAuditEvent,
+  type SarMessage,
+} from '@app-builder/models/sar-agent';
 import { adaptSarDocuments, type SarDocumentsState, type SarDocumentUpdate } from '@app-builder/models/sar-documents';
 import { type SarConfidenceLevel } from '@app-builder/models/sar-ratings';
 import { adaptSarFactSchema, adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
@@ -234,8 +241,8 @@ export async function answerSarQuestion(
   return adaptSar(await api.answerSarQuestion(questionId, { version, value, ...(path ? { path } : {}) }));
 }
 
-export async function dismissSarQuestion(api: MarbleCoreApi, questionId: string): Promise<void> {
-  await api.dismissSarQuestion(questionId);
+export async function dismissSarQuestion(api: MarbleCoreApi, questionId: string, reason?: string): Promise<void> {
+  await api.dismissSarQuestion(questionId, reason ? { reason } : undefined);
 }
 
 export async function startSarReviewCheck(api: MarbleCoreApi, sarId: string): Promise<SarJob> {
@@ -553,4 +560,75 @@ export async function putSarConfidenceRating(
       ...(note !== undefined ? { note } : {}),
     }),
   );
+}
+
+export async function startSarPrefill(api: MarbleCoreApi, sarId: string): Promise<SarJob> {
+  return adaptSarJob(await api.startSarPrefill(sarId));
+}
+
+export async function cancelSarJob(api: MarbleCoreApi, jobId: string): Promise<SarJob> {
+  return adaptSarJob(await api.cancelSarJob(jobId));
+}
+
+export type SarSuggestionUpdate = SarObjectRef & { state: 'suggested' | 'excluded' };
+
+export async function updateSarSuggestions(
+  api: MarbleCoreApi,
+  { sarId, version, updates }: { sarId: string; version: number; updates: SarSuggestionUpdate[] },
+): Promise<Sar> {
+  return adaptSar(
+    await api.updateSarSuggestions(sarId, {
+      version,
+      updates: updates.map((u) => ({ table: u.table, object_id: u.objectId, state: u.state })),
+    }),
+  );
+}
+
+export async function ignoreSarIssues(
+  api: MarbleCoreApi,
+  {
+    sarId,
+    version,
+    issues,
+    ignored,
+  }: { sarId: string; version: number; issues: { path: string; code: string }[]; ignored: boolean },
+): Promise<Sar> {
+  return adaptSar(await api.ignoreSarIssues(sarId, { version, issues, ignored }));
+}
+
+export async function undoSarQuestion(
+  api: MarbleCoreApi,
+  { questionId, version }: { questionId: string; version: number },
+): Promise<{ sar: Sar; question: SarQuestion }> {
+  const result = await api.undoSarQuestion(questionId, { version });
+  return { sar: adaptSar(result.declaration), question: adaptSarQuestion(result.question) };
+}
+
+export async function listSarMessages(api: MarbleCoreApi, sarId: string): Promise<SarMessage[]> {
+  return (await api.listSarMessages(sarId)).map(adaptSarMessage);
+}
+
+export async function postSarMessage(
+  api: MarbleCoreApi,
+  { sarId, version, text, path }: { sarId: string; version: number; text: string; path?: string },
+): Promise<SarMessage[]> {
+  return (await api.postSarMessage(sarId, { version, text, ...(path ? { path } : {}) })).messages.map(adaptSarMessage);
+}
+
+export async function decideSarMessageAction(
+  api: MarbleCoreApi,
+  {
+    sarId,
+    version,
+    messageId,
+    actionId,
+    decision,
+  }: { sarId: string; version: number; messageId: string; actionId: string; decision: 'accept' | 'refuse' },
+): Promise<{ message: SarMessage; sar: Sar | null }> {
+  const result = await api.decideSarMessageAction(sarId, messageId, actionId, { version, decision });
+  return { message: adaptSarMessage(result.message), sar: result.declaration ? adaptSar(result.declaration) : null };
+}
+
+export async function listSarAuditTrail(api: MarbleCoreApi, sarId: string): Promise<SarAuditEvent[]> {
+  return (await api.listSarAuditTrail(sarId)).map(adaptSarAuditEvent);
 }

@@ -11,6 +11,7 @@ import {
   sarFormatFamily,
   sarObjectKey,
 } from '@app-builder/models/sar';
+import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useSarFormatParametersQuery } from '@app-builder/queries/sar/format-parameters';
 import { useGenerateSarMutation } from '@app-builder/queries/sar/generate';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
@@ -41,9 +42,13 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
   const { t } = useTranslation(['sar', 'common']);
   const client = useQueryClient();
   const selectionQuery = useSarSelectionQuery(sar.id);
+  const questionsQuery = useSarQuestionsQuery(sar);
   const frozen = isSarSelectionFrozen(sar);
   const temporary =
-    !sar.selectionFrozen && (sar.activeJobId !== null || (sar.generation && isSarJobRunning(sar.generation.status)));
+    !sar.selectionFrozen &&
+    (sar.activeJobId !== null ||
+      (sar.generation && isSarJobRunning(sar.generation.status)) ||
+      (sar.prefill && isSarJobRunning(sar.prefill.status)));
   const settings = useSarFormatParametersQuery(sarFormatFamily(sar.formatKey), !frozen);
   const update = useUpdateSarSelectionMutation(sar);
   const generate = useGenerateSarMutation(sar);
@@ -64,7 +69,15 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
   }
   const selection = [...rows.values()];
   const declaredCount = selection.filter((item) => !item.contextOnly).length;
-  const blockers = generateDraftBlockers({ selectionCount: declaredCount, formatParameters: settings.data ?? null });
+  const blockingQuestions =
+    sar.generation === null
+      ? (questionsQuery.data ?? []).filter((question) => question.status === 'open' && question.blocking).length
+      : 0;
+  const blockers = generateDraftBlockers({
+    selectionCount: declaredCount,
+    formatParameters: settings.data ?? null,
+    blockingQuestions,
+  });
   const canGenerate =
     !frozen &&
     !generating &&
