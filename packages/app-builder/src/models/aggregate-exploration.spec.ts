@@ -79,12 +79,16 @@ const dataModelDto: DataModelDto = {
 };
 const dataModel = adaptDataModel(dataModelDto);
 
-const ruleAggregates = (rule: { formula: NodeDto; evaluation: NodeEvaluationDto }) =>
+const ruleAggregates = (
+  rule: { formula: NodeDto; evaluation: NodeEvaluationDto },
+  aggregatorName?: (aggregator: string) => string,
+) =>
   getRuleAggregateExploration({
     formula: adaptAstNode(rule.formula),
     evaluation: adaptNodeEvaluation(rule.evaluation),
     dataModel,
     decisionCreatedAt: fixture.decisionCreatedAt,
+    aggregatorName,
   });
 
 const filterDto = (fieldName: string, operator: string, value: NodeDto): NodeDto => ({
@@ -140,19 +144,19 @@ describe('getRuleAggregateExploration', () => {
         exploration: {
           label: 'max amount of past card transaction in last 30 days',
           option: expect.objectContaining({
-            id: 'accounts.object_id|transactions|transactions.account_id|transactions.updated_at',
+            id: 'accounts.object_id|transactions|transactions.account_id|transactions.transaction_at',
           }),
           sourceValue: 'db6e032f-fe4a-4d38-a6d4-41d53f56c34b',
           filters: [
             { fieldName: 'payment_method', operator: 'in', values: ['CARD'] },
             { fieldName: 'created_at', operator: '>=', values: ['2026-10-10T16:49:52.123Z'] },
-            { fieldName: 'updated_at', operator: '<=', values: ['2026-11-09T17:49:52.223156+01:00'] },
+            { fieldName: 'transaction_at', operator: '<=', values: ['2026-11-09T17:49:52.223156+01:00'] },
           ],
           conditions: [
             { fieldName: 'account_id', operator: '=', value: 'db6e032f-fe4a-4d38-a6d4-41d53f56c34b' },
             { fieldName: 'payment_method', operator: '=', value: 'CARD' },
             { fieldName: 'created_at', operator: '>=', value: '2026-10-10T16:49:52.123Z' },
-            { fieldName: 'updated_at', operator: '<=', value: '2026-11-09T17:49:52.223156+01:00' },
+            { fieldName: 'transaction_at', operator: '<=', value: '2026-11-09T17:49:52.223156+01:00' },
           ],
           rowCount: null,
         },
@@ -165,6 +169,84 @@ describe('getRuleAggregateExploration', () => {
       expect.objectContaining({ observed: 49398, threshold: 5, comparison: '>', exploration: null }),
       expect.objectContaining({ observed: 128330410.06000061, threshold: 10000, comparison: '>', exploration: null }),
     ]);
+  });
+});
+
+describe('getRuleAggregateExploration on synthetic formulas', () => {
+  const aggregate = (label: string, aggregator: string): NodeDto => ({
+    name: 'Aggregator',
+    named_children: {
+      aggregator: { constant: aggregator },
+      tableName: { constant: 'transactions' },
+      fieldName: { constant: 'object_id' },
+      label: { constant: label },
+      filters: { name: 'List', children: [] },
+    },
+  });
+  const gt = (left: NodeDto, right: NodeDto): NodeDto => ({ name: '>', children: [left, right] });
+  const ev = (value: unknown, children?: NodeEvaluationDto[]): NodeEvaluationDto => ({
+    return_value: { value: value as NodeEvaluationDto['return_value']['value'], is_omitted: false },
+    errors: null,
+    children,
+  });
+  it.each<[string, NodeDto, NodeEvaluationDto, string]>([
+    [
+      'a comparison to false or a negation',
+      {
+        name: 'And',
+        children: [
+          { name: '=', children: [gt(aggregate('count', 'COUNT'), { constant: 5 }), { constant: false }] },
+          { name: 'Not', children: [gt(aggregate('max', 'MAX'), { constant: 3 })] },
+          gt(aggregate('sum', 'SUM'), { constant: 10000 }),
+        ],
+      },
+      ev(true, [
+        ev(true, [ev(false, [ev(2), ev(5)]), ev(false)]),
+        ev(true, [ev(false, [ev(1), ev(3)])]),
+        ev(true, [ev(12000), ev(10000)]),
+      ]),
+      'sum',
+    ],
+    [
+      'a false branch of a nested Or',
+      {
+        name: 'And',
+        children: [
+          {
+            name: 'Or',
+            children: [gt(aggregate('a', 'COUNT'), { constant: 5 }), gt(aggregate('sum', 'SUM'), { constant: 9 })],
+          },
+        ],
+      },
+      ev(true, [ev(true, [ev(false, [ev(2), ev(5)]), ev(true, [ev(10), ev(9)])])]),
+      'sum',
+    ],
+  ])('skips the aggregates under %s', (_, formula, evaluation, label) => {
+    expect(ruleAggregates({ formula, evaluation }).map((a) => a.label)).toEqual([label]);
+  });
+
+  it.each([
+    ['a later bound', '2026-11-10T00:00:00Z', true],
+    ['an earlier bound', '2026-11-01T00:00:00Z', false],
+  ])('caps the time axis at the decision over %s', (_, bound, capped) => {
+    const resolved = [
+      { FieldName: 'account_id', Operator: '=', Value: 'acc_1' },
+      { FieldName: 'transaction_at', Operator: '<=', Value: bound },
+    ];
+    const evaluation = ev(true, [{ ...ev(3), named_children: { filters: ev(resolved) } }, ev(1)]);
+    const [result] = ruleAggregates({ formula: gt(aggregate('count', 'COUNT'), { constant: 1 }), evaluation });
+    expect(result?.exploration?.filters.filter((f) => f.fieldName === 'transaction_at')).toEqual([
+      { fieldName: 'transaction_at', operator: '<=', values: [bound] },
+      ...(capped ? [{ fieldName: 'transaction_at', operator: '<=', values: [fixture.decisionCreatedAt] }] : []),
+    ]);
+  });
+
+  it('shows no limit against a non-constant operand and names unlabeled aggregates', () => {
+    const formula = gt({ name: 'Payload', children: [{ constant: 'value' }] }, aggregate('', 'COUNT_DISTINCT'));
+    const evaluation = ev(true, [ev(300, [ev('value')]), ev(289)]);
+    const [result] = ruleAggregates({ formula, evaluation }, (aggregator) => `name of ${aggregator}`);
+    expect(result).toMatchObject({ label: 'name of COUNT_DISTINCT', observed: 289 });
+    expect(result?.threshold).toBeUndefined();
   });
 });
 

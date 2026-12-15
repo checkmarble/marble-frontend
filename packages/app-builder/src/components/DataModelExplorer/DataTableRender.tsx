@@ -9,6 +9,7 @@ import {
   type NavigationOption,
   TableModel,
 } from '@app-builder/models';
+import { CLIENT_DATA_LIST_MAX_FILTERS } from '@app-builder/models/data-model';
 import { useClientObjectListQuery } from '@app-builder/queries/data/client-object-list';
 import { parseUnknownData } from '@app-builder/utils/parse';
 // biome-ignore lint/style/noRestrictedImports: custom-markup grid
@@ -74,6 +75,7 @@ export function DataTableRender({
     () => [...(item.origin?.filters ?? []), ...toExplorationFilters(appliedFilters)],
     [item.origin, appliedFilters],
   );
+  const tooManyFilters = explorationFilters.length > CLIENT_DATA_LIST_MAX_FILTERS;
 
   const dataListQuery = useClientObjectListQuery({
     tableName: item.targetTableName,
@@ -84,6 +86,7 @@ export function DataTableRender({
       orderingFieldName: item.orderingFieldName,
       filters: explorationFilters,
     },
+    enabled: !tooManyFilters,
   });
   // Stable identity: the table only rebuilds its rows when a page arrives.
   const pages = dataListQuery.data?.pages;
@@ -103,7 +106,11 @@ export function DataTableRender({
   return (
     <div className="flex min-h-0 flex-1 flex-col gap-sm">
       <ColumnFilterChips table={currentTable} filters={filters} onChange={onFiltersChange} />
-      {dataListQuery.isPending ? (
+      {tooManyFilters ? (
+        <Callout color="orange" icon="warning" iconColor="orange">
+          {t('cases:data_explorer.too_many_filters', { max: CLIENT_DATA_LIST_MAX_FILTERS })}
+        </Callout>
+      ) : dataListQuery.isPending ? (
         <div className="flex min-h-60 flex-1 items-center justify-center">
           <Spinner className="size-6" />
         </div>

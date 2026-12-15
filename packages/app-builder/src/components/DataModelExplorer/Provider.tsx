@@ -1,6 +1,7 @@
 import { type AggregateExploration } from '@app-builder/models/aggregate-exploration';
 import { createSimpleContext } from '@marble/shared';
 import { type ReactNode, useCallback, useState } from 'react';
+import * as R from 'remeda';
 
 import { type ColumnFilters } from './column-filters';
 import { type DataModelExplorerNavigationTab } from './types';
@@ -21,24 +22,39 @@ type DataModelExplorerContextValue = {
   explorerState: DataModelExplorerState | null;
   setExplorerState: (state: Partial<DataModelExplorerState> | null) => void;
   startNavigation: (tab: DataModelExplorerNavigationTab, client?: ExplorerClient) => void;
+  openTab: (tab: DataModelExplorerNavigationTab, client?: ExplorerClient) => void;
 };
 
 export const DataModelExplorerContext = createSimpleContext<DataModelExplorerContextValue>('DataModelExplorer');
 
+const newExploration = (tab: DataModelExplorerNavigationTab, client?: ExplorerClient): DataModelExplorerState => ({
+  currentTab: tab,
+  lastActiveTab: null,
+  tabs: [tab],
+  filtersByTab: {},
+  client,
+});
+
 export function DataModelExplorerProvider({ children }: { children: ReactNode }) {
   const [explorerState, _setExplorerState] = useState<DataModelExplorerState | null>(null);
   const startNavigation = useCallback(
-    (tab: DataModelExplorerNavigationTab, client?: ExplorerClient) => {
-      _setExplorerState({
-        currentTab: tab,
-        lastActiveTab: null,
-        tabs: [tab],
-        filtersByTab: {},
-        client,
-      });
-    },
-    [_setExplorerState],
+    (tab: DataModelExplorerNavigationTab, client?: ExplorerClient) => _setExplorerState(newExploration(tab, client)),
+    [],
   );
+  const openTab = useCallback((tab: DataModelExplorerNavigationTab, client?: ExplorerClient) => {
+    _setExplorerState((state) => {
+      if (state === null) return newExploration(tab, client);
+      const key = getTabUniqValue(tab);
+      const tabs = [...state.tabs.filter((t) => getTabUniqValue(t) !== key), tab];
+      return {
+        ...state,
+        tabs,
+        currentTab: tab,
+        lastActiveTab: tabs.includes(state.currentTab) ? state.currentTab : null,
+        filtersByTab: R.omit(state.filtersByTab, [key]),
+      };
+    });
+  }, []);
   const setExplorerState = useCallback(
     (partialState: Partial<DataModelExplorerState> | null) => {
       _setExplorerState((state) => {
@@ -50,10 +66,15 @@ export function DataModelExplorerProvider({ children }: { children: ReactNode })
   );
 
   return (
-    <DataModelExplorerContext.Provider value={{ explorerState, startNavigation, setExplorerState }}>
+    <DataModelExplorerContext.Provider value={{ explorerState, startNavigation, openTab, setExplorerState }}>
       {children}
     </DataModelExplorerContext.Provider>
   );
+}
+
+export function getTabUniqValue(tab: DataModelExplorerNavigationTab) {
+  const sourceId = tab.sourceObject[tab.sourceFieldName];
+  return `${tab.sourceTableName}_${tab.sourceFieldName}_${sourceId ?? 'unknown'}_${tab.targetTableName}_${tab.filterFieldName}_${tab.orderingFieldName}`;
 }
 
 /** Arguments of `startNavigation` for a rule aggregate or KPI exploration, `label` being its translated origin tag. */

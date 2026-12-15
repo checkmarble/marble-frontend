@@ -293,6 +293,7 @@
   "data_explorer.origin.kpi": "المؤشر: {{label}}",
   "data_explorer.origin.rule": "القاعدة: {{label}}",
   "data_explorer.pin_column": "تثبيت العمود",
+  "data_explorer.too_many_filters": "عدد كبير جدًا من عوامل التصفية: أزل بعضها للإبقاء على {{max}} كحد أقصى.",
   "data_explorer.unpin_column": "إلغاء تثبيت العمود",
   "decisions.approve_or_decline": "قبول أو رفض",
   "decisions.rule.description": "الوصف",

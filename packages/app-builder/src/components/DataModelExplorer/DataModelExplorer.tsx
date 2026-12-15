@@ -1,7 +1,8 @@
 import { FilterItem, filterItemTriggerClassName } from '@app-builder/components/Filters/FilterPopover';
-import { type DataModel, type TableModel } from '@app-builder/models';
+import { type DataModel, type DataModelField, type TableModel } from '@app-builder/models';
 import { useFormatConstant } from '@app-builder/services/ast-node/formatConstant';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { formatNumber, useFormatLanguage } from '@app-builder/utils/format';
 import { useCallbackRef } from '@marble/shared';
 import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
@@ -9,9 +10,9 @@ import { cn, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 import { CustomerKpiTiles } from '../CustomerKpis/CustomerKpiTiles';
-import { type ColumnFilters } from './column-filters';
+import { type ColumnFilters, getNumberFilterScale } from './column-filters';
 import { DataTableRender } from './DataTableRender';
-import { DataModelExplorerContext, type DataModelExplorerState } from './Provider';
+import { DataModelExplorerContext, type DataModelExplorerState, getTabUniqValue } from './Provider';
 import { type DataModelExplorerNavigationTab } from './types';
 
 type DataModelExplorerProps = {
@@ -20,11 +21,6 @@ type DataModelExplorerProps = {
 };
 
 const NO_FILTERS: ColumnFilters = {};
-
-function getTabUniqValue(tab: DataModelExplorerNavigationTab) {
-  const sourceId = tab.sourceObject[tab.sourceFieldName];
-  return `${tab.sourceTableName}_${tab.sourceFieldName}_${sourceId ?? 'unknown'}_${tab.targetTableName}_${tab.filterFieldName}_${tab.orderingFieldName}`;
-}
 
 export function DataModelExplorer(props: DataModelExplorerProps) {
   const explorerContext = DataModelExplorerContext.useValue();
@@ -119,9 +115,8 @@ export function DataModelExplorer(props: DataModelExplorerProps) {
       {currentTab.origin && currentTable ? (
         <ExplorationOrigin origin={currentTab.origin} table={currentTable} onRemove={removeOrigin} />
       ) : null}
-      {/* Keyed per tab: scroll position and pending filter input never leak from one tab to another. */}
       <DataTableRender
-        key={currentTabUniqValue}
+        key={`${currentTabUniqValue}|${currentTab.origin?.label ?? ''}`}
         caseId={props.caseId}
         item={currentTab}
         filters={filtersByTab[currentTabUniqValue] ?? NO_FILTERS}
@@ -166,6 +161,7 @@ function ExplorationOrigin({
 }) {
   const { t } = useTranslation(['filters']);
   const { formatValue, operatorName } = useFormatConstant();
+  const language = useFormatLanguage();
   const { label } = origin;
 
   return (
@@ -180,11 +176,21 @@ function ExplorationOrigin({
           <Tag key={index} color="grey" className="max-w-80">
             <span className="truncate">
               {field?.alias || condition.fieldName} {operatorName(condition.operator, true)}{' '}
-              {formatValue(condition.value)}
+              {field && typeof condition.value === 'number'
+                ? formatConditionNumber(field, condition.value, language)
+                : formatValue(condition.value)}
             </span>
           </Tag>
         );
       })}
     </div>
   );
+}
+
+/** Scaled like the column's cells, but unrounded: the chip states the filter that is applied. */
+function formatConditionNumber(field: DataModelField, value: number, language: string) {
+  const options = { language, maximumFractionDigits: 20 };
+  if (field.semanticType === 'percentage') return formatNumber(value, { ...options, style: 'percent' });
+  const scale = getNumberFilterScale(field);
+  return formatNumber(scale ? value / scale : value, options);
 }

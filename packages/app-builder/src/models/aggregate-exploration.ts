@@ -38,8 +38,8 @@ const INT32_MIN = -(2 ** 31);
 const INT32_MAX = 2 ** 31 - 1;
 const flippedComparison: Record<string, string> = { '>': '<', '>=': '<=', '<': '>', '<=': '>=', '=': '=' };
 
-function getLabel(node: AggregationAstNode) {
-  return node.namedChildren.label.constant || node.namedChildren.aggregator.constant;
+function getLabel(node: AggregationAstNode, aggregatorName: (aggregator: string) => string = (a) => a) {
+  return node.namedChildren.label.constant || aggregatorName(node.namedChildren.aggregator.constant);
 }
 
 function nextUp(value: number): number {
@@ -163,9 +163,15 @@ function buildExploration({
   // The aggregate saw rows up to the decision only: cap the explorer's time axis there. Capping a
   // filtered field instead would empty windows that look forward (e.g. `expires_at > now`).
   const ordering = option.orderingFieldName;
+  const frozen = frozenAt === undefined ? undefined : Temporal.Instant.from(frozenAt);
+  const isEarlierBound = (f: ClientDataListFilter) =>
+    f.fieldName === ordering &&
+    (f.operator === '<' || f.operator === '<=') &&
+    typeof f.values[0] === 'string' &&
+    !!frozen &&
+    Temporal.Instant.compare(Temporal.Instant.from(f.values[0]), frozen) <= 0;
   const canFreeze =
-    table.fields.some((f) => f.name === ordering && f.dataType === 'Timestamp') &&
-    !filters.some((f) => f.fieldName === ordering && (f.operator === '<' || f.operator === '<='));
+    table.fields.some((f) => f.name === ordering && f.dataType === 'Timestamp') && !filters.some(isEarlierBound);
   const allConditions = [...conditions];
   if (frozenAt && canFreeze) {
     filters.push({ fieldName: ordering, operator: '<=', values: [frozenAt] });
@@ -190,6 +196,7 @@ function readResolvedFilters(value: ConstantType | undefined): ExplorationCondit
 
 function getAggregateExploration(
   node: AggregationAstNode,
+  label: string,
   evaluation: NodeEvaluation,
   dataModel: DataModel,
   decisionCreatedAt: string,
@@ -200,9 +207,15 @@ function getAggregateExploration(
   const conditions = filtersValue && !filtersValue.isOmitted ? readResolvedFilters(filtersValue.value) : null;
   if (!table || !conditions) return null;
 
+  // `updated_at` moves on every re-ingestion: freezing on it would hide rows the aggregate counted.
   const candidates = dataModel
     .flatMap((t) => t.navigationOptions ?? [])
-    .filter((option) => option.targetTableName === tableName && option.status !== 'pending')
+    .filter(
+      (option) =>
+        option.targetTableName === tableName &&
+        option.status !== 'pending' &&
+        option.orderingFieldName !== 'updated_at',
+    )
     .flatMap((option) => {
       const field = table.fields.find((f) => f.name === option.filterFieldName);
       const mainIndex = conditions.findIndex(
@@ -220,7 +233,7 @@ function getAggregateExploration(
     aggregator.constant === 'COUNT' || (aggregator.constant === 'COUNT_DISTINCT' && fieldName.constant === 'object_id');
 
   return buildExploration({
-    label: getLabel(node),
+    label,
     table,
     ...main,
     conditions,
@@ -234,49 +247,52 @@ export function getRuleAggregateExploration({
   evaluation,
   dataModel,
   decisionCreatedAt,
+  aggregatorName,
 }: {
   formula: AstNode;
   evaluation: NodeEvaluation;
   dataModel: DataModel;
   decisionCreatedAt: string;
+  aggregatorName?: (aggregator: string) => string;
 }): RuleAggregate[] {
   const aggregates: RuleAggregate[] = [];
+  const resultOf = (ev: NodeEvaluation | undefined) =>
+    ev && !ev.returnValue.isOmitted ? ev.returnValue.value : undefined;
 
   const walk = (node: AstNode, ev: NodeEvaluation | undefined, parent?: { node: AstNode; ev: NodeEvaluation }) => {
-    if (!ev || ev.skipped) return;
+    if (!ev || ev.skipped || node.name === 'Not') return;
+    if ((node.name === '=' || node.name === '≠') && ev.children.some((child) => resultOf(child) === false)) return;
     if (isAggregation(node)) {
+      const label = getLabel(node, aggregatorName);
       const index = parent?.node.children.indexOf(node) ?? -1;
       const isComparisonOperand =
         !!parent &&
         Object.hasOwn(flippedComparison, parent.node.name ?? '') &&
         parent.node.children.length === 2 &&
         index !== -1;
+      const otherNode = isComparisonOperand ? parent.node.children[1 - index] : undefined;
       const other = isComparisonOperand ? parent.ev.children[1 - index]?.returnValue : undefined;
       aggregates.push({
-        label: getLabel(node),
+        label,
         observed: ev.returnValue.isOmitted ? null : ev.returnValue.value,
-        ...(isComparisonOperand && other && !other.isOmitted
+        ...(isComparisonOperand && otherNode && isConstant(otherNode) && other && !other.isOmitted
           ? {
               threshold: other.value,
               comparison: index === 0 ? (parent.node.name ?? undefined) : flippedComparison[parent.node.name ?? ''],
             }
           : {}),
-        exploration: getAggregateExploration(node, ev, dataModel, decisionCreatedAt),
+        exploration: getAggregateExploration(node, label, ev, dataModel, decisionCreatedAt),
       });
       return;
     }
-    node.children.forEach((child, i) => walk(child, ev.children[i], { node, ev }));
+    node.children.forEach((child, i) => {
+      const childEv = ev.children[i];
+      if (node.name !== 'Or' || resultOf(childEv) === true) walk(child, childEv, { node, ev });
+    });
     for (const [key, child] of Object.entries(node.namedChildren)) walk(child, ev.namedChildren[key], { node, ev });
   };
 
-  const groups: [AstNode, NodeEvaluation | undefined][] =
-    formula.name === 'Or'
-      ? formula.children.map((group, i) => [group, evaluation.children[i]])
-      : [[formula, evaluation]];
-  for (const [group, groupEvaluation] of groups) {
-    if (groupEvaluation && !groupEvaluation.returnValue.isOmitted && groupEvaluation.returnValue.value === true)
-      walk(group, groupEvaluation);
-  }
+  if (resultOf(evaluation) === true) walk(formula, evaluation);
   return aggregates;
 }
 

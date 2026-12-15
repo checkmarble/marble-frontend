@@ -285,6 +285,7 @@
   "data_explorer.origin.kpi": "Indicateur : {{label}}",
   "data_explorer.origin.rule": "Règle : {{label}}",
   "data_explorer.pin_column": "Épingler la colonne",
+  "data_explorer.too_many_filters": "Trop de filtres : retirez-en pour en garder {{max}} au plus.",
   "data_explorer.unpin_column": "Désépingler la colonne",
   "decisions.approve_or_decline": "Approuver ou refuser",
   "decisions.rule.description": "Description",

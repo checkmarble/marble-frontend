@@ -176,7 +176,7 @@ export function CustomerKpiExploreButton({
 }: CustomerKpiExploreButtonProps) {
   const { t } = useTranslation(['client360', 'cases']);
   const dataModel = useDataModel();
-  const { startNavigation } = DataModelExplorerContext.useValue();
+  const { openTab } = DataModelExplorerContext.useValue();
   const exploration = useMemo(
     () =>
       getKpiExploration({
@@ -201,7 +201,7 @@ export function CustomerKpiExploreButton({
       className={className}
       onClick={() => {
         const label = t('cases:data_explorer.origin.kpi', { label: exploration.label });
-        startNavigation(getExplorationNavigation(exploration, label)[0], { objectType, objectId });
+        openTab(getExplorationNavigation(exploration, label)[0], { objectType, objectId });
       }}
     >
       <Icon aria-hidden="true" icon="eye" className="size-4" />

@@ -285,6 +285,7 @@
   "data_explorer.origin.kpi": "Indicator: {{label}}",
   "data_explorer.origin.rule": "Rule: {{label}}",
   "data_explorer.pin_column": "Pin column",
+  "data_explorer.too_many_filters": "Too many filters: remove some to keep at most {{max}}.",
   "data_explorer.unpin_column": "Unpin column",
   "decisions.approve_or_decline": "Approve or decline",
   "decisions.rule.description": "Description",

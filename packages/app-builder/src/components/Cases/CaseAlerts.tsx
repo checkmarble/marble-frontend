@@ -1,7 +1,8 @@
 import { getRuleAggregateExploration, type RuleAggregate } from '@app-builder/models/aggregate-exploration';
-import { type DetailedCaseDecision } from '@app-builder/models/cases';
+import { type DetailedCaseDecision, isCaseDecisionAwaitingAction, isScreeningMatch } from '@app-builder/models/cases';
 import { DataModel, getTriggerObjectFields } from '@app-builder/models/data-model';
 import { isDecisionPendingReview, isRuleExecutionHit, type ReviewStatus } from '@app-builder/models/decision';
+import { getOperatorName } from '@app-builder/models/get-operator-name';
 import { type Outcome } from '@app-builder/models/outcome';
 import { type ScreeningMatchStatus, type ScreeningStatus } from '@app-builder/models/screening';
 import { useDetailDecisionQuery } from '@app-builder/queries/decisions/detail-decision';
@@ -11,7 +12,8 @@ import { useFormatConstant } from '@app-builder/services/ast-node/formatConstant
 import { formatNumber, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
 import { parseUnknownData } from '@app-builder/utils/parse';
 import { InfiniteData, UseInfiniteQueryResult } from '@tanstack/react-query';
-import { Fragment, type KeyboardEvent, type MouseEvent, useMemo, useState } from 'react';
+import { Fragment, type KeyboardEvent, type MouseEvent, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
 import { match } from 'ts-pattern';
@@ -57,6 +59,8 @@ export const CaseAlerts = ({ caseDecisionsQuery, dataModel }: CaseAlertsProps) =
     ))
     .otherwise((query) => {
       const decisions = query.data.pages.flatMap((page) => page?.decisions ?? []);
+      // Expanded cards load their decision detail: open only the first one awaiting action.
+      const firstAwaitingAction = decisions.find(isCaseDecisionAwaitingAction);
 
       return decisions.length ? (
         <>
@@ -66,7 +70,7 @@ export const CaseAlerts = ({ caseDecisionsQuery, dataModel }: CaseAlertsProps) =
                 key={decision.id}
                 dataModel={dataModel}
                 decision={decision}
-                defaultExpanded={decisions.length === 1 || isDecisionPendingReview(decision)}
+                defaultExpanded={decisions.length === 1 || decision === firstAwaitingAction}
               />
             ))}
           </div>
@@ -89,12 +93,13 @@ function usePrimaryAggregate(
   dataModel: DataModel,
   enabled: boolean,
 ) {
+  const { t } = useTranslation(['common', 'scenarios']);
   // A decision's evaluations and its iteration's rules never change: no refetch on focus or remount.
   const options = { enabled: enabled && !!ruleId, staleTime: Number.POSITIVE_INFINITY };
   const detailQuery = useDetailDecisionQuery(decision.id, options);
   const rulesQuery = useScenarioIterationRules(decision.scenario.scenarioIterationId, options);
 
-  return useMemo(() => {
+  const aggregate = useMemo(() => {
     const evaluation = detailQuery.data?.decision.rules.find((r) => r.ruleId === ruleId)?.evaluation;
     const formula = rulesQuery.data?.rules.find((r) => r.id === ruleId)?.formula;
     if (!evaluation || !formula || rulesQuery.data?.archived) return null;
@@ -103,9 +108,19 @@ function usePrimaryAggregate(
       evaluation,
       dataModel,
       decisionCreatedAt: decision.createdAt,
+      aggregatorName: (aggregator) => getOperatorName(t, aggregator),
     });
     return aggregates.find((a) => a.exploration) ?? aggregates[0] ?? null;
-  }, [detailQuery.data, rulesQuery.data, ruleId, dataModel, decision.createdAt]);
+  }, [detailQuery.data, rulesQuery.data, ruleId, dataModel, decision.createdAt, t]);
+  const queries = [detailQuery, rulesQuery];
+
+  return {
+    aggregate,
+    status: queries.some((q) => q.isError) ? 'error' : queries.some((q) => q.isLoading) ? 'loading' : 'done',
+    retry: () => {
+      for (const query of queries) if (query.isError) query.refetch();
+    },
+  } as const;
 }
 
 const AlertCard = ({
@@ -121,6 +136,8 @@ const AlertCard = ({
   const formatDateTime = useFormatDateTime();
   const { formatValue, operatorName } = useFormatConstant();
   const [expanded, setExpanded] = useState(defaultExpanded);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const caretRef = useRef<HTMLButtonElement>(null);
   const [panelScreeningId, setPanelScreeningId] = useState<string | null>(null);
   const [openDetails, setOpenDetails] = useState<{ withReview: boolean } | null>(null);
 
@@ -130,7 +147,8 @@ const AlertCard = ({
   const screenings = decision.screenings ?? [];
   const hitRules = decision.rules.filter(isRuleExecutionHit);
   const primaryRule = R.firstBy(hitRules, [(rule) => rule.scoreModifier, 'desc']);
-  const aggregate = usePrimaryAggregate(decision, primaryRule?.ruleId, dataModel, expanded);
+  const primary = usePrimaryAggregate(decision, primaryRule?.ruleId, dataModel, expanded);
+  const { aggregate } = primary;
   const objectId = decision.triggerObject['object_id'];
 
   const openScreening = screenings.find((s) => s.id === panelScreeningId);
@@ -138,10 +156,21 @@ const AlertCard = ({
     e.stopPropagation();
     setOpenDetails({ withReview });
   };
-  const expand = () => setExpanded(true);
+  const pendingScreening = screenings.find((s) => s.status === 'in_review');
+  const openAction = (e: MouseEvent) => {
+    if (isDecisionPendingReview(decision) || !pendingScreening) return openPanel(true)(e);
+    e.stopPropagation();
+    setPanelScreeningId(pendingScreening.id);
+  };
+  // Keyboard focus would fall to the body: the focused element unmounts or loses its role on toggle.
+  const toggle = (next: boolean) => {
+    flushSync(() => setExpanded(next));
+    (next ? caretRef : rootRef).current?.focus();
+  };
+  const expand = () => toggle(true);
 
   const summary = [
-    primaryRule?.name ?? screenings[0]?.name,
+    primaryRule?.name ?? screenings.find(isScreeningMatch)?.name,
     aggregate && aggregate.observed !== null
       ? aggregate.threshold !== undefined && aggregate.comparison
         ? `${formatValue(aggregate.observed)} ${operatorName(aggregate.comparison)} ${formatValue(aggregate.threshold)}`
@@ -155,6 +184,7 @@ const AlertCard = ({
   return (
     <>
       <div
+        ref={rootRef}
         className={cn(
           'border-grey-border bg-surface-card flex flex-col rounded-lg border',
           expanded ? 'gap-md p-md' : 'gap-xs px-md py-sm cursor-pointer hover:bg-grey-background-light',
@@ -177,12 +207,13 @@ const AlertCard = ({
         <div className="flex items-center gap-sm">
           {expanded ? (
             <Button
+              ref={caretRef}
               variant="secondary"
               appearance="link"
               mode="icon"
               aria-label={t('common:collapse')}
               aria-expanded
-              onClick={() => setExpanded(false)}
+              onClick={() => toggle(false)}
             >
               <Icon icon="caret-down" className="size-4" />
             </Button>
@@ -190,18 +221,25 @@ const AlertCard = ({
           <span className="text-s truncate font-medium">{decision.scenario.name}</span>
           <AlertOutcomeIcon outcome={decision.outcome} reviewStatus={decision.reviewStatus} />
           <span className="text-grey-secondary ms-auto shrink-0 text-small">
-            {formatDateTime(decision.createdAt, { day: 'numeric', month: 'short' })}
+            {formatDateTime(decision.createdAt, { day: 'numeric', month: 'short', year: 'numeric' })}
           </span>
-          {isDecisionPendingReview(decision) ? (
+          {isCaseDecisionAwaitingAction(decision) ? (
             <button
               type="button"
               className={cn(tagClassName({ size: 'xs', color: 'purple' }), 'shrink-0 hover:bg-purple-background-light')}
-              onClick={openPanel(true)}
+              onClick={openAction}
             >
               {t('cases:case_detail.alerts.needs_action')}
             </button>
           ) : null}
-          <Button variant="secondary" size="small" appearance="stroked" mode="icon" onClick={openPanel(false)}>
+          <Button
+            variant="secondary"
+            size="small"
+            appearance="stroked"
+            mode="icon"
+            aria-label={t('decisions:decision_detail.title')}
+            onClick={openPanel(false)}
+          >
             <Icon icon="eye" className="size-4" />
           </Button>
         </div>
@@ -212,7 +250,7 @@ const AlertCard = ({
             {primaryRule ? (
               <RuleMatch
                 ruleName={primaryRule.name}
-                aggregate={aggregate}
+                {...primary}
                 otherRuleNames={hitRules.filter((r) => r !== primaryRule).map((r) => r.name)}
                 onSeeAllRules={openPanel(false)}
               />
@@ -290,7 +328,13 @@ const TriggeredBy = ({
         ))}
       </span>
       <span className="text-grey-secondary shrink-0">
-        {formatDateTime(decision.createdAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}
+        {formatDateTime(decision.createdAt, {
+          day: 'numeric',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })}
       </span>
       <Button variant="primary" appearance="link" className="ms-auto shrink-0 text-small" onClick={onOpen}>
         {t('common:open')}
@@ -303,11 +347,15 @@ const TriggeredBy = ({
 const RuleMatch = ({
   ruleName,
   aggregate,
+  status,
+  retry,
   otherRuleNames,
   onSeeAllRules,
 }: {
   ruleName: string;
   aggregate: RuleAggregate | null;
+  status: 'loading' | 'error' | 'done';
+  retry: () => void;
   otherRuleNames: string[];
   onSeeAllRules: (e: MouseEvent) => void;
 }) => {
@@ -353,7 +401,18 @@ const RuleMatch = ({
           </Button>
         ) : null}
       </div>
-      {aggregate && observed !== null && observed !== undefined ? (
+      {status === 'loading' ? (
+        <div className="bg-grey-background-light flex items-center rounded-lg p-sm">
+          <Spinner className="size-4" />
+        </div>
+      ) : status === 'error' ? (
+        <div className="bg-grey-background-light flex items-center gap-sm rounded-lg p-sm text-small">
+          <span className="text-grey-secondary">{t('common:global_error')}</span>
+          <Button variant="secondary" appearance="link" className="text-small" onClick={retry}>
+            {t('common:retry')}
+          </Button>
+        </div>
+      ) : aggregate && observed !== null && observed !== undefined ? (
         <div className="bg-grey-background-light flex items-center gap-sm rounded-lg p-sm text-small">
           <span className="shrink-0 font-semibold">{formatValue(observed)}</span>
           <span className="text-grey-secondary truncate">
@@ -362,7 +421,7 @@ const RuleMatch = ({
               ? ` · ${t('cases:case_detail.alerts.limit', { threshold: formatValue(threshold) })}`
               : null}
           </span>
-          {delta !== null ? (
+          {delta ? (
             <Tag size="xs" color="red" className="shrink-0">
               {formatNumber(delta / 100, { language, style: 'percent', signDisplay: 'always' })}
             </Tag>
@@ -395,8 +454,10 @@ const ScreeningMatch = ({
   const { t } = useTranslation(casesI18n);
   // Same query (and cache entry) as the ScreeningStatusBadge below.
   const { data: detail } = useScreeningDetailQuery(decisionId, screening.id, true);
-  const screened = (detail?.initialQuery ?? []).flatMap((query) =>
-    Object.entries(query.properties).map(([property, values]) => `${property} · ${values.join(', ')}`),
+  const screened = R.unique(
+    Object.values(detail?.request?.queries ?? {}).flatMap((query) =>
+      Object.entries(query.properties).map(([property, values]) => `${property} · ${values.join(', ')}`),
+    ),
   );
   const countMatches = (status: ScreeningMatchStatus) => detail?.matches.filter((m) => m.status === status).length ?? 0;
 
@@ -404,16 +465,21 @@ const ScreeningMatch = ({
     <div className="border-grey-border flex flex-col gap-sm rounded-lg border px-md py-sm">
       <div className="flex items-center gap-sm">
         <span className="truncate text-small font-medium">{screening.name}</span>
-        <Tag size="xs" color="grey" className="shrink-0">
-          {t('cases:case_detail.alerts.screening_match')}
-        </Tag>
+        {isScreeningMatch(screening) ? (
+          <Tag size="xs" color="grey" className="shrink-0">
+            {t('cases:case_detail.alerts.screening_match')}
+          </Tag>
+        ) : null}
         <div
           role="button"
           tabIndex={0}
           className="ms-auto shrink-0"
           onClick={onReview}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') onReview();
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              onReview();
+            }
           }}
         >
           <ScreeningStatusBadge

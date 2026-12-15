@@ -36,7 +36,7 @@ import {
   type DataModelObject,
   DataModelObjectValue,
 } from './data-model';
-import { adaptRuleExecutionDto, type ReviewStatus, RuleExecution } from './decision';
+import { adaptRuleExecutionDto, isDecisionPendingReview, type ReviewStatus, RuleExecution } from './decision';
 import { type Outcome as DecisionOutcome } from './outcome';
 import { type FiltersWithPagination } from './pagination';
 import { type ScreeningMatchTentativeReviewStatus, ScreeningStatus } from './screening';
@@ -914,6 +914,12 @@ export type DetailedCaseDecision = {
     name: string;
   }[];
 };
+
+export const isScreeningMatch = (screening: { status: ScreeningStatus }) =>
+  screening.status === 'in_review' || screening.status === 'confirmed_hit';
+
+export const isCaseDecisionAwaitingAction = (decision: DetailedCaseDecision) =>
+  isDecisionPendingReview(decision) || (decision.screenings ?? []).some((s) => s.status === 'in_review');
 
 export function adaptDetailedCaseDecision(dto: DetailedCaseDecisionDto): DetailedCaseDecision {
   return {

@@ -7,8 +7,14 @@ import { DataExplorerPanel } from '@app-builder/components/DataModelExplorer/Dat
 import { DataModelExplorerProvider } from '@app-builder/components/DataModelExplorer/Provider';
 import { pageLayoutGutter } from '@app-builder/components/Page/page-layout';
 import { DataModel } from '@app-builder/models';
-import { type CaseClient, CaseDetail, getCaseClients, PivotObject } from '@app-builder/models/cases';
-import { isDecisionPendingReview, isRuleExecutionHit } from '@app-builder/models/decision';
+import {
+  type CaseClient,
+  CaseDetail,
+  getCaseClients,
+  isCaseDecisionAwaitingAction,
+  PivotObject,
+} from '@app-builder/models/cases';
+import { isRuleExecutionHit } from '@app-builder/models/decision';
 import { FeatureAccesses } from '@app-builder/models/feature-access';
 import { Inbox } from '@app-builder/models/inbox';
 import { editTagsPayloadSchema, useEditTagsMutation } from '@app-builder/queries/cases/edit-tags';
@@ -66,7 +72,7 @@ export function CaseManagerPrincipalPage({
   const caseDecisionsQuery = useCaseDecisionsQuery(caseDetail.id);
   const caseDecisions = caseDecisionsQuery.data?.pages.flatMap((page) => page?.decisions ?? []) ?? [];
   const hasRuleHits = caseDecisions.some((d) => d.rules?.some(isRuleExecutionHit));
-  const needsActionCount = caseDecisions.filter(isDecisionPendingReview).length;
+  const needsActionCount = caseDecisions.filter(isCaseDecisionAwaitingAction).length;
 
   const rootRef = useRef<HTMLDivElement>(null);
   const editTagsMutation = useEditTagsMutation();
