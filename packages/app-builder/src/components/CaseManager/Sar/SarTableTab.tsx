@@ -15,6 +15,7 @@ import {
 } from '@app-builder/models/sar';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
 import { useSarInputMappingsQuery } from '@app-builder/queries/sar/input-mappings';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -70,7 +71,8 @@ export function SarTableTab({
   const selectedById = new Map(selected.map((s) => [s.objectId, s]));
   const candidateById = new Map(available.map((c) => [c.objectId, c]));
   const activeSelected = activeId ? selectedById.get(activeId) : undefined;
-  const showSuggestions = onSuggestionChange !== undefined && available.some((candidate) => candidate.suggestion);
+  const { prefill } = useSarCapabilities();
+  const showSuggestions = prefill && available.some((candidate) => candidate.suggestion);
   const suggestionOf = (id: string): SarSuggestion | null =>
     showSuggestions ? (candidateById.get(id)?.suggestion ?? null) : null;
   const suggestedIds = showSuggestions

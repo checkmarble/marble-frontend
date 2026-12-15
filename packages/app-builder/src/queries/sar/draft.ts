@@ -17,13 +17,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { sarQueryKey } from './sar';
 import { isSarRefusal, useSettleSarWrite } from './sar-write';
-import { runInSarDraftScope, sarDraftWriteScopeId, sarFieldsWriteKey, trackSarWrite } from './save-state';
+import {
+  runInSarDraftScope,
+  sarDraftWriteScopeId,
+  sarFieldsWriteKey,
+  sarIgnoreIssuesWriteKey,
+  trackSarWrite,
+} from './save-state';
 
 /**
  * Draft writes run one after the other, each with the version the previous one left in the
  * cache, so quick successive edits do not refuse each other.
  */
-function useSarDraftWrite(sar: Sar) {
+export function useSarDraftWrite(sar: Sar) {
   const queryClient = useQueryClient();
   const settle = useSettleSarWrite(sar);
   const currentSar = () => queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
@@ -217,7 +223,7 @@ export function useIgnoreSarIssuesMutation(sar: Sar) {
     mutationKey: ['sar', 'ignore-issues', sar.id],
     scope,
     mutationFn: async ({ issues, ignored }: { issues: { path: string; code: string }[]; ignored: boolean }) =>
-      runWrite(`ignore-issues:${issues.map((issue) => `${issue.path}/${issue.code}`).join(',')}`, (version) =>
+      runWrite(sarIgnoreIssuesWriteKey(issues), (version) =>
         ignoreSarIssues({ data: { sarId: sar.id, version, issues, ignored } }),
       ),
   });

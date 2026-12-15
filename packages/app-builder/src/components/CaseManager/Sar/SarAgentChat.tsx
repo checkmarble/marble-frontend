@@ -41,6 +41,8 @@ export function SarAgentChat({
   schema,
   step,
   focusedFieldPath,
+  unscopedPath,
+  onUnscopedPathChange,
   onJumpToField,
   onJumpToObject,
 }: {
@@ -48,6 +50,9 @@ export function SarAgentChat({
   schema: SarSchema | undefined;
   step: SarStep;
   focusedFieldPath: string | null;
+  /** The focused Fact the analyst took out of scope; lifted so “Ask about” can put it back. */
+  unscopedPath: string | null;
+  onUnscopedPathChange: (path: string | null) => void;
   onJumpToField: (path: string) => void;
   onJumpToObject: (object: SarObjectRef) => void;
 }) {
@@ -55,17 +60,16 @@ export function SarAgentChat({
   const messagesQuery = useSarMessagesQuery(sar.id, { enabled: true });
   const postMessage = usePostSarMessageMutation(sar);
   const [text, setText] = useState('');
-  const [unscopedPath, setUnscopedPath] = useState<string | null>(null);
   const scopePath = step === 'draft' && focusedFieldPath && unscopedPath !== focusedFieldPath ? focusedFieldPath : null;
   const scopeLabel = scopePath ? (schema ? sarPathLabel(schema, sar, scopePath) : scopePath) : null;
   const labelOf = (path: string) => (schema ? sarPathLabel(schema, sar, path) : path);
 
-  const send = async (message: string) => {
+  const send = async (message: string, fromComposer: boolean) => {
     const trimmed = message.trim();
     if (!trimmed || postMessage.isPending) return;
     try {
       const posted = await postMessage.mutateAsync({ text: trimmed, ...(scopePath ? { path: scopePath } : {}) });
-      if (posted) setText('');
+      if (posted && fromComposer) setText((current) => (current === message ? '' : current));
     } catch (error) {
       if (isRedirect(error)) throw error;
       toast.error(t('common:errors.unknown'));
@@ -111,7 +115,7 @@ export function SarAgentChat({
               type="button"
               disabled={postMessage.isPending}
               className="bg-purple-background-light text-purple-primary hover:bg-purple-background cursor-pointer rounded-full px-2 py-0.5 text-2xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
-              onClick={() => void send(suggestion)}
+              onClick={() => void send(suggestion, false)}
             >
               {suggestion}
             </button>
@@ -126,7 +130,7 @@ export function SarAgentChat({
               mode="icon"
               size="small"
               aria-label={t('sar:chat.clear_scope')}
-              onClick={() => setUnscopedPath(scopePath)}
+              onClick={() => onUnscopedPathChange(scopePath)}
             >
               <Icon icon="cross" className="size-3" />
             </Button>
@@ -136,7 +140,7 @@ export function SarAgentChat({
           className="flex items-end gap-xs"
           onSubmit={(event) => {
             event.preventDefault();
-            void send(text);
+            void send(text, true);
           }}
         >
           <TextArea
@@ -153,7 +157,7 @@ export function SarAgentChat({
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
-                void send(text);
+                void send(text, true);
               }
             }}
           />

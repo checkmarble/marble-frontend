@@ -330,6 +330,7 @@ function CaseAgentTab({
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   const selectionQuery = useSarSelectionQuery(sar.id);
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
+  const [chatUnscopedPath, setChatUnscopedPath] = useState<string | null>(null);
   const tableNames = dataModel.map((table) => table.name);
   const knownObjects = collectKnownObjects(sar, selectionQuery.data, caseClients);
   const beforeDraft = sar.generation === null;
@@ -493,7 +494,14 @@ function CaseAgentTab({
           path={focusedFieldPath}
           onClose={onClearFocusedField}
           onPreviewObject={setPreviewed}
-          onAskAbout={capabilities.chat ? () => document.getElementById(SAR_CHAT_INPUT_ID)?.focus() : undefined}
+          onAskAbout={
+            capabilities.chat
+              ? () => {
+                  setChatUnscopedPath(null);
+                  document.getElementById(SAR_CHAT_INPUT_ID)?.focus();
+                }
+              : undefined
+          }
         />
       ) : null}
 
@@ -529,6 +537,8 @@ function CaseAgentTab({
           schema={schemaQuery.data}
           step={step}
           focusedFieldPath={focusedFieldPath}
+          unscopedPath={chatUnscopedPath}
+          onUnscopedPathChange={setChatUnscopedPath}
           onJumpToField={onJumpToField}
           onJumpToObject={onJumpToObject}
         />

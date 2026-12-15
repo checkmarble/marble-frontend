@@ -12,10 +12,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { sarQuestionsQueryKey } from './draft';
-import { sarQueryKey, useApplySar } from './sar';
-import { isSarRefusal, sarRefusalMessageKey, useSettleSarWrite } from './sar-write';
-import { settleSarWrites } from './save-state';
+import { sarQuestionsQueryKey, useSarDraftWrite } from './draft';
+import { sarQueryKey } from './sar';
+import { isSarRefusal, sarRefusalMessageKey } from './sar-write';
 import { sarInputsQueryKey } from './selection';
 
 const sarMessagesQueryKey = (sarId: string) => ['sar', 'messages', sarId] as const;
@@ -78,38 +77,42 @@ export function usePostSarMessageMutation(sar: Sar) {
 type SarActionDecision = { messageId: string; actionId: string; decision: 'accept' | 'refuse' };
 
 /**
- * Accepts or refuses a proposed change, after earlier saves settle, with the version on screen. An accepted change
- * refreshes what it may affect: the SAR, its Questions and its Inputs. A stale version is refused and refetched.
+ * Accepts or refuses a proposed change in the draft write scope, so the save status and navigation guard count it. An
+ * accepted change refreshes what it may affect: its Questions and Inputs. A stale version is refused and refetched.
  */
 export function useDecideSarMessageActionMutation(sar: Sar) {
   const decideSarMessageAction = useServerFn(decideSarMessageActionFn);
-  const queryClient = useQueryClient();
-  const settle = useSettleSarWrite(sar);
-  const applySar = useApplySar();
+  const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'decide-message-action', sar.id],
+    scope,
     mutationFn: async (input: SarActionDecision): Promise<SarMessage | null> => {
-      await settleSarWrites(queryClient, sar.id);
-      const current = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
-      const result = await decideSarMessageAction({ data: { sarId: sar.id, version: current.version, ...input } });
-      if (!result) return null;
-      if (isSarRefusal(result)) {
-        await settle(result);
-        await queryClient.invalidateQueries({ queryKey: sarMessagesQueryKey(sar.id) });
-        return null;
-      }
-      queryClient.setQueryData<SarMessage[]>(sarMessagesQueryKey(sar.id), (cached) =>
-        upsertMessages(cached, [result.message]),
+      const outcome: { decided: { message: SarMessage; changed: boolean } | null } = { decided: null };
+      await runWrite(
+        `message-action:${input.messageId}/${input.actionId}`,
+        async (version, current) => {
+          const result = await decideSarMessageAction({ data: { sarId: sar.id, version, ...input } });
+          if (!result || isSarRefusal(result)) return result;
+          outcome.decided = { message: result.message, changed: result.sar !== null };
+          return { sar: result.sar ?? current };
+        },
+        (updated) => {
+          if (!updated || !outcome.decided) {
+            void queryClient.invalidateQueries({ queryKey: sarMessagesQueryKey(sar.id) });
+            return;
+          }
+          const { message, changed } = outcome.decided;
+          queryClient.setQueryData<SarMessage[]>(sarMessagesQueryKey(sar.id), (cached) =>
+            upsertMessages(cached, [message]),
+          );
+          if (changed) {
+            void queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) });
+            void queryClient.invalidateQueries({ queryKey: sarInputsQueryKey(sar.id) });
+          }
+          void queryClient.invalidateQueries({ queryKey: sarAuditTrailQueryKey(sar.id) });
+        },
       );
-      if (result.sar) {
-        applySar(result.sar);
-        await Promise.all([
-          queryClient.invalidateQueries({ queryKey: sarQuestionsQueryKey(sar.id) }),
-          queryClient.invalidateQueries({ queryKey: sarInputsQueryKey(sar.id) }),
-        ]);
-      }
-      void queryClient.invalidateQueries({ queryKey: sarAuditTrailQueryKey(sar.id) });
-      return result.message;
+      return outcome.decided?.message ?? null;
     },
   });
 }
@@ -117,17 +120,15 @@ export function useDecideSarMessageActionMutation(sar: Sar) {
 /** Excludes a suggested Input, or restores it as a suggestion. Including one goes through the selection. */
 export function useUpdateSarSuggestionsMutation(sar: Sar) {
   const updateSarSuggestions = useServerFn(updateSarSuggestionsFn);
-  const queryClient = useQueryClient();
-  const settle = useSettleSarWrite(sar);
+  const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'update-suggestions', sar.id],
-    mutationFn: async (updates: SarSuggestionUpdate[]): Promise<Sar | null> => {
-      const current = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
-      const updated = await settle(
-        await updateSarSuggestions({ data: { sarId: sar.id, version: current.version, updates } }),
-      );
-      await queryClient.invalidateQueries({ queryKey: sarInputsQueryKey(sar.id) });
-      return updated;
-    },
+    scope,
+    mutationFn: async (updates: SarSuggestionUpdate[]): Promise<Sar | null> =>
+      runWrite(
+        `suggestions:${updates.map((update) => `${update.table}/${update.objectId}`).join(',')}`,
+        (version) => updateSarSuggestions({ data: { sarId: sar.id, version, updates } }),
+        () => void queryClient.invalidateQueries({ queryKey: sarInputsQueryKey(sar.id) }),
+      ),
   });
 }

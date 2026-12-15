@@ -7,6 +7,7 @@ import {
   registerSarEditor,
   retryFailedSarWrites,
   sarFieldsWriteKey,
+  sarIgnoreIssuesWriteKey,
   trackSarWrite,
 } from './save-state';
 
@@ -58,7 +59,7 @@ describe('SAR save state', () => {
     expect(await flushPendingSarWrites(client, SAR_ID)).toEqual({ ok: true });
   });
 
-  it('keeps a write that threw until a retry or a newer write of any of its paths', async () => {
+  it('keeps a write that threw until a retry or a newer write of any of its paths or Warnings', async () => {
     const client = new QueryClient();
     await expect(
       write(client, 'fields:a', 'throws', async () => (await write(client, 'fields:a', 'ok')) === true),
@@ -77,6 +78,13 @@ describe('SAR save state', () => {
     await write(client, sarFieldsWriteKey([{ path: 'other[+v0]', value: 'Y' }]), 'ok');
     expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(1);
     await write(client, sarFieldsWriteKey([{ path: 'codes[+v0]', value: 'Y' }]), 'ok');
+    expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(0);
+
+    const warning = (path: string) => ({ path, code: 'free_text' });
+    await expect(write(client, sarIgnoreIssuesWriteKey([warning('a'), warning('b')]), 'throws')).rejects.toThrow();
+    await write(client, sarIgnoreIssuesWriteKey([warning('c')]), 'ok');
+    expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(1);
+    await write(client, sarIgnoreIssuesWriteKey([warning('a')]), 'ok');
     expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(0);
   });
 

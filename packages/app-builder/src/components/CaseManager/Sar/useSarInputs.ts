@@ -20,6 +20,7 @@ import {
   sarUpdateSelectionMutationKey,
   useUpdateSarSelectionMutation,
 } from '@app-builder/queries/sar/update-selection';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { isRedirect } from '@tanstack/react-router';
 import { createContext, useContext, useRef, useState } from 'react';
@@ -43,6 +44,8 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
   const client = useQueryClient();
   const selectionQuery = useSarSelectionQuery(sar.id);
   const questionsQuery = useSarQuestionsQuery(sar);
+  const { prefill } = useSarCapabilities();
+  const questionsRequired = prefill && sar.generation === null && sar.prefill !== null;
   const frozen = isSarSelectionFrozen(sar);
   const temporary =
     !sar.selectionFrozen &&
@@ -84,6 +87,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
     !selectionPending &&
     selectionQuery.isSuccess &&
     !settings.isPending &&
+    (!questionsRequired || (questionsQuery.isSuccess && !questionsQuery.isPlaceholderData)) &&
     blockers.length === 0;
   const generationLocked = () =>
     isSarSelectionFrozen(client.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar) ||

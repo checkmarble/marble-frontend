@@ -570,7 +570,7 @@ export function FieldFocusCard({
         </div>
       ) : null}
       {(value.alternatives?.length ?? 0) > 0 ? (
-        <ValueAlternatives sar={sar} path={path} value={value} editable={editable} />
+        <ValueAlternatives key={path} sar={sar} path={path} value={value} editable={editable} />
       ) : null}
       {onAskAbout ? (
         <Button variant="primary" appearance="link" size="small" className="self-start" onClick={onAskAbout}>
@@ -600,6 +600,7 @@ function ValueAlternatives({
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const handleUse = async (next: string) => {
+    if (!editable) return;
     try {
       const updated = await updateFields.mutateAsync([{ path, value: next }]);
       if (updated) setConfirming(null);
@@ -648,7 +649,7 @@ function ValueAlternatives({
                 ) : null}
               </span>
             </div>
-            {confirming === alternative.value ? (
+            {editable && confirming === alternative.value ? (
               <div role="group" className="flex flex-wrap items-center gap-xs">
                 <span className="text-grey-secondary">
                   {t(value.humanValue ? 'sar:panel.agent.focus.replace_human' : 'sar:panel.agent.focus.replace', {

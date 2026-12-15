@@ -3309,12 +3309,30 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     expect(within(contextCard).queryByRole('button', { name: 'sar:chat.proposal.apply' })).toBeNull();
 
     fireEvent.focus(rowOf(LIEU_NAISSANCE).querySelector<HTMLElement>('input, button')!);
-    const input = within(chat).getByRole('textbox', { name: 'sar:chat.input' });
+    const input = within(chat).getByRole<HTMLTextAreaElement>('textbox', { name: 'sar:chat.input' });
     fireEvent.change(input, { target: { value: 'Why Lyon?' } });
     fireEvent.keyDown(input, { key: 'Enter' });
     await waitFor(() =>
       expect(postSarMessageFn).toHaveBeenCalledWith({
         data: { sarId: draft.id, version: draft.version, text: 'Why Lyon?', path: LIEU_NAISSANCE },
+      }),
+    );
+    await waitFor(() => expect(input.value).toBe(''));
+    fireEvent.click(within(chat).getByRole('button', { name: 'sar:chat.clear_scope' }));
+    fireEvent.change(input, { target: { value: 'Draft kept' } });
+    fireEvent.click(within(chat).getByRole('button', { name: 'sar:chat.suggestions.low_confidence' }));
+    await waitFor(() =>
+      expect(postSarMessageFn).toHaveBeenLastCalledWith({
+        data: { sarId: draft.id, version: draft.version, text: 'sar:chat.suggestions.low_confidence' },
+      }),
+    );
+    await waitFor(() => expect(within(chat).queryByRole('status')).toBeNull());
+    expect(input.value).toBe('Draft kept');
+    fireEvent.click(within(panel).getByRole('button', { name: /sar:panel.agent.focus.ask_about/ }));
+    fireEvent.keyDown(input, { key: 'Enter' });
+    await waitFor(() =>
+      expect(postSarMessageFn).toHaveBeenLastCalledWith({
+        data: { sarId: draft.id, version: draft.version, text: 'Draft kept', path: LIEU_NAISSANCE },
       }),
     );
 

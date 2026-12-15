@@ -261,11 +261,34 @@ function fieldPathsOf(key: string): string[] | null {
   return key.startsWith(FIELDS_WRITE_PREFIX) ? key.slice(FIELDS_WRITE_PREFIX.length).split(',') : null;
 }
 
+const IGNORE_ISSUES_WRITE_PREFIX = 'ignore-issues:';
+
+export function sarIgnoreIssuesWriteKey(issues: readonly { path: string; code: string }[]): string {
+  return `${IGNORE_ISSUES_WRITE_PREFIX}${issues
+    .map((issue) => `${issue.path}/${issue.code}`)
+    .sort()
+    .join(',')}`;
+}
+
+function ignoredIssuesOf(key: string): string[] | null {
+  return key.startsWith(IGNORE_ISSUES_WRITE_PREFIX) ? key.slice(IGNORE_ISSUES_WRITE_PREFIX.length).split(',') : null;
+}
+
 // Replaying a failed write that touched any confirmed path would overwrite the newer value, and
 // replaying an add to a list that took a later add could duplicate an item whose response was
 // lost (the chips show the saved list either way). Retries run newest first for the same reason.
 function clearSupersededWrites(channel: SarSaveChannel, key: string): void {
   channel.failedWrites.delete(key);
+  const confirmedIssues = ignoredIssuesOf(key);
+  if (confirmedIssues) {
+    // A failed batch is dropped whole: its other Warnings stay visibly unchanged, to ignore again.
+    for (const failedKey of [...channel.failedWrites.keys()]) {
+      if (ignoredIssuesOf(failedKey)?.some((issue) => confirmedIssues.includes(issue))) {
+        channel.failedWrites.delete(failedKey);
+      }
+    }
+    return;
+  }
   const confirmed = fieldPathsOf(key) ?? [];
   const written = confirmed.filter((path) => !path.includes('[+'));
   const addedTo = confirmed.flatMap((path) => (path.includes('[+') ? [path.slice(0, path.indexOf('[+') + 2)] : []));
