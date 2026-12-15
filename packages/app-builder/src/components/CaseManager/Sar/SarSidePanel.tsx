@@ -39,6 +39,7 @@ import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
 import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
+import { useIsMutating } from '@tanstack/react-query';
 import { isRedirect, Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -489,6 +490,7 @@ function ReviewReadinessPanelCard({
   const reasonId = useId();
   const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: capabilities.documents });
   const exportsQuery = useSarExportsQuery(sar.id);
+  const exporting = useIsMutating({ mutationKey: ['sar', 'create-export', sar.id] }) > 0;
   const { primary } = sarReviewActions(sar, capabilities);
 
   if (!capabilities.confidenceRatings) return null;
@@ -509,7 +511,7 @@ function ReviewReadinessPanelCard({
     documentsInvalidated: documentsQuery.data?.exportInvalidated ?? false,
   });
   const ratingsBlocked = Boolean(progress && !progress.complete);
-  const actionBlocked = ratingsBlocked || (primary === 'file' && filingBlockers.length > 0);
+  const actionBlocked = exporting || ratingsBlocked || (primary === 'file' && filingBlockers.length > 0);
   const linkedCount = documentsQuery.data?.documents.filter((doc) => doc.selected).length ?? sar.linkedDocumentsCount;
   const actionLabel =
     primary === 'file'
