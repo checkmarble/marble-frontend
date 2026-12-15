@@ -247,7 +247,6 @@ function ReviewStream({
       }),
     );
   }, [pages]);
-  const closedCaseIds = useMemo(() => pages?.flatMap((page) => page?.closedCaseIds ?? []), [pages]);
   const escalations = useMemo(() => pages?.flatMap((page) => page?.escalations ?? []), [pages]);
   const escalationTarget = (inboxId: string): ScreeningReviewEscalationTarget => {
     const inbox = inboxes.find((candidate) => candidate.id === inboxId);
@@ -275,7 +274,6 @@ function ReviewStream({
   const decisions = useReviewDecisions({
     serverItems,
     hasMore,
-    closedCaseIds: ready && !query.isFetching ? closedCaseIds : undefined,
     escalations: ready && !query.isFetching ? escalations : undefined,
     canValidate,
     escalationInboxName: (inboxId) =>

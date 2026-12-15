@@ -1167,7 +1167,7 @@ describe('screening review case follow-up', () => {
     ['none', 'matches are still to load', reviewCase('case', [{ ...done, partial: true }])],
     ['none', 'it is closed', reviewCase('case', [done], { status: 'closed' })],
     ['none', 'it is assigned to someone else', reviewCase('case', [done], { assignedTo: 'someone-else' })],
-    ['close', 'every screening ended at No hit', reviewCase('case', [ended('no_hit')])],
+    ['none', 'every screening ended at No hit', reviewCase('case', [ended('no_hit')])],
     ['none', 'a screening ended at Hit', reviewCase('case', [ended('confirmed_hit')])],
     ['none', 'no hit is tentative', reviewCase('case', [objectReviewScreening()])],
   ] as const)('follows up with %s when %s', (expected, _, caseDetail) => {

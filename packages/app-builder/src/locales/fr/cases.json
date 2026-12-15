@@ -579,7 +579,7 @@
   "screening_review.rejection.unavailable": "Cette correspondance ou son dossier n’existe plus. La liste a été actualisée.",
   "screening_review.retry": "Réessayer",
   "screening_review.screening_state.case_closed": "Dossier clôturé comme faux positif.",
-  "screening_review.screening_state.closure_pending": "Aucune correspondance n’est avérée. Le dossier sera clôturé au prochain chargement.",
+  "screening_review.screening_state.closure_pending": "Aucune correspondance n’est avérée. Le dossier est toujours ouvert.",
   "screening_review.screening_state.confirmed_hit": "Correspondance confirmée. Terminez l’examen sur la page du dossier.",
   "screening_review.screening_state.escalated": "Dossier escaladé vers {{inbox}}.",
   "screening_review.screening_state.escalation_pending": "Le dossier n’a pas encore pu être escaladé. Une nouvelle tentative a lieu au rechargement de la liste.",

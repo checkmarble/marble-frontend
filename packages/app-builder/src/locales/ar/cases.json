@@ -579,7 +579,7 @@
   "screening_review.rejection.unavailable": "لم يعد هذا التطابق أو حالته موجودًا. تم تحديث القائمة.",
   "screening_review.retry": "إعادة المحاولة",
   "screening_review.screening_state.case_closed": "تم إغلاق الحالة كنتيجة إيجابية خاطئة.",
-  "screening_review.screening_state.closure_pending": "لا يوجد أي تطابق مؤكد. ستُغلق الحالة عند التحميل التالي.",
+  "screening_review.screening_state.closure_pending": "لا يوجد أي تطابق مؤكد. لا تزال الحالة مفتوحة.",
   "screening_review.screening_state.confirmed_hit": "تم تأكيد التطابق. أكمل المراجعة في صفحة الحالة.",
   "screening_review.screening_state.escalated": "تم تصعيد الحالة إلى {{inbox}}.",
   "screening_review.screening_state.escalation_pending": "تعذّر تصعيد الحالة حتى الآن. ستُعاد المحاولة عند إعادة تحميل القائمة.",

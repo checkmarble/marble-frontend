@@ -117,7 +117,6 @@ function withoutDecided(session: ScreeningReviewSession, ids: readonly string[])
 export function useReviewDecisions({
   serverItems,
   hasMore,
-  closedCaseIds,
   escalations,
   canValidate,
   escalationInboxName,
@@ -125,8 +124,6 @@ export function useReviewDecisions({
 }: {
   serverItems: readonly ScreeningReviewItem[];
   hasMore: boolean;
-  /** The cases the latest settled page read closed, retrying a closure a write couldn't make. */
-  closedCaseIds: readonly string[] | undefined;
   escalations: readonly ScreeningReviewRetriedEscalation[] | undefined;
   canValidate: boolean;
   escalationInboxName: (inboxId: string) => string;
@@ -370,28 +367,6 @@ export function useReviewDecisions({
     );
     markEscalated([...escalatedCases].map(caseSnapshot));
   };
-
-  useEffect(() => {
-    if (!closedCaseIds?.length) return;
-    const closedCases = new Set(closedCaseIds);
-    const closed = new Map<string, string>();
-    for (const { item } of Object.values(sessionRef.current.decided)) {
-      const result = sessionRef.current.screenings[item.screeningId];
-      if (result?.status === 'no_hit' && !result.caseClosed && closedCases.has(item.caseId))
-        closed.set(item.screeningId, item.caseId);
-    }
-    if (!closed.size) return;
-    updateSession((current) => ({
-      ...current,
-      screenings: {
-        ...current.screenings,
-        ...Object.fromEntries(
-          [...closed.keys()].map((screeningId) => [screeningId, { status: 'no_hit' as const, caseClosed: true }]),
-        ),
-      },
-    }));
-    new Set(closed.values()).forEach(hideCaseLater);
-  }, [closedCaseIds]);
 
   useEffect(() => {
     if (!escalations?.length) return;

@@ -50,7 +50,7 @@ export type ScreeningReviewRejection =
 export type ScreeningReviewDecisionResult =
   | {
       ok: true;
-      /** `null` when the screening couldn't be read back. The next load recovers. */
+      /** `null` when the screening couldn't be read back. The next load shows it. */
       screeningStatus: ContinuousScreening['status'] | null;
       caseClosed: boolean;
       escalation?: ScreeningReviewEscalation;
@@ -137,14 +137,13 @@ export function rethrowRedirect(error: unknown) {
 }
 
 /** Closes a case whose screenings all ended at `no_hit`. Returns whether the case is closed. */
-export async function closeFalsePositiveCase(api: MarbleCoreApi, caseDetail: ScreeningReviewCase): Promise<boolean> {
-  if (!needsFalsePositiveClosure(caseDetail)) return caseDetail.status === 'closed';
+async function closeFalsePositiveCase(api: MarbleCoreApi, caseId: string): Promise<boolean> {
   try {
-    await updateCase(api, { caseId: caseDetail.id, body: { status: 'closed', outcome: 'false_positive' } });
+    await updateCase(api, { caseId, body: { status: 'closed', outcome: 'false_positive' } });
     return true;
   } catch (error) {
     rethrowRedirect(error);
-    // Not atomic with the review: the next page load retries.
+    // The decisions are written either way. The case stays open, to close on its page.
     return false;
   }
 }
@@ -199,17 +198,14 @@ async function escalateFromInbox(
   });
 }
 
-export async function followUpScreeningReviewCase(api: MarbleCoreApi, caseDetail: ScreeningReviewCase, userId: string) {
-  switch (screeningReviewCaseFollowUp(caseDetail, userId)) {
-    case 'close':
-      return { caseClosed: await closeFalsePositiveCase(api, caseDetail) };
-    case 'escalate': {
-      const escalation = await escalateFromInbox(api, caseDetail.id, caseDetail.inboxId);
-      return { caseClosed: false, ...(escalation ? { escalation } : {}) };
-    }
-    case 'none':
-      return { caseClosed: caseDetail.status === 'closed' };
-  }
+/** Escalates the case when it calls for it. Page loads use it too, so it never closes a case. */
+export async function followUpScreeningReviewCase(
+  api: MarbleCoreApi,
+  caseDetail: ScreeningReviewCase,
+  userId: string,
+): Promise<ScreeningReviewEscalation | undefined> {
+  if (screeningReviewCaseFollowUp(caseDetail, userId) === 'none') return undefined;
+  return escalateFromInbox(api, caseDetail.id, caseDetail.inboxId);
 }
 
 /**
@@ -264,7 +260,7 @@ export async function submitScreeningReviewTentativeReview(
 
 /**
  * Reads the case back after a write, then closes or escalates it as it calls for.
- * `undefined` when the case couldn't be read back: the next load recovers.
+ * `undefined` when the case couldn't be read back: the next load shows its state.
  */
 async function readBack(api: MarbleCoreApi, userId: string, caseId: string) {
   let caseDetail: CaseDetail;
@@ -274,7 +270,10 @@ async function readBack(api: MarbleCoreApi, userId: string, caseId: string) {
     rethrowRedirect(error);
     return undefined;
   }
-  return { caseDetail, ...(await followUpScreeningReviewCase(api, caseDetail, userId)) };
+  const caseClosed = needsFalsePositiveClosure(caseDetail)
+    ? await closeFalsePositiveCase(api, caseDetail.id)
+    : caseDetail.status === 'closed';
+  return { caseDetail, caseClosed, escalation: await followUpScreeningReviewCase(api, caseDetail, userId) };
 }
 
 async function resultAfterWrite(

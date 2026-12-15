@@ -579,7 +579,7 @@
   "screening_review.rejection.unavailable": "This hit or its case no longer exists. The list was refreshed.",
   "screening_review.retry": "Retry",
   "screening_review.screening_state.case_closed": "Case closed as a false positive.",
-  "screening_review.screening_state.closure_pending": "Every hit is a No hit. The case closes on the next load.",
+  "screening_review.screening_state.closure_pending": "Every hit is a No hit. The case is still open.",
   "screening_review.screening_state.confirmed_hit": "Hit confirmed. Finish the review on the case page.",
   "screening_review.screening_state.escalated": "Case escalated to {{inbox}}.",
   "screening_review.screening_state.escalation_pending": "The case couldn’t be escalated yet. It is retried when the list reloads.",

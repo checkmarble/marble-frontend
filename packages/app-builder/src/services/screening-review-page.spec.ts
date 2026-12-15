@@ -5,6 +5,7 @@ import {
   datasetReviewScreening,
   objectReviewScreening,
   reviewCase,
+  withTentativeReview,
 } from '@app-builder/models/screening-review.test-helpers';
 import { escalateCase, getCase, listScreeningReviewCases, updateCase } from '@app-builder/server/cases';
 import { describe, expect, it, vi } from 'vitest';
@@ -128,46 +129,40 @@ describe('assigned screening review page reader', () => {
     );
   });
 
-  it('retries a failed closure, leaves the case out, and reports only the cases it closed', async () => {
-    const noHit = { ...objectReviewScreening(), status: 'no_hit' as const };
-    const closes = reviewCase('closes', [noHit]);
-    const staysOpen = reviewCase('stays-open', [noHit]);
-    const repository = {
-      listScreeningReviewCases: vi
-        .fn<CaseHelpers['listScreeningReviewCases']>()
-        .mockResolvedValue({ items: [closes, staysOpen], hasNextPage: false, nextCursor: null }),
-      escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
-      updateCase: vi.fn<CaseHelpers['updateCase']>().mockImplementation(async ({ caseId }) => {
-        if (caseId === staysOpen.id) throw new Error('closure failed');
-        return closes;
-      }),
-    };
-    expect(await readScreeningReviewPage(apiFor(repository), 'analyst', 50, null)).toEqual({
-      items: [],
-      nextCursor: null,
-      failed: false,
-      closedCaseIds: [closes.id],
-      escalations: [],
-    });
-    expect(repository.updateCase).toHaveBeenCalledWith({
-      caseId: closes.id,
-      body: { status: 'closed', outcome: 'false_positive' },
-    });
-  });
+  it.each(['to_review', 'all'] as const)(
+    'leaves a reopened case open when its screenings all ended at no_hit, in %s',
+    async (filter) => {
+      const reopened = reviewCase('reopened', [{ ...objectReviewScreening(), status: 'no_hit' }], {
+        status: 'investigating',
+      });
+      const repository = {
+        listScreeningReviewCases: vi
+          .fn<CaseHelpers['listScreeningReviewCases']>()
+          .mockResolvedValue({ items: [reopened], hasNextPage: false, nextCursor: null }),
+        escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
+        updateCase: vi.fn<CaseHelpers['updateCase']>(),
+      };
+      const result = await readScreeningReviewPage(apiFor(repository), 'analyst', 50, null, { filter });
+      expect(repository.updateCase).not.toHaveBeenCalled();
+      expect(result.items.map((item) => item.caseStatus)).toEqual(['investigating', 'investigating']);
+    },
+  );
 
   it('skips follow-up mutations and flags needsFollowUp when skipFollowUp is enabled', async () => {
-    const noHit = { ...objectReviewScreening(), status: 'no_hit' as const };
-    const closes = reviewCase('closes', [noHit]);
+    const screening = objectReviewScreening();
+    const escalates = reviewCase('escalates', [
+      screening.matches.reduce((current, match) => withTentativeReview(current, match.id), screening),
+    ]);
     const repository = {
       listScreeningReviewCases: vi
         .fn<CaseHelpers['listScreeningReviewCases']>()
-        .mockResolvedValue({ items: [closes], hasNextPage: false, nextCursor: null }),
+        .mockResolvedValue({ items: [escalates], hasNextPage: false, nextCursor: null }),
       escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
       updateCase: vi.fn<CaseHelpers['updateCase']>(),
     };
     const result = await readScreeningReviewPage(apiFor(repository), 'analyst', 50, null, { skipFollowUp: true });
     expect(result.needsFollowUp).toBe(true);
-    expect(repository.updateCase).not.toHaveBeenCalled();
+    expect(repository.escalateCase).not.toHaveBeenCalled();
   });
 
   it('stops after the scan cap and returns a cursor to continue from', async () => {
@@ -249,14 +244,12 @@ describe('assigned screening review page reader', () => {
       items: [],
       nextCursor: null,
       failed: true,
-      closedCaseIds: [],
       escalations: [],
     });
     expect(await readScreeningReviewPage(apiFor(repository), 'analyst', 50, null)).toEqual({
       items: [],
       nextCursor: null,
       failed: false,
-      closedCaseIds: [],
       escalations: [],
     });
   });
@@ -279,20 +272,6 @@ describe('assigned screening review page reader', () => {
       expect(repository.listScreeningReviewCases).toHaveBeenCalledWith(
         expect.objectContaining({ filter: 'validated' }),
       );
-    });
-
-    it('retries a failed closure and keeps the case as validated outside To review', async () => {
-      const ended = reviewCase('ended', [{ ...objectReviewScreening(), status: 'no_hit' }]);
-      const repository = {
-        listScreeningReviewCases: vi
-          .fn<CaseHelpers['listScreeningReviewCases']>()
-          .mockResolvedValue({ items: [ended], hasNextPage: false, nextCursor: null }),
-        escalateCase: vi.fn<CaseHelpers['escalateCase']>(),
-        updateCase: vi.fn<CaseHelpers['updateCase']>(),
-      };
-      const result = await readScreeningReviewPage(apiFor(repository), 'analyst', 50, null, { filter: 'all' });
-      expect(repository.updateCase).toHaveBeenCalledOnce();
-      expect(result.items.map((item) => item.caseStatus)).toEqual(['closed', 'closed']);
     });
 
     it('passes a search to the case name filter and omits an empty one', async () => {
