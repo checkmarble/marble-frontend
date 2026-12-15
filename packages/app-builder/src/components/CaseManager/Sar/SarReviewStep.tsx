@@ -19,7 +19,7 @@ import {
 } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useIsMutating } from '@tanstack/react-query';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CtaV2ClassName, cn, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -139,11 +139,28 @@ export function SarReviewStep({
     },
   ]);
 
+  // The panel's readiness checks the latest export, so its File action files the latest one.
+  const latestFilingBlocked =
+    sarFilingBlockers({
+      sar,
+      selected: latest,
+      latest,
+      documentsInvalidated: documentsQuery.data?.exportInvalidated ?? false,
+    }).length > 0;
+  // Each panel click is handled once, on the render that brings it: a refused or cancelled request
+  // must not replay when readiness changes or Review mounts again.
+  const handledPanelRequestRef = useRef(panelActionRequest);
   useEffect(() => {
-    if (panelActionRequest === 0 || !primaryEnabled) return;
-    if (primary === 'file') setFileOpen(true);
-    else if (primary === 'send_for_review') setSendOpen(true);
-  }, [panelActionRequest, primary, primaryEnabled]);
+    if (panelActionRequest === handledPanelRequestRef.current) return;
+    handledPanelRequestRef.current = panelActionRequest;
+    if (exporting || ratingsBlocked) return;
+    if (primary === 'file' && latest && !latestFilingBlocked) {
+      setSelectedExportId(latest.id);
+      setFileOpen(true);
+    } else if (primary === 'send_for_review') {
+      setSendOpen(true);
+    }
+  }, [exporting, latest, latestFilingBlocked, panelActionRequest, primary, ratingsBlocked]);
 
   const extraArtifacts = activeExport?.artifacts.filter((artifact) => artifact.kind !== 'xml') ?? [];
 
@@ -342,11 +359,15 @@ export function SarReviewStep({
             </Tabs>
             {view === 'report' && showRecap ? (
               <SarExportRecap sar={sar} selected={activeExport} />
-            ) : view === 'documents' && showDocuments ? (
-              <SarDocumentsTab sar={sar} />
-            ) : (
+            ) : view === 'documents' && showDocuments ? null : (
               downloadView
             )}
+            {/* Kept mounted while hidden: its unsaved metadata survives a tab switch and stays in the save guard. */}
+            {showDocuments ? (
+              <div hidden={view !== 'documents'}>
+                <SarDocumentsTab sar={sar} />
+              </div>
+            ) : null}
           </>
         ) : (
           downloadView

@@ -12,13 +12,15 @@ import {
   type SarRatingSection,
 } from '@app-builder/models/sar-ratings';
 import { usePutSarConfidenceRatingMutation } from '@app-builder/queries/sar/ratings';
+import { type SarEditorFlushResult } from '@app-builder/queries/sar/save-state';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
-import { useId, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag, type TagProps, TextArea, Typo } from 'ui-design-system';
+import { useSarEditGuard } from './useSarEditGuard';
 
 const ratingLevelLabelKey = {
   high: 'sar:ratings.level.high',
@@ -123,23 +125,39 @@ function SarSectionRatingRow({
     actingRole !== null &&
     (pendingLow || (currentRating?.rating === 'low' && !isConfidenceRatingComplete(currentRating)));
 
-  async function submitRating(level: SarConfidenceLevel, note?: string | null) {
-    if (!actingRole || putRating.isPending) return;
+  async function submitRating(level: SarConfidenceLevel, note?: string | null): Promise<boolean> {
+    if (!actingRole) return false;
     try {
       const updated = await putRating.mutateAsync({
         sectionKey: section.key,
         rating: level,
         note: level === 'low' ? (note ?? null) : null,
       });
-      if (updated) {
-        setPendingLow(false);
-        if (level !== 'low') setNoteDraft('');
-      }
+      if (!updated) return false;
+      setPendingLow(false);
+      if (level !== 'low') setNoteDraft('');
+      return true;
     } catch (error) {
       if (isRedirect(error)) throw error;
       toast.error(t('common:errors.unknown'));
+      return false;
     }
   }
+
+  // A Low picked but not saved yet still shows the saved rating to readiness checks: a transition
+  // saves it first, or stops while its note is missing.
+  const lowDraftDirty =
+    pendingLow && !(currentRating?.rating === 'low' && (currentRating.note ?? '') === noteDraft.trim());
+  const noteDraftRef = useRef(noteDraft);
+  noteDraftRef.current = noteDraft;
+  const submitRatingRef = useRef(submitRating);
+  submitRatingRef.current = submitRating;
+  const flushLowDraft = useCallback(async (): Promise<SarEditorFlushResult> => {
+    const note = noteDraftRef.current.trim();
+    if (note === '') return 'incomplete';
+    return submitRatingRef.current('low', note);
+  }, []);
+  useSarEditGuard(lowDraftDirty, { sarId: sar.id, flush: flushLowDraft, outsideFacts: true });
 
   function handleSelectLevel(level: SarConfidenceLevel) {
     if (!actingRole || putRating.isPending) return;

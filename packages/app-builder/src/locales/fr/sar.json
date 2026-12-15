@@ -48,6 +48,7 @@
   "documents.frozen_title": "Documents transmis",
   "documents.issues.label_too_long": "Le libellé dépasse la limite du format.",
   "documents.issues.missing_identity_details": "Les détails de la pièce d'identité sont requis pour ce type de pièce jointe.",
+  "documents.limits.file_empty": "Ce fichier est vide.",
   "documents.limits.file_too_large": "Ce fichier dépasse la taille maximale autorisée par le format.",
   "documents.limits.max_count_reached": "Le nombre maximal de documents joints pour ce format est atteint.",
   "documents.limits.max_total_size_reached": "La sélection de ce fichier dépasserait la taille totale autorisée par le format.",

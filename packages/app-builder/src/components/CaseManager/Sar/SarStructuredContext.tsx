@@ -362,6 +362,12 @@ function StructuredContextSectionEditor({
     }
   }
 
+  // A failed Apply stays queued for Retry: once dismissed, the proposal must not land later.
+  function handleDismissProposal() {
+    setProposal(null);
+    if (!isDirty) clearSarFailedWrite(queryClient, sar.id, sarStructuredContextWriteKey(sectionKey));
+  }
+
   async function handleApplyProposal() {
     if (!proposal || busy) return;
     try {
@@ -462,7 +468,7 @@ function StructuredContextSectionEditor({
               {t('sar:draft.structured_context.proposal_title', { section: title })}
             </span>
             <div className="flex items-center gap-sm">
-              <Button size="small" variant="secondary" disabled={busy} onClick={() => setProposal(null)}>
+              <Button size="small" variant="secondary" disabled={busy} onClick={handleDismissProposal}>
                 {t('sar:draft.structured_context.dismiss_proposal')}
               </Button>
               <Button size="small" variant="primary" disabled={busy} onClick={() => void handleApplyProposal()}>

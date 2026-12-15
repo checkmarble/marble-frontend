@@ -22,13 +22,15 @@ import {
   useUpdateSarDocumentsMutation,
   useUploadSarCaseDocumentMutation,
 } from '@app-builder/queries/sar/documents';
+import { type SarEditorFlushResult } from '@app-builder/queries/sar/save-state';
 import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
-import { useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Input, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { useSarEditGuard } from './useSarEditGuard';
 
 export const sarDeliveryModeLabelKey = {
   embedded_xml: 'sar:documents.delivery.embedded_xml',
@@ -115,7 +117,11 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
     const maxBytes = data.constraints.maxFileSizeBytes
       ? Math.min(SAR_CASE_DOCUMENT_MAX_BYTES, data.constraints.maxFileSizeBytes)
       : SAR_CASE_DOCUMENT_MAX_BYTES;
-    if (file.size === 0 || file.size > maxBytes) {
+    if (file.size === 0) {
+      setUploadError(t('sar:documents.limits.file_empty'));
+      return;
+    }
+    if (file.size > maxBytes) {
       setUploadError(t('sar:documents.limits.file_too_large'));
       return;
     }
@@ -322,17 +328,16 @@ function SarDocumentRow({
   const requiresIdentity = sarDocumentRequiresIdentity(effectiveType, constraints);
   const detailsDirty =
     (doc.attachmentType ?? '') !== attachmentType ||
-    (doc.label ?? '') !== label ||
+    (doc.label ?? '') !== label.trim() ||
     (doc.deliveryMode ?? deliveryModes[0] ?? '') !== deliveryMode ||
     (requiresIdentity && JSON.stringify(doc.identityDetails ?? EMPTY_IDENTITY) !== JSON.stringify(identity));
   const labelTooLong = constraints.labelMaxLength !== null && label.length > constraints.labelMaxLength;
   const missingIdentity = requiresIdentity && identity.documentNumber.trim() === '';
   const sizeLabel = formatDocumentSize(doc.size);
 
-  async function handleSaveDetails() {
-    if (readOnly || busy || labelTooLong || missingIdentity) return;
+  async function saveDetails(): Promise<boolean> {
     try {
-      await updateDocs.mutateAsync([
+      const updated = await updateDocs.mutateAsync([
         {
           caseFileId: doc.caseFileId,
           selected: true,
@@ -342,11 +347,28 @@ function SarDocumentRow({
           identityDetails: requiresIdentity ? identity : null,
         },
       ]);
+      return updated !== null;
     } catch (error) {
       if (isRedirect(error)) throw error;
       toast.error(t('common:errors.unknown'));
+      return false;
     }
   }
+
+  function handleSaveDetails() {
+    if (readOnly || busy || labelTooLong || missingIdentity) return;
+    void saveDetails();
+  }
+
+  // Transitions save these details first, or stop while they cannot be saved.
+  const flushDetailsRef = useRef<() => Promise<SarEditorFlushResult>>(() => Promise.resolve(true));
+  flushDetailsRef.current = () => (labelTooLong || missingIdentity ? Promise.resolve('incomplete') : saveDetails());
+  const flushDetails = useCallback(() => flushDetailsRef.current(), []);
+  useSarEditGuard(!readOnly && doc.selected && detailsDirty, {
+    sarId: sar.id,
+    flush: flushDetails,
+    outsideFacts: true,
+  });
 
   return (
     <li>
@@ -547,7 +569,7 @@ function SarDocumentRow({
                   size="small"
                   variant="primary"
                   disabled={busy || labelTooLong || missingIdentity}
-                  onClick={() => void handleSaveDetails()}
+                  onClick={handleSaveDetails}
                 >
                   {t('sar:documents.save_details')}
                 </Button>

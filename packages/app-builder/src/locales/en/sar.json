@@ -48,6 +48,7 @@
   "documents.frozen_title": "Filed documents",
   "documents.issues.label_too_long": "The label exceeds the format limit.",
   "documents.issues.missing_identity_details": "Identity document details are required for this attachment type.",
+  "documents.limits.file_empty": "This file is empty.",
   "documents.limits.file_too_large": "This file exceeds the maximum file size allowed by the format.",
   "documents.limits.max_count_reached": "The maximum number of attached documents for this format has been reached.",
   "documents.limits.max_total_size_reached": "Selecting this file would exceed the format total attachment size limit.",

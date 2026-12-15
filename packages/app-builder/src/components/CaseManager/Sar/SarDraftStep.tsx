@@ -246,9 +246,7 @@ function SarDraftStepReady({
             shown={!showContext}
             onFocusField={onFocusField}
             pendingJump={
-              !showContext && effectiveJump && (!narrative || effectiveJump.path !== narrative.template)
-                ? effectiveJump
-                : null
+              !showContext && effectiveJump && !(narrative && isContextPath(effectiveJump.path)) ? effectiveJump : null
             }
             onJumpHandled={() => {
               if (pendingFieldJump) onFieldJumpHandled();

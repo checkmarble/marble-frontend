@@ -52,6 +52,7 @@
   "documents.frozen_title": "المستندات المُودَعة",
   "documents.issues.label_too_long": "تتجاوز التسمية الحد المسموح به في التنسيق.",
   "documents.issues.missing_identity_details": "تفاصيل وثيقة الهوية مطلوبة لهذا النوع من المرفقات.",
+  "documents.limits.file_empty": "هذا الملف فارغ.",
   "documents.limits.file_too_large": "يتجاوز هذا الملف الحد الأقصى للحجم المسموح به في التنسيق.",
   "documents.limits.max_count_reached": "تم بلوغ الحد الأقصى لعدد المستندات المرفقة لهذا التنسيق.",
   "documents.limits.max_total_size_reached": "سيؤدي تحديد هذا الملف إلى تجاوز الحد الإجمالي لحجم المرفقات.",
