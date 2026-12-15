@@ -15,10 +15,8 @@ export interface ScreeningReviewPage {
   items: ScreeningReviewItem[];
   nextCursor: string | null;
   failed: boolean;
-  /** Cases this read closed, after a closure that failed on write. To review leaves them out of `items`. */
-  closedCaseIds?: string[];
   escalations?: ScreeningReviewRetriedEscalation[];
-  /** True when `skipFollowUp` skipped a pending closure/escalation retry (used during hover preload). */
+  /** True when `skipFollowUp` skipped a pending escalation retry (used during hover preload). */
   needsFollowUp?: boolean;
 }
 
@@ -40,7 +38,7 @@ interface ScreeningReviewPageOptions {
   filter?: ScreeningReviewFilter;
   /** Matched against case names, which hold the customer's name. */
   name?: string;
-  /** Skips side-effecting closure/escalation retries (e.g. during hover preload). */
+  /** Skips side-effecting escalation retries (e.g. during hover preload). */
   skipFollowUp?: boolean;
 }
 
@@ -56,14 +54,12 @@ export async function readScreeningReviewPage(
   { inboxId = MY_INBOX_ID, filter = 'to_review', name, skipFollowUp = false }: ScreeningReviewPageOptions = {},
 ): Promise<ScreeningReviewPage> {
   const items: ScreeningReviewItem[] = [];
-  const closedCaseIds: string[] = [];
   const escalations: ScreeningReviewRetriedEscalation[] = [];
   let needsFollowUp = false;
   const pageResult = (nextCursor: string | null, failed: boolean): ScreeningReviewPage => ({
     items,
     nextCursor,
     failed,
-    closedCaseIds,
     escalations,
     ...(needsFollowUp ? { needsFollowUp: true } : {}),
   });
@@ -113,17 +109,14 @@ export async function readScreeningReviewPage(
           caseItems = buildScreeningReviewItems([detail]);
         } else {
           try {
-            const { caseClosed, escalation } = await followUpScreeningReviewCase(api, detail, userId);
+            const escalation = await followUpScreeningReviewCase(api, detail, userId);
             if (escalation) {
               escalations.push({ caseId: detail.id, inboxId: detail.inboxId, escalation });
               // An escalated case is no longer assigned to the user.
               caseItems = escalation === 'escalated' ? [] : buildScreeningReviewItems([detail]);
             } else {
-              // The hits of a case to close are done either way.
-              if (caseClosed) closedCaseIds.push(detail.id);
-              caseItems = includeClosed
-                ? buildScreeningReviewItems([caseClosed ? { ...detail, status: 'closed' } : detail])
-                : [];
+              // The case already left the inbox it was listed in.
+              caseItems = includeClosed ? buildScreeningReviewItems([detail]) : [];
             }
           } catch (error) {
             rethrowRedirect(error);

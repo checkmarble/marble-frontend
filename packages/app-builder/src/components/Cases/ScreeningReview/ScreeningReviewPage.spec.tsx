@@ -1076,12 +1076,12 @@ describe('screening review decisions', () => {
     expect(screen.queryByText('cases:screening_review.unavailable')).toBeNull();
   });
 
-  it('treats a case the page read closed as closed', async () => {
+  it('shows a case closed elsewhere after a failed closure as closed', async () => {
     // To review drops the group once its decisions are written, so the closure shows in All.
     const items = buildScreeningReviewItems([reviewCase(caseId, [objectReviewScreening()])]);
     vi.mocked(reviewScreeningReviewMatchFn)
       .mockResolvedValueOnce(inReview)
-      // The write couldn't close the case; the next page read retries the closure.
+      // The write couldn't close the case.
       .mockResolvedValueOnce({ ok: true, screeningStatus: 'no_hit', caseClosed: false });
     vi.mocked(listScreeningReviewPageFn).mockResolvedValue({ items, nextCursor: null, failed: false });
     const { queryClient } = renderPage({ filter: 'all' });
@@ -1096,10 +1096,9 @@ describe('screening review decisions', () => {
     await waitFor(() => expect(reviewScreeningReviewMatchFn).toHaveBeenCalledTimes(2));
     await screen.findByText('cases:screening_review.screening_state.closure_pending');
     vi.mocked(listScreeningReviewPageFn).mockResolvedValue({
-      items,
+      items: items.map((item) => ({ ...item, caseStatus: 'closed' as const })),
       nextCursor: null,
       failed: false,
-      closedCaseIds: [caseId],
     });
     await act(async () => {
       await queryClient.invalidateQueries({ queryKey: ['cases', 'screening-review'] });
