@@ -37,7 +37,8 @@ function RouteComponent() {
       caseClients={caseClients}
       dataModel={dataModel}
       search={search}
-      onSearchChange={(next: SarTabSearch) => navigate({ search: next })}
+      // The router's reset scrolls the window instantly after render, which cancels a smooth jump to a field.
+      onSearchChange={(next: SarTabSearch) => navigate({ search: next, resetScroll: false })}
       onGoToCase={() => navigate({ to: '../principal' })}
       canEditFormatParameters={canEditSarFormatParameters}
       inboxName={inbox.name}
