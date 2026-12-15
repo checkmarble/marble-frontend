@@ -9,6 +9,7 @@ export const settingsItemTKeys: Record<SettingsItemKey, ParseKeys<['settings']>>
   screening_providers: 'settings:screening_providers',
   inboxes: 'settings:inboxes',
   tags: 'settings:tags',
+  sar: 'settings:sar',
   api_keys: 'settings:api_keys',
   webhooks: 'settings:webhooks',
   sessions: 'settings:sessions',

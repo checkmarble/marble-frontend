@@ -2,6 +2,7 @@ import {
   TentativeReviewAuthor,
   TentativeReviewTag,
 } from '@app-builder/components/CaseManager/ContinuousScreening/TentativeReview';
+import { ShortcutKeys } from '@app-builder/components/Shortcuts/ShortcutHelp';
 import { SCREENING_HIT_TYPE_T_KEYS, type ScreeningCategory } from '@app-builder/models/screening';
 import {
   isPendingReviewItem,
@@ -18,7 +19,6 @@ import { DecisionTag } from './ActionDock';
 import { type BatchSelection, withoutSelected, withSelected } from './batch-selection';
 import { type MappedProperties, MatchedFieldChips } from './MatchedFieldChips';
 import { CustomerTypeTag, SimilarityScore } from './ScreeningReviewHit';
-import { ShortcutKeys } from './ShortcutHelp';
 
 type SelectionUpdate = (update: (current: BatchSelection) => BatchSelection) => void;
 
@@ -298,6 +298,7 @@ const NoHitStackCard = memo(function NoHitStackCard({
           as="button"
           type="button"
           data-review-hit-card
+          data-shortcut-target
           aria-current={active ? 'true' : undefined}
           aria-label={t('cases:screening_review.stack.label', { count: size })}
           disabled={!ready}
@@ -363,6 +364,7 @@ const HitCard = memo(function HitCard({
         as="button"
         type="button"
         data-review-hit-card
+        data-shortcut-target
         aria-current={active ? 'true' : undefined}
         disabled={!ready}
         onClick={() => handlers.activate(item)}

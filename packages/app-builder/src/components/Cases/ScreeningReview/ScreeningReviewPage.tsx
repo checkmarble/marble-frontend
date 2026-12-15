@@ -1,5 +1,8 @@
 import { Callout } from '@app-builder/components/Callout';
 import { Page } from '@app-builder/components/Page';
+import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
+import { ShortcutKeys } from '@app-builder/components/Shortcuts/ShortcutHelp';
+import { ShortcutScope, useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import type { InboxMetadata } from '@app-builder/models/inbox';
 import {
@@ -56,9 +59,7 @@ import { openInNewTabAfter, PendingDecisionProvider } from './pending-decision';
 import { QueueFilters } from './QueueFilters';
 import { type ScreeningReviewNotice, useReviewDecisions } from './review-decisions';
 import { ScreeningReviewHit } from './ScreeningReviewHit';
-import { ShortcutButton } from './ShortcutButton';
-import { ShortcutHelp, ShortcutKeys } from './ShortcutHelp';
-import { ScreeningReviewShortcutProvider, useScreeningReviewShortcuts } from './shortcuts';
+import { ScreeningReviewShortcutHelp } from './ScreeningReviewShortcutHelp';
 
 export interface ScreeningReviewSearch {
   inboxId?: string;
@@ -88,9 +89,9 @@ export interface ScreeningReviewInbox extends InboxMetadata {
 
 export function ScreeningReviewPage(props: ScreeningReviewPageProps) {
   return (
-    <ScreeningReviewShortcutProvider scope="screening-review">
+    <ShortcutScope scope="screening-review">
       <ReviewStream {...props} />
-    </ScreeningReviewShortcutProvider>
+    </ShortcutScope>
   );
 }
 
@@ -155,9 +156,6 @@ function listPlacement(listCollapsed: boolean, overlayOpen: boolean) {
       : '@min-[1044px]/review:static @min-[1044px]/review:flex @min-[1044px]/review:h-full @min-[1044px]/review:w-auto @min-[1044px]/review:pe-0 @min-[1044px]/review:shadow-none',
   );
 }
-
-const PANEL_PLACEMENT =
-  'absolute inset-y-0 end-0 z-10 w-[min(480px,100%)] shadow-lg @min-[1594px]/review:static @min-[1594px]/review:w-auto @min-[1594px]/review:shadow-none';
 
 /** The collapsed list: a button that opens it, with the hits left to review. */
 function ListRail({
@@ -479,7 +477,7 @@ function ReviewStream({
 
   const canDecide = canNavigate && reviewable && !batchMode;
 
-  useScreeningReviewShortcuts([
+  useShortcuts([
     { hotkey: 'J', action: () => move(1), enabled: canNavigate },
     { hotkey: 'ArrowDown', action: () => move(1), enabled: canNavigate },
     { hotkey: 'K', action: () => move(-1), enabled: canNavigate },
@@ -786,12 +784,12 @@ function ReviewStream({
                 inboxes={inboxes}
                 onTabChange={setPanelTab}
                 onClose={() => setPanelTab(undefined)}
-                className={PANEL_PLACEMENT}
+                placement="review"
               />
             ) : null}
           </div>
         </Page.Content>
-        <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
+        <ScreeningReviewShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
       </Page.Main>
     </PendingDecisionProvider>
   );

@@ -38,6 +38,7 @@ import { CollapsibleClientCommentForm } from './ClientComments';
 import { getGraphEligibleClients } from './graph-pivots';
 import { CommentContext } from './hooks/comment-context';
 import { KycEnrichmentPanel } from './KycEnrichment/KycEnrichmentPanel';
+import { SarCreateAction, SarTabLink } from './Sar/SarCaseNavigation';
 
 type CaseManagerPageLayoutProps = {
   caseDetail: CaseDetail;
@@ -45,6 +46,8 @@ type CaseManagerPageLayoutProps = {
   caseClients: CaseClient[];
   dataModel: DataModel;
   dataModelPermissions: DataModelPermissions;
+  sarAvailable: boolean;
+  inboxName: string;
   children: ReactNode;
 };
 
@@ -55,6 +58,8 @@ export function CaseManagerPageLayout({
   caseClients,
   dataModel,
   dataModelPermissions,
+  sarAvailable,
+  inboxName,
 }: CaseManagerPageLayoutProps) {
   const { t } = useTranslation(['cases']);
   const [sarReportModalOpen, setSarReportModalOpen] = useState(false);
@@ -70,11 +75,15 @@ export function CaseManagerPageLayout({
     currentPivotValue && eligibleClients.some((c) => c.key === currentPivotValue) ? currentPivotValue : undefined;
   const defaultClientsPivotValue = clientsPivotValue ?? caseClients[0]?.key;
   const defaultLinksPivotValue = linksPivotValue ?? eligibleClients[0]?.key;
-  // The links tab is the only one that owns the viewport height, so the layout has to
-  // stop scrolling and let it flex. Compared by route id, so a rename breaks the build.
+  // Links and SAR own the viewport height so their panels scroll independently.
+  // Compared by route id, so a rename breaks the build.
   const isLinksTab = useMatches({
     select: (matches) => matches.some((m) => m.routeId === '/_app/_builder/cases/_detail/s/$caseId/links'),
   });
+  const isSarTab = useMatches({
+    select: (matches) => matches.some((m) => m.routeId === '/_app/_builder/cases/_detail/s/$caseId/sar'),
+  });
+  const ownsViewport = isLinksTab || isSarTab;
   const getNextUnassignedCase = useServerFn(getNextUnassignedCaseFn);
   const router = useRouter();
   const nextUnassignedCaseHref = router.buildLocation({
@@ -100,7 +109,12 @@ export function CaseManagerPageLayout({
     .exhaustive();
 
   return (
-    <Page.Main className={isLinksTab ? 'min-h-0 overflow-hidden' : undefined}>
+    <Page.Main
+      className={cn(
+        isLinksTab && 'min-h-0 overflow-hidden',
+        isSarTab && 'h-screen max-h-screen min-h-0 overflow-hidden',
+      )}
+    >
       <Page.Header color="page" className="justify-between">
         <BreadCrumbs />
         <div className="flex shrink-0 gap-sm ps-md">
@@ -128,8 +142,8 @@ export function CaseManagerPageLayout({
           </a>
         </div>
       </Page.Header>
-      <Page.Container className={isLinksTab ? 'min-h-0' : undefined}>
-        <Page.Content className={cn('relative', isLinksTab && 'min-h-0 overflow-hidden')}>
+      <Page.Container className={ownsViewport ? 'min-h-0' : undefined}>
+        <Page.Content className={cn('relative', ownsViewport && 'min-h-0 overflow-hidden')}>
           <div className="flex justify-between shrink-0">
             <Tabs.Nav>
               <Tabs.Link asChild>
@@ -173,9 +187,12 @@ export function CaseManagerPageLayout({
                   </Link>
                 </Tabs.Link>
               )}
+              {sarAvailable ? <SarTabLink caseId={caseDetail.id} /> : null}
             </Tabs.Nav>
             <ActionBar>
-              {isSarCompleted && hasSarFile && sarReport ? (
+              {sarAvailable ? (
+                <SarCreateAction caseId={caseDetail.id} caseName={caseDetail.name} inboxName={inboxName} />
+              ) : isSarCompleted && hasSarFile && sarReport ? (
                 <SarReportDownload variant="action" caseId={caseDetail.id} reportId={sarReport.id} />
               ) : (
                 <ActionButton icon="plus" text={sarActionText} onClick={handleSarAction} />
@@ -189,7 +206,7 @@ export function CaseManagerPageLayout({
             </ActionBar>
           </div>
           <DataModelContextProvider dataModel={dataModel} permissions={dataModelPermissions}>
-            <div className={cn(isLinksTab && 'flex min-h-0 flex-1 flex-col')}>{children}</div>
+            <div className={cn(ownsViewport && 'flex min-h-0 flex-1 flex-col')}>{children}</div>
           </DataModelContextProvider>
           <SarReportModal
             open={sarReportModalOpen}

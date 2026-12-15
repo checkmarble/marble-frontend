@@ -1,0 +1,20 @@
+{
+  "values": {
+    "declarant.coordonnees.courriel": "jean.dupont@banque.fr",
+    "declarant.coordonnees.nom": "Dupont",
+    "declarant.coordonnees.prenom": "Jean",
+    "declarant.coordonnees.tel": "+33 1 23 45 67 89",
+    "organisme.adresse.codePostal": "75002",
+    "organisme.adresse.nomVoie": "Rue de la Paix",
+    "organisme.adresse.pays": "FR",
+    "organisme.adresse.tel": "+33 1 40 00 00 00",
+    "organisme.adresse.ville": "Paris",
+    "organisme.libelle": "Banque Exemple SA",
+    "organisme.numIdPro": "123456789",
+    "organisme.profession": "TPI1"
+  },
+  "issues": [],
+  "missing": [],
+  "invalid": [],
+  "complete": true
+}
