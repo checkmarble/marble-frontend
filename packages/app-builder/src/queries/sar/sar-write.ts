@@ -1,12 +1,14 @@
 import { type Sar, type SarRefusal, type SarRefusalCode, sarFormatFamily } from '@app-builder/models/sar';
-import { useQueryClient } from '@tanstack/react-query';
-import { type ParseKeys } from 'i18next';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { isRedirect } from '@tanstack/react-router';
+import { type ParseKeys, type TFunction } from 'i18next';
 import { createContext, useCallback, useContext } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { caseSarsQueryKey } from './case-sars';
 import { sarFormatParametersQueryKey } from './format-parameters';
 import { sarQueryKey, useApplySar } from './sar';
+import { flushPendingSarWrites } from './save-state';
 
 export const SarCaseChangeContext = createContext<((transitioned?: Sar) => void) | undefined>(undefined);
 export const sarExportsQueryKey = (sarId: string) => ['sar', 'exports', sarId] as const;
@@ -58,6 +60,41 @@ export function isSarRefusal(result: object): result is SarRefusal {
   return 'error' in result;
 }
 
+export function toastSarRefusal(t: TFunction<['sar']>, refusal: SarRefusal): void {
+  const details =
+    refusal.issues.length > 0 ? refusal.issues.map((i) => i.message) : refusal.message ? [refusal.message] : [];
+  toast.error([t(sarRefusalMessageKey[refusal.error]), ...details].join('\n'));
+}
+
+export async function flushSarWritesOrToast(
+  queryClient: QueryClient,
+  sarId: string,
+  t: TFunction<['sar']>,
+): Promise<boolean> {
+  const flushed = await flushPendingSarWrites(queryClient, sarId);
+  if (flushed.ok) return true;
+  toast.error(t(flushed.reason === 'save_failed' ? 'sar:save.blocked_by_error' : 'sar:save.blocked_by_unsaved'), {
+    id: `sar-save-blocked-${sarId}`,
+  });
+  return false;
+}
+
+export function useSarAction() {
+  const { t } = useTranslation(['common']);
+  return useCallback(
+    async <T>(run: () => Promise<T>, message?: string): Promise<T | undefined> => {
+      try {
+        return await run();
+      } catch (error) {
+        if (isRedirect(error)) throw error;
+        toast.error(message ?? t('common:errors.unknown'));
+        return undefined;
+      }
+    },
+    [t],
+  );
+}
+
 /** A refusal means the SAR changed on the backend (another writer, a generation that started): refetch it. */
 export function useSettleSarWrite(sar: Pick<Sar, 'id' | 'caseId' | 'formatKey'>) {
   const { t } = useTranslation(['sar']);
@@ -72,9 +109,7 @@ export function useSettleSarWrite(sar: Pick<Sar, 'id' | 'caseId' | 'formatKey'>)
         applySar(result.sar);
         return result.sar;
       }
-      const details =
-        result.issues.length > 0 ? result.issues.map((i) => i.message) : result.message ? [result.message] : [];
-      toast.error([t(sarRefusalMessageKey[result.error]), ...details].join('\n'));
+      toastSarRefusal(t, result);
       if (result.error === 'sar_generation_preconditions') {
         void queryClient.invalidateQueries({ queryKey: sarFormatParametersQueryKey(sarFormatFamily(sar.formatKey)) });
       }

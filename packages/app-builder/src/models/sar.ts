@@ -395,7 +395,6 @@ export type Sar = {
   /** Null while the backend returns no state: the SAR then behaves as Pending. */
   status: SarStatus | null;
   allowedActions: SarAction[] | null;
-  submittedAt: string | null;
   filing: SarFiling | null;
   cancelledAt: string | null;
   cancelReason: string | null;
@@ -457,7 +456,6 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     todos: (dto.todo ?? []).map(adaptSarTodo),
     status: dto.status ?? null,
     allowedActions: dto.allowed_actions ? SAR_ACTIONS.filter((action) => dto.allowed_actions?.includes(action)) : null,
-    submittedAt: dto.submitted_at ?? null,
     filing: dto.filing
       ? {
           exportId: dto.filing.export_id,
@@ -528,7 +526,7 @@ export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
 
 export function sarComplementReceiptReference(
   item: Pick<SarSummary, 'complementOfId' | 'complementOfReceiptReference'>,
-  summaries: readonly SarSummary[],
+  summaries: readonly Pick<SarSummary, 'id' | 'receiptReference'>[],
 ): string | null {
   if (item.complementOfReceiptReference) return item.complementOfReceiptReference;
   if (!item.complementOfId) return null;

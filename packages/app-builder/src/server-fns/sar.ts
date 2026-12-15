@@ -65,7 +65,10 @@ function assertSarAvailable(entitlements: Parameters<typeof hasSarGenerationEnti
 const objectRefSchema = z.object({ table: z.string().min(1), objectId: z.string().min(1) });
 
 const sarPathSchema = z.string().min(1).max(500);
-const sarWriteSchema = z.object({ sarId: z.uuid(), version: z.number().int().min(1) });
+const sarIdSchema = z.object({ sarId: z.uuid() });
+const jobIdSchema = z.object({ jobId: z.uuid() });
+const sarExportRefSchema = sarIdSchema.extend({ exportId: z.uuid() });
+const sarWriteSchema = sarIdSchema.extend({ version: z.number().int().min(1) });
 
 export const listSarFormatsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
@@ -127,7 +130,7 @@ export const createSarFn = createServerFn({ method: 'POST' })
 
 export const getSarFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSar(context.api, data.sarId);
@@ -150,7 +153,7 @@ export const updateSarInputTextFn = createServerFn({ method: 'POST' })
 
 export const listSarCandidatesFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarCandidates(context.api, data.sarId);
@@ -167,7 +170,7 @@ export const navigateSarFn = createServerFn({ method: 'GET' })
 
 export const getSarSelectionFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarSelection(context.api, data.sarId);
@@ -196,7 +199,7 @@ export const updateSarSelectionFn = createServerFn({ method: 'POST' })
 
 export const generateSarFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ job: await generateSar(context.api, data.sarId) }));
@@ -204,7 +207,7 @@ export const generateSarFn = createServerFn({ method: 'POST' })
 
 export const getSarJobFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ jobId: z.uuid() }))
+  .validator(jobIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarJob(context.api, data.jobId);
@@ -212,7 +215,7 @@ export const getSarJobFn = createServerFn({ method: 'GET' })
 
 export const resumeSarJobFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ jobId: z.uuid() }))
+  .validator(jobIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ job: await resumeSarJob(context.api, data.jobId) }));
@@ -259,7 +262,7 @@ export const removeSarItemFn = createServerFn({ method: 'POST' })
 
 export const listSarQuestionsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarQuestions(context.api, data.sarId);
@@ -302,7 +305,7 @@ export const dismissSarQuestionFn = createServerFn({ method: 'POST' })
 
 export const startSarReviewCheckFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ job: await startSarReviewCheck(context.api, data.sarId) }));
@@ -310,7 +313,7 @@ export const startSarReviewCheckFn = createServerFn({ method: 'POST' })
 
 export const listSarExportsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarExports(context.api, data.sarId);
@@ -326,7 +329,7 @@ export const createSarExportFn = createServerFn({ method: 'POST' })
 
 export const getSarExportContentFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid(), exportId: z.uuid() }))
+  .validator(sarExportRefSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarExportContent(context.api, data.sarId, data.exportId);
@@ -336,7 +339,7 @@ export const getSarExportContentFn = createServerFn({ method: 'GET' })
 
 export const listSarTransitionsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarTransitions(context.api, data.sarId);
@@ -386,7 +389,7 @@ export const uploadSarAcknowledgmentFn = createServerFn({ method: 'POST' })
 
 export const getSarExportSnapshotFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid(), exportId: z.uuid() }))
+  .validator(sarExportRefSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarExportSnapshot(context.api, data.sarId, data.exportId);
@@ -411,7 +414,7 @@ const sarDocumentUpdateSchema = z.object({
 
 export const listSarDocumentsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarDocuments(context.api, data.sarId);
@@ -501,7 +504,7 @@ export const putSarConfidenceRatingFn = createServerFn({ method: 'POST' })
 
 export const startSarPrefillFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ job: await startSarPrefill(context.api, data.sarId) }));
@@ -509,7 +512,7 @@ export const startSarPrefillFn = createServerFn({ method: 'POST' })
 
 export const cancelSarJobFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ jobId: z.uuid() }))
+  .validator(jobIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ job: await cancelSarJob(context.api, data.jobId) }));
@@ -556,7 +559,7 @@ export const undoSarQuestionFn = createServerFn({ method: 'POST' })
 
 export const listSarMessagesFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarMessages(context.api, data.sarId);
@@ -586,7 +589,7 @@ export const decideSarMessageActionFn = createServerFn({ method: 'POST' })
 
 export const listSarAuditTrailFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
-  .validator(z.object({ sarId: z.uuid() }))
+  .validator(sarIdSchema)
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return listSarAuditTrail(context.api, data.sarId);

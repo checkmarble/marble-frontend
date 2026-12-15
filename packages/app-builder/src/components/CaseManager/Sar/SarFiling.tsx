@@ -16,10 +16,11 @@ import { type ParseKeys } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Temporal } from 'temporal-polyfill';
-import { Button, CtaV2ClassName, Input, Modal, Tag, Typo } from 'ui-design-system';
+import { Button, Input, Modal, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { sarDeliveryModeLabelKey } from './SarDocumentsTab';
 import { useFormatSarDate } from './SarLifecycle';
+import { SarDownloadLink } from './SarShared';
 import { SarXsdCheckSummary } from './SarXsdCheck';
 
 export const sarFilingBlockerKey = {
@@ -60,7 +61,8 @@ export function SarFileAction({
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const formatDateTime = useFormatDateTime();
-  const ids = { receipt: useId(), date: useId(), file: useId() };
+  const baseId = useId();
+  const ids = { receipt: `${baseId}-receipt`, date: `${baseId}-date`, file: `${baseId}-file` };
   const [receipt, setReceipt] = useState('');
   const [filedAt, setFiledAt] = useState(today);
   const [file, setFile] = useState<File | null>(null);
@@ -133,7 +135,7 @@ export function SarFileAction({
         </Button>
       </Modal.Trigger>
       <Modal.Content>
-        <Modal.Title>{t('sar:filing.title')}</Modal.Title>
+        <Modal.Title>{t('sar:filing.mark_as_filed')}</Modal.Title>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -210,7 +212,7 @@ export function SarFileAction({
             <Modal.FooterButton isCloseButton label={t('common:cancel')} />
             <Modal.FooterButton
               type="submit"
-              label={failure ? t('sar:filing.retry') : t('sar:filing.submit')}
+              label={failure ? t('sar:filing.retry') : t('sar:filing.mark_as_filed')}
               disabled={!complete || blocked}
               isLoading={busy}
             />
@@ -255,14 +257,7 @@ export function SarFiledArtifacts({
             <Icon icon="lock" className="text-grey-secondary size-4" aria-hidden />
             {t('sar:filing.filed_file', { version: filedExport?.version ?? '?' })}
           </span>
-          <a
-            href={sarExportDownloadUrl(sar.id, filing.exportId)}
-            download
-            className={CtaV2ClassName({ variant: 'secondary', appearance: 'link', size: 'small' })}
-          >
-            <Icon icon="download" className="size-4" />
-            {t('sar:review.download')}
-          </a>
+          <SarDownloadLink href={sarExportDownloadUrl(sar.id, filing.exportId)} label={t('sar:review.download')} />
         </li>
         {filing.acknowledgment ? (
           <li className="flex flex-wrap items-center justify-between gap-sm px-md py-sm text-s">
@@ -271,14 +266,10 @@ export function SarFiledArtifacts({
               <span className="font-mono">{filing.acknowledgment.fileName}</span>
               <span className="text-grey-secondary text-xs">{t('sar:filing.acknowledgment')}</span>
             </span>
-            <a
+            <SarDownloadLink
               href={sarAcknowledgmentDownloadUrl(sar.id, filing.acknowledgment.id)}
-              download
-              className={CtaV2ClassName({ variant: 'secondary', appearance: 'link', size: 'small' })}
-            >
-              <Icon icon="download" className="size-4" />
-              {t('sar:filing.download_acknowledgment')}
-            </a>
+              label={t('sar:filing.download_acknowledgment')}
+            />
           </li>
         ) : null}
       </ul>
@@ -317,14 +308,10 @@ export function SarFiledArtifacts({
                     ) : null}
                     {sizeLabel ? <span className="text-grey-secondary text-xs">{sizeLabel}</span> : null}
                   </span>
-                  <a
+                  <SarDownloadLink
                     href={`/ressources/cases/download-file/${encodeURIComponent(doc.caseFileId)}`}
-                    download
-                    className={CtaV2ClassName({ variant: 'secondary', appearance: 'link', size: 'small' })}
-                  >
-                    <Icon icon="download" className="size-4" />
-                    {t('sar:documents.download')}
-                  </a>
+                    label={t('sar:documents.download')}
+                  />
                 </li>
               );
             })}

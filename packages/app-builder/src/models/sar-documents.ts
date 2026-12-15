@@ -204,18 +204,28 @@ export function sarDocumentsLimitState(
   return { linkedCount, totalSizeBytes, countExceeded, totalSizeExceeded, atMaxCount };
 }
 
+function documentFileConstraintIssues(
+  doc: Pick<SarDeclarationDocument, 'mimeType' | 'size'>,
+  constraints: Pick<SarDocumentConstraints, 'allowedMimeTypes' | 'maxFileSizeBytes'>,
+): ('unsupported_mime_type' | 'file_too_large')[] {
+  const issues: ('unsupported_mime_type' | 'file_too_large')[] = [];
+  if (constraints.allowedMimeTypes.length > 0 && !constraints.allowedMimeTypes.includes(doc.mimeType)) {
+    issues.push('unsupported_mime_type');
+  }
+  if (constraints.maxFileSizeBytes !== null && doc.size !== null && doc.size > constraints.maxFileSizeBytes) {
+    issues.push('file_too_large');
+  }
+  return issues;
+}
+
 export function sarDocumentSelectBlocker(
   doc: SarDeclarationDocument,
   documents: readonly SarDeclarationDocument[],
   constraints: SarDocumentConstraints,
 ): SarDocumentSelectBlockReason | null {
   if (doc.selected) return null;
-  if (constraints.allowedMimeTypes.length > 0 && !constraints.allowedMimeTypes.includes(doc.mimeType)) {
-    return 'unsupported_mime_type';
-  }
-  if (constraints.maxFileSizeBytes !== null && doc.size !== null && doc.size > constraints.maxFileSizeBytes) {
-    return 'file_too_large';
-  }
+  const fileIssue = documentFileConstraintIssues(doc, constraints)[0];
+  if (fileIssue) return fileIssue;
   const { linkedCount, totalSizeBytes } = sarDocumentsLimitState(documents, constraints);
   if (constraints.maxCount !== null && linkedCount >= constraints.maxCount) {
     return 'max_count';
@@ -241,13 +251,7 @@ export function sarDocumentIssues(
   constraints: SarDocumentConstraints,
 ): SarDocumentIssue[] {
   if (!doc.selected) return [];
-  const issues: SarDocumentIssue[] = [];
-  if (constraints.allowedMimeTypes.length > 0 && !constraints.allowedMimeTypes.includes(doc.mimeType)) {
-    issues.push('unsupported_mime_type');
-  }
-  if (constraints.maxFileSizeBytes !== null && doc.size !== null && doc.size > constraints.maxFileSizeBytes) {
-    issues.push('file_too_large');
-  }
+  const issues: SarDocumentIssue[] = documentFileConstraintIssues(doc, constraints);
   if (constraints.labelMaxLength !== null && (doc.label?.length ?? 0) > constraints.labelMaxLength) {
     issues.push('label_too_long');
   }

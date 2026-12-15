@@ -16,7 +16,6 @@ import { useTrackSarJob } from '@app-builder/queries/sar/job';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
 import { SarCaseChangeContext } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
-import { type ParseKeys } from 'i18next';
 import { useCallback, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag } from 'ui-design-system';
@@ -26,16 +25,11 @@ import { SarDraftStep } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 import { SarCancelAction, SarComplementTag, SarHistory, SarStateBanner, SarStatusTag } from './SarLifecycle';
 import { SarReviewStep } from './SarReviewStep';
+import { sarStepLabelKey } from './SarShared';
 import { SarShortcutHelp } from './SarShortcutHelp';
 import { SarSidePanel, type SarSidePanelTab } from './SarSidePanel';
 import { SarInputsContext, useSarInputs, useSarInputsController } from './useSarInputs';
 import { useSarNavigation } from './useSarNavigation';
-
-const sarStepLabelKey = {
-  inputs: 'sar:steps.inputs',
-  draft: 'sar:steps.draft',
-  review: 'sar:steps.review',
-} as const satisfies Record<SarStep, ParseKeys<['sar']>>;
 
 /** `sar` opens a SAR of the history, read-only; without it the tab shows the current SAR. */
 export type SarTabSearch = { step: SarStep; tab?: SarDraftTab; sar?: string } & SarInputsPlace;
@@ -307,12 +301,10 @@ function SarWorkspace({
                 {!sidePanelOpen ? <SidePanelToggle sar={sar} onOpen={() => setSidePanelOpen(true)} /> : null}
               </div>
             </div>
-            {isSarLocked(sar) ? (
-              <div className="shrink-0 px-md pt-md">
+            {isSarLocked(sar) || lifecycle ? (
+              <div className="shrink-0 px-md pt-md empty:hidden">
                 <SarStateBanner sar={sar} />
               </div>
-            ) : lifecycle ? (
-              <SarSentBackBanner sar={sar} />
             ) : null}
             <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
               {step === 'inputs' ? (
@@ -480,14 +472,5 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
         })}
       </ol>
     </nav>
-  );
-}
-
-function SarSentBackBanner({ sar }: { sar: Sar }) {
-  if (sar.status !== 'pending') return null;
-  return (
-    <div className="shrink-0 px-md pt-md empty:hidden">
-      <SarStateBanner sar={sar} />
-    </div>
   );
 }

@@ -9,8 +9,7 @@ import {
 import { sarPrefillBriefing } from '@app-builder/models/sar-agent';
 import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
 import { useStartSarPrefillMutation } from '@app-builder/queries/sar/generate';
-import { isRedirect } from '@tanstack/react-router';
-import toast from 'react-hot-toast';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tag } from 'ui-design-system';
 import { useSarInputs } from './useSarInputs';
@@ -28,7 +27,8 @@ export function PrefillCard({
   questions: SarQuestion[];
   onJumpToObject: (object: SarObjectRef) => void;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const startPrefill = useStartSarPrefillMutation(sar);
   const candidatesQuery = useSarCandidatesQuery(sar.id);
   const { selection, frozen } = useSarInputs();
@@ -37,14 +37,7 @@ export function PrefillCard({
   const prefill = sar.prefill;
   if (prefill && isSarJobRunning(prefill.status)) return null;
 
-  const handleStart = async () => {
-    try {
-      await startPrefill.mutateAsync();
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
-  };
+  const handleStart = () => runAction(() => startPrefill.mutateAsync());
 
   if (prefill === null || prefill.status === 'failed') {
     if (frozen) return null;

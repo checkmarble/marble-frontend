@@ -266,6 +266,14 @@ export async function getSarExportContent(api: MarbleCoreApi, sarId: string, exp
   return typeof content === 'string' ? content : content.text();
 }
 
+function createSarAuthFetch(request: Request, tokenService: TokenService<string>) {
+  return createFetchWithAuthMiddleware({
+    request,
+    tokenService,
+    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
+  });
+}
+
 export async function proxySarExportDownload({
   request,
   tokenService,
@@ -277,11 +285,7 @@ export async function proxySarExportDownload({
   sarId: string;
   exportId: string;
 }): Promise<Response> {
-  const authFetch = createFetchWithAuthMiddleware({
-    request,
-    tokenService,
-    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
-  });
+  const authFetch = createSarAuthFetch(request, tokenService);
   const url = `${getServerEnv('MARBLE_API_URL')}/sar-declarations/${encodeURIComponent(sarId)}/exports/${encodeURIComponent(exportId)}/download`;
   const upstream = await authFetch(url, { headers: { Accept: 'application/xml' } });
   if (!upstream.ok) {
@@ -372,11 +376,7 @@ export async function proxySarAcknowledgmentDownload({
   sarId: string;
   acknowledgmentId: string;
 }): Promise<Response> {
-  const authFetch = createFetchWithAuthMiddleware({
-    request,
-    tokenService,
-    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
-  });
+  const authFetch = createSarAuthFetch(request, tokenService);
   const url = `${getServerEnv('MARBLE_API_URL')}/sar-declarations/${encodeURIComponent(sarId)}/acknowledgments/${encodeURIComponent(acknowledgmentId)}/download`;
   const upstream = await authFetch(url);
   return new Response(upstream.body, {
@@ -454,11 +454,7 @@ export async function uploadSarCaseDocument({
   file: Blob;
   fileName: string;
 }): Promise<UploadedSarCaseDocument> {
-  const authFetch = createFetchWithAuthMiddleware({
-    request,
-    tokenService,
-    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
-  });
+  const authFetch = createSarAuthFetch(request, tokenService);
   const body = new FormData();
   body.append('file[]', file, fileName);
   const res = await authFetch(`${getServerEnv('MARBLE_API_URL')}${getCaseFileUploadEndpoint(caseId)}`, {

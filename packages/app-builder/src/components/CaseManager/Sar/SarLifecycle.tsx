@@ -1,5 +1,4 @@
 import { Callout } from '@app-builder/components/Callout';
-import { FormatContext } from '@app-builder/contexts/FormatContext';
 import {
   isSarActionAllowed,
   type Sar,
@@ -15,12 +14,11 @@ import {
   useSarTransitionsQuery,
   useTransitionSarMutation,
 } from '@app-builder/queries/sar/lifecycle';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
-import { formatDateTimeWithoutPresets, useFormatDateTime } from '@app-builder/utils/format';
-import { isRedirect } from '@tanstack/react-router';
+import { formatDateTimeWithoutPresets, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
 import { type ParseKeys } from 'i18next';
-import { useId, useState } from 'react';
-import toast from 'react-hot-toast';
+import { useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Modal, Tag, type TagProps, TextArea, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -51,9 +49,20 @@ export function SarStatusTag({ status }: { status: SarStatus | null }) {
 
 /** A filing date is a calendar date: format it without shifting it to the user's time zone. */
 export function useFormatSarDate() {
-  const { locale } = FormatContext.useValue();
-  return (date: string) =>
-    formatDateTimeWithoutPresets(date, { language: locale, dateStyle: 'medium', timeZone: 'UTC' });
+  const language = useFormatLanguage();
+  return useCallback(
+    (date: string) => formatDateTimeWithoutPresets(date, { language, dateStyle: 'medium', timeZone: 'UTC' }),
+    [language],
+  );
+}
+
+function ComplementTag({ receiptReference }: { receiptReference: string | null }) {
+  const { t } = useTranslation(['sar']);
+  return (
+    <Tag color="blue" size="small">
+      {receiptReference ? t('sar:complement.of_receipt', { receipt: receiptReference }) : t('sar:complement.tag')}
+    </Tag>
+  );
 }
 
 export function SarHistory({
@@ -65,7 +74,7 @@ export function SarHistory({
   openId: string | null;
   onOpen: (sarId: string) => void;
 }) {
-  const { t } = useTranslation(['sar']);
+  const { t } = useTranslation(['sar', 'common']);
   const formatDateTime = useFormatDateTime();
   const formatSarDate = useFormatSarDate();
   const headingId = useId();
@@ -98,12 +107,7 @@ export function SarHistory({
                   <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
                 ) : null}
                 {summary.complementOfId ? (
-                  <Tag color="blue" size="small">
-                    {(() => {
-                      const ref = sarComplementReceiptReference(summary, history);
-                      return ref ? t('sar:complement.of_receipt', { receipt: ref }) : t('sar:complement.tag');
-                    })()}
-                  </Tag>
+                  <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
                 ) : null}
               </div>
               <Button
@@ -113,7 +117,7 @@ export function SarHistory({
                 disabled={open}
                 onClick={() => onOpen(summary.id)}
               >
-                {open ? t('sar:history.viewing') : t('sar:history.open')}
+                {open ? t('sar:history.viewing') : t('common:open')}
               </Button>
             </li>
           );
@@ -213,7 +217,7 @@ const noteDialogKeys = {
     title: 'sar:actions.cancel_title',
     description: 'sar:actions.cancel_description',
     label: 'sar:actions.reason_label',
-    submit: 'sar:actions.cancel_confirm',
+    submit: 'sar:actions.cancel',
   },
 } as const satisfies Record<NoteAction, Record<string, ParseKeys<['sar']>>>;
 
@@ -244,6 +248,7 @@ export function SarNoteAction({
   primary?: boolean;
 }) {
   const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
   const keys = noteDialogKeys[action];
   const [text, setText] = useState('');
   const textId = useId();
@@ -252,15 +257,10 @@ export function SarNoteAction({
 
   async function submit() {
     if (missing || disabled || transition.isPending) return;
-    try {
-      const done = await transition.mutateAsync(input(action, text));
-      if (done) {
-        setText('');
-        onOpenChange(false);
-      }
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
+    const done = await runAction(() => transition.mutateAsync(input(action, text)));
+    if (done) {
+      setText('');
+      onOpenChange(false);
     }
   }
 
@@ -323,18 +323,14 @@ export function SarNoteAction({
 }
 
 export function SarRecallAction({ sar }: { sar: Sar }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const transition = useTransitionSarMutation(sar);
   return (
     <Button
       variant="secondary"
       disabled={transition.isPending}
-      onClick={() =>
-        transition.mutateAsync({ action: 'recall' }).catch((error: unknown) => {
-          if (isRedirect(error)) throw error;
-          toast.error(t('common:errors.unknown'));
-        })
-      }
+      onClick={() => void runAction(() => transition.mutateAsync({ action: 'recall' }))}
     >
       <Icon icon="arrow-left" className="size-4 rtl:-scale-x-100" aria-hidden />
       {t('sar:actions.recall')}
@@ -350,16 +346,9 @@ export function SarCancelAction({ sar }: { sar: Sar }) {
 }
 
 export function SarComplementTag({ sar }: { sar: Pick<Sar, 'complementOfId' | 'complementOfReceiptReference'> }) {
-  const { t } = useTranslation(['sar']);
   const { complement } = useSarCapabilities();
   if (!complement || !sar.complementOfId) return null;
-  return (
-    <Tag color="blue" size="small">
-      {sar.complementOfReceiptReference
-        ? t('sar:complement.of_receipt', { receipt: sar.complementOfReceiptReference })
-        : t('sar:complement.tag')}
-    </Tag>
-  );
+  return <ComplementTag receiptReference={sar.complementOfReceiptReference} />;
 }
 
 export function SarDraftComplementAction({
@@ -369,18 +358,14 @@ export function SarDraftComplementAction({
   sar: Pick<Sar, 'id' | 'caseId' | 'formatKey'>;
   onCreated: (created: Sar) => void;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const createSar = useCreateSarMutation(sar.caseId);
 
   async function handleDraftComplement() {
     if (createSar.isPending) return;
-    try {
-      const created = await createSar.mutateAsync({ formatKey: sar.formatKey, complementOf: sar.id });
-      if (created) onCreated(created);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+    const created = await runAction(() => createSar.mutateAsync({ formatKey: sar.formatKey, complementOf: sar.id }));
+    if (created) onCreated(created);
   }
 
   return (

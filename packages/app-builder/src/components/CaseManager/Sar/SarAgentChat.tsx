@@ -8,14 +8,14 @@ import {
   usePostSarMessageMutation,
   useSarMessagesQuery,
 } from '@app-builder/queries/sar/agent';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
-import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
 import { useState } from 'react';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag, TextArea } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarInlineConfirm } from './SarShared';
 
 export const SAR_CHAT_INPUT_ID = 'sar-case-agent-chat-input';
 
@@ -57,23 +57,21 @@ export function SarAgentChat({
   onJumpToObject: (object: SarObjectRef) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
   const messagesQuery = useSarMessagesQuery(sar.id, { enabled: true });
   const postMessage = usePostSarMessageMutation(sar);
   const [text, setText] = useState('');
-  const scopePath = step === 'draft' && focusedFieldPath && unscopedPath !== focusedFieldPath ? focusedFieldPath : null;
-  const scopeLabel = scopePath ? (schema ? sarPathLabel(schema, sar, scopePath) : scopePath) : null;
   const labelOf = (path: string) => (schema ? sarPathLabel(schema, sar, path) : path);
+  const scopePath = step === 'draft' && focusedFieldPath && unscopedPath !== focusedFieldPath ? focusedFieldPath : null;
+  const scopeLabel = scopePath ? labelOf(scopePath) : null;
 
   const send = async (message: string, fromComposer: boolean) => {
     const trimmed = message.trim();
     if (!trimmed || postMessage.isPending) return;
-    try {
-      const posted = await postMessage.mutateAsync({ text: trimmed, ...(scopePath ? { path: scopePath } : {}) });
-      if (posted && fromComposer) setText((current) => (current === message ? '' : current));
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+    const posted = await runAction(() =>
+      postMessage.mutateAsync({ text: trimmed, ...(scopePath ? { path: scopePath } : {}) }),
+    );
+    if (posted && fromComposer) setText((current) => (current === message ? '' : current));
   };
 
   const suggestions: string[] = [
@@ -123,7 +121,7 @@ export function SarAgentChat({
         </div>
         {scopePath && scopeLabel ? (
           <div className="flex items-center gap-xs text-2xs text-grey-secondary">
-            <span>{t('sar:chat.scope', { label: scopeLabel })}</span>
+            <span>{t('sar:chat.about', { label: scopeLabel })}</span>
             <Button
               variant="secondary"
               appearance="link"
@@ -187,7 +185,7 @@ function ChatMessage({
   const fromAgent = message.role === 'agent';
   return (
     <li
-      aria-label={t(fromAgent ? 'sar:chat.from_agent' : 'sar:chat.from_analyst')}
+      aria-label={t(fromAgent ? 'sar:panel.tabs.case_agent' : 'sar:chat.from_analyst')}
       className={cn('flex flex-col gap-1 text-xs', fromAgent ? 'items-start' : 'items-end')}
     >
       <Card
@@ -259,7 +257,8 @@ function ProposalCard({
   action: SarProposedAction;
   labelOf: (path: string) => string;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const { structuredContext } = useSarCapabilities();
   const decide = useDecideSarMessageActionMutation(sar);
   const [confirming, setConfirming] = useState(false);
@@ -267,13 +266,8 @@ function ProposalCard({
   const replacesHuman = action.changes.some((change) => change.replacesHumanValue);
 
   const handleDecide = async (decision: 'accept' | 'refuse') => {
-    try {
-      const decided = await decide.mutateAsync({ messageId, actionId: action.id, decision });
-      if (decided) setConfirming(false);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+    const decided = await runAction(() => decide.mutateAsync({ messageId, actionId: action.id, decision }));
+    if (decided) setConfirming(false);
   };
 
   return (
@@ -316,22 +310,15 @@ function ProposalCard({
       {action.text ? <p className="whitespace-pre-wrap text-grey-secondary">{action.text}</p> : null}
       {actionable ? (
         confirming ? (
-          <div role="group" aria-label={t('sar:chat.proposal.confirm_label')} className="flex flex-wrap gap-xs">
-            <span className="w-full text-grey-secondary">
-              {t(replacesHuman ? 'sar:chat.proposal.confirm_human' : 'sar:chat.proposal.confirm')}
-            </span>
-            <Button
-              variant="primary"
-              size="small"
-              disabled={decide.isPending}
-              onClick={() => void handleDecide('accept')}
-            >
-              {t('sar:chat.proposal.confirm_apply')}
-            </Button>
-            <Button variant="secondary" appearance="link" size="small" onClick={() => setConfirming(false)}>
-              {t('common:cancel')}
-            </Button>
-          </div>
+          <SarInlineConfirm
+            ariaLabel={t('sar:chat.proposal.confirm_label')}
+            prompt={t(replacesHuman ? 'sar:chat.proposal.confirm_human' : 'sar:chat.proposal.confirm')}
+            promptClassName="w-full"
+            confirmLabel={t('sar:chat.proposal.confirm_apply')}
+            disabled={decide.isPending}
+            onConfirm={() => void handleDecide('accept')}
+            onCancel={() => setConfirming(false)}
+          />
         ) : (
           <div className="flex flex-wrap gap-xs">
             <Button variant="primary" appearance="stroked" size="small" onClick={() => setConfirming(true)}>

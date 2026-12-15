@@ -63,7 +63,7 @@ export function SarExportRecap({ sar, selected }: { sar: Sar; selected: SarExpor
           <table className="border-grey-border w-full border-collapse rounded-md border text-s">
             <thead className="bg-grey-background-light text-grey-secondary text-xs">
               <tr>
-                <th className="px-sm py-xs text-start font-normal">{t('sar:recap.name')}</th>
+                <th className="px-sm py-xs text-start font-normal">{t('common:name')}</th>
                 <th className="px-sm py-xs text-start font-normal">{t('sar:recap.role')}</th>
                 <th className="px-sm py-xs text-start font-normal">{t('sar:recap.born')}</th>
                 <th className="px-sm py-xs text-start font-normal">{t('sar:recap.completeness')}</th>
@@ -152,7 +152,7 @@ function RecapSection({ section }: { section: SarRecapSection }) {
 }
 
 function RecapField({ field }: { field: SarRecapField }) {
-  const { t } = useTranslation(['sar']);
+  const { t } = useTranslation(['sar', 'common']);
   return (
     <li className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-sm px-md py-xs text-s">
       <span className="flex min-w-0 flex-col">
@@ -170,7 +170,7 @@ function RecapField({ field }: { field: SarRecapField }) {
         ) : null}
         {field.unknown ? (
           <Tag color="orange" size="small">
-            {t('sar:recap.unknown_value')}
+            {t('common:unknown')}
           </Tag>
         ) : null}
         {field.display !== null ? (

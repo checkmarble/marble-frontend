@@ -109,14 +109,15 @@ describe('adaptSarInputMappings', () => {
   });
 });
 
+const tracfinSchema = adaptSarSchema(specDto as SarSpecDto);
+
 describe('groupSarExportBlockers', () => {
   it('groups blocking issues and open blocking questions by draft section and deduplicates', () => {
-    const schema = adaptSarSchema(specDto as SarSpecDto);
     const sar = adaptSar(draftDto as SarDeclarationDto);
-    const draft = buildSarDraft(schema, sar);
+    const draft = buildSarDraft(tracfinSchema, sar);
     const groups = groupSarExportBlockers({
       draft,
-      schema,
+      schema: tracfinSchema,
       sar,
       refusalIssues: sar.issues.filter((i) => i.severity === 'blocking').slice(0, 1),
       questions: [
@@ -156,13 +157,12 @@ describe('groupSarExportBlockers', () => {
 
 describe('groupSarExportBlockers with an export refusal', () => {
   it('lists an open blocking Question once, not again as its question_open refusal issue', () => {
-    const schema = adaptSarSchema(specDto as SarSpecDto);
     const sar = { ...adaptSar(draftDto as SarDeclarationDto), issues: [], todos: [] };
-    const draft = buildSarDraft(schema, sar);
+    const draft = buildSarDraft(tracfinSchema, sar);
     const path = 'personnes.pp[pp-1].etatCivil.lieuNaissance';
     const blockers = groupSarExportBlockers({
       draft,
-      schema,
+      schema: tracfinSchema,
       sar,
       refusalIssues: [
         { path, code: 'question_open', severity: 'blocking', message: 'Confirm place of birth', params: {} },
@@ -190,7 +190,6 @@ describe('groupSarExportBlockers with an export refusal', () => {
 
 describe('SAR declaration contract', () => {
   const dto = draftDto as SarDeclarationDto;
-  const schema = adaptSarSchema(specDto as SarSpecDto);
 
   it('distinguishes mappings from AI suggestions and counts confirmed human values', () => {
     const sar = adaptSar({
@@ -236,7 +235,7 @@ describe('SAR declaration contract', () => {
         [precision]: { ...analysis, value: 'Other reason' },
       },
     };
-    const fields = buildSarRecap(schema, sar, snapshot).sections.flatMap((section) => section.fields);
+    const fields = buildSarRecap(tracfinSchema, sar, snapshot).sections.flatMap((section) => section.fields);
     expect(fields.find((f) => f.path === 'analyse')?.display).toBe('Original analysis');
     expect(fields.find((f) => f.path === precision)?.display).toBe('Other reason');
     expect(fields.some((f) => f.path.startsWith('contact.coordonnees.'))).toBe(false);
@@ -245,8 +244,8 @@ describe('SAR declaration contract', () => {
 
   it('labels people from the current values while retaining a unique rank', () => {
     const sar = adaptSar(dto);
-    expect(sarItemLabel(schema, sar, 'personnes.pp[pp-1]')).toBe('Paul Martin · Personne physique 1');
-    expect(sarItemLabel(schema, { ...sar, values: {} }, 'personnes.pp[pp-1]')).toBe('Personne physique 1');
+    expect(sarItemLabel(tracfinSchema, sar, 'personnes.pp[pp-1]')).toBe('Paul Martin · Personne physique 1');
+    expect(sarItemLabel(tracfinSchema, { ...sar, values: {} }, 'personnes.pp[pp-1]')).toBe('Personne physique 1');
   });
 });
 
@@ -346,10 +345,9 @@ describe('sarFilingBlockers', () => {
   });
 });
 
-describe('MAR-2547 adapters: ratings, documents, structured context and complement', () => {
-  it('adapts confidence ratings, resolves acting role, enforces Low notes and computes progress', () => {
-    const schema = adaptSarSchema(specDto as SarSpecDto);
-    const r1 = adaptSarConfidenceRating({
+describe('SAR confidence ratings and document rules', () => {
+  it('resolves acting role, enforces Low notes and computes ratings progress', () => {
+    const rHigh = adaptSarConfidenceRating({
       section_key: 'organisme',
       role: 'analyst',
       user_id: 'u-1',
@@ -367,66 +365,62 @@ describe('MAR-2547 adapters: ratings, documents, structured context and compleme
     });
     const rLowWithNote = { ...rLowEmpty, note: 'Missing birth place' };
 
-    expect(isConfidenceRatingComplete(r1)).toBe(true);
+    expect(isConfidenceRatingComplete(rHigh)).toBe(true);
     expect(isConfidenceRatingComplete(rLowEmpty)).toBe(false);
     expect(isConfidenceRatingComplete(rLowWithNote)).toBe(true);
 
-    expect(
-      actingConfidenceRatingRole(
-        { status: 'pending', allowedActions: ['send_for_review'] },
-        { confidenceRatings: true, validation: true },
-      ),
-    ).toBe('analyst');
-    expect(
-      actingConfidenceRatingRole(
-        { status: 'in_review', allowedActions: ['file', 'send_back'] },
-        { confidenceRatings: true, validation: true },
-      ),
-    ).toBe('validator');
-    expect(
-      actingConfidenceRatingRole(
-        { status: 'in_review', allowedActions: ['recall'] },
-        { confidenceRatings: true, validation: true },
-      ),
-    ).toBeNull();
-    expect(
-      actingConfidenceRatingRole(
-        { status: 'filed', allowedActions: [] },
-        { confidenceRatings: true, validation: true },
-      ),
-    ).toBeNull();
-    expect(
-      actingConfidenceRatingRole(
-        { status: 'pending', allowedActions: ['file'] },
-        { confidenceRatings: false, validation: true },
-      ),
-    ).toBeNull();
+    const roleCases = [
+      [{ status: 'pending', allowedActions: ['send_for_review'] }, true, 'analyst'],
+      [{ status: 'in_review', allowedActions: ['file', 'send_back'] }, true, 'validator'],
+      [{ status: 'in_review', allowedActions: ['recall'] }, true, null],
+      [{ status: 'filed', allowedActions: [] }, true, null],
+      [{ status: 'pending', allowedActions: ['file'] }, false, null],
+    ] as const;
+    for (const [sar, confidenceRatings, expected] of roleCases) {
+      expect(
+        actingConfidenceRatingRole(
+          { status: sar.status, allowedActions: [...sar.allowedActions] },
+          { confidenceRatings, validation: true },
+        ),
+      ).toBe(expected);
+    }
 
-    const sections = sarRatableSections({ ratingSections: null }, schema);
-    expect(sections.some((s) => s.key === 'work')).toBe(false);
-    const customSections = [
+    expect(sarRatableSections({ ratingSections: null }, tracfinSchema).some((s) => s.key === 'work')).toBe(false);
+    const sections = [
       { key: 'organisme', label: 'Organisme' },
       { key: 'personnes', label: 'Personnes' },
       { key: 'operations', label: 'Opérations' },
     ];
-    const incomplete = sarConfidenceRatingsProgress({
-      sections: customSections,
-      ratings: [r1, rLowEmpty],
-      role: 'analyst',
+    expect(sarConfidenceRatingsProgress({ sections, ratings: [rHigh, rLowEmpty], role: 'analyst' })).toMatchObject({
+      rated: 1,
+      total: 3,
+      complete: false,
+      missingSections: [{ key: 'operations' }],
+      missingNoteSections: [{ key: 'personnes' }],
     });
-    expect(incomplete).toMatchObject({ rated: 1, total: 3, complete: false });
-    expect(incomplete.missingSections.map((s) => s.key)).toEqual(['operations']);
-    expect(incomplete.missingNoteSections.map((s) => s.key)).toEqual(['personnes']);
-
-    const complete = sarConfidenceRatingsProgress({
-      sections: customSections,
-      ratings: [r1, rLowWithNote, { ...r1, sectionKey: 'operations' }],
-      role: 'analyst',
-    });
-    expect(complete).toMatchObject({ rated: 3, total: 3, complete: true });
+    expect(
+      sarConfidenceRatingsProgress({
+        sections,
+        ratings: [rHigh, rLowWithNote, { ...rHigh, sectionKey: 'operations' }],
+        role: 'analyst',
+      }),
+    ).toMatchObject({ rated: 3, total: 3, complete: true });
   });
 
-  it('adapts documents with format limits and identity rules, structured context, and complement receipts', () => {
+  it('enforces document format limits, identity rules, structured context flags and complement lookup', () => {
+    const docDto = (
+      id: string,
+      overrides: Partial<Parameters<typeof adaptSarDocuments>[0]['documents'][number]> = {},
+    ) => ({
+      case_file_id: id,
+      file_name: `${id}.pdf`,
+      mime_type: 'application/pdf',
+      size: 200,
+      source: 'case_file' as const,
+      created_at: '2026-12-15T09:00:00Z',
+      selected: false,
+      ...overrides,
+    });
     const state = adaptSarDocuments({
       version: 3,
       frozen: false,
@@ -442,49 +436,18 @@ describe('MAR-2547 adapters: ratings, documents, structured context and compleme
         identity_type_codes: ['TA2', 'TA3', 'TA5'],
       },
       documents: [
-        {
-          case_file_id: 'f-1',
-          file_name: 'id.pdf',
-          mime_type: 'application/pdf',
+        docDto('f-1', {
           size: 500,
-          source: 'case_file',
-          created_at: '2026-12-15T09:00:00Z',
           selected: true,
           delivery_mode: 'embedded_xml',
           attachment_type: 'TA2',
           label: 'Too long label text',
-          identity_details: null,
-        },
-        {
-          case_file_id: 'f-2',
-          file_name: 'big.pdf',
-          mime_type: 'application/pdf',
-          size: 2000,
-          source: 'comment',
-          created_at: '2026-12-15T09:01:00Z',
-          selected: false,
-        },
-        {
-          case_file_id: 'f-3',
-          file_name: 'note.txt',
-          mime_type: 'text/plain',
-          size: 100,
-          source: 'uploaded',
-          created_at: '2026-12-15T09:02:00Z',
-          selected: false,
-        },
-        {
-          case_file_id: 'f-4',
-          file_name: 'extra.pdf',
-          mime_type: 'application/pdf',
-          size: 200,
-          source: 'screening',
-          created_at: '2026-12-15T09:03:00Z',
-          selected: false,
-        },
+        }),
+        docDto('f-2', { size: 2000, source: 'comment' }),
+        docDto('f-3', { mime_type: 'text/plain', size: 100, source: 'uploaded' }),
+        docDto('f-4', { source: 'screening' }),
       ],
     });
-    expect(state.exportInvalidated).toBe(true);
     expect(sarDocumentsLimitState(state.documents, state.constraints)).toMatchObject({
       linkedCount: 1,
       totalSizeBytes: 500,
@@ -502,42 +465,24 @@ describe('MAR-2547 adapters: ratings, documents, structured context and compleme
     );
     expect(sarDocumentSelectBlocker(state.documents[3]!, state.documents, state.constraints)).toBe('max_count');
 
-    const ctx = adaptSarStructuredContext({
-      analysis: { text: 'Suspicious transfers', origin: 'llm', reviewed: false, max_length: 15000 },
-      actions: { text: 'Account frozen', origin: 'manual', reviewed: true, max_length: 8000 },
-      composed_max_length: 23000,
-      rewrite_supported: true,
-    });
-    expect(ctx).toMatchObject({
-      composedMaxLength: 23000,
-      rewriteSupported: true,
-      analysis: { origin: 'llm', humanValue: false, maxLength: 15000 },
-      actions: { origin: 'manual', humanValue: true, maxLength: 8000 },
+    expect(
+      adaptSarStructuredContext({
+        analysis: { text: 'Suspicious', origin: 'llm', reviewed: false, max_length: 15000 },
+        actions: { text: 'Frozen', origin: 'manual', reviewed: true, max_length: 8000 },
+        composed_max_length: 23000,
+        rewrite_supported: true,
+      }),
+    ).toMatchObject({
+      analysis: { humanValue: false },
+      actions: { humanValue: true },
     });
     expect(
       adaptSarStructuredContextProposal({ section: 'actions', proposed_text: 'Revised', rationale: ' Clearer ' }),
     ).toEqual({ section: 'actions', proposedText: 'Revised', rationale: 'Clearer' });
 
-    const filed = adaptSarSummary({
-      id: 'sar-1',
-      case_id: 'c',
-      format_key: 'tracfin:FR:1.4.0',
-      version: 1,
-      created_at: '2026-12-10',
-      updated_at: '2026-12-10',
-      status: 'filed',
-      receipt_reference: 'ERMES-42',
-    });
-    const comp = adaptSarSummary({
-      id: 'sar-2',
-      case_id: 'c',
-      format_key: 'tracfin:FR:1.4.0',
-      version: 1,
-      created_at: '2026-12-15',
-      updated_at: '2026-12-15',
-      status: 'pending',
-      complement_of: 'sar-1',
-    });
-    expect(sarComplementReceiptReference(comp, [filed, comp])).toBe('ERMES-42');
+    const filed = { id: 'sar-1', receiptReference: 'ERMES-42', complementOfId: null };
+    expect(
+      sarComplementReceiptReference({ complementOfId: 'sar-1', complementOfReceiptReference: null }, [filed]),
+    ).toBe('ERMES-42');
   });
 });

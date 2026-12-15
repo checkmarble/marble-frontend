@@ -10,29 +10,22 @@ import {
 import { useCancelSarJobMutation } from '@app-builder/queries/sar/generate';
 import { useSarJobQuery } from '@app-builder/queries/sar/job';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { hasUnsavedSarChanges, useSarSaveState } from '@app-builder/queries/sar/save-state';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
-import { isRedirect } from '@tanstack/react-router';
-import { type ParseKeys } from 'i18next';
 import { useId, useState } from 'react';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cn, Tag } from 'ui-design-system';
+import { Button, Card, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { ExpandableText } from './SarExpandableText';
 import { SarGenerateBlockers } from './SarGenerateBlockers';
+import { SarCollapsibleCard, SarInlineConfirm, sarConfidenceColor, sarConfidenceLabelKey } from './SarShared';
 import { canExecuteUndo, isUndoStale, type SarLastAnswerUndo } from './sarAgentUndo';
 import { useSarInputs } from './useSarInputs';
 
 export { IssuesTriageCard } from './SarIssuesTriageCard';
 export type { SarLastAnswerUndo } from './sarAgentUndo';
-
-const confidenceLabelKey = {
-  high: 'sar:draft.confidence.high',
-  medium: 'sar:draft.confidence.medium',
-  low: 'sar:draft.confidence.low',
-} as const satisfies Record<NonNullable<SarValue['confidence']>, ParseKeys<['sar']>>;
 
 const COMPACT_TASK_LIMIT = 6;
 const TASK_STATUS_ORDER = ['running', 'failed', 'pending'];
@@ -75,7 +68,8 @@ export function InputsReadyCard({ canEditFormatParameters }: { canEditFormatPara
 
 /** Figma A7 · Live task checklist card shown in the side panel while a draft or re-check job runs. */
 export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSchema | undefined; jobId: string }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const { stopJob } = useSarCapabilities();
   const cancelJob = useCancelSarJobMutation(sar);
   const jobQuery = useSarJobQuery(jobId);
@@ -122,12 +116,7 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
               size="small"
               disabled={cancelJob.isPending}
               title={t('sar:panel.agent.working.stop_hint')}
-              onClick={() =>
-                void cancelJob.mutateAsync(jobId).catch((error: unknown) => {
-                  if (isRedirect(error)) throw error;
-                  toast.error(t('common:errors.unknown'));
-                })
-              }
+              onClick={() => void runAction(() => cancelJob.mutateAsync(jobId))}
             >
               {t('sar:panel.agent.working.stop')}
             </Button>
@@ -203,6 +192,7 @@ export function AnswerUndoBanner({
   onShowSaved?: (path: string) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
   const { questionUndo } = useSarCapabilities();
   const queryClient = useQueryClient();
   const updateFields = useUpdateSarFieldsMutation(sar);
@@ -220,31 +210,18 @@ export function AnswerUndoBanner({
   const handleUndo = async () => {
     if (hasUnsavedSarChanges(queryClient, sar.id)) return;
     const latestSar = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
-    if (fullUndo && undo.questionId) {
-      if (latestSar.version !== undo.afterVersion) {
-        onDone();
-        return;
-      }
-      try {
-        const updated = await undoQuestion.mutateAsync({ questionId: undo.questionId, version: undo.afterVersion });
-        if (updated) onDone();
-      } catch (error) {
-        if (isRedirect(error)) throw error;
-        toast.error(t('common:errors.unknown'));
-      }
-      return;
-    }
-    if (!canExecuteUndo(latestSar, undo)) {
+    const stillValid =
+      fullUndo && undo.questionId ? latestSar.version === undo.afterVersion : canExecuteUndo(latestSar, undo);
+    if (!stillValid) {
       onDone();
       return;
     }
-    try {
-      const updated = await updateFields.mutateAsync(undo.previousWrites);
-      if (updated) onDone();
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+    const updated = await runAction(() =>
+      fullUndo && undo.questionId
+        ? undoQuestion.mutateAsync({ questionId: undo.questionId, version: undo.afterVersion })
+        : updateFields.mutateAsync(undo.previousWrites),
+    );
+    if (updated) onDone();
   };
 
   const message =
@@ -275,7 +252,7 @@ export function AnswerUndoBanner({
             aria-label={t('sar:panel.agent.undo.show_saved', { label: undo.label })}
             onClick={() => undo.path && onShowSaved(undo.path)}
           >
-            {t('sar:panel.agent.undo.show')}
+            {t('common:show')}
           </Button>
         ) : null}
         {offerUndo ? (
@@ -317,172 +294,141 @@ export function DraftBriefingCard({
   defaultOpen?: boolean;
   onJumpToField: (path: string) => void;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const markReviewed = useMarkSarReviewedMutation(sar);
   const readOnly = isSarDraftReadOnly(sar);
   const { low, medium, high } = sarConfidenceSummary(sar, schema);
-  const [manualOpen, setManualOpen] = useState<boolean | null>(null);
   const [reviewingLow, setReviewingLow] = useState(false);
   const [lowIndex, setLowIndex] = useState(0);
 
   if (!schema || (low.length === 0 && medium.length === 0 && high.length === 0)) return null;
 
-  const open = manualOpen ?? defaultOpen;
   const activeLowPos = low.length > 0 ? lowIndex % low.length : 0;
   const activeLowPath = reviewingLow && low.length > 0 ? low[activeLowPos] : null;
   const activeLowValue = activeLowPath ? sar.values[activeLowPath] : undefined;
   const activeLowLabel = activeLowPath ? (schema ? sarPathLabel(schema, sar, activeLowPath) : activeLowPath) : null;
 
-  const handleAcceptHigh = async () => {
-    if (high.length === 0) return;
-    try {
-      await markReviewed.mutateAsync(high);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
-  };
+  const handleAcceptHigh = () => (high.length > 0 ? runAction(() => markReviewed.mutateAsync(high)) : undefined);
 
   return (
-    <Card color="purple" className="flex flex-col gap-sm p-2.5 text-xs">
-      <button
-        type="button"
-        aria-expanded={open}
-        className="flex w-full cursor-pointer items-center justify-between gap-xs text-start"
-        onClick={() => setManualOpen(!open)}
-      >
-        <div className="flex min-w-0 flex-wrap items-center gap-xs">
-          <Icon
-            icon="caret-down"
-            className={cn('size-3.5 shrink-0 text-purple-primary transition-transform', !open && '-rotate-90')}
-            aria-hidden
-          />
-          <span className="text-2xs text-purple-primary font-semibold uppercase">
-            {t('sar:panel.agent.briefing.title')}
-          </span>
-          {!open ? (
-            <>
-              {low.length > 0 ? (
-                <Tag color="orange" size="xs">
-                  {low.length}
-                </Tag>
-              ) : null}
-              {medium.length > 0 ? (
-                <Tag color="purple" size="xs">
-                  {medium.length}
-                </Tag>
-              ) : null}
-              {high.length > 0 ? (
-                <Tag color="green" size="xs">
-                  {high.length}
-                </Tag>
-              ) : null}
-            </>
-          ) : null}
-        </div>
-        <span className="text-2xs text-purple-primary shrink-0 font-medium">
-          {t(open ? 'sar:panel.agent.collapse' : 'sar:panel.agent.expand')}
-        </span>
-      </button>
-
-      {open ? (
-        <>
-          <ul className="flex flex-col gap-1 text-grey-primary">
+    <SarCollapsibleCard
+      color="purple"
+      defaultOpen={defaultOpen}
+      title={t('sar:panel.agent.briefing.title')}
+      titleClassName="text-purple-primary"
+      iconClassName="text-purple-primary"
+      badges={(open) =>
+        !open ? (
+          <>
             {low.length > 0 ? (
-              <li className="flex items-center gap-xs">
-                <Tag color="orange" size="xs">
-                  {low.length}
-                </Tag>
-                <span>{t('sar:panel.agent.briefing.low', { count: low.length })}</span>
-              </li>
+              <Tag color="orange" size="xs">
+                {low.length}
+              </Tag>
             ) : null}
             {medium.length > 0 ? (
-              <li className="flex items-center gap-xs">
-                <Tag color="purple" size="xs">
-                  {medium.length}
-                </Tag>
-                <span>{t('sar:panel.agent.briefing.medium', { count: medium.length })}</span>
-              </li>
+              <Tag color="purple" size="xs">
+                {medium.length}
+              </Tag>
             ) : null}
             {high.length > 0 ? (
-              <li className="flex items-center gap-xs">
-                <Tag color="green" size="xs">
-                  {high.length}
-                </Tag>
-                <span>{t('sar:panel.agent.briefing.high', { count: high.length })}</span>
-              </li>
+              <Tag color="green" size="xs">
+                {high.length}
+              </Tag>
             ) : null}
-          </ul>
-          <div className="flex flex-wrap gap-1.5">
-            {low.length > 0 ? (
-              <Button
-                variant="primary"
-                size="small"
-                onClick={() => {
-                  setReviewingLow(true);
-                  setLowIndex(0);
-                  const first = low[0];
-                  if (first) onJumpToField(first);
-                }}
-              >
-                {t('sar:panel.agent.briefing.review_low', { count: low.length })}
-              </Button>
-            ) : null}
-            {high.length > 0 ? (
+          </>
+        ) : null
+      }
+    >
+      <ul className="flex flex-col gap-1 text-grey-primary">
+        {low.length > 0 ? (
+          <li className="flex items-center gap-xs">
+            <Tag color="orange" size="xs">
+              {low.length}
+            </Tag>
+            <span>{t('sar:panel.agent.briefing.low', { count: low.length })}</span>
+          </li>
+        ) : null}
+        {medium.length > 0 ? (
+          <li className="flex items-center gap-xs">
+            <Tag color="purple" size="xs">
+              {medium.length}
+            </Tag>
+            <span>{t('sar:panel.agent.briefing.medium', { count: medium.length })}</span>
+          </li>
+        ) : null}
+        {high.length > 0 ? (
+          <li className="flex items-center gap-xs">
+            <Tag color="green" size="xs">
+              {high.length}
+            </Tag>
+            <span>{t('sar:panel.agent.briefing.high', { count: high.length })}</span>
+          </li>
+        ) : null}
+      </ul>
+      <div className="flex flex-wrap gap-1.5">
+        {low.length > 0 ? (
+          <Button
+            variant="primary"
+            size="small"
+            onClick={() => {
+              setReviewingLow(true);
+              setLowIndex(0);
+              const first = low[0];
+              if (first) onJumpToField(first);
+            }}
+          >
+            {t('sar:panel.agent.briefing.review_low', { count: low.length })}
+          </Button>
+        ) : null}
+        {high.length > 0 ? (
+          <Button
+            variant="secondary"
+            size="small"
+            disabled={readOnly || markReviewed.isPending}
+            onClick={() => void handleAcceptHigh()}
+          >
+            {t('sar:panel.agent.briefing.accept_high', { count: high.length })}
+          </Button>
+        ) : null}
+      </div>
+      {activeLowPath && activeLowLabel ? (
+        <div className="border-grey-border bg-surface-card flex flex-col gap-1.5 rounded-md border px-2.5 py-2">
+          <div className="flex items-center justify-between gap-xs">
+            <span className="text-2xs text-purple-primary font-semibold uppercase">
+              {t('sar:panel.agent.briefing.next_up', { current: activeLowPos + 1, total: low.length })}
+            </span>
+            <Tag color="orange" size="xs">
+              {t('sar:draft.confidence.low')}
+            </Tag>
+          </div>
+          <span className="font-medium text-grey-primary">{activeLowLabel}</span>
+          {activeLowValue?.justification ? (
+            <ExpandableText text={activeLowValue.justification} className="text-grey-secondary leading-snug" />
+          ) : null}
+          <div className="flex items-center gap-xs">
+            <Button variant="primary" appearance="stroked" size="small" onClick={() => onJumpToField(activeLowPath)}>
+              {t('sar:panel.agent.briefing.open_in_facts')}
+            </Button>
+            {low.length > 1 ? (
               <Button
                 variant="secondary"
+                appearance="link"
                 size="small"
-                disabled={readOnly || markReviewed.isPending}
-                onClick={() => void handleAcceptHigh()}
+                onClick={() => {
+                  const nextIndex = (activeLowPos + 1) % low.length;
+                  setLowIndex(nextIndex);
+                  const nextPath = low[nextIndex];
+                  if (nextPath) onJumpToField(nextPath);
+                }}
               >
-                {t('sar:panel.agent.briefing.accept_high', { count: high.length })}
+                {t('sar:panel.agent.briefing.skip')}
               </Button>
             ) : null}
           </div>
-          {activeLowPath && activeLowLabel ? (
-            <div className="border-grey-border bg-surface-card flex flex-col gap-1.5 rounded-md border px-2.5 py-2">
-              <div className="flex items-center justify-between gap-xs">
-                <span className="text-2xs text-purple-primary font-semibold uppercase">
-                  {t('sar:panel.agent.briefing.next_up', { current: activeLowPos + 1, total: low.length })}
-                </span>
-                <Tag color="orange" size="xs">
-                  {t('sar:draft.confidence.low')}
-                </Tag>
-              </div>
-              <span className="font-medium text-grey-primary">{activeLowLabel}</span>
-              {activeLowValue?.justification ? (
-                <ExpandableText text={activeLowValue.justification} className="text-grey-secondary leading-snug" />
-              ) : null}
-              <div className="flex items-center gap-xs">
-                <Button
-                  variant="primary"
-                  appearance="stroked"
-                  size="small"
-                  onClick={() => onJumpToField(activeLowPath)}
-                >
-                  {t('sar:panel.agent.briefing.open_in_facts')}
-                </Button>
-                {low.length > 1 ? (
-                  <Button
-                    variant="secondary"
-                    appearance="link"
-                    size="small"
-                    onClick={() => {
-                      const nextIndex = (activeLowPos + 1) % low.length;
-                      setLowIndex(nextIndex);
-                      const nextPath = low[nextIndex];
-                      if (nextPath) onJumpToField(nextPath);
-                    }}
-                  >
-                    {t('sar:panel.agent.briefing.skip')}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-          ) : null}
-        </>
+        </div>
       ) : null}
-    </Card>
+    </SarCollapsibleCard>
   );
 }
 
@@ -532,11 +478,8 @@ export function FieldFocusCard({
       <div className="flex flex-wrap items-center gap-xs">
         <span className="font-medium text-grey-primary">{value.value || '—'}</span>
         {value.confidence ? (
-          <Tag
-            color={value.confidence === 'low' ? 'orange' : value.confidence === 'high' ? 'green' : 'purple'}
-            size="xs"
-          >
-            {t(confidenceLabelKey[value.confidence])}
+          <Tag color={sarConfidenceColor[value.confidence]} size="xs">
+            {t(sarConfidenceLabelKey[value.confidence])}
           </Tag>
         ) : null}
       </div>
@@ -594,20 +537,16 @@ function ValueAlternatives({
   value: SarValue;
   editable: boolean;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
   const headingId = useId();
   const updateFields = useUpdateSarFieldsMutation(sar);
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const handleUse = async (next: string) => {
     if (!editable) return;
-    try {
-      const updated = await updateFields.mutateAsync([{ path, value: next }]);
-      if (updated) setConfirming(null);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+    const updated = await runAction(() => updateFields.mutateAsync([{ path, value: next }]));
+    if (updated) setConfirming(null);
   };
 
   return (
@@ -626,13 +565,8 @@ function ValueAlternatives({
                 {index + 1}. {alternative.label ?? alternative.value}
               </span>
               <span className="flex shrink-0 items-center gap-xs">
-                <Tag
-                  color={
-                    alternative.confidence === 'low' ? 'orange' : alternative.confidence === 'high' ? 'green' : 'purple'
-                  }
-                  size="xs"
-                >
-                  {t(confidenceLabelKey[alternative.confidence])}
+                <Tag color={sarConfidenceColor[alternative.confidence]} size="xs">
+                  {t(sarConfidenceLabelKey[alternative.confidence])}
                 </Tag>
                 {editable && confirming !== alternative.value ? (
                   <Button
@@ -650,24 +584,15 @@ function ValueAlternatives({
               </span>
             </div>
             {editable && confirming === alternative.value ? (
-              <div role="group" className="flex flex-wrap items-center gap-xs">
-                <span className="text-grey-secondary">
-                  {t(value.humanValue ? 'sar:panel.agent.focus.replace_human' : 'sar:panel.agent.focus.replace', {
-                    value: value.value || '—',
-                  })}
-                </span>
-                <Button
-                  variant="primary"
-                  size="small"
-                  disabled={updateFields.isPending}
-                  onClick={() => void handleUse(alternative.value)}
-                >
-                  {t('sar:panel.agent.focus.confirm_use')}
-                </Button>
-                <Button variant="secondary" appearance="link" size="small" onClick={() => setConfirming(null)}>
-                  {t('common:cancel')}
-                </Button>
-              </div>
+              <SarInlineConfirm
+                prompt={t(value.humanValue ? 'sar:panel.agent.focus.replace_human' : 'sar:panel.agent.focus.replace', {
+                  value: value.value || '—',
+                })}
+                confirmLabel={t('sar:panel.agent.focus.confirm_use')}
+                disabled={updateFields.isPending}
+                onConfirm={() => void handleUse(alternative.value)}
+                onCancel={() => setConfirming(null)}
+              />
             ) : null}
           </li>
         ))}

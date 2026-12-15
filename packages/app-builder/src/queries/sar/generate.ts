@@ -8,12 +8,10 @@ import {
 } from '@app-builder/server-fns/sar';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { sarJobQueryKey } from './job';
 import { sarQueryKey } from './sar';
-import { isSarRefusal, useSettleSarWrite } from './sar-write';
-import { flushPendingSarWrites } from './save-state';
+import { flushSarWritesOrToast, isSarRefusal, useSettleSarWrite } from './sar-write';
 import { sarInputsQueryKey } from './selection';
 
 /** Settles a job write: the job goes to the cache and the SAR is refetched to carry its new generation. */
@@ -37,12 +35,8 @@ function useGuardSarPendingWrites(sar: Sar) {
   const queryClient = useQueryClient();
   return async (): Promise<boolean> => {
     if (isSarLocked(queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar)) return false;
-    const flushed = await flushPendingSarWrites(queryClient, sar.id);
-    if (flushed.ok) return !isSarLocked(queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar);
-    toast.error(t(flushed.reason === 'save_failed' ? 'sar:save.blocked_by_error' : 'sar:save.blocked_by_unsaved'), {
-      id: `sar-save-blocked-${sar.id}`,
-    });
-    return false;
+    if (!(await flushSarWritesOrToast(queryClient, sar.id, t))) return false;
+    return !isSarLocked(queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar);
   };
 }
 

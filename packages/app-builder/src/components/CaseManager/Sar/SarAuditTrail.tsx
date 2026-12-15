@@ -17,6 +17,7 @@ import { type ParseKeys } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Input, Tag } from 'ui-design-system';
+import { sarStepLabelKey } from './SarShared';
 
 const SAR_AUDIT_KINDS = exhaustiveUnionList<SarAuditKind>()([
   'question',
@@ -29,14 +30,8 @@ const SAR_AUDIT_KINDS = exhaustiveUnionList<SarAuditKind>()([
 ]);
 const SAR_AUDIT_ACTORS = exhaustiveUnionList<SarAuditActor>()(['agent', 'analyst', 'system']);
 
-const stepLabelKey = {
-  inputs: 'sar:steps.inputs',
-  draft: 'sar:steps.draft',
-  review: 'sar:steps.review',
-} as const satisfies Record<SarStep, ParseKeys<['sar']>>;
-
 const kindLabelKey = {
-  question: 'sar:audit.kind.question',
+  question: 'sar:draft.question.label',
   answer: 'sar:audit.kind.answer',
   edit: 'sar:audit.kind.edit',
   decision: 'sar:audit.kind.decision',
@@ -56,17 +51,46 @@ const kindCountKey = {
 } as const satisfies Record<SarAuditKind, ParseKeys<['sar']>>;
 
 const actorLabelKey = {
-  agent: 'sar:audit.actor.agent',
-  analyst: 'sar:audit.actor.analyst',
+  agent: 'sar:panel.tabs.case_agent',
+  analyst: 'sar:ratings.role.analyst',
   system: 'sar:audit.actor.system',
 } as const satisfies Record<SarAuditActor, ParseKeys<['sar']>>;
 
-const SELECT_CLASS =
-  'border-grey-border bg-surface-card text-grey-primary h-7 min-w-0 flex-1 rounded-md border px-2 text-xs outline-none focus:border-purple-primary';
+function FilterSelect<T extends string>({
+  ariaLabel,
+  allLabel,
+  value,
+  options,
+  labelOf,
+  onChange,
+}: {
+  ariaLabel: string;
+  allLabel: string;
+  value: T | 'all';
+  options: readonly T[];
+  labelOf: (option: T) => string;
+  onChange: (value: T | 'all') => void;
+}) {
+  return (
+    <select
+      aria-label={ariaLabel}
+      className="border-grey-border bg-surface-card text-grey-primary h-7 min-w-0 flex-1 rounded-md border px-2 text-xs outline-none focus:border-purple-primary"
+      value={value}
+      onChange={(event) => onChange(options.find((option) => option === event.target.value) ?? 'all')}
+    >
+      <option value="all">{allLabel}</option>
+      {options.map((option) => (
+        <option key={option} value={option}>
+          {labelOf(option)}
+        </option>
+      ))}
+    </select>
+  );
+}
 
 /** Figma A3–A12 · Earlier steps folded to their counts; Show opens them in the Audit trail. */
 export function SarFoldedSteps({ sar, step, onShow }: { sar: Sar; step: SarStep; onShow: (step: SarStep) => void }) {
-  const { t } = useTranslation(['sar']);
+  const { t } = useTranslation(['sar', 'common']);
   const auditQuery = useSarAuditTrailQuery(sar, { enabled: true });
   const earlier = SAR_STEPS.slice(0, SAR_STEPS.indexOf(step));
   const summaries = sarAuditStepSummaries(auditQuery.data ?? [], earlier);
@@ -83,7 +107,7 @@ export function SarFoldedSteps({ sar, step, onShow }: { sar: Sar; step: SarStep;
             {[
               t('sar:audit.step_heading', {
                 index: SAR_STEPS.indexOf(summary.step) + 1,
-                step: t(stepLabelKey[summary.step]),
+                step: t(sarStepLabelKey[summary.step]),
               }),
               ...SAR_AUDIT_KINDS.flatMap((kind) => {
                 const count = summary.counts[kind] ?? 0;
@@ -95,10 +119,10 @@ export function SarFoldedSteps({ sar, step, onShow }: { sar: Sar; step: SarStep;
             variant="primary"
             appearance="link"
             size="small"
-            aria-label={t('sar:audit.show_step', { step: t(stepLabelKey[summary.step]) })}
+            aria-label={t('sar:audit.show_step', { step: t(sarStepLabelKey[summary.step]) })}
             onClick={() => onShow(summary.step)}
           >
-            {t('sar:audit.show')}
+            {t('common:show')}
           </Button>
         </li>
       ))}
@@ -134,7 +158,7 @@ export function SarAuditTrailTab({
     filter.query.trim() !== '' || filter.actor !== 'all' || filter.kind !== 'all' || filter.step !== 'all';
 
   return (
-    <section aria-label={t('sar:audit.title')} className="flex flex-col gap-sm text-xs">
+    <section aria-label={t('sar:panel.tabs.audit_trail')} className="flex flex-col gap-sm text-xs">
       <Input
         size="medium"
         startAdornment="search"
@@ -144,54 +168,30 @@ export function SarAuditTrailTab({
         onChange={(event) => setFilter({ ...filter, query: event.target.value })}
       />
       <div className="flex gap-xs">
-        <select
-          aria-label={t('sar:audit.filter.step')}
-          className={SELECT_CLASS}
+        <FilterSelect
+          ariaLabel={t('sar:audit.filter.step')}
+          allLabel={t('sar:audit.filter.all_steps')}
           value={filter.step}
-          onChange={(event) => {
-            const next = SAR_STEPS.find((step) => step === event.target.value);
-            setFilter({ ...filter, step: next ?? 'all' });
-          }}
-        >
-          <option value="all">{t('sar:audit.filter.all_steps')}</option>
-          {SAR_STEPS.map((step) => (
-            <option key={step} value={step}>
-              {t(stepLabelKey[step])}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label={t('sar:audit.filter.actor')}
-          className={SELECT_CLASS}
+          options={SAR_STEPS}
+          labelOf={(step) => t(sarStepLabelKey[step])}
+          onChange={(step) => setFilter({ ...filter, step })}
+        />
+        <FilterSelect
+          ariaLabel={t('sar:audit.filter.actor')}
+          allLabel={t('sar:audit.filter.all_actors')}
           value={filter.actor}
-          onChange={(event) => {
-            const next = SAR_AUDIT_ACTORS.find((actor) => actor === event.target.value);
-            setFilter({ ...filter, actor: next ?? 'all' });
-          }}
-        >
-          <option value="all">{t('sar:audit.filter.all_actors')}</option>
-          {SAR_AUDIT_ACTORS.map((actor) => (
-            <option key={actor} value={actor}>
-              {t(actorLabelKey[actor])}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label={t('sar:audit.filter.kind')}
-          className={SELECT_CLASS}
+          options={SAR_AUDIT_ACTORS}
+          labelOf={(actor) => t(actorLabelKey[actor])}
+          onChange={(actor) => setFilter({ ...filter, actor })}
+        />
+        <FilterSelect
+          ariaLabel={t('sar:audit.filter.kind')}
+          allLabel={t('sar:audit.filter.all_kinds')}
           value={filter.kind}
-          onChange={(event) => {
-            const next = SAR_AUDIT_KINDS.find((kind) => kind === event.target.value);
-            setFilter({ ...filter, kind: next ?? 'all' });
-          }}
-        >
-          <option value="all">{t('sar:audit.filter.all_kinds')}</option>
-          {SAR_AUDIT_KINDS.map((kind) => (
-            <option key={kind} value={kind}>
-              {t(kindLabelKey[kind])}
-            </option>
-          ))}
-        </select>
+          options={SAR_AUDIT_KINDS}
+          labelOf={(kind) => t(kindLabelKey[kind])}
+          onChange={(kind) => setFilter({ ...filter, kind })}
+        />
       </div>
 
       {events.length === 0 ? (
@@ -208,9 +208,9 @@ export function SarAuditTrailTab({
           const inStep = events.filter((event) => event.step === step);
           if (inStep.length === 0) return null;
           return (
-            <section key={step} aria-label={t(stepLabelKey[step])} className="flex flex-col gap-1">
+            <section key={step} aria-label={t(sarStepLabelKey[step])} className="flex flex-col gap-1">
               <h3 className="text-2xs text-grey-secondary font-semibold uppercase">
-                {t('sar:audit.step_heading', { index: SAR_STEPS.indexOf(step) + 1, step: t(stepLabelKey[step]) })}
+                {t('sar:audit.step_heading', { index: SAR_STEPS.indexOf(step) + 1, step: t(sarStepLabelKey[step]) })}
               </h3>
               <ol className="flex flex-col gap-1">
                 {inStep.map((event) => (

@@ -27,15 +27,16 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { sarQueryKey, useApplySar } from './sar';
 import {
+  flushSarWritesOrToast,
   isSarRefusal,
   sarDocumentsQueryKey,
   sarExportsQueryKey,
-  sarRefusalMessageKey,
   sarTransitionsQueryKey,
+  toastSarRefusal,
   useRefreshSarCase,
   useSettleSarWrite,
 } from './sar-write';
-import { flushPendingSarWrites, settleSarWrites } from './save-state';
+import { settleSarWrites } from './save-state';
 import { sarSchemaQueryKey } from './schema';
 
 export function useSarTransitionsQuery(sarId: string, { enabled }: { enabled: boolean }) {
@@ -84,16 +85,7 @@ export function useTransitionSarMutation(sar: Sar) {
     mutationKey: ['sar', 'transition', sar.id],
     mutationFn: async (input: SarTransitionInput): Promise<Sar | null> => {
       if (SAVES_FIRST.has(input.action)) {
-        const flushed = await flushPendingSarWrites(queryClient, sar.id);
-        if (!flushed.ok) {
-          toast.error(
-            t(flushed.reason === 'save_failed' ? 'sar:save.blocked_by_error' : 'sar:save.blocked_by_unsaved'),
-            {
-              id: `sar-save-blocked-${sar.id}`,
-            },
-          );
-          return null;
-        }
+        if (!(await flushSarWritesOrToast(queryClient, sar.id, t))) return null;
       } else {
         await settleSarWrites(queryClient, sar.id);
       }
@@ -140,8 +132,7 @@ export function useTransitionSarMutation(sar: Sar) {
       const result = await transitionSar({ data: { ...input, sarId: sar.id, version } });
       if (!result) return null;
       if (isSarRefusal(result)) {
-        const details = result.message ? [result.message] : [];
-        toast.error([t(sarRefusalMessageKey[result.error]), ...details].join('\n'));
+        toastSarRefusal(t, result);
         await refresh();
         return null;
       }

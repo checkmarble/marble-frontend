@@ -4,14 +4,7 @@ import { DockableSidePanel } from '@app-builder/components/DockableSidePanel';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel, getObjectName } from '@app-builder/models/data-model';
-import {
-  isSarLocked,
-  type Sar,
-  type SarObjectRef,
-  type SarQuestion,
-  type SarStep,
-  sarFilingBlockers,
-} from '@app-builder/models/sar';
+import { isSarLocked, type Sar, type SarObjectRef, type SarQuestion, type SarStep } from '@app-builder/models/sar';
 import {
   isSarDraftReadOnly,
   sarConfidenceSummary,
@@ -20,28 +13,24 @@ import {
   sarQuestionAnswerablePaths,
   sarRefSelectOptions,
 } from '@app-builder/models/sar-draft';
-import {
-  actingConfidenceRatingRole,
-  sarConfidenceRatingsProgress,
-  sarRatableSections,
-} from '@app-builder/models/sar-ratings';
 import { type SarSchema } from '@app-builder/models/sar-schema';
-import { useSarDocumentsQuery } from '@app-builder/queries/sar/documents';
 import {
   useAnswerSarQuestionMutation,
   useChooseSarQuestionOptionMutation,
   useDismissSarQuestionMutation,
   useSarQuestionsQuery,
 } from '@app-builder/queries/sar/draft';
-import { useSarExportsQuery } from '@app-builder/queries/sar/exports';
-import { sarRefusalMessageKey } from '@app-builder/queries/sar/sar-write';
+import { sarRefusalMessageKey, useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
-import { canDraftSarComplement, sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import {
+  canDraftSarComplement,
+  sarPrimaryActionLabelKey,
+  useSarCapabilities,
+} from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
-import { useIsMutating } from '@tanstack/react-query';
-import { isRedirect, Link } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
@@ -62,6 +51,7 @@ import { ExpandableText, truncateAtWordBoundary } from './SarExpandableText';
 import { SarFieldInput } from './SarFieldInput';
 import { SarDraftComplementAction, useFormatSarDate } from './SarLifecycle';
 import { PrefillCard } from './SarPrefillCard';
+import { useSarReviewReadiness } from './SarShared';
 import {
   buildQuestionAnswerUndo,
   buildQuestionOptionUndo,
@@ -106,27 +96,19 @@ type SarSidePanelProps = {
 
 const PANEL_TAB_BUTTON_CLASS = 'h-6 rounded-md px-sm text-xs';
 
-export function SarSidePanel({
-  sar,
-  step,
-  activeJobId,
-  tab,
-  onTabChange,
-  onClose,
-  onJumpToField,
-  onJumpToObject,
-  focusedFieldPath,
-  onClearFocusedField,
-  focusedQuestion,
-  onFocusedQuestionHandled,
-  canEditFormatParameters,
-  caseDetail,
-  caseClients,
-  dataModel,
-  onTriggerReviewAction,
-  hasCurrentSar = false,
-  onComplementCreated,
-}: SarSidePanelProps) {
+export function SarSidePanel(props: SarSidePanelProps) {
+  const {
+    sar,
+    tab,
+    onTabChange,
+    onClose,
+    onJumpToField,
+    focusedQuestion,
+    onFocusedQuestionHandled,
+    caseDetail,
+    caseClients,
+    dataModel,
+  } = props;
   const { t } = useTranslation(['sar']);
   const capabilities = useSarCapabilities();
   const tabsId = useId();
@@ -235,9 +217,8 @@ export function SarSidePanel({
           />
         ) : shownTab === 'questions' ? (
           <CaseAgentTab
-            sar={sar}
-            step={step}
-            activeJobId={activeJobId}
+            panel={props}
+            schema={schemaQuery.data}
             questions={openQuestions}
             questionsEnabled={questionsEnabled}
             isPending={questionsEnabled && questionsQuery.isPending}
@@ -249,18 +230,8 @@ export function SarSidePanel({
             highlightedId={highlightedId}
             lastAnswerUndo={lastAnswerUndo}
             onLastAnswerUndoChange={setLastAnswerUndo}
-            focusedFieldPath={focusedFieldPath}
-            onClearFocusedField={onClearFocusedField}
-            canEditFormatParameters={canEditFormatParameters}
-            dataModel={dataModel}
-            caseClients={caseClients}
-            onJumpToField={onJumpToField}
-            onJumpToObject={onJumpToObject}
-            onTriggerReviewAction={onTriggerReviewAction}
-            hasCurrentSar={hasCurrentSar}
-            onComplementCreated={onComplementCreated}
-            onShowStep={(step) => {
-              setAuditStep(step);
+            onShowStep={(targetStep) => {
+              setAuditStep(targetStep);
               onTabChange('audit');
             }}
           />
@@ -273,10 +244,10 @@ export function SarSidePanel({
 }
 
 function CaseAgentTab({
-  sar,
-  step,
-  activeJobId,
+  panel,
+  schema,
   questions,
+  questionsEnabled,
   isPending,
   isError,
   guided,
@@ -286,27 +257,12 @@ function CaseAgentTab({
   highlightedId,
   lastAnswerUndo,
   onLastAnswerUndoChange,
-  focusedFieldPath,
-  onClearFocusedField,
-  canEditFormatParameters,
-  dataModel,
-  caseClients,
-  onJumpToField,
-  onJumpToObject,
-  onTriggerReviewAction,
-  questionsEnabled,
-  hasCurrentSar,
-  onComplementCreated,
   onShowStep,
 }: {
-  sar: Sar;
-  step: SarStep;
-  activeJobId: string | null;
+  panel: SarSidePanelProps;
+  schema: SarSchema | undefined;
   questions: SarQuestion[];
   questionsEnabled: boolean;
-  hasCurrentSar: boolean;
-  onComplementCreated?: (created: Sar) => void;
-  onShowStep: (step: SarStep) => void;
   isPending: boolean;
   isError: boolean;
   guided: boolean;
@@ -316,18 +272,25 @@ function CaseAgentTab({
   highlightedId: string | null;
   lastAnswerUndo: SarLastAnswerUndo | null;
   onLastAnswerUndoChange: (undo: SarLastAnswerUndo | null) => void;
-  focusedFieldPath: string | null;
-  onClearFocusedField: () => void;
-  canEditFormatParameters: boolean;
-  dataModel: DataModel;
-  caseClients?: CaseClient[];
-  onJumpToField: (path: string) => void;
-  onJumpToObject: (object: SarObjectRef) => void;
-  onTriggerReviewAction?: () => void;
+  onShowStep: (step: SarStep) => void;
 }) {
+  const {
+    sar,
+    step,
+    activeJobId,
+    focusedFieldPath,
+    onClearFocusedField,
+    canEditFormatParameters,
+    dataModel,
+    caseClients,
+    onJumpToField,
+    onJumpToObject,
+    onTriggerReviewAction,
+    hasCurrentSar = false,
+    onComplementCreated,
+  } = panel;
   const { t } = useTranslation(['sar', 'common']);
   const capabilities = useSarCapabilities();
-  const schemaQuery = useSarSchemaQuery(sar.formatKey);
   const selectionQuery = useSarSelectionQuery(sar.id);
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
   const [chatUnscopedPath, setChatUnscopedPath] = useState<string | null>(null);
@@ -389,7 +352,7 @@ function CaseAgentTab({
   return (
     <>
       {capabilities.auditTrail ? <SarFoldedSteps sar={sar} step={step} onShow={onShowStep} /> : null}
-      {activeJobId ? <WorkingJobCard sar={sar} schema={schemaQuery.data} jobId={activeJobId} /> : null}
+      {activeJobId ? <WorkingJobCard sar={sar} schema={schema} jobId={activeJobId} /> : null}
       {beforeDraft && capabilities.prefill ? (
         <PrefillCard sar={sar} questions={questions} onJumpToObject={onJumpToObject} />
       ) : null}
@@ -468,7 +431,7 @@ function CaseAgentTab({
               <PanelQuestionCard
                 key={question.id}
                 sar={sar}
-                schema={schemaQuery.data}
+                schema={schema}
                 question={question}
                 tableNames={tableNames}
                 knownObjects={knownObjects}
@@ -490,7 +453,7 @@ function CaseAgentTab({
       {step === 'draft' && focusedFieldPath ? (
         <FieldFocusCard
           sar={sar}
-          schema={schemaQuery.data}
+          schema={schema}
           path={focusedFieldPath}
           onClose={onClearFocusedField}
           onPreviewObject={setPreviewed}
@@ -506,25 +469,15 @@ function CaseAgentTab({
       ) : null}
 
       {step === 'draft' && !activeJobId ? (
-        <DraftBriefingCard
-          sar={sar}
-          schema={schemaQuery.data}
-          defaultOpen={!hasOpenQuestions}
-          onJumpToField={onJumpToField}
-        />
+        <DraftBriefingCard sar={sar} schema={schema} defaultOpen={!hasOpenQuestions} onJumpToField={onJumpToField} />
       ) : null}
 
       {step === 'draft' ? (
-        <IssuesTriageCard
-          sar={sar}
-          schema={schemaQuery.data}
-          defaultOpen={!hasOpenQuestions}
-          onJumpToField={onJumpToField}
-        />
+        <IssuesTriageCard sar={sar} schema={schema} defaultOpen={!hasOpenQuestions} onJumpToField={onJumpToField} />
       ) : null}
 
       {step === 'review' && (capabilities.confidenceRatings || capabilities.lifecycle) ? (
-        <ReviewReadinessPanelCard sar={sar} schema={schemaQuery.data} onTriggerReviewAction={onTriggerReviewAction} />
+        <ReviewReadinessPanelCard sar={sar} schema={schema} onTriggerReviewAction={onTriggerReviewAction} />
       ) : null}
 
       {step === 'review' ? (
@@ -534,7 +487,7 @@ function CaseAgentTab({
       {capabilities.chat ? (
         <SarAgentChat
           sar={sar}
-          schema={schemaQuery.data}
+          schema={schema}
           step={step}
           focusedFieldPath={focusedFieldPath}
           unscopedPath={chatUnscopedPath}
@@ -571,54 +524,31 @@ function ReviewReadinessPanelCard({
   const { t } = useTranslation(['sar']);
   const capabilities = useSarCapabilities();
   const reasonId = useId();
-  const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: capabilities.documents });
-  const exportsQuery = useSarExportsQuery(sar.id);
-  const exporting = useIsMutating({ mutationKey: ['sar', 'create-export', sar.id] }) > 0;
-  const { primary } = sarReviewActions(sar, capabilities);
+  const {
+    latest,
+    exporting,
+    linkedDocumentsCount,
+    actions: { primary },
+    ratingsProgress: progress,
+    ratingsBlocked,
+    latestFilingBlockers,
+  } = useSarReviewReadiness(sar, schema);
 
-  const sections = capabilities.confidenceRatings ? sarRatableSections(sar, schema) : [];
-  const role = capabilities.confidenceRatings ? actingConfidenceRatingRole(sar, capabilities) : null;
-  const progress =
-    role && sections.length > 0
-      ? sarConfidenceRatingsProgress({ sections, ratings: sar.confidenceRatings, role })
-      : null;
   if (isSarLocked(sar) && !progress) return null;
 
-  const exports = exportsQuery.data ?? [];
-  const latest = exports[0] ?? null;
-  const filingBlockers = sarFilingBlockers({
-    sar,
-    selected: latest,
-    latest,
-    documentsInvalidated: documentsQuery.data?.exportInvalidated ?? false,
-  });
-  const ratingsBlocked = Boolean(progress && !progress.complete);
-  const actionBlocked = exporting || ratingsBlocked || (primary === 'file' && filingBlockers.length > 0);
-  const linkedCount = documentsQuery.data?.documents.filter((doc) => doc.selected).length ?? sar.linkedDocumentsCount;
+  const actionBlocked = exporting || ratingsBlocked || (primary === 'file' && latestFilingBlockers.length > 0);
   const blockingCount = sar.issues.filter((issue) => issue.severity === 'blocking').length;
   const warningCount = sar.issues.filter(
     (issue) => issue.severity === 'warning' && !(capabilities.warningTriage && issue.ignored),
   ).length;
   const { humanCount } = sarConfidenceSummary(sar);
   const xsdCheck = latest && latest.version === sar.version ? latest.xsdCheck : null;
-  const actionLabel =
-    primary === 'file'
-      ? sar.status === 'in_review'
-        ? t('sar:filing.file')
-        : t('sar:filing.mark_as_filed')
-      : primary === 'send_for_review'
-        ? t('sar:actions.send_for_review')
-        : null;
+  const actionLabel = primary ? t(sarPrimaryActionLabelKey(sar, primary)) : null;
 
   return (
-    <Card
-      as="section"
-      color="purple"
-      aria-label={t('sar:panel.review.title')}
-      className="flex flex-col gap-sm p-2.5 text-xs"
-    >
+    <Card as="section" color="purple" aria-label={t('sar:steps.review')} className="flex flex-col gap-sm p-2.5 text-xs">
       <div className="flex items-center justify-between gap-xs">
-        <span className="text-2xs text-purple-primary font-semibold uppercase">{t('sar:panel.review.title')}</span>
+        <span className="text-2xs text-purple-primary font-semibold uppercase">{t('sar:steps.review')}</span>
         {progress ? (
           <Tag color={progress.complete ? 'green' : 'orange'} size="xs">
             {t('sar:ratings.progress', { rated: progress.rated, total: progress.total })}
@@ -652,8 +582,8 @@ function ReviewReadinessPanelCard({
             <span className="text-grey-secondary">· {t('sar:panel.review.warnings', { count: warningCount })}</span>
           ) : null}
         </li>
-        {capabilities.documents && linkedCount !== null && linkedCount !== undefined ? (
-          <li className="text-grey-secondary">{t('sar:documents.linked_count', { count: linkedCount })}</li>
+        {capabilities.documents && linkedDocumentsCount !== null && linkedDocumentsCount !== undefined ? (
+          <li className="text-grey-secondary">{t('sar:documents.linked_count', { count: linkedDocumentsCount })}</li>
         ) : null}
         <li className="text-grey-secondary">{t('sar:panel.review.human_values', { count: humanCount })}</li>
       </ul>
@@ -700,8 +630,8 @@ function FiledFollowUpCard({
   const canComplement = Boolean(onComplementCreated) && canDraftSarComplement(sar, capabilities, hasCurrentSar);
 
   return (
-    <Card as="section" aria-label={t('sar:panel.filed.title')} className="flex flex-col gap-sm p-2.5 text-xs">
-      <span className="text-2xs text-green-primary font-semibold uppercase">{t('sar:panel.filed.title')}</span>
+    <Card as="section" aria-label={t('sar:status.filed')} className="flex flex-col gap-sm p-2.5 text-xs">
+      <span className="text-2xs text-green-primary font-semibold uppercase">{t('sar:status.filed')}</span>
       <ul className="flex flex-col gap-1 text-grey-primary">
         <li>
           {t('sar:panel.filed.receipt', { receipt: filing.receiptReference, date: formatSarDate(filing.filedAt) })}
@@ -882,27 +812,20 @@ function PanelQuestionCard({
   const isLong = question.text.length > LONG_QUESTION_LIMIT;
   const shownText = isLong && !expanded ? truncateAtWordBoundary(question.text, LONG_QUESTION_LIMIT) : question.text;
 
-  const failed = () => {
-    toast.error(t('common:errors.unknown'));
-  };
+  const runAction = useSarAction();
 
   async function handleChoose(optionIndex: number) {
     setDismissError(null);
-    let updated: Sar | null;
     let sarBefore = sar;
-    try {
-      updated = await chooseOption.mutateAsync({
+    const updated = await runAction(() =>
+      chooseOption.mutateAsync({
         questionId: question.id,
         optionIndex,
         onSend: (current) => {
           sarBefore = current;
         },
-      });
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      failed();
-      return;
-    }
+      }),
+    );
     if (!updated) return;
     onAnswered(
       buildQuestionOptionUndo({
@@ -920,22 +843,17 @@ function PanelQuestionCard({
     const trimmed = answer.trim();
     if (!trimmed || !targetPath) return;
     setDismissError(null);
-    let updated: Sar | null;
     let sarBefore = sar;
-    try {
-      updated = await answerQuestion.mutateAsync({
+    const updated = await runAction(() =>
+      answerQuestion.mutateAsync({
         questionId: question.id,
         value: trimmed,
         path: targetPath,
         onSend: (current) => {
           sarBefore = current;
         },
-      });
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      failed();
-      return;
-    }
+      }),
+    );
     if (updated) {
       setAnswer('');
       onAnswered(
@@ -953,25 +871,23 @@ function PanelQuestionCard({
 
   async function handleDismiss(reason?: string) {
     setDismissError(null);
-    try {
-      const result = await dismissQuestion.mutateAsync(reason ? { questionId: question.id, reason } : question.id);
-      if (result.ok) {
-        setKeepReason(null);
-        onDismissed();
-        return;
-      }
-      if (result.refusal) {
-        const message =
-          result.refusal.error === 'sar_question_blocking' ||
-          (question.blocking && result.refusal.error === 'sar_invalid_request')
-            ? t('sar:panel.questions.dismiss_blocking_refused')
-            : t(sarRefusalMessageKey[result.refusal.error]);
-        setDismissError(message);
-        toast.error(message);
-      }
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      failed();
+    const result = await runAction(() =>
+      dismissQuestion.mutateAsync(reason ? { questionId: question.id, reason } : question.id),
+    );
+    if (!result) return;
+    if (result.ok) {
+      setKeepReason(null);
+      onDismissed();
+      return;
+    }
+    if (result.refusal) {
+      const message =
+        result.refusal.error === 'sar_question_blocking' ||
+        (question.blocking && result.refusal.error === 'sar_invalid_request')
+          ? t('sar:panel.questions.dismiss_blocking_refused')
+          : t(sarRefusalMessageKey[result.refusal.error]);
+      setDismissError(message);
+      toast.error(message);
     }
   }
 

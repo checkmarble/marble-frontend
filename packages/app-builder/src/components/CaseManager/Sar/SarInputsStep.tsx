@@ -6,10 +6,9 @@ import { type DataModel, type TableModel } from '@app-builder/models/data-model'
 import { isSarLocked, type Sar, type SarCandidate, type SarSelectedObject } from '@app-builder/models/sar';
 import { useUpdateSarSuggestionsMutation } from '@app-builder/queries/sar/agent';
 import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
-import { isRedirect } from '@tanstack/react-router';
 import { useId, useState } from 'react';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -78,6 +77,7 @@ export function SarInputsStep({
   canEditFormatParameters,
 }: SarInputsStepProps) {
   const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
   const freezeNoticeId = useId();
   const { prefill } = useSarCapabilities();
   const candidatesQuery = useSarCandidatesQuery(sar.id);
@@ -115,12 +115,8 @@ export function SarInputsStep({
   const selectionDisabled = frozen || generating;
   const changeSuggestion =
     prefill && !selectionDisabled
-      ? (object: { table: string; objectId: string }, state: 'suggested' | 'excluded') => {
-          updateSuggestions.mutateAsync([{ ...object, state }]).catch((error: unknown) => {
-            if (isRedirect(error)) throw error;
-            toast.error(t('common:errors.unknown'));
-          });
-        }
+      ? (object: { table: string; objectId: string }, state: 'suggested' | 'excluded') =>
+          void runAction(() => updateSuggestions.mutateAsync([{ ...object, state }]))
       : undefined;
 
   useShortcuts([{ hotkey: 'Mod+Enter', action: () => void startGeneration(), enabled: canGenerate }]);

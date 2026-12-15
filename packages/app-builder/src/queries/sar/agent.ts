@@ -10,11 +10,10 @@ import {
 } from '@app-builder/server-fns/sar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { sarQuestionsQueryKey, useSarDraftWrite } from './draft';
 import { sarQueryKey } from './sar';
-import { isSarRefusal, sarRefusalMessageKey } from './sar-write';
+import { isSarRefusal, toastSarRefusal } from './sar-write';
 import { sarInputsQueryKey } from './selection';
 
 const sarMessagesQueryKey = (sarId: string) => ['sar', 'messages', sarId] as const;
@@ -61,7 +60,7 @@ export function usePostSarMessageMutation(sar: Sar) {
       });
       if (!result) return null;
       if (isSarRefusal(result)) {
-        toast.error([t(sarRefusalMessageKey[result.error]), ...(result.message ? [result.message] : [])].join('\n'));
+        toastSarRefusal(t, result);
         await queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) });
         return null;
       }

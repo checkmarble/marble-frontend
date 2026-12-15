@@ -1,6 +1,7 @@
 import { Callout } from '@app-builder/components/Callout';
 import {
   type Sar,
+  type SarIssue,
   type SarStructuredContext as SarStructuredContextData,
   type SarStructuredContextProposal,
   type SarStructuredContextSection,
@@ -9,6 +10,7 @@ import {
 import { isSarDraftReadOnly, sarValueStatus } from '@app-builder/models/sar-draft';
 import { type SarSchemaField } from '@app-builder/models/sar-schema';
 import { useMarkSarReviewedMutation } from '@app-builder/queries/sar/draft';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { clearSarFailedWrite, SAR_INPUT_TEXT_WRITE_KEY } from '@app-builder/queries/sar/save-state';
 import {
   sarStructuredContextWriteKey,
@@ -18,9 +20,7 @@ import {
 import { useUpdateSarInputTextMutation } from '@app-builder/queries/sar/update-input-text';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
-import { isRedirect } from '@tanstack/react-router';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import toast from 'react-hot-toast';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tag, type TagProps, TextArea } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -34,28 +34,28 @@ export function SarStructuredContext({ sar, field }: { sar: Sar; field: SarSchem
   return <SingleAnalysisFallback sar={sar} field={field} />;
 }
 
+function SarIssueCallouts({ issues }: { issues: SarIssue[] }) {
+  return (
+    <>
+      {issues.map((issue) => (
+        <Callout
+          key={`${issue.path}/${issue.code}`}
+          color={issue.severity === 'blocking' ? 'red' : 'orange'}
+          icon="error"
+        >
+          {issue.message}
+        </Callout>
+      ))}
+    </>
+  );
+}
+
 function SingleAnalysisFallback({ sar, field }: { sar: Sar; field: SarSchemaField }) {
-  const { t } = useTranslation(['sar', 'common']);
-  const queryClient = useQueryClient();
+  const { t } = useTranslation(['sar']);
   const save = useUpdateSarInputTextMutation(sar);
   const accept = useMarkSarReviewedMutation(sar);
   const value = sar.values[field.template];
   const saved = (sar.inputText.trim() ? sar.inputText : value?.value) || sar.narrativeDraft;
-  const [edit, setEdit] = useState<string | null>(null);
-  const prevSarIdRef = useRef(sar.id);
-
-  useEffect(() => {
-    if (prevSarIdRef.current !== sar.id) {
-      prevSarIdRef.current = sar.id;
-      setEdit(null);
-    }
-  }, [sar.id]);
-
-  const text = edit ?? saved;
-  const readOnly = isSarDraftReadOnly(sar);
-  const isDirty = !readOnly && edit !== null && edit !== saved;
-  const disabled = readOnly || save.isPending || accept.isPending;
-  const issues = sar.issues.filter((issue) => issue.path === field.template);
   const status = sar.inputText.trim() ? 'human' : sarValueStatus(value ?? null);
   const tag: { color: TagProps['color']; label: string } | null =
     status === 'human'
@@ -66,108 +66,27 @@ function SingleAnalysisFallback({ sar, field }: { sar: Sar; field: SarSchemaFiel
           ? { color: 'purple', label: t('sar:draft.by_case_agent') }
           : null;
 
-  const editRef = useRef(edit);
-  editRef.current = edit;
-  const savedRef = useRef(saved);
-  savedRef.current = saved;
-  const readOnlyRef = useRef(readOnly);
-  readOnlyRef.current = readOnly;
-
-  const saveDraft = useCallback(async (): Promise<boolean> => {
-    if (readOnlyRef.current) return true;
-    const currentEdit = editRef.current;
-    if (currentEdit === null || currentEdit === savedRef.current) return true;
-    try {
-      const updated = await save.mutateAsync(currentEdit);
-      if (!updated) return false;
-      setEdit((latest) => (latest === currentEdit ? null : latest));
-      return true;
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-      return false;
-    }
-  }, [save, t]);
-
-  useSarEditGuard(isDirty, {
-    sarId: sar.id,
-    flush: saveDraft,
-    outsideFacts: true,
-  });
-
-  const handleAccept = async () => {
-    try {
-      await accept.mutateAsync([field.template]);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
-  };
-
   return (
     <section className="flex flex-col gap-md p-md">
       <Callout color="purple" icon="lightbulb">
         {t('sar:draft.context_help')}
       </Callout>
-      <div className="flex flex-wrap items-center gap-sm">
-        <label htmlFor="sar-summary" className="font-semibold">
-          {t('sar:draft.analysis')}
-        </label>
-        {tag ? (
-          <Tag color={tag.color} size="small">
-            {tag.label}
-          </Tag>
-        ) : null}
-        <div className="ms-auto flex gap-sm">
-          {edit !== null && edit !== saved ? (
-            <Button
-              size="small"
-              variant="primary"
-              disabled={disabled}
-              aria-busy={save.isPending || undefined}
-              onClick={() => void saveDraft()}
-            >
-              {save.isPending ? <Icon icon="spinner" className="size-3.5 animate-spin" aria-hidden /> : null}
-              {t('common:save')}
-            </Button>
-          ) : status === 'case_agent' ? (
-            <Button size="small" variant="primary" disabled={disabled} onClick={() => void handleAccept()}>
-              {t('sar:draft.value.accept')}
-            </Button>
-          ) : null}
-        </div>
-      </div>
-      <div className="relative">
-        <TextArea
-          id="sar-summary"
-          rows={14}
-          className="pb-xl"
-          value={text}
-          disabled={disabled}
-          maxLength={field.maxLength ?? undefined}
-          onChange={(e) => {
-            const next = e.target.value;
-            setEdit(next);
-            if (next === saved) {
-              clearSarFailedWrite(queryClient, sar.id, SAR_INPUT_TEXT_WRITE_KEY);
-            }
-          }}
-        />
-        <span className="absolute end-md bottom-sm text-xs text-grey-secondary">
-          {field.maxLength
-            ? t('sar:draft.counter_max', { length: text.length, max: field.maxLength })
-            : t('sar:draft.counter', { length: text.length })}
-        </span>
-      </div>
-      {issues.map((issue) => (
-        <Callout
-          key={`${issue.path}/${issue.code}`}
-          color={issue.severity === 'blocking' ? 'red' : 'orange'}
-          icon="error"
-        >
-          {issue.message}
-        </Callout>
-      ))}
+      <ContextTextSection
+        sar={sar}
+        inputId="sar-summary"
+        title={t('sar:draft.analysis')}
+        rows={14}
+        saved={saved}
+        maxLength={field.maxLength}
+        writeKey={SAR_INPUT_TEXT_WRITE_KEY}
+        tag={tag}
+        canAccept={status === 'case_agent'}
+        saving={save.isPending}
+        busy={save.isPending || accept.isPending}
+        issues={sar.issues.filter((issue) => issue.path === field.template)}
+        onSave={(next) => save.mutateAsync(next)}
+        onAccept={() => accept.mutateAsync([field.template])}
+      />
     </section>
   );
 }
@@ -181,7 +100,7 @@ function TwoSectionStructuredContext({
   field: SarSchemaField;
   structuredContext: SarStructuredContextData;
 }) {
-  const { t } = useTranslation(['sar']);
+  const { t } = useTranslation(['sar', 'common']);
   const legacyAnalysis =
     (sar.inputText.trim() ? sar.inputText : sar.values[field.template]?.value) || sar.narrativeDraft;
   const savedAnalysis = structuredContext.analysis.text || legacyAnalysis;
@@ -237,7 +156,7 @@ function TwoSectionStructuredContext({
         sar={sar}
         sectionKey="actions"
         inputId="sar-actions"
-        title={t('sar:draft.actions')}
+        title={t('common:actions')}
         hint={t('sar:draft.structured_context.actions_hint')}
         section={structuredContext.actions}
         saved={savedActions}
@@ -245,15 +164,7 @@ function TwoSectionStructuredContext({
         onLengthChange={(len) => setLengths((prev) => ({ ...prev, actions: len }))}
       />
 
-      {generalIssues.map((issue) => (
-        <Callout
-          key={`${issue.path}/${issue.code}`}
-          color={issue.severity === 'blocking' ? 'red' : 'orange'}
-          icon="error"
-        >
-          {issue.message}
-        </Callout>
-      ))}
+      <SarIssueCallouts issues={generalIssues} />
     </section>
   );
 }
@@ -279,28 +190,25 @@ function StructuredContextSectionEditor({
   rewriteSupported: boolean;
   onLengthChange: (length: number | null) => void;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
+  const { t } = useTranslation(['sar']);
   const queryClient = useQueryClient();
+  const runAction = useSarAction();
   const update = useUpdateSarStructuredContextMutation(sar);
   const rewrite = useRewriteSarStructuredContextMutation(sar);
-  const [edit, setEdit] = useState<string | null>(null);
   const [proposal, setProposal] = useState<SarStructuredContextProposal | null>(null);
+  const [resetVersion, setResetVersion] = useState(0);
   const prevSarIdRef = useRef(sar.id);
 
   useEffect(() => {
     if (prevSarIdRef.current !== sar.id) {
       prevSarIdRef.current = sar.id;
-      setEdit(null);
       setProposal(null);
     }
   }, [sar.id]);
 
-  const text = edit ?? saved;
   const readOnly = isSarDraftReadOnly(sar);
-  const isDirty = !readOnly && edit !== null && edit !== saved;
   const busy = readOnly || update.isPending;
-  const sectionIssues = sar.issues.filter((issue) => issue.path === `structured_context.${sectionKey}`);
-
+  const writeKey = sarStructuredContextWriteKey(sectionKey);
   const tag: { color: TagProps['color']; label: string } | null =
     section.origin === 'manual'
       ? { color: 'grey', label: t('sar:draft.status.human') }
@@ -309,81 +217,180 @@ function StructuredContextSectionEditor({
         : saved
           ? { color: 'purple', label: t('sar:draft.by_case_agent') }
           : null;
-  const canAccept = !readOnly && !isDirty && section.origin === 'llm' && !section.reviewed && saved.trim() !== '';
-
-  const editRef = useRef(edit);
-  editRef.current = edit;
-  const savedRef = useRef(saved);
-  savedRef.current = saved;
-  const readOnlyRef = useRef(readOnly);
-  readOnlyRef.current = readOnly;
-
-  const saveDraft = useCallback(async (): Promise<boolean> => {
-    if (readOnlyRef.current) return true;
-    const currentEdit = editRef.current;
-    if (currentEdit === null || currentEdit === savedRef.current) return true;
-    try {
-      const updated = await update.mutateAsync({ section: sectionKey, text: currentEdit });
-      if (!updated) return false;
-      setEdit((latest) => (latest === currentEdit ? null : latest));
-      onLengthChange(null);
-      return true;
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-      return false;
-    }
-  }, [onLengthChange, sectionKey, t, update]);
-
-  useSarEditGuard(isDirty, {
-    sarId: sar.id,
-    flush: saveDraft,
-    outsideFacts: true,
-  });
-
-  async function handleAccept() {
-    if (busy || !canAccept) return;
-    try {
-      await update.mutateAsync({ section: sectionKey, accept: true });
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
-  }
 
   async function handleRewrite() {
     if (readOnly || rewrite.isPending) return;
-    try {
-      const nextProposal = await rewrite.mutateAsync({ section: sectionKey });
-      if (nextProposal) setProposal(nextProposal);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
-  }
-
-  // A failed Apply stays queued for Retry: once dismissed, the proposal must not land later.
-  function handleDismissProposal() {
-    setProposal(null);
-    if (!isDirty) clearSarFailedWrite(queryClient, sar.id, sarStructuredContextWriteKey(sectionKey));
+    const nextProposal = await runAction(() => rewrite.mutateAsync({ section: sectionKey }));
+    if (nextProposal) setProposal(nextProposal);
   }
 
   async function handleApplyProposal() {
     if (!proposal || busy) return;
-    try {
-      const updated = await update.mutateAsync({ section: sectionKey, text: proposal.proposedText });
-      if (!updated) return;
-      setEdit(null);
-      setProposal(null);
-      onLengthChange(null);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+    const updated = await runAction(() => update.mutateAsync({ section: sectionKey, text: proposal.proposedText }));
+    if (!updated) return;
+    setProposal(null);
+    setResetVersion((v) => v + 1);
+    onLengthChange(null);
   }
 
   return (
-    <div className="flex flex-col gap-sm" data-sar-context-section={sectionKey}>
+    <ContextTextSection
+      sar={sar}
+      dataSection={sectionKey}
+      inputId={inputId}
+      title={title}
+      hint={hint}
+      rows={sectionKey === 'analysis' ? 10 : 6}
+      saved={saved}
+      maxLength={section.maxLength}
+      writeKey={writeKey}
+      resetVersion={resetVersion}
+      tag={tag}
+      canAccept={!readOnly && section.origin === 'llm' && !section.reviewed && saved.trim() !== ''}
+      saving={update.isPending}
+      busy={update.isPending}
+      issues={sar.issues.filter((issue) => issue.path === `structured_context.${sectionKey}`)}
+      onSave={async (next) => {
+        const updated = await update.mutateAsync({ section: sectionKey, text: next });
+        if (updated) onLengthChange(null);
+        return updated;
+      }}
+      onAccept={() => update.mutateAsync({ section: sectionKey, accept: true })}
+      onLengthChange={onLengthChange}
+      headerExtra={
+        rewriteSupported && !readOnly ? (
+          <Button
+            size="small"
+            variant="secondary"
+            disabled={busy || rewrite.isPending}
+            aria-busy={rewrite.isPending || undefined}
+            onClick={() => void handleRewrite()}
+          >
+            <Icon
+              icon={rewrite.isPending ? 'spinner' : 'ai-stars'}
+              className={rewrite.isPending ? 'size-3.5 animate-spin' : 'size-3.5'}
+              aria-hidden
+            />
+            {t('sar:draft.structured_context.revise')}
+          </Button>
+        ) : null
+      }
+      afterTextarea={(isDirty) =>
+        proposal ? (
+          <Card
+            as="section"
+            color="purple"
+            aria-label={t('sar:draft.structured_context.proposal_title', { section: title })}
+            className="flex flex-col gap-sm p-md text-s"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-sm">
+              <span className="flex items-center gap-xs font-medium text-purple-primary">
+                <Icon icon="ai-stars" className="size-4" aria-hidden />
+                {t('sar:draft.structured_context.proposal_title', { section: title })}
+              </span>
+              <div className="flex items-center gap-sm">
+                <Button
+                  size="small"
+                  variant="secondary"
+                  disabled={busy}
+                  onClick={() => {
+                    // A failed Apply stays queued for Retry: once dismissed, the proposal must not land later.
+                    setProposal(null);
+                    if (!isDirty) clearSarFailedWrite(queryClient, sar.id, writeKey);
+                  }}
+                >
+                  {t('sar:draft.structured_context.dismiss_proposal')}
+                </Button>
+                <Button size="small" variant="primary" disabled={busy} onClick={() => void handleApplyProposal()}>
+                  {t('sar:draft.structured_context.apply_proposal')}
+                </Button>
+              </div>
+            </div>
+            {proposal.rationale ? <p className="text-xs text-grey-secondary">{proposal.rationale}</p> : null}
+            <p dir="auto" className="bg-surface-card rounded-md p-sm text-s whitespace-pre-wrap break-words">
+              {proposal.proposedText}
+            </p>
+          </Card>
+        ) : null
+      }
+    />
+  );
+}
+
+function ContextTextSection({
+  sar,
+  dataSection,
+  inputId,
+  title,
+  hint,
+  rows,
+  saved,
+  maxLength,
+  writeKey,
+  resetVersion = 0,
+  tag,
+  canAccept,
+  saving,
+  busy,
+  issues,
+  onSave,
+  onAccept,
+  onLengthChange,
+  headerExtra,
+  afterTextarea,
+}: {
+  sar: Sar;
+  dataSection?: SarStructuredContextSectionKey;
+  inputId: string;
+  title: string;
+  hint?: string;
+  rows: number;
+  saved: string;
+  maxLength: number | null;
+  writeKey: string;
+  resetVersion?: number;
+  tag: { color: TagProps['color']; label: string } | null;
+  canAccept: boolean;
+  saving: boolean;
+  busy: boolean;
+  issues: SarIssue[];
+  onSave: (next: string) => Promise<Sar | null>;
+  onAccept: () => Promise<Sar | null>;
+  onLengthChange?: (length: number | null) => void;
+  headerExtra?: ReactNode;
+  afterTextarea?: (isDirty: boolean) => ReactNode;
+}) {
+  const { t } = useTranslation(['sar', 'common']);
+  const queryClient = useQueryClient();
+  const runAction = useSarAction();
+  const [edit, setEdit] = useState<string | null>(null);
+  const prevResetRef = useRef({ sarId: sar.id, resetVersion });
+
+  useEffect(() => {
+    if (prevResetRef.current.sarId !== sar.id || prevResetRef.current.resetVersion !== resetVersion) {
+      prevResetRef.current = { sarId: sar.id, resetVersion };
+      setEdit(null);
+    }
+  }, [sar.id, resetVersion]);
+
+  const text = edit ?? saved;
+  const readOnly = isSarDraftReadOnly(sar);
+  const isDirty = !readOnly && edit !== null && edit !== saved;
+  const disabled = readOnly || busy;
+
+  async function saveDraft(): Promise<boolean> {
+    if (readOnly || edit === null || edit === saved) return true;
+    const currentEdit = edit;
+    const updated = await runAction(() => onSave(currentEdit));
+    if (!updated) return false;
+    setEdit((latest) => (latest === currentEdit ? null : latest));
+    return true;
+  }
+
+  useSarEditGuard(isDirty, { sarId: sar.id, flush: saveDraft, outsideFacts: true });
+
+  return (
+    <div className="flex flex-col gap-sm" data-sar-context-section={dataSection}>
       <div className="flex flex-wrap items-center gap-sm">
         <label htmlFor={inputId} className="font-semibold">
           {title}
@@ -394,104 +401,52 @@ function StructuredContextSectionEditor({
           </Tag>
         ) : null}
         <div className="ms-auto flex flex-wrap items-center gap-sm">
-          {rewriteSupported && !readOnly ? (
-            <Button
-              size="small"
-              variant="secondary"
-              disabled={busy || rewrite.isPending}
-              aria-busy={rewrite.isPending || undefined}
-              onClick={() => void handleRewrite()}
-            >
-              <Icon
-                icon={rewrite.isPending ? 'spinner' : 'ai-stars'}
-                className={rewrite.isPending ? 'size-3.5 animate-spin' : 'size-3.5'}
-                aria-hidden
-              />
-              {t('sar:draft.structured_context.revise')}
-            </Button>
-          ) : null}
+          {headerExtra}
           {isDirty ? (
             <Button
               size="small"
               variant="primary"
-              disabled={busy}
-              aria-busy={update.isPending || undefined}
+              disabled={disabled}
+              aria-busy={saving || undefined}
               onClick={() => void saveDraft()}
             >
-              {update.isPending ? <Icon icon="spinner" className="size-3.5 animate-spin" aria-hidden /> : null}
+              {saving ? <Icon icon="spinner" className="size-3.5 animate-spin" aria-hidden /> : null}
               {t('common:save')}
             </Button>
           ) : canAccept ? (
-            <Button size="small" variant="primary" disabled={busy} onClick={() => void handleAccept()}>
+            <Button size="small" variant="primary" disabled={disabled} onClick={() => void runAction(() => onAccept())}>
               {t('sar:draft.value.accept')}
             </Button>
           ) : null}
         </div>
       </div>
 
-      <p className="text-xs text-grey-secondary">{hint}</p>
+      {hint ? <p className="text-xs text-grey-secondary">{hint}</p> : null}
 
       <div className="relative">
         <TextArea
           id={inputId}
-          rows={sectionKey === 'analysis' ? 10 : 6}
+          rows={rows}
           className="pb-xl"
           value={text}
-          disabled={busy}
-          maxLength={section.maxLength ?? undefined}
+          disabled={disabled}
+          maxLength={maxLength ?? undefined}
           onChange={(e) => {
             const next = e.target.value;
             setEdit(next);
-            onLengthChange(next.length);
-            if (next === saved) {
-              clearSarFailedWrite(queryClient, sar.id, sarStructuredContextWriteKey(sectionKey));
-            }
+            onLengthChange?.(next.length);
+            if (next === saved) clearSarFailedWrite(queryClient, sar.id, writeKey);
           }}
         />
         <span className="absolute end-md bottom-sm text-xs text-grey-secondary">
-          {section.maxLength
-            ? t('sar:draft.counter_max', { length: text.length, max: section.maxLength })
+          {maxLength
+            ? t('sar:draft.counter_max', { length: text.length, max: maxLength })
             : t('sar:draft.counter', { length: text.length })}
         </span>
       </div>
 
-      {proposal ? (
-        <Card
-          as="section"
-          color="purple"
-          aria-label={t('sar:draft.structured_context.proposal_title', { section: title })}
-          className="flex flex-col gap-sm p-md text-s"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-sm">
-            <span className="flex items-center gap-xs font-medium text-purple-primary">
-              <Icon icon="ai-stars" className="size-4" aria-hidden />
-              {t('sar:draft.structured_context.proposal_title', { section: title })}
-            </span>
-            <div className="flex items-center gap-sm">
-              <Button size="small" variant="secondary" disabled={busy} onClick={handleDismissProposal}>
-                {t('sar:draft.structured_context.dismiss_proposal')}
-              </Button>
-              <Button size="small" variant="primary" disabled={busy} onClick={() => void handleApplyProposal()}>
-                {t('sar:draft.structured_context.apply_proposal')}
-              </Button>
-            </div>
-          </div>
-          {proposal.rationale ? <p className="text-xs text-grey-secondary">{proposal.rationale}</p> : null}
-          <p dir="auto" className="bg-surface-card rounded-md p-sm text-s whitespace-pre-wrap break-words">
-            {proposal.proposedText}
-          </p>
-        </Card>
-      ) : null}
-
-      {sectionIssues.map((issue) => (
-        <Callout
-          key={`${issue.path}/${issue.code}`}
-          color={issue.severity === 'blocking' ? 'red' : 'orange'}
-          icon="error"
-        >
-          {issue.message}
-        </Callout>
-      ))}
+      {afterTextarea?.(isDirty)}
+      <SarIssueCallouts issues={issues} />
     </div>
   );
 }

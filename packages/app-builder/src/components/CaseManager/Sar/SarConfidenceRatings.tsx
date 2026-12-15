@@ -12,21 +12,14 @@ import {
   type SarRatingSection,
 } from '@app-builder/models/sar-ratings';
 import { usePutSarConfidenceRatingMutation } from '@app-builder/queries/sar/ratings';
-import { type SarEditorFlushResult } from '@app-builder/queries/sar/save-state';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
-import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
-import { useCallback, useId, useRef, useState } from 'react';
-import toast from 'react-hot-toast';
+import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag, type TagProps, TextArea, Typo } from 'ui-design-system';
+import { sarConfidenceLabelKey } from './SarShared';
 import { useSarEditGuard } from './useSarEditGuard';
-
-const ratingLevelLabelKey = {
-  high: 'sar:ratings.level.high',
-  medium: 'sar:ratings.level.medium',
-  low: 'sar:ratings.level.low',
-} as const satisfies Record<SarConfidenceLevel, ParseKeys<['sar']>>;
 
 const ratingLevelColor = {
   high: 'green',
@@ -114,9 +107,10 @@ function SarSectionRatingRow({
   showValidator: boolean;
 }) {
   const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
   const putRating = usePutSarConfidenceRatingMutation(sar);
-  const currentRating =
-    actingRole === 'validator' ? validatorRating : actingRole === 'analyst' ? analystRating : undefined;
+  const ratings = { analyst: analystRating, validator: validatorRating };
+  const currentRating = actingRole ? ratings[actingRole] : undefined;
   const [pendingLow, setPendingLow] = useState(false);
   const [noteDraft, setNoteDraft] = useState(currentRating?.rating === 'low' ? (currentRating.note ?? '') : '');
   const noteId = useId();
@@ -127,37 +121,31 @@ function SarSectionRatingRow({
 
   async function submitRating(level: SarConfidenceLevel, note?: string | null): Promise<boolean> {
     if (!actingRole) return false;
-    try {
-      const updated = await putRating.mutateAsync({
+    const updated = await runAction(() =>
+      putRating.mutateAsync({
         sectionKey: section.key,
         rating: level,
         note: level === 'low' ? (note ?? null) : null,
-      });
-      if (!updated) return false;
-      setPendingLow(false);
-      if (level !== 'low') setNoteDraft('');
-      return true;
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-      return false;
-    }
+      }),
+    );
+    if (!updated) return false;
+    setPendingLow(false);
+    if (level !== 'low') setNoteDraft('');
+    return true;
   }
 
   // A Low picked but not saved yet still shows the saved rating to readiness checks: a transition
   // saves it first, or stops while its note is missing.
   const lowDraftDirty =
     pendingLow && !(currentRating?.rating === 'low' && (currentRating.note ?? '') === noteDraft.trim());
-  const noteDraftRef = useRef(noteDraft);
-  noteDraftRef.current = noteDraft;
-  const submitRatingRef = useRef(submitRating);
-  submitRatingRef.current = submitRating;
-  const flushLowDraft = useCallback(async (): Promise<SarEditorFlushResult> => {
-    const note = noteDraftRef.current.trim();
-    if (note === '') return 'incomplete';
-    return submitRatingRef.current('low', note);
-  }, []);
-  useSarEditGuard(lowDraftDirty, { sarId: sar.id, flush: flushLowDraft, outsideFacts: true });
+  useSarEditGuard(lowDraftDirty, {
+    sarId: sar.id,
+    flush: async () => {
+      const note = noteDraft.trim();
+      return note === '' ? 'incomplete' : submitRating('low', note);
+    },
+    outsideFacts: true,
+  });
 
   function handleSelectLevel(level: SarConfidenceLevel) {
     if (!actingRole || putRating.isPending) return;
@@ -174,69 +162,42 @@ function SarSectionRatingRow({
 
   const activeLevel: SarConfidenceLevel | null = pendingLow ? 'low' : (currentRating?.rating ?? null);
   const noteMissing = noteDraft.trim() === '';
+  const visibleRoles: readonly SarConfidenceRatingRole[] = showValidator ? ['analyst', 'validator'] : ['analyst'];
 
   return (
     <li className="flex flex-col gap-xs py-sm first:pt-0 last:pb-0" data-sar-rating-section={section.key}>
       <div className="flex flex-wrap items-center justify-between gap-sm">
         <span className="font-medium">{section.label}</span>
         <div className="flex flex-wrap items-center gap-md">
-          {actingRole === 'analyst' ? (
-            <RatingLevelButtons
-              sectionLabel={section.label}
-              roleLabel={t('sar:ratings.role.analyst')}
-              activeLevel={activeLevel}
-              disabled={putRating.isPending}
-              onSelect={handleSelectLevel}
-            />
-          ) : (
-            <ReadOnlyRatingBadge role="analyst" rating={analystRating} />
-          )}
-
-          {showValidator ? (
-            actingRole === 'validator' ? (
-              <div className="flex flex-wrap items-center gap-xs">
-                <span className="text-xs text-grey-secondary">{t('sar:ratings.role.validator')}</span>
+          {visibleRoles.map((role) =>
+            actingRole === role ? (
+              <div key={role} className="flex flex-wrap items-center gap-xs">
+                {role === 'validator' ? (
+                  <span className="text-xs text-grey-secondary">{t(roleLabelKey[role])}</span>
+                ) : null}
                 <RatingLevelButtons
                   sectionLabel={section.label}
-                  roleLabel={t('sar:ratings.role.validator')}
+                  roleLabel={t(roleLabelKey[role])}
                   activeLevel={activeLevel}
                   disabled={putRating.isPending}
                   onSelect={handleSelectLevel}
                 />
               </div>
             ) : (
-              <ReadOnlyRatingBadge role="validator" rating={validatorRating} />
-            )
-          ) : null}
+              <ReadOnlyRatingBadge key={role} role={role} rating={ratings[role]} />
+            ),
+          )}
         </div>
       </div>
 
-      {actingRole === 'validator' && analystRating?.note ? (
-        <p className="text-xs text-grey-secondary" dir="auto">
-          {t('sar:ratings.role_note', { role: t('sar:ratings.role.analyst'), note: analystRating.note })}
-        </p>
-      ) : null}
-
-      {actingRole === 'analyst' && validatorRating?.note ? (
-        <p className="text-xs text-grey-secondary" dir="auto">
-          {t('sar:ratings.role_note', { role: t('sar:ratings.role.validator'), note: validatorRating.note })}
-        </p>
-      ) : null}
-
-      {actingRole === null ? (
-        <>
-          {analystRating?.note ? (
-            <p className="text-xs text-grey-secondary" dir="auto">
-              {t('sar:ratings.role_note', { role: t('sar:ratings.role.analyst'), note: analystRating.note })}
-            </p>
-          ) : null}
-          {validatorRating?.note ? (
-            <p className="text-xs text-grey-secondary" dir="auto">
-              {t('sar:ratings.role_note', { role: t('sar:ratings.role.validator'), note: validatorRating.note })}
-            </p>
-          ) : null}
-        </>
-      ) : null}
+      {(['analyst', 'validator'] as const).map((role) => {
+        const note = role !== actingRole ? ratings[role]?.note : null;
+        return note ? (
+          <p key={role} className="text-xs text-grey-secondary" dir="auto">
+            {t('sar:ratings.role_note', { role: t(roleLabelKey[role]), note })}
+          </p>
+        ) : null;
+      })}
 
       {actingRole !== null && !needsLowNote && currentRating?.rating === 'low' && currentRating.note ? (
         <div className="flex flex-wrap items-center justify-between gap-xs text-xs text-grey-secondary">
@@ -336,7 +297,7 @@ function RatingLevelButtons({
             className={cn(selected && level === 'low' && 'bg-red-primary border-red-primary')}
             onClick={() => onSelect(level)}
           >
-            {t(ratingLevelLabelKey[level])}
+            {t(sarConfidenceLabelKey[level])}
           </Button>
         );
       })}
@@ -351,7 +312,7 @@ function ReadOnlyRatingBadge({ role, rating }: { role: SarConfidenceRatingRole; 
       <span className="text-grey-secondary">{t(roleLabelKey[role])}</span>
       {rating ? (
         <Tag color={ratingLevelColor[rating.rating]} size="small">
-          {t(ratingLevelLabelKey[rating.rating])}
+          {t(sarConfidenceLabelKey[rating.rating])}
         </Tag>
       ) : (
         <Tag color="grey" size="small">

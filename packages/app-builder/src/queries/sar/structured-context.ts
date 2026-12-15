@@ -6,11 +6,10 @@ import {
 import { rewriteSarStructuredContextSectionFn, updateSarStructuredContextFn } from '@app-builder/server-fns/sar';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import { useSarDraftWrite } from './draft';
 import { sarQueryKey } from './sar';
-import { isSarRefusal, sarRefusalMessageKey, useSettleSarWrite } from './sar-write';
-import { runInSarDraftScope, sarDraftWriteScopeId, trackSarWrite } from './save-state';
+import { isSarRefusal, toastSarRefusal } from './sar-write';
 
 export function sarStructuredContextWriteKey(section: SarStructuredContextSectionKey): string {
   return `structured-context:${section}`;
@@ -24,34 +23,23 @@ type UpdateSarStructuredContextInput = {
 
 export function useUpdateSarStructuredContextMutation(sar: Sar) {
   const updateStructuredContext = useServerFn(updateSarStructuredContextFn);
-  const queryClient = useQueryClient();
-  const settle = useSettleSarWrite(sar);
+  const { scope, runWrite } = useSarDraftWrite(sar);
 
-  const runUpdate = (input: UpdateSarStructuredContextInput): Promise<Sar | null> =>
-    trackSarWrite(queryClient, sar.id, {
-      key: sarStructuredContextWriteKey(input.section),
-      run: async () => {
-        const current = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
-        const raw = await updateStructuredContext({
+  return useMutation({
+    mutationKey: ['sar', 'structured-context', sar.id],
+    scope,
+    mutationFn: (input: UpdateSarStructuredContextInput) =>
+      runWrite(sarStructuredContextWriteKey(input.section), (version) =>
+        updateStructuredContext({
           data: {
             sarId: sar.id,
-            version: current.version,
+            version,
             section: input.section,
             ...(input.text !== undefined ? { text: input.text } : {}),
             ...(input.accept !== undefined ? { accept: input.accept } : {}),
           },
-        });
-        if (!raw) return null;
-        return settle(raw);
-      },
-      isSuccess: (updated) => updated !== null,
-      retry: async () => (await runInSarDraftScope(queryClient, sar.id, () => runUpdate(input))) !== null,
-    });
-
-  return useMutation({
-    mutationKey: ['sar', 'structured-context', sar.id],
-    scope: { id: sarDraftWriteScopeId(sar.id) },
-    mutationFn: runUpdate,
+        }),
+      ),
   });
 }
 
@@ -80,8 +68,7 @@ export function useRewriteSarStructuredContextMutation(sar: Sar) {
       });
       if (!result) return null;
       if (isSarRefusal(result)) {
-        const details = result.message ? [result.message] : [];
-        toast.error([t(sarRefusalMessageKey[result.error]), ...details].join('\n'));
+        toastSarRefusal(t, result);
         await queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) });
         return null;
       }

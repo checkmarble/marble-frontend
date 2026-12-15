@@ -12,6 +12,7 @@ import {
   type SarDocumentIssue,
   type SarDocumentSelectBlockReason,
   type SarDocumentSource,
+  type SarDocumentUpdate,
   sarDocumentIssues,
   sarDocumentRequiresIdentity,
   sarDocumentSelectBlocker,
@@ -22,11 +23,10 @@ import {
   useUpdateSarDocumentsMutation,
   useUploadSarCaseDocumentMutation,
 } from '@app-builder/queries/sar/documents';
-import { type SarEditorFlushResult } from '@app-builder/queries/sar/save-state';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
-import { useCallback, useId, useRef, useState } from 'react';
-import toast from 'react-hot-toast';
+import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Input, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -67,15 +67,28 @@ const EMPTY_IDENTITY: SarDocumentIdentityDetails = {
   expiryDate: '',
 };
 
+const IDENTITY_FIELDS: readonly {
+  key: keyof SarDocumentIdentityDetails;
+  labelKey: ParseKeys<['sar']>;
+  required?: boolean;
+  type?: 'date';
+}[] = [
+  { key: 'documentNumber', labelKey: 'sar:documents.facts.document_number', required: true },
+  { key: 'issuingAuthority', labelKey: 'sar:documents.facts.issuing_authority' },
+  { key: 'issuingCountry', labelKey: 'sar:documents.facts.issuing_country' },
+  { key: 'issueDate', labelKey: 'sar:documents.facts.issue_date', type: 'date' },
+  { key: 'expiryDate', labelKey: 'sar:documents.facts.expiry_date', type: 'date' },
+];
+
 type PendingLink = { caseFileId: string; fileName: string };
 
 export function SarDocumentsTab({ sar }: { sar: Sar }) {
   const { t } = useTranslation(['sar', 'common']);
+  const runAction = useSarAction();
   const docsQuery = useSarDocumentsQuery(sar.id, { enabled: true });
   const updateDocs = useUpdateSarDocumentsMutation(sar);
   const uploadDoc = useUploadSarCaseDocumentMutation(sar);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const uploadInputId = useId();
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [pendingLink, setPendingLink] = useState<PendingLink | null>(null);
 
@@ -100,11 +113,7 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
           ...(data.deliveryModes[0] ? { deliveryMode: data.deliveryModes[0] } : {}),
         },
       ]);
-      if (!updated) {
-        setPendingLink(target);
-        return;
-      }
-      setPendingLink(null);
+      setPendingLink(updated ? null : target);
     } catch (error) {
       if (isRedirect(error)) throw error;
       setPendingLink(target);
@@ -147,8 +156,8 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
 
   async function handleToggle(doc: SarDeclarationDocument) {
     if (readOnly || busy) return;
-    try {
-      await updateDocs.mutateAsync([
+    await runAction(() =>
+      updateDocs.mutateAsync([
         {
           caseFileId: doc.caseFileId,
           selected: !doc.selected,
@@ -156,11 +165,13 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
             ? { deliveryMode: doc.deliveryMode ?? data.deliveryModes[0] }
             : {}),
         },
-      ]);
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-    }
+      ]),
+    );
+  }
+
+  async function handleSaveRow(update: SarDocumentUpdate): Promise<boolean> {
+    const updated = await runAction(() => updateDocs.mutateAsync([update]));
+    return Boolean(updated);
   }
 
   const formattedTotalSize = formatDocumentSize(totalSizeBytes);
@@ -171,7 +182,7 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
       <div className="flex flex-wrap items-center justify-between gap-sm">
         <div className="flex flex-wrap items-center gap-sm">
           <Typo variant="subtitle1" as="h3">
-            {t('sar:documents.title')}
+            {t('common:documents')}
           </Typo>
           <Tag color={countExceeded ? 'red' : 'purple'} size="small">
             {data.constraints.maxCount !== null
@@ -188,7 +199,6 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
           <div className="flex items-center gap-sm">
             <input
               ref={fileInputRef}
-              id={uploadInputId}
               type="file"
               aria-label={t('sar:documents.add_file_input')}
               className="sr-only"
@@ -258,24 +268,21 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
         <p className="text-s text-grey-secondary">{t('sar:documents.empty')}</p>
       ) : (
         <ul aria-label={t('sar:documents.list_label')} className="flex flex-col gap-sm">
-          {data.documents.map((doc) => {
-            const blocker = sarDocumentSelectBlocker(doc, data.documents, data.constraints);
-            const issues = sarDocumentIssues(doc, data.constraints);
-            return (
-              <SarDocumentRow
-                key={doc.caseFileId}
-                sar={sar}
-                doc={doc}
-                constraints={data.constraints}
-                deliveryModes={data.deliveryModes}
-                readOnly={readOnly}
-                busy={busy}
-                selectBlocker={blocker}
-                issues={issues}
-                onToggle={() => void handleToggle(doc)}
-              />
-            );
-          })}
+          {data.documents.map((doc) => (
+            <SarDocumentRow
+              key={doc.caseFileId}
+              sarId={sar.id}
+              doc={doc}
+              constraints={data.constraints}
+              deliveryModes={data.deliveryModes}
+              readOnly={readOnly}
+              busy={busy}
+              selectBlocker={sarDocumentSelectBlocker(doc, data.documents, data.constraints)}
+              issues={sarDocumentIssues(doc, data.constraints)}
+              onToggle={() => void handleToggle(doc)}
+              onSave={handleSaveRow}
+            />
+          ))}
         </ul>
       )}
     </div>
@@ -283,7 +290,7 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
 }
 
 function SarDocumentRow({
-  sar,
+  sarId,
   doc,
   constraints,
   deliveryModes,
@@ -292,8 +299,9 @@ function SarDocumentRow({
   selectBlocker,
   issues,
   onToggle,
+  onSave,
 }: {
-  sar: Sar;
+  sarId: string;
   doc: SarDeclarationDocument;
   constraints: SarDocumentConstraints;
   deliveryModes: readonly SarDocumentDeliveryMode[];
@@ -302,20 +310,11 @@ function SarDocumentRow({
   selectBlocker: SarDocumentSelectBlockReason | null;
   issues: readonly SarDocumentIssue[];
   onToggle: () => void;
+  onSave: (update: SarDocumentUpdate) => Promise<boolean>;
 }) {
-  const { t } = useTranslation(['sar', 'common']);
-  const updateDocs = useUpdateSarDocumentsMutation(sar);
-  const ids = {
-    select: useId(),
-    type: useId(),
-    label: useId(),
-    delivery: useId(),
-    docNumber: useId(),
-    authority: useId(),
-    country: useId(),
-    issueDate: useId(),
-    expiryDate: useId(),
-  };
+  const { t } = useTranslation(['sar']);
+  const baseId = useId();
+  const fieldId = (suffix: string) => `${baseId}-${suffix}`;
 
   const [attachmentType, setAttachmentType] = useState(doc.attachmentType ?? '');
   const [label, setLabel] = useState(doc.label ?? '');
@@ -326,47 +325,30 @@ function SarDocumentRow({
 
   const effectiveType = attachmentType || null;
   const requiresIdentity = sarDocumentRequiresIdentity(effectiveType, constraints);
+  const savedIdentity = doc.identityDetails ?? EMPTY_IDENTITY;
   const detailsDirty =
     (doc.attachmentType ?? '') !== attachmentType ||
     (doc.label ?? '') !== label.trim() ||
     (doc.deliveryMode ?? deliveryModes[0] ?? '') !== deliveryMode ||
-    (requiresIdentity && JSON.stringify(doc.identityDetails ?? EMPTY_IDENTITY) !== JSON.stringify(identity));
+    (requiresIdentity && IDENTITY_FIELDS.some(({ key }) => savedIdentity[key] !== identity[key]));
   const labelTooLong = constraints.labelMaxLength !== null && label.length > constraints.labelMaxLength;
   const missingIdentity = requiresIdentity && identity.documentNumber.trim() === '';
   const sizeLabel = formatDocumentSize(doc.size);
 
-  async function saveDetails(): Promise<boolean> {
-    try {
-      const updated = await updateDocs.mutateAsync([
-        {
-          caseFileId: doc.caseFileId,
-          selected: true,
-          deliveryMode: deliveryMode || null,
-          attachmentType: effectiveType,
-          label: label.trim() || null,
-          identityDetails: requiresIdentity ? identity : null,
-        },
-      ]);
-      return updated !== null;
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      toast.error(t('common:errors.unknown'));
-      return false;
-    }
-  }
-
-  function handleSaveDetails() {
-    if (readOnly || busy || labelTooLong || missingIdentity) return;
-    void saveDetails();
-  }
+  const saveDetails = () =>
+    onSave({
+      caseFileId: doc.caseFileId,
+      selected: true,
+      deliveryMode: deliveryMode || null,
+      attachmentType: effectiveType,
+      label: label.trim() || null,
+      identityDetails: requiresIdentity ? identity : null,
+    });
 
   // Transitions save these details first, or stop while they cannot be saved.
-  const flushDetailsRef = useRef<() => Promise<SarEditorFlushResult>>(() => Promise.resolve(true));
-  flushDetailsRef.current = () => (labelTooLong || missingIdentity ? Promise.resolve('incomplete') : saveDetails());
-  const flushDetails = useCallback(() => flushDetailsRef.current(), []);
   useSarEditGuard(!readOnly && doc.selected && detailsDirty, {
-    sarId: sar.id,
-    flush: flushDetails,
+    sarId,
+    flush: () => (labelTooLong || missingIdentity ? Promise.resolve('incomplete') : saveDetails()),
     outsideFacts: true,
   });
 
@@ -376,14 +358,14 @@ function SarDocumentRow({
         <div className="flex flex-wrap items-center justify-between gap-sm">
           <div className="flex min-w-0 items-center gap-sm">
             <input
-              id={ids.select}
+              id={fieldId('select')}
               type="checkbox"
               checked={doc.selected}
               disabled={readOnly || busy || (!doc.selected && selectBlocker !== null)}
               aria-label={t('sar:documents.select_file', { fileName: doc.fileName })}
               onChange={onToggle}
             />
-            <label htmlFor={ids.select} className="truncate font-medium" dir="auto">
+            <label htmlFor={fieldId('select')} className="truncate font-medium" dir="auto">
               {doc.fileName}
             </label>
           </div>
@@ -397,7 +379,7 @@ function SarDocumentRow({
             {sizeLabel ? <span className="text-xs text-grey-secondary">{sizeLabel}</span> : null}
             {doc.selected ? (
               <Tag color="purple" size="small">
-                {t('sar:documents.linked')}
+                {t('sar:inputs.add.reason.linked')}
               </Tag>
             ) : null}
           </div>
@@ -411,12 +393,12 @@ function SarDocumentRow({
           <div className="border-grey-border flex flex-col gap-sm border-t pt-sm">
             <div className="grid grid-cols-1 gap-sm @min-[640px]/sar:grid-cols-3">
               <div className="flex flex-col gap-2xs">
-                <label htmlFor={ids.type} className="text-xs font-medium text-grey-secondary">
+                <label htmlFor={fieldId('type')} className="text-xs font-medium text-grey-secondary">
                   {t('sar:documents.facts.type')}
                 </label>
                 {constraints.typeCodeList && constraints.typeCodeList.codes.length > 0 ? (
                   <select
-                    id={ids.type}
+                    id={fieldId('type')}
                     value={attachmentType}
                     disabled={readOnly || busy}
                     onChange={(event) => setAttachmentType(event.target.value)}
@@ -431,7 +413,7 @@ function SarDocumentRow({
                   </select>
                 ) : (
                   <Input
-                    id={ids.type}
+                    id={fieldId('type')}
                     value={attachmentType}
                     disabled={readOnly || busy}
                     onChange={(event) => setAttachmentType(event.target.value)}
@@ -441,7 +423,7 @@ function SarDocumentRow({
 
               <div className="flex flex-col gap-2xs">
                 <div className="flex items-center justify-between gap-xs">
-                  <label htmlFor={ids.label} className="text-xs font-medium text-grey-secondary">
+                  <label htmlFor={fieldId('label')} className="text-xs font-medium text-grey-secondary">
                     {t('sar:documents.facts.label')}
                   </label>
                   {constraints.labelMaxLength !== null ? (
@@ -451,7 +433,7 @@ function SarDocumentRow({
                   ) : null}
                 </div>
                 <Input
-                  id={ids.label}
+                  id={fieldId('label')}
                   value={label}
                   disabled={readOnly || busy}
                   maxLength={constraints.labelMaxLength ?? undefined}
@@ -461,12 +443,12 @@ function SarDocumentRow({
 
               {deliveryModes.length > 0 ? (
                 <div className="flex flex-col gap-2xs">
-                  <label htmlFor={ids.delivery} className="text-xs font-medium text-grey-secondary">
+                  <label htmlFor={fieldId('delivery')} className="text-xs font-medium text-grey-secondary">
                     {t('sar:documents.facts.delivery_mode')}
                   </label>
                   {deliveryModes.length > 1 && !readOnly ? (
                     <select
-                      id={ids.delivery}
+                      id={fieldId('delivery')}
                       value={deliveryMode}
                       disabled={busy}
                       onChange={(event) =>
@@ -481,7 +463,7 @@ function SarDocumentRow({
                       ))}
                     </select>
                   ) : (
-                    <span id={ids.delivery} className="flex h-8 items-center text-xs text-grey-primary">
+                    <span id={fieldId('delivery')} className="flex h-8 items-center text-xs text-grey-primary">
                       {t(sarDeliveryModeLabelKey[deliveryMode || deliveryModes[0]!])}
                     </span>
                   )}
@@ -495,64 +477,21 @@ function SarDocumentRow({
                   {t('sar:documents.facts.identity_details')}
                 </legend>
                 <div className="grid grid-cols-1 gap-sm @min-[640px]/sar:grid-cols-3">
-                  <div className="flex flex-col gap-2xs">
-                    <label htmlFor={ids.docNumber} className="text-xs text-grey-secondary">
-                      {t('sar:documents.facts.document_number')}
-                    </label>
-                    <Input
-                      id={ids.docNumber}
-                      required
-                      disabled={readOnly || busy}
-                      value={identity.documentNumber}
-                      onChange={(event) => setIdentity((prev) => ({ ...prev, documentNumber: event.target.value }))}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2xs">
-                    <label htmlFor={ids.authority} className="text-xs text-grey-secondary">
-                      {t('sar:documents.facts.issuing_authority')}
-                    </label>
-                    <Input
-                      id={ids.authority}
-                      disabled={readOnly || busy}
-                      value={identity.issuingAuthority}
-                      onChange={(event) => setIdentity((prev) => ({ ...prev, issuingAuthority: event.target.value }))}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2xs">
-                    <label htmlFor={ids.country} className="text-xs text-grey-secondary">
-                      {t('sar:documents.facts.issuing_country')}
-                    </label>
-                    <Input
-                      id={ids.country}
-                      disabled={readOnly || busy}
-                      value={identity.issuingCountry}
-                      onChange={(event) => setIdentity((prev) => ({ ...prev, issuingCountry: event.target.value }))}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2xs">
-                    <label htmlFor={ids.issueDate} className="text-xs text-grey-secondary">
-                      {t('sar:documents.facts.issue_date')}
-                    </label>
-                    <Input
-                      id={ids.issueDate}
-                      type="date"
-                      disabled={readOnly || busy}
-                      value={identity.issueDate}
-                      onChange={(event) => setIdentity((prev) => ({ ...prev, issueDate: event.target.value }))}
-                    />
-                  </div>
-                  <div className="flex flex-col gap-2xs">
-                    <label htmlFor={ids.expiryDate} className="text-xs text-grey-secondary">
-                      {t('sar:documents.facts.expiry_date')}
-                    </label>
-                    <Input
-                      id={ids.expiryDate}
-                      type="date"
-                      disabled={readOnly || busy}
-                      value={identity.expiryDate}
-                      onChange={(event) => setIdentity((prev) => ({ ...prev, expiryDate: event.target.value }))}
-                    />
-                  </div>
+                  {IDENTITY_FIELDS.map(({ key, labelKey, required, type }) => (
+                    <div key={key} className="flex flex-col gap-2xs">
+                      <label htmlFor={fieldId(key)} className="text-xs text-grey-secondary">
+                        {t(labelKey)}
+                      </label>
+                      <Input
+                        id={fieldId(key)}
+                        type={type}
+                        required={required}
+                        disabled={readOnly || busy}
+                        value={identity[key]}
+                        onChange={(event) => setIdentity((prev) => ({ ...prev, [key]: event.target.value }))}
+                      />
+                    </div>
+                  ))}
                 </div>
               </fieldset>
             ) : null}
@@ -569,7 +508,9 @@ function SarDocumentRow({
                   size="small"
                   variant="primary"
                   disabled={busy || labelTooLong || missingIdentity}
-                  onClick={handleSaveDetails}
+                  onClick={() => {
+                    if (!readOnly && !busy && !labelTooLong && !missingIdentity) void saveDetails();
+                  }}
                 >
                   {t('sar:documents.save_details')}
                 </Button>

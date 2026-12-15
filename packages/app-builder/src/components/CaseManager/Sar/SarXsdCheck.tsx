@@ -65,7 +65,7 @@ export function SarXsdCheckPanel({
                   size="small"
                   onClick={() => (error.path ? onFixPath(error.path) : undefined)}
                 >
-                  {t('sar:xsd.fix')}
+                  {t('sar:export.blocked.fix')}
                 </Button>
               ) : null}
             </li>

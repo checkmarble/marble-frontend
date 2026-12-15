@@ -92,7 +92,7 @@ export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
   const { lifecycle, validation, filing } = capabilities;
   const canFile = lifecycle && filing && (sar.status !== 'in_review' || validation) && isSarActionAllowed(sar, 'file');
   const canSendForReview = lifecycle && validation && isSarActionAllowed(sar, 'send_for_review');
-  const primary = canFile ? 'file' : canSendForReview ? 'send_for_review' : null;
+  const primary: 'file' | 'send_for_review' | null = canFile ? 'file' : canSendForReview ? 'send_for_review' : null;
   return {
     canFile,
     canSendForReview,
@@ -100,6 +100,11 @@ export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
     canRecall: lifecycle && validation && isSarActionAllowed(sar, 'recall'),
     primary,
   };
+}
+
+export function sarPrimaryActionLabelKey(sar: Pick<Sar, 'status'>, primary: 'file' | 'send_for_review') {
+  if (primary === 'send_for_review') return 'sar:actions.send_for_review' as const;
+  return sar.status === 'in_review' ? ('sar:filing.file' as const) : ('sar:filing.mark_as_filed' as const);
 }
 
 export function canDraftSarComplement(

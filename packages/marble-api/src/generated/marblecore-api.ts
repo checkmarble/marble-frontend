@@ -1078,10 +1078,11 @@ export type SarComputationDto = {
     name: string;
     inputs: string[];
 };
+export type SarConfidenceLevelDto = "high" | "medium" | "low";
 export type SarValueAlternativeDto = {
     value: string;
     label?: string;
-    confidence: "low" | "medium" | "high";
+    confidence: SarConfidenceLevelDto;
 };
 export type SarValueDto = {
     value: string;
@@ -1176,7 +1177,6 @@ export type SarStructuredContextDto = {
     rewrite_supported?: boolean;
 };
 export type SarConfidenceRatingRoleDto = "analyst" | "validator";
-export type SarConfidenceLevelDto = "high" | "medium" | "low";
 export type SarConfidenceRatingDto = {
     section_key: string;
     role: SarConfidenceRatingRoleDto;

@@ -18,6 +18,7 @@ import {
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
 import { type SarDeclarationDto, type SarSpecDto } from 'marble-api';
+import { type ReactNode } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { SarLeaveGuard } from './SarSaveStatus';
@@ -43,12 +44,48 @@ const baseDraft = adaptSar(draftDto as SarDeclarationDto);
 const schema = adaptSarSchema(specDto as SarSpecDto);
 const narrativeField = sarInputTextField(schema)!;
 
-function createClient() {
+function renderWithRouter(sarComponent: () => ReactNode, url = '/cases/s/case-1/sar?step=draft&tab=context') {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
+  const rootRoute = createRootRoute({ component: () => <Outlet /> });
+  const sarRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/cases/s/$caseId/sar',
+    validateSearch: (search: Record<string, unknown>) => ({
+      step: typeof search['step'] === 'string' ? search['step'] : 'draft',
+      tab: typeof search['tab'] === 'string' ? search['tab'] : undefined,
+    }),
+    component: sarComponent,
+  });
+  const caseRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/cases/s/$caseId/principal',
+    component: () => <div>Case principal page</div>,
+  });
 
-  return queryClient;
+  const previousUrl = window.location.href;
+  window.history.replaceState(null, '', url);
+  const history = createBrowserHistory();
+  onTestFinished(() => {
+    history.destroy();
+    window.history.replaceState(null, '', previousUrl);
+  });
+  const router = createRouter({ routeTree: rootRoute.addChildren([sarRoute, caseRoute]), history });
+
+  render(
+    <QueryClientProvider client={queryClient}>
+      <Toaster />
+      <RouterProvider router={router} />
+    </QueryClientProvider>,
+  );
+  return { queryClient, router };
+}
+
+function dispatchBeforeUnload(): Event {
+  const event = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(event);
+  return event;
 }
 
 beforeEach(() => {
@@ -69,10 +106,7 @@ afterEach(() => {
 
 describe('SAR edit safety and save progress', () => {
   it('blocks TanStack Router step changes and case navigation when dirty, while allowing Facts/Context tab switches', async () => {
-    const queryClient = createClient();
-    const rootRoute = createRootRoute({ component: () => <Outlet /> });
-
-    function SarRoutePage() {
+    const { queryClient, router } = renderWithRouter(() => {
       const navigate = useNavigate();
       return (
         <>
@@ -110,48 +144,12 @@ describe('SAR edit safety and save progress', () => {
           </button>
         </>
       );
-    }
-
-    const sarRoute = createRoute({
-      getParentRoute: () => rootRoute,
-      path: '/cases/s/$caseId/sar',
-      validateSearch: (search: Record<string, unknown>) => ({
-        step: typeof search['step'] === 'string' ? search['step'] : 'draft',
-        tab: typeof search['tab'] === 'string' ? search['tab'] : undefined,
-      }),
-      component: SarRoutePage,
     });
-    const caseRoute = createRoute({
-      getParentRoute: () => rootRoute,
-      path: '/cases/s/$caseId/principal',
-      component: () => <div>Case principal page</div>,
-    });
-
-    const previousUrl = window.location.href;
-    window.history.replaceState(null, '', '/cases/s/case-1/sar?step=draft&tab=context');
-    const history = createBrowserHistory();
-    onTestFinished(() => {
-      history.destroy();
-      window.history.replaceState(null, '', previousUrl);
-    });
-    const router = createRouter({
-      routeTree: rootRoute.addChildren([sarRoute, caseRoute]),
-      history,
-    });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <Toaster />
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
-    );
 
     const textarea = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
     fireEvent.change(textarea, { target: { value: 'Unsaved router analysis' } });
 
-    const unload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(unload);
-    expect(unload.defaultPrevented).toBe(true);
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Switch to Facts' }));
     await waitFor(() => expect(router.state.location.search).toEqual({ step: 'draft', tab: 'facts' }));
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -163,9 +161,7 @@ describe('SAR edit safety and save progress', () => {
     expect(router.state.location.pathname).toBe('/cases/s/case-1/sar');
 
     queryClient.setQueryData(sarQueryKey(baseDraft.id), { ...baseDraft, status: 'in_review' });
-    const lockedUnload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(lockedUnload);
-    expect(lockedUnload.defaultPrevented).toBe(false);
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Go to Inputs' }));
     await waitFor(() => expect(router.state.location.search).toEqual({ step: 'inputs' }));
 
@@ -177,34 +173,25 @@ describe('SAR edit safety and save progress', () => {
   });
 
   it('protects unsaved edits in two-section Structured context (Analysis and Actions) until saved', async () => {
-    const queryClient = createClient();
+    const section = (text: string, maxLength: number) => ({
+      text,
+      draftText: text,
+      origin: 'llm' as const,
+      reviewed: false,
+      humanValue: false,
+      maxLength,
+      updatedAt: null,
+    });
     const structuredDraft: Sar = {
       ...baseDraft,
       structuredContext: {
-        analysis: {
-          text: 'Initial analysis',
-          draftText: 'Initial analysis',
-          origin: 'llm',
-          reviewed: false,
-          humanValue: false,
-          maxLength: 15000,
-          updatedAt: null,
-        },
-        actions: {
-          text: 'Initial actions',
-          draftText: 'Initial actions',
-          origin: 'llm',
-          reviewed: false,
-          humanValue: false,
-          maxLength: 8000,
-          updatedAt: null,
-        },
+        analysis: section('Initial analysis', 15000),
+        actions: section('Initial actions', 8000),
         composedMaxLength: 23000,
         composedLength: 31,
         rewriteSupported: false,
       },
     };
-    queryClient.setQueryData(sarQueryKey(structuredDraft.id), structuredDraft);
     const savedSar: Sar = {
       ...structuredDraft,
       version: structuredDraft.version + 1,
@@ -220,38 +207,20 @@ describe('SAR edit safety and save progress', () => {
     };
     vi.mocked(updateSarStructuredContextFn).mockResolvedValueOnce({ sar: savedSar });
 
-    const rootRoute = createRootRoute({ component: () => <Outlet /> });
-    const sarRoute = createRoute({
-      getParentRoute: () => rootRoute,
-      path: '/cases/s/$caseId/sar',
-      component: () => (
+    const { queryClient } = renderWithRouter(
+      () => (
         <SarCapabilitiesContext value={{ ...SAR_CAPABILITIES, structuredContext: true }}>
           <SarLeaveGuard sarId={structuredDraft.id} />
           <SarStructuredContext sar={structuredDraft} field={narrativeField} />
         </SarCapabilitiesContext>
       ),
-    });
-    const previousUrl = window.location.href;
-    window.history.replaceState(null, '', '/cases/s/case-1/sar');
-    const history = createBrowserHistory();
-    onTestFinished(() => {
-      history.destroy();
-      window.history.replaceState(null, '', previousUrl);
-    });
-    const router = createRouter({ routeTree: rootRoute.addChildren([sarRoute]), history });
-
-    render(
-      <QueryClientProvider client={queryClient}>
-        <Toaster />
-        <RouterProvider router={router} />
-      </QueryClientProvider>,
+      '/cases/s/case-1/sar',
     );
+    queryClient.setQueryData(sarQueryKey(structuredDraft.id), structuredDraft);
 
-    const actionsInput = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.actions' });
+    const actionsInput = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'common:actions' });
     fireEvent.change(actionsInput, { target: { value: 'Frozen account' } });
-    const dirtyUnload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(dirtyUnload);
-    expect(dirtyUnload.defaultPrevented).toBe(true);
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
     await waitFor(() =>
@@ -264,8 +233,6 @@ describe('SAR edit safety and save progress', () => {
         },
       }),
     );
-    const cleanUnload = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(cleanUnload);
-    expect(cleanUnload.defaultPrevented).toBe(false);
+    expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
   });
 });

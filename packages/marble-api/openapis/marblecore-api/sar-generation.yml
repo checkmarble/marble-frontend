@@ -3305,8 +3305,7 @@ components:
         label:
           type: string
         confidence:
-          type: string
-          enum: [low, medium, high]
+          $ref: '#/components/schemas/SarConfidenceLevelDto'
 
     SarSuggestionUpdateDto:
       type: object
