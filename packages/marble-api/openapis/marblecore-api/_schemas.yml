@@ -345,6 +345,48 @@ SarXsdCheckDto:
   $ref: sar-generation.yml#/components/schemas/SarXsdCheckDto
 SarExportSnapshotDto:
   $ref: sar-generation.yml#/components/schemas/SarExportSnapshotDto
+SarDocumentDeliveryModeDto:
+  $ref: sar-generation.yml#/components/schemas/SarDocumentDeliveryModeDto
+SarDocumentIdentityDetailsDto:
+  $ref: sar-generation.yml#/components/schemas/SarDocumentIdentityDetailsDto
+SarDocumentConstraintsDto:
+  $ref: sar-generation.yml#/components/schemas/SarDocumentConstraintsDto
+SarDeclarationDocumentDto:
+  $ref: sar-generation.yml#/components/schemas/SarDeclarationDocumentDto
+SarDocumentsResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarDocumentsResponseDto
+SarDocumentUpdateDto:
+  $ref: sar-generation.yml#/components/schemas/SarDocumentUpdateDto
+SarUpdateDocumentsBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateDocumentsBodyDto
+SarUpdateDocumentsResponseDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateDocumentsResponseDto
+SarExportDocumentDto:
+  $ref: sar-generation.yml#/components/schemas/SarExportDocumentDto
+SarExportArtifactDto:
+  $ref: sar-generation.yml#/components/schemas/SarExportArtifactDto
+SarStructuredContextSectionKeyDto:
+  $ref: sar-generation.yml#/components/schemas/SarStructuredContextSectionKeyDto
+SarStructuredContextSectionDto:
+  $ref: sar-generation.yml#/components/schemas/SarStructuredContextSectionDto
+SarStructuredContextDto:
+  $ref: sar-generation.yml#/components/schemas/SarStructuredContextDto
+SarUpdateStructuredContextBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarUpdateStructuredContextBodyDto
+SarRewriteStructuredContextBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarRewriteStructuredContextBodyDto
+SarStructuredContextProposalDto:
+  $ref: sar-generation.yml#/components/schemas/SarStructuredContextProposalDto
+SarConfidenceLevelDto:
+  $ref: sar-generation.yml#/components/schemas/SarConfidenceLevelDto
+SarConfidenceRatingRoleDto:
+  $ref: sar-generation.yml#/components/schemas/SarConfidenceRatingRoleDto
+SarConfidenceRatingDto:
+  $ref: sar-generation.yml#/components/schemas/SarConfidenceRatingDto
+SarRatingSectionDto:
+  $ref: sar-generation.yml#/components/schemas/SarRatingSectionDto
+SarPutConfidenceRatingBodyDto:
+  $ref: sar-generation.yml#/components/schemas/SarPutConfidenceRatingBodyDto
 
 # TAGS
 

@@ -7,6 +7,7 @@ import {
   type SarFilingBlocker,
   sarFormatFamily,
 } from '@app-builder/models/sar';
+import { formatDocumentSize, type SarExportDocument } from '@app-builder/models/sar-documents';
 import { sarExportDownloadUrl } from '@app-builder/queries/sar/exports';
 import { useTransitionSarMutation, useUploadSarAcknowledgmentMutation } from '@app-builder/queries/sar/lifecycle';
 import { useFormatDateTime } from '@app-builder/utils/format';
@@ -15,8 +16,9 @@ import { type ParseKeys } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Temporal } from 'temporal-polyfill';
-import { Button, CtaV2ClassName, Input, Modal } from 'ui-design-system';
+import { Button, CtaV2ClassName, Input, Modal, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { sarDeliveryModeLabelKey } from './SarDocumentsTab';
 import { useFormatSarDate } from './SarLifecycle';
 import { SarXsdCheckSummary } from './SarXsdCheck';
 
@@ -25,6 +27,7 @@ export const sarFilingBlockerKey = {
   outdated: 'sar:filing.blocked.outdated',
   not_latest: 'sar:filing.blocked.not_latest',
   xsd_failed: 'sar:filing.blocked.xsd_failed',
+  documents_outdated: 'sar:filing.blocked.documents_outdated',
 } as const satisfies Record<SarFilingBlocker, ParseKeys<['sar']>>;
 
 function sarAcknowledgmentDownloadUrl(sarId: string, acknowledgmentId: string): string {
@@ -42,6 +45,7 @@ export function SarFileAction({
   sar,
   selected,
   blocked,
+  describedBy,
   label,
   open,
   onOpenChange,
@@ -49,6 +53,7 @@ export function SarFileAction({
   sar: Sar;
   selected: SarExport | null;
   blocked: boolean;
+  describedBy?: string;
   label: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -118,7 +123,12 @@ export function SarFileAction({
       }}
     >
       <Modal.Trigger asChild>
-        <Button variant="primary" disabled={blocked} aria-keyshortcuts="Meta+Enter Control+Enter">
+        <Button
+          variant="primary"
+          disabled={blocked}
+          aria-describedby={describedBy}
+          aria-keyshortcuts="Meta+Enter Control+Enter"
+        >
           {label}
         </Button>
       </Modal.Trigger>
@@ -211,12 +221,26 @@ export function SarFileAction({
   );
 }
 
-export function SarFiledArtifacts({ sar, exports }: { sar: Sar; exports: SarExport[] }) {
+export function SarFiledArtifacts({
+  sar,
+  exports,
+  frozenDocuments,
+}: {
+  sar: Sar;
+  exports: SarExport[];
+  frozenDocuments?: readonly SarExportDocument[];
+}) {
   const { t } = useTranslation(['sar']);
   const formatSarDate = useFormatSarDate();
   const filing = sar.filing;
   if (sar.status !== 'filed' || !filing) return null;
   const filedExport = exports.find((item) => item.id === filing.exportId) ?? null;
+  const documents =
+    filing.documents.length > 0
+      ? filing.documents
+      : filedExport && filedExport.documents.length > 0
+        ? filedExport.documents
+        : (frozenDocuments ?? []);
   return (
     <section aria-label={t('sar:filing.artifacts')} className="flex shrink-0 flex-col gap-sm">
       <dl className="grid grid-cols-[auto_1fr] gap-x-md gap-y-xs text-s">
@@ -258,6 +282,55 @@ export function SarFiledArtifacts({ sar, exports }: { sar: Sar; exports: SarExpo
           </li>
         ) : null}
       </ul>
+      {documents.length > 0 ? (
+        <section aria-label={t('sar:documents.frozen_title')} className="flex flex-col gap-xs">
+          <Typo variant="subtitle2" as="h3">
+            {t('sar:documents.frozen_count', { count: documents.length })}
+          </Typo>
+          <ul className="border-grey-border divide-grey-border divide-y rounded-md border">
+            {documents.map((doc) => {
+              const sizeLabel = formatDocumentSize(doc.size);
+              return (
+                <li
+                  key={doc.caseFileId}
+                  className="flex flex-wrap items-center justify-between gap-sm px-md py-sm text-s"
+                >
+                  <span className="flex flex-wrap items-center gap-xs">
+                    <Icon icon="lock" className="text-grey-secondary size-3.5" aria-hidden />
+                    <span className="font-medium" dir="auto">
+                      {doc.fileName}
+                    </span>
+                    {doc.attachmentType ? (
+                      <Tag color="grey" size="small">
+                        {doc.attachmentType}
+                      </Tag>
+                    ) : null}
+                    {doc.label ? (
+                      <span className="text-grey-secondary text-xs" dir="auto">
+                        {doc.label}
+                      </span>
+                    ) : null}
+                    {doc.deliveryMode ? (
+                      <Tag color="grey" size="small">
+                        {t(sarDeliveryModeLabelKey[doc.deliveryMode])}
+                      </Tag>
+                    ) : null}
+                    {sizeLabel ? <span className="text-grey-secondary text-xs">{sizeLabel}</span> : null}
+                  </span>
+                  <a
+                    href={`/ressources/cases/download-file/${encodeURIComponent(doc.caseFileId)}`}
+                    download
+                    className={CtaV2ClassName({ variant: 'secondary', appearance: 'link', size: 'small' })}
+                  >
+                    <Icon icon="download" className="size-4" />
+                    {t('sar:documents.download')}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
     </section>
   );
 }

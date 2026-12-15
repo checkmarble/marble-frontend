@@ -14,6 +14,7 @@ import {
   adaptSarQuestion,
   adaptSarRefusal,
   adaptSarSelectedObject,
+  adaptSarStructuredContextProposal,
   adaptSarSummary,
   adaptSarTransition,
   type Sar,
@@ -30,11 +31,16 @@ import {
   type SarRefusal,
   type SarSelectedObject,
   type SarSelectionChange,
+  type SarStructuredContextProposal,
+  type SarStructuredContextSectionKey,
   type SarSummary,
   type SarTransition,
 } from '@app-builder/models/sar';
+import { adaptSarDocuments, type SarDocumentsState, type SarDocumentUpdate } from '@app-builder/models/sar-documents';
+import { type SarConfidenceLevel } from '@app-builder/models/sar-ratings';
 import { adaptSarFactSchema, adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
 import { getServerEnv } from '@app-builder/utils/environment';
+import { getCaseFileUploadEndpoint } from '@app-builder/utils/files';
 import { isRedirect } from '@tanstack/react-router';
 import { createFetchWithAuthMiddleware, type TokenService } from 'marble-api';
 import { z } from 'zod/v4';
@@ -108,8 +114,18 @@ export async function listCaseSars(api: MarbleCoreApi, caseId: string): Promise<
   return (await api.listSarDeclarations(caseId)).map(adaptSarSummary);
 }
 
-export async function createSar(api: MarbleCoreApi, caseId: string, formatKey: string): Promise<Sar> {
-  return adaptSar(await api.createSarDeclaration(caseId, { format_key: formatKey }));
+export async function createSar(
+  api: MarbleCoreApi,
+  caseId: string,
+  formatKey: string,
+  complementOf?: string,
+): Promise<Sar> {
+  return adaptSar(
+    await api.createSarDeclaration(caseId, {
+      format_key: formatKey,
+      ...(complementOf ? { complement_of: complementOf } : {}),
+    }),
+  );
 }
 
 export async function getSar(api: MarbleCoreApi, sarId: string): Promise<Sar> {
@@ -371,4 +387,170 @@ export async function proxySarAcknowledgmentDownload({
 export async function getSarInputMappings(api: MarbleCoreApi, formatKey: string): Promise<SarInputMappings> {
   const [mappings, schema] = await Promise.all([api.getSarDataModelMappings(), api.getSarFactSchema(formatKey)]);
   return adaptSarInputMappings(mappings, schema);
+}
+
+export async function listSarDocuments(api: MarbleCoreApi, sarId: string): Promise<SarDocumentsState> {
+  return adaptSarDocuments(await api.listSarDocuments(sarId));
+}
+
+export async function updateSarDocuments(
+  api: MarbleCoreApi,
+  { sarId, version, updates }: { sarId: string; version: number; updates: SarDocumentUpdate[] },
+): Promise<{ sar: Sar; documents: SarDocumentsState }> {
+  const result = await api.updateSarDocuments(sarId, {
+    version,
+    updates: updates.map((u) => ({
+      case_file_id: u.caseFileId,
+      selected: u.selected,
+      ...(u.deliveryMode !== undefined ? { delivery_mode: u.deliveryMode } : {}),
+      ...(u.attachmentType !== undefined ? { attachment_type: u.attachmentType } : {}),
+      ...(u.label !== undefined ? { label: u.label } : {}),
+      ...(u.identityDetails !== undefined
+        ? {
+            identity_details: u.identityDetails
+              ? {
+                  document_number: u.identityDetails.documentNumber || null,
+                  issuing_authority: u.identityDetails.issuingAuthority || null,
+                  issuing_country: u.identityDetails.issuingCountry || null,
+                  issue_date: u.identityDetails.issueDate || null,
+                  expiry_date: u.identityDetails.expiryDate || null,
+                }
+              : null,
+          }
+        : {}),
+    })),
+  });
+  return { sar: adaptSar(result.sar), documents: adaptSarDocuments(result.documents) };
+}
+
+const uploadedCaseFileSchema = z.object({ id: z.string(), file_name: z.string().optional() });
+const uploadedCaseFilesSchema = z.union([
+  uploadedCaseFileSchema,
+  z.array(uploadedCaseFileSchema),
+  z.object({ files: z.array(uploadedCaseFileSchema) }),
+]);
+
+export type UploadedSarCaseDocument = { caseFileId: string; fileName: string };
+
+export async function uploadSarCaseDocument({
+  api,
+  request,
+  tokenService,
+  caseId,
+  file,
+  fileName,
+}: {
+  api: MarbleCoreApi;
+  request: Request;
+  tokenService: TokenService<string>;
+  caseId: string;
+  file: Blob;
+  fileName: string;
+}): Promise<UploadedSarCaseDocument> {
+  const authFetch = createFetchWithAuthMiddleware({
+    request,
+    tokenService,
+    getAuthorizationHeader: (token) => ({ name: 'Authorization', value: `Bearer ${token}` }),
+  });
+  const body = new FormData();
+  body.append('file[]', file, fileName);
+  const res = await authFetch(`${getServerEnv('MARBLE_API_URL')}${getCaseFileUploadEndpoint(caseId)}`, {
+    method: 'POST',
+    body,
+  });
+  if (!res.ok) throw new Error('Failed to upload case document');
+
+  const rawText = await res.text();
+  if (rawText.trim()) {
+    try {
+      const parsed = uploadedCaseFilesSchema.safeParse(JSON.parse(rawText));
+      if (parsed.success) {
+        const entry = Array.isArray(parsed.data)
+          ? parsed.data.at(-1)
+          : 'files' in parsed.data
+            ? parsed.data.files.at(-1)
+            : parsed.data;
+        if (entry) return { caseFileId: entry.id, fileName: entry.file_name || fileName };
+      }
+    } catch {
+      // Fall through to case lookup when the upload endpoint returns a non-JSON confirmation.
+    }
+  }
+
+  const caseDetail = await api.getCase(caseId);
+  const matched = [...caseDetail.files]
+    .filter((f) => f.file_name === fileName)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at))[0];
+  if (!matched) throw new Error('Uploaded case document could not be located');
+  return { caseFileId: matched.id, fileName: matched.file_name };
+}
+
+export async function updateSarStructuredContext(
+  api: MarbleCoreApi,
+  {
+    sarId,
+    version,
+    section,
+    text,
+    accept,
+  }: {
+    sarId: string;
+    version: number;
+    section: SarStructuredContextSectionKey;
+    text?: string;
+    accept?: boolean;
+  },
+): Promise<Sar> {
+  return adaptSar(
+    await api.updateSarStructuredContext(sarId, {
+      version,
+      section,
+      ...(text !== undefined ? { text } : {}),
+      ...(accept !== undefined ? { accept } : {}),
+    }),
+  );
+}
+
+export async function rewriteSarStructuredContextSection(
+  api: MarbleCoreApi,
+  {
+    sarId,
+    version,
+    section,
+    instructions,
+  }: {
+    sarId: string;
+    version: number;
+    section: SarStructuredContextSectionKey;
+    instructions?: string;
+  },
+): Promise<SarStructuredContextProposal> {
+  return adaptSarStructuredContextProposal(
+    await api.rewriteSarStructuredContextSection(sarId, section, {
+      version,
+      ...(instructions ? { instructions } : {}),
+    }),
+  );
+}
+
+export async function putSarConfidenceRating(
+  api: MarbleCoreApi,
+  {
+    sarId,
+    sectionKey,
+    rating,
+    note,
+  }: {
+    sarId: string;
+    sectionKey: string;
+    rating: SarConfidenceLevel;
+    note?: string | null;
+  },
+): Promise<Sar> {
+  return adaptSar(
+    await api.putSarConfidenceRating(sarId, sectionKey, {
+      rating,
+      ...(note !== undefined ? { note } : {}),
+    }),
+  );
 }

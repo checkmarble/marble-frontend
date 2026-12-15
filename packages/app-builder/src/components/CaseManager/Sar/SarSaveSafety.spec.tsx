@@ -1,8 +1,10 @@
-import { adaptSar } from '@app-builder/models/sar';
+import { adaptSar, type Sar } from '@app-builder/models/sar';
 import draftDto from '@app-builder/models/sar-fixtures/declaration.draft.json';
 import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
 import { adaptSarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
+import { updateSarStructuredContextFn } from '@app-builder/server-fns/sar';
+import { SAR_CAPABILITIES, SarCapabilitiesContext } from '@app-builder/services/sar-capabilities';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   createBrowserHistory,
@@ -23,7 +25,9 @@ import { SarStructuredContext } from './SarStructuredContext';
 
 vi.mock('@app-builder/server-fns/sar', () => ({
   markSarReviewedFn: vi.fn(),
+  rewriteSarStructuredContextSectionFn: vi.fn(),
   updateSarInputTextFn: vi.fn(),
+  updateSarStructuredContextFn: vi.fn(),
 }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('react-i18next', () => ({
@@ -170,5 +174,98 @@ describe('SAR edit safety and save progress', () => {
     const caseDialog = await screen.findByRole('dialog');
     fireEvent.click(within(caseDialog).getByRole('button', { name: 'sar:save.leave.discard' }));
     expect(await screen.findByText('Case principal page')).toBeTruthy();
+  });
+
+  it('protects unsaved edits in two-section Structured context (Analysis and Actions) until saved', async () => {
+    const queryClient = createClient();
+    const structuredDraft: Sar = {
+      ...baseDraft,
+      structuredContext: {
+        analysis: {
+          text: 'Initial analysis',
+          draftText: 'Initial analysis',
+          origin: 'llm',
+          reviewed: false,
+          humanValue: false,
+          maxLength: 15000,
+          updatedAt: null,
+        },
+        actions: {
+          text: 'Initial actions',
+          draftText: 'Initial actions',
+          origin: 'llm',
+          reviewed: false,
+          humanValue: false,
+          maxLength: 8000,
+          updatedAt: null,
+        },
+        composedMaxLength: 23000,
+        composedLength: 31,
+        rewriteSupported: false,
+      },
+    };
+    queryClient.setQueryData(sarQueryKey(structuredDraft.id), structuredDraft);
+    const savedSar: Sar = {
+      ...structuredDraft,
+      version: structuredDraft.version + 1,
+      structuredContext: {
+        ...structuredDraft.structuredContext!,
+        actions: {
+          ...structuredDraft.structuredContext!.actions,
+          text: 'Frozen account',
+          origin: 'manual',
+          humanValue: true,
+        },
+      },
+    };
+    vi.mocked(updateSarStructuredContextFn).mockResolvedValueOnce({ sar: savedSar });
+
+    const rootRoute = createRootRoute({ component: () => <Outlet /> });
+    const sarRoute = createRoute({
+      getParentRoute: () => rootRoute,
+      path: '/cases/s/$caseId/sar',
+      component: () => (
+        <SarCapabilitiesContext value={{ ...SAR_CAPABILITIES, structuredContext: true }}>
+          <SarLeaveGuard sarId={structuredDraft.id} />
+          <SarStructuredContext sar={structuredDraft} field={narrativeField} />
+        </SarCapabilitiesContext>
+      ),
+    });
+    const previousUrl = window.location.href;
+    window.history.replaceState(null, '', '/cases/s/case-1/sar');
+    const history = createBrowserHistory();
+    onTestFinished(() => {
+      history.destroy();
+      window.history.replaceState(null, '', previousUrl);
+    });
+    const router = createRouter({ routeTree: rootRoute.addChildren([sarRoute]), history });
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <Toaster />
+        <RouterProvider router={router} />
+      </QueryClientProvider>,
+    );
+
+    const actionsInput = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.actions' });
+    fireEvent.change(actionsInput, { target: { value: 'Frozen account' } });
+    const dirtyUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(dirtyUnload);
+    expect(dirtyUnload.defaultPrevented).toBe(true);
+
+    fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
+    await waitFor(() =>
+      expect(updateSarStructuredContextFn).toHaveBeenCalledWith({
+        data: {
+          sarId: structuredDraft.id,
+          version: structuredDraft.version,
+          section: 'actions',
+          text: 'Frozen account',
+        },
+      }),
+    );
+    const cleanUnload = new Event('beforeunload', { cancelable: true });
+    window.dispatchEvent(cleanUnload);
+    expect(cleanUnload.defaultPrevented).toBe(false);
   });
 });

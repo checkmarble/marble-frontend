@@ -1,5 +1,6 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { SAR_ACKNOWLEDGMENT_MAX_BYTES } from '@app-builder/models/sar';
+import { SAR_CASE_DOCUMENT_MAX_BYTES } from '@app-builder/models/sar-documents';
 import {
   addSarItem,
   answerSarQuestion,
@@ -18,27 +19,34 @@ import {
   getSarSelection,
   listCaseSars,
   listSarCandidates,
+  listSarDocuments,
   listSarExports,
   listSarFormats,
   listSarQuestions,
   listSarTransitions,
   markSarReviewed,
   navigateSar,
+  putSarConfidenceRating,
   putSarFormatParameters,
   removeSarItem,
   resumeSarJob,
+  rewriteSarStructuredContextSection,
   startSarReviewCheck,
   transitionSar,
+  updateSarDocuments,
   updateSarFields,
   updateSarInputText,
   updateSarSelection,
+  updateSarStructuredContext,
   uploadSarAcknowledgment,
+  uploadSarCaseDocument,
   withSarRefusal,
 } from '@app-builder/server/sar';
 import { hasSarGenerationEntitlement } from '@app-builder/services/entitlements';
 import { canEditSarSettings } from '@app-builder/services/navigation-access';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod/v4';
 
 function assertSarAvailable(entitlements: Parameters<typeof hasSarGenerationEntitlement>[0]) {
@@ -101,11 +109,11 @@ export const listCaseSarsFn = createServerFn({ method: 'GET' })
 
 export const createSarFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
-  .validator(z.object({ caseId: z.uuid(), formatKey: z.string().min(1) }))
+  .validator(z.object({ caseId: z.uuid(), formatKey: z.string().min(1), complementOf: z.uuid().optional() }))
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     // A case keeps at most one current SAR: the backend refuses a second one with `sar_current_exists`.
-    return withSarRefusal(() => createSar(context.api, data.caseId, data.formatKey));
+    return withSarRefusal(() => createSar(context.api, data.caseId, data.formatKey, data.complementOf));
   });
 
 export const getSarFn = createServerFn({ method: 'GET' })
@@ -373,4 +381,111 @@ export const getSarExportSnapshotFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSarExportSnapshot(context.api, data.sarId, data.exportId);
+  });
+
+const sarDocumentIdentitySchema = z.object({
+  documentNumber: z.string().max(100),
+  issuingAuthority: z.string().max(200),
+  issuingCountry: z.string().max(100),
+  issueDate: z.string().max(20),
+  expiryDate: z.string().max(20),
+});
+
+const sarDocumentUpdateSchema = z.object({
+  caseFileId: z.uuid(),
+  selected: z.boolean(),
+  deliveryMode: z.enum(['embedded_xml', 'zip_package', 'listed_only']).nullable().optional(),
+  attachmentType: z.string().max(100).nullable().optional(),
+  label: z.string().max(200).nullable().optional(),
+  identityDetails: sarDocumentIdentitySchema.nullable().optional(),
+});
+
+export const listSarDocumentsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator(z.object({ sarId: z.uuid() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return listSarDocuments(context.api, data.sarId);
+  });
+
+export const updateSarDocumentsFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(sarWriteSchema.extend({ updates: z.array(sarDocumentUpdateSchema).min(1).max(100) }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(() => updateSarDocuments(context.api, data));
+  });
+
+export const uploadSarCaseDocumentFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator((data: unknown) => {
+    if (!(data instanceof FormData)) throw new Error('Expected FormData');
+    const caseId = z.uuid().parse(data.get('caseId'));
+    const file = data.get('file');
+    if (!(file instanceof Blob) || file.size === 0 || file.size > SAR_CASE_DOCUMENT_MAX_BYTES) {
+      throw new Error('Expected a case document file');
+    }
+    const rawName = data.get('fileName');
+    const fileName =
+      typeof rawName === 'string' && rawName.trim()
+        ? rawName.trim()
+        : file instanceof File && file.name
+          ? file.name
+          : 'document';
+    return { caseId, file, fileName };
+  })
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return uploadSarCaseDocument({
+      api: context.api,
+      request: getRequest(),
+      tokenService: context.tokenService,
+      caseId: data.caseId,
+      file: data.file,
+      fileName: data.fileName,
+    });
+  });
+
+const sarStructuredContextSectionSchema = z.enum(['analysis', 'actions']);
+
+export const updateSarStructuredContextFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    sarWriteSchema.extend({
+      section: sarStructuredContextSectionSchema,
+      text: z.string().optional(),
+      accept: z.boolean().optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ sar: await updateSarStructuredContext(context.api, data) }));
+  });
+
+export const rewriteSarStructuredContextSectionFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    sarWriteSchema.extend({
+      section: sarStructuredContextSectionSchema,
+      instructions: z.string().trim().max(2000).optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ proposal: await rewriteSarStructuredContextSection(context.api, data) }));
+  });
+
+export const putSarConfidenceRatingFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(
+    z.object({
+      sarId: z.uuid(),
+      sectionKey: z.string().min(1).max(200),
+      rating: z.enum(['high', 'medium', 'low']),
+      note: z.string().trim().max(2000).nullable().optional(),
+    }),
+  )
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ sar: await putSarConfidenceRating(context.api, data) }));
   });

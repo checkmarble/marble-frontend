@@ -5,9 +5,11 @@ import {
   type Sar,
   type SarStatus,
   type SarSummary,
+  sarComplementReceiptReference,
   sarFormatFamily,
   sarSendBackComment,
 } from '@app-builder/models/sar';
+import { useCreateSarMutation } from '@app-builder/queries/sar/create-sar';
 import {
   type SarTransitionInput,
   useSarTransitionsQuery,
@@ -94,6 +96,14 @@ export function SarHistory({
                 </span>
                 {summary.receiptReference ? (
                   <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
+                ) : null}
+                {summary.complementOfId ? (
+                  <Tag color="blue" size="small">
+                    {(() => {
+                      const ref = sarComplementReceiptReference(summary, history);
+                      return ref ? t('sar:complement.of_receipt', { receipt: ref }) : t('sar:complement.tag');
+                    })()}
+                  </Tag>
                 ) : null}
               </div>
               <Button
@@ -220,6 +230,7 @@ export function SarNoteAction({
   sar,
   action,
   disabled = false,
+  describedBy,
   open,
   onOpenChange,
   primary = false,
@@ -227,6 +238,7 @@ export function SarNoteAction({
   sar: Sar;
   action: NoteAction;
   disabled?: boolean;
+  describedBy?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   primary?: boolean;
@@ -265,6 +277,7 @@ export function SarNoteAction({
         <Button
           disabled={disabled}
           variant={primary ? 'primary' : 'secondary'}
+          aria-describedby={describedBy}
           aria-keyshortcuts={primary ? 'Meta+Enter Control+Enter' : undefined}
         >
           {t(keys.button)}
@@ -334,4 +347,51 @@ export function SarCancelAction({ sar }: { sar: Sar }) {
   const [open, setOpen] = useState(false);
   if (!lifecycle || !isSarActionAllowed(sar, 'cancel')) return null;
   return <SarNoteAction sar={sar} action="cancel" open={open} onOpenChange={setOpen} />;
+}
+
+export function SarComplementTag({ sar }: { sar: Pick<Sar, 'complementOfId' | 'complementOfReceiptReference'> }) {
+  const { t } = useTranslation(['sar']);
+  const { complement } = useSarCapabilities();
+  if (!complement || !sar.complementOfId) return null;
+  return (
+    <Tag color="blue" size="small">
+      {sar.complementOfReceiptReference
+        ? t('sar:complement.of_receipt', { receipt: sar.complementOfReceiptReference })
+        : t('sar:complement.tag')}
+    </Tag>
+  );
+}
+
+export function SarDraftComplementAction({
+  sar,
+  onCreated,
+}: {
+  sar: Pick<Sar, 'id' | 'caseId' | 'formatKey'>;
+  onCreated: (created: Sar) => void;
+}) {
+  const { t } = useTranslation(['sar', 'common']);
+  const createSar = useCreateSarMutation(sar.caseId);
+
+  async function handleDraftComplement() {
+    if (createSar.isPending) return;
+    try {
+      const created = await createSar.mutateAsync({ formatKey: sar.formatKey, complementOf: sar.id });
+      if (created) onCreated(created);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      toast.error(t('common:errors.unknown'));
+    }
+  }
+
+  return (
+    <Button
+      variant="primary"
+      disabled={createSar.isPending}
+      aria-busy={createSar.isPending || undefined}
+      onClick={() => void handleDraftComplement()}
+    >
+      {createSar.isPending ? <Icon icon="spinner" className="size-4 animate-spin" aria-hidden /> : null}
+      {t('sar:complement.draft_button')}
+    </Button>
+  );
 }

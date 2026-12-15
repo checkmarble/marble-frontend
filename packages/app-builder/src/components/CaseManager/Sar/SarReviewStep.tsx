@@ -2,28 +2,62 @@ import { Callout } from '@app-builder/components/Callout';
 import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarExport, sarFilingBlockers, sarFormatFamily } from '@app-builder/models/sar';
+import { formatDocumentSize, type SarExportDocument } from '@app-builder/models/sar-documents';
+import {
+  actingConfidenceRatingRole,
+  sarConfidenceRatingsProgress,
+  sarRatableSections,
+} from '@app-builder/models/sar-ratings';
+import { useSarDocumentsQuery } from '@app-builder/queries/sar/documents';
 import { sarExportDownloadUrl, useSarExportContentQuery, useSarExportsQuery } from '@app-builder/queries/sar/exports';
-import { sarComingSoon, sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
+import {
+  canDraftSarComplement,
+  sarComingSoon,
+  sarReviewActions,
+  useSarCapabilities,
+} from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useIsMutating } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CtaV2ClassName, cn, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarConfidenceBlockersCallout, SarConfidenceRatingsPanel } from './SarConfidenceRatings';
+import { SarDocumentsTab } from './SarDocumentsTab';
 import { SarExportRecap } from './SarExportRecap';
 import { SarFileAction, SarFiledArtifacts, sarFilingBlockerKey } from './SarFiling';
-import { SarNoteAction, SarRecallAction } from './SarLifecycle';
+import { SarDraftComplementAction, SarNoteAction, SarRecallAction } from './SarLifecycle';
 import { SarXsdCheckPanel, SarXsdCheckSummary } from './SarXsdCheck';
 
 type SarReviewStepProps = {
   sar: Sar;
   onBack: () => void;
   onFixPath?: (path: string) => void;
+  hasCurrentSar?: boolean;
+  onComplementCreated?: (created: Sar) => void;
+  panelActionRequest?: number;
 };
 
-type ReviewView = 'report' | 'download';
+type ReviewView = 'report' | 'documents' | 'download';
 
-export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
+function toReviewView(
+  value: string,
+  { showRecap, showDocuments }: { showRecap: boolean; showDocuments: boolean },
+): ReviewView {
+  if (value === 'report' && showRecap) return 'report';
+  if (value === 'documents' && showDocuments) return 'documents';
+  return 'download';
+}
+
+export function SarReviewStep({
+  sar,
+  onBack,
+  onFixPath,
+  hasCurrentSar = false,
+  onComplementCreated,
+  panelActionRequest = 0,
+}: SarReviewStepProps) {
   const { t } = useTranslation(['sar', 'common']);
   const capabilities = useSarCapabilities();
   const formatDateTime = useFormatDateTime();
@@ -37,11 +71,35 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
   const contentQuery = useSarExportContentQuery(sar.id, activeExport?.id ?? null);
   const exporting = useIsMutating({ mutationKey: ['sar', 'create-export', sar.id] }) > 0;
   const showRecap = capabilities.exportRecap;
-  const [view, setView] = useState<ReviewView>(showRecap && sar.status !== 'filed' ? 'report' : 'download');
+  const showDocuments = capabilities.documents;
+  const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: showDocuments });
+  const schemaQuery = useSarSchemaQuery(sar.formatKey, { enabled: capabilities.confidenceRatings });
+
+  const [view, setView] = useState<ReviewView>(
+    showRecap && sar.status !== 'filed' ? 'report' : showDocuments && sar.status !== 'filed' ? 'documents' : 'download',
+  );
+
+  const linkedDocumentsCount =
+    documentsQuery.data?.documents.filter((doc) => doc.selected).length ?? sar.linkedDocumentsCount ?? 0;
+  const frozenDocuments: SarExportDocument[] | undefined = documentsQuery.data
+    ? documentsQuery.data.documents
+        .filter((doc) => doc.selected)
+        .map((doc) => ({
+          caseFileId: doc.caseFileId,
+          fileName: doc.fileName,
+          mimeType: doc.mimeType,
+          size: doc.size,
+          attachmentType: doc.attachmentType,
+          label: doc.label,
+          deliveryMode: doc.deliveryMode,
+        }))
+    : undefined;
 
   const { canFile, canSendForReview, canSendBack, canRecall, primary } = sarReviewActions(sar, capabilities);
+  const canComplement = Boolean(onComplementCreated) && canDraftSarComplement(sar, capabilities, hasCurrentSar);
   const soon = sarComingSoon(sar, capabilities);
   const soonNoteId = useId();
+  const ratingsBlockerId = useId();
   const soonNote =
     soon.validation && soon.filing
       ? 'sar:soon.review_actions'
@@ -50,11 +108,28 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
         : soon.validation
           ? 'sar:soon.validation'
           : null;
-  const filingBlockers = sarFilingBlockers({ sar, selected: activeExport, latest });
+
+  const ratableSections = capabilities.confidenceRatings ? sarRatableSections(sar, schemaQuery.data) : [];
+  const actingRole = actingConfidenceRatingRole(sar, capabilities);
+  const ratingsProgress =
+    actingRole && ratableSections.length > 0
+      ? sarConfidenceRatingsProgress({ sections: ratableSections, ratings: sar.confidenceRatings, role: actingRole })
+      : null;
+  const ratingsBlocked = Boolean(ratingsProgress && !ratingsProgress.complete);
+
+  const filingBlockers = sarFilingBlockers({
+    sar,
+    selected: activeExport,
+    latest,
+    documentsInvalidated: documentsQuery.data?.exportInvalidated ?? false,
+  });
   const [fileOpen, setFileOpen] = useState(false);
   const [sendOpen, setSendOpen] = useState(false);
   const [sendBackOpen, setSendBackOpen] = useState(false);
-  const primaryEnabled = !exporting && primary !== null && (primary !== 'file' || filingBlockers.length === 0);
+  const sendBlocked = exporting || ratingsBlocked;
+  const fileBlocked = exporting || filingBlockers.length > 0 || ratingsBlocked;
+  const primaryEnabled =
+    !exporting && !ratingsBlocked && primary !== null && (primary !== 'file' || filingBlockers.length === 0);
 
   useShortcuts([
     {
@@ -64,11 +139,24 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
     },
   ]);
 
+  useEffect(() => {
+    if (panelActionRequest === 0 || !primaryEnabled) return;
+    if (primary === 'file') setFileOpen(true);
+    else if (primary === 'send_for_review') setSendOpen(true);
+  }, [panelActionRequest, primary, primaryEnabled]);
+
+  const extraArtifacts = activeExport?.artifacts.filter((artifact) => artifact.kind !== 'xml') ?? [];
+
   const downloadView = activeExport ? (
     <>
       {activeExport.version < sar.version ? (
         <Callout role="status" color="orange" icon="warning" className="shrink-0">
           {t('sar:review.outdated', { exported: activeExport.version, current: sar.version })}
+        </Callout>
+      ) : null}
+      {documentsQuery.data?.exportInvalidated ? (
+        <Callout role="status" color="orange" icon="warning" className="shrink-0">
+          {t('sar:documents.export_invalidated')}
         </Callout>
       ) : null}
       <Card
@@ -121,6 +209,39 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
         </div>
       </Card>
 
+      {extraArtifacts.length > 0 ? (
+        <section aria-label={t('sar:review.artifacts_title')} className="flex flex-col gap-sm">
+          <Typo variant="subtitle1">{t('sar:review.artifacts_title')}</Typo>
+          <ul className="border-grey-border divide-grey-border divide-y rounded-md border">
+            {extraArtifacts.map((artifact) => {
+              const sizeLabel = formatDocumentSize(artifact.size);
+              return (
+                <li
+                  key={`${artifact.kind}-${artifact.fileName}`}
+                  className="flex flex-wrap items-center justify-between gap-sm px-md py-sm text-s"
+                >
+                  <span className="flex items-center gap-sm">
+                    <Icon icon="attachment" className="text-grey-secondary size-4" aria-hidden />
+                    <span className="font-mono">{artifact.fileName}</span>
+                    {sizeLabel ? <span className="text-grey-secondary text-xs">{sizeLabel}</span> : null}
+                  </span>
+                  {artifact.downloadPath ? (
+                    <a
+                      href={artifact.downloadPath}
+                      download
+                      className={CtaV2ClassName({ variant: 'secondary', appearance: 'link', size: 'small' })}
+                    >
+                      <Icon icon="download" className="size-4" />
+                      {t('sar:documents.download')}
+                    </a>
+                  ) : null}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ) : null}
+
       <section aria-label={t('sar:review.exports.title')} className="flex flex-col gap-sm">
         <Typo variant="subtitle1">{t('sar:review.exports.title')}</Typo>
         <ul className="border-grey-border divide-grey-border divide-y rounded-md border">
@@ -169,6 +290,8 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
     </>
   ) : null;
 
+  const showTabs = showRecap || showDocuments;
+
   return (
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-lg overflow-y-auto overscroll-y-contain p-md">
@@ -177,7 +300,13 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
             {t('sar:export.in_progress')}
           </Callout>
         ) : null}
-        {capabilities.filing ? <SarFiledArtifacts sar={sar} exports={exports} /> : null}
+        {capabilities.filing ? (
+          <SarFiledArtifacts
+            sar={sar}
+            exports={exports}
+            frozenDocuments={showDocuments ? frozenDocuments : undefined}
+          />
+        ) : null}
         {capabilities.exportChecks && activeExport ? (
           <SarXsdCheckPanel check={activeExport.xsdCheck} onFixPath={isSarLocked(sar) ? undefined : onFixPath} />
         ) : null}
@@ -186,27 +315,45 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
             {t('sar:soon.export_checks')}
           </Callout>
         ) : null}
+        {capabilities.confidenceRatings && ratableSections.length > 0 ? (
+          <SarConfidenceRatingsPanel sar={sar} sections={ratableSections} progress={ratingsProgress} />
+        ) : null}
         {exportsQuery.isPending ? (
           <Spinner className="size-6" />
         ) : exportsQuery.isError ? (
           <p className="text-s text-red-primary">{t('common:global_error')}</p>
         ) : !activeExport ? (
           <p className="text-s text-grey-secondary">{t('sar:review.empty')}</p>
-        ) : showRecap ? (
+        ) : showTabs ? (
           <>
             <Tabs
               variant="pills"
               value={view}
-              onValueChange={(next) => setView(next === 'report' ? 'report' : 'download')}
+              onValueChange={(next) => setView(toReviewView(next, { showRecap, showDocuments }))}
             >
-              <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button>
+              {showRecap ? <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button> : null}
+              {showDocuments ? (
+                <Tabs.Button value="documents">
+                  {t('sar:review.tabs.documents')}
+                  <Tabs.Count>{linkedDocumentsCount}</Tabs.Count>
+                </Tabs.Button>
+              ) : null}
               <Tabs.Button value="download">{t('sar:review.tabs.download')}</Tabs.Button>
             </Tabs>
-            {view === 'report' ? <SarExportRecap sar={sar} selected={activeExport} /> : downloadView}
+            {view === 'report' && showRecap ? (
+              <SarExportRecap sar={sar} selected={activeExport} />
+            ) : view === 'documents' && showDocuments ? (
+              <SarDocumentsTab sar={sar} />
+            ) : (
+              downloadView
+            )}
           </>
         ) : (
           downloadView
         )}
+        {ratingsProgress && !ratingsProgress.complete && (canSendForReview || canFile) ? (
+          <SarConfidenceBlockersCallout id={ratingsBlockerId} progress={ratingsProgress} />
+        ) : null}
         {canFile && filingBlockers.length > 0 ? (
           <Callout
             role="status"
@@ -246,6 +393,9 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
               {t('sar:filing.mark_as_filed')}
             </Button>
           ) : null}
+          {canComplement && onComplementCreated ? (
+            <SarDraftComplementAction sar={sar} onCreated={onComplementCreated} />
+          ) : null}
           {canRecall ? <SarRecallAction sar={sar} /> : null}
           {canSendBack ? (
             <SarNoteAction sar={sar} action="send_back" open={sendBackOpen} onOpenChange={setSendBackOpen} />
@@ -254,7 +404,8 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
             <SarNoteAction
               sar={sar}
               action="send_for_review"
-              disabled={exporting}
+              disabled={sendBlocked}
+              describedBy={ratingsBlocked ? ratingsBlockerId : undefined}
               open={sendOpen}
               onOpenChange={setSendOpen}
               primary={primary === 'send_for_review'}
@@ -265,7 +416,8 @@ export function SarReviewStep({ sar, onBack, onFixPath }: SarReviewStepProps) {
               key={activeExport?.id}
               sar={sar}
               selected={activeExport}
-              blocked={filingBlockers.length > 0 || exporting}
+              blocked={fileBlocked}
+              describedBy={ratingsBlocked ? ratingsBlockerId : undefined}
               label={sar.status === 'in_review' ? t('sar:filing.file') : t('sar:filing.mark_as_filed')}
               open={fileOpen}
               onOpenChange={setFileOpen}

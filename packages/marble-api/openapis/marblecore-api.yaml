@@ -233,6 +233,14 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1acknowledgments~1{acknowledgmentId}~1download
   /sar-declarations/{declarationId}/exports/{exportId}/snapshot:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1exports~1{exportId}~1snapshot
+  /sar-declarations/{declarationId}/documents:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1documents
+  /sar-declarations/{declarationId}/structured-context:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1structured-context
+  /sar-declarations/{declarationId}/structured-context/{section}/rewrite:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1structured-context~1{section}~1rewrite
+  /sar-declarations/{declarationId}/confidence-ratings/{sectionKey}:
+    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1confidence-ratings~1{sectionKey}
 
   # TAGS
 

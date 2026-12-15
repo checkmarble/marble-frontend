@@ -1144,6 +1144,179 @@
       '404':
         $ref: '#/components/responses/SarError'
 
+/sar-declarations/{declarationId}/documents:
+  get:
+    tags:
+      - SAR generation
+    summary: List case files and their SAR attachment metadata and limits
+    description: Proposed in MAR-2545 (MAR-2547), not served yet.
+    operationId: listSarDocuments
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: Case files, link state, attachment metadata and format constraints
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDocumentsResponseDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+  patch:
+    tags:
+      - SAR generation
+    summary: Select, deselect or update attachment details of case files on a SAR
+    description: Proposed in MAR-2545 (MAR-2547), not served yet.
+    operationId: updateSarDocuments
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateDocumentsBodyDto'
+    responses:
+      '200':
+        description: The updated SAR and document list
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarUpdateDocumentsResponseDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/structured-context:
+  put:
+    tags:
+      - SAR generation
+    summary: Edit or accept one section (Analysis or Actions) of Structured context
+    description: Proposed in MAR-2545 (MAR-2547), not served yet. The backend composes the Format output.
+    operationId: updateSarStructuredContext
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarUpdateStructuredContextBodyDto'
+    responses:
+      '200':
+        description: The updated declaration
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/structured-context/{section}/rewrite:
+  post:
+    tags:
+      - SAR generation
+    summary: Ask the Case Agent for a proposed revision of Analysis or Actions
+    description: Proposed in MAR-2545 (MAR-2547), not served yet. Returns a proposal without writing it.
+    operationId: rewriteSarStructuredContextSection
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: section
+        in: path
+        required: true
+        schema:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarRewriteStructuredContextBodyDto'
+    responses:
+      '200':
+        description: The Case Agent proposal for this section
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarStructuredContextProposalDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
+/sar-declarations/{declarationId}/confidence-ratings/{sectionKey}:
+  put:
+    tags:
+      - SAR generation
+    summary: Record the acting user's Confidence rating for one SAR section
+    description: Proposed in MAR-2545 (MAR-2547), not served yet. Does not modify locked SAR content or bump version.
+    operationId: putSarConfidenceRating
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+      - name: sectionKey
+        in: path
+        required: true
+        schema:
+          type: string
+    requestBody:
+      required: true
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarPutConfidenceRatingBodyDto'
+    responses:
+      '200':
+        description: The updated declaration with the recorded rating
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarDeclarationDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
 components:
   parameters:
     caseId:
@@ -1757,6 +1930,27 @@ components:
         cancel_reason:
           type: string
           nullable: true
+        structured_context:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarStructuredContextDto'
+        confidence_ratings:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarConfidenceRatingDto'
+        rating_sections:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarRatingSectionDto'
+        linked_documents_count:
+          type: integer
+        complement_of:
+          type: string
+          format: uuid
+          nullable: true
+        complement_of_receipt_reference:
+          type: string
+          nullable: true
 
     SarDeclarationSummaryDto:
       type: object
@@ -1791,6 +1985,13 @@ components:
           type: string
           format: date-time
           nullable: true
+        complement_of:
+          type: string
+          format: uuid
+          nullable: true
+        complement_of_receipt_reference:
+          type: string
+          nullable: true
 
     SarCreateDeclarationBodyDto:
       type: object
@@ -1798,6 +1999,10 @@ components:
       properties:
         format_key:
           type: string
+        complement_of:
+          type: string
+          format: uuid
+          description: Optional Filed SAR id to start a pre-filled Complement from.
 
     SarFieldInputDto:
       type: object
@@ -1924,6 +2129,14 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/SarXsdCheckDto'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarExportDocumentDto'
+        artifacts:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarExportArtifactDto'
 
     SarLinkOptionDto:
       type: object
@@ -2199,7 +2412,7 @@ components:
 
     SarDeclarationActionDto:
       type: string
-      enum: [send_for_review, recall, send_back, file, cancel]
+      enum: [send_for_review, recall, send_back, file, cancel, draft_complement]
 
     SarAcknowledgmentDto:
       type: object
@@ -2241,6 +2454,11 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/SarAcknowledgmentDto'
+        documents:
+          type: array
+          description: Frozen list of supporting documents attached at filing.
+          items:
+            $ref: '#/components/schemas/SarExportDocumentDto'
 
     SarTransitionDto:
       type: object
@@ -2358,3 +2576,330 @@ components:
           type: string
         document:
           $ref: '#/components/schemas/SarDocumentDto'
+
+    SarDocumentDeliveryModeDto:
+      type: string
+      enum: [embedded_xml, zip_package, listed_only]
+
+    SarDocumentIdentityDetailsDto:
+      type: object
+      properties:
+        document_number:
+          type: string
+          nullable: true
+        issuing_authority:
+          type: string
+          nullable: true
+        issuing_country:
+          type: string
+          nullable: true
+        issue_date:
+          type: string
+          format: date
+          nullable: true
+        expiry_date:
+          type: string
+          format: date
+          nullable: true
+
+    SarDocumentConstraintsDto:
+      type: object
+      properties:
+        max_count:
+          type: integer
+          nullable: true
+        max_file_size_bytes:
+          type: integer
+          nullable: true
+        max_total_size_bytes:
+          type: integer
+          nullable: true
+        allowed_mime_types:
+          type: array
+          items:
+            type: string
+        label_max_length:
+          type: integer
+          nullable: true
+        type_code_list:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarFactCodeListDto'
+        identity_type_codes:
+          type: array
+          items:
+            type: string
+
+    SarDeclarationDocumentDto:
+      type: object
+      required: [case_file_id, file_name, mime_type, source, created_at, selected]
+      properties:
+        case_file_id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        size:
+          type: integer
+          nullable: true
+        source:
+          type: string
+          enum: [case_file, comment, screening, uploaded]
+        source_label:
+          type: string
+          nullable: true
+        created_at:
+          type: string
+          format: date-time
+        selected:
+          type: boolean
+        delivery_mode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+        attachment_type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        identity_details:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentIdentityDetailsDto'
+
+    SarDocumentsResponseDto:
+      type: object
+      required: [version, frozen, delivery_modes, constraints, documents]
+      properties:
+        version:
+          type: integer
+        frozen:
+          type: boolean
+        delivery_modes:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+        constraints:
+          $ref: '#/components/schemas/SarDocumentConstraintsDto'
+        documents:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDeclarationDocumentDto'
+        export_invalidated:
+          type: boolean
+
+    SarDocumentUpdateDto:
+      type: object
+      required: [case_file_id, selected]
+      properties:
+        case_file_id:
+          type: string
+          format: uuid
+        selected:
+          type: boolean
+        delivery_mode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+        attachment_type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        identity_details:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentIdentityDetailsDto'
+
+    SarUpdateDocumentsBodyDto:
+      type: object
+      required: [version, updates]
+      properties:
+        version:
+          type: integer
+        updates:
+          type: array
+          items:
+            $ref: '#/components/schemas/SarDocumentUpdateDto'
+
+    SarUpdateDocumentsResponseDto:
+      type: object
+      required: [sar, documents]
+      properties:
+        sar:
+          $ref: '#/components/schemas/SarDeclarationDto'
+        documents:
+          $ref: '#/components/schemas/SarDocumentsResponseDto'
+
+    SarExportDocumentDto:
+      type: object
+      required: [case_file_id, file_name, mime_type]
+      properties:
+        case_file_id:
+          type: string
+          format: uuid
+        file_name:
+          type: string
+        mime_type:
+          type: string
+        size:
+          type: integer
+          nullable: true
+        attachment_type:
+          type: string
+          nullable: true
+        label:
+          type: string
+          nullable: true
+        delivery_mode:
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarDocumentDeliveryModeDto'
+
+    SarExportArtifactDto:
+      type: object
+      required: [kind, file_name]
+      properties:
+        kind:
+          type: string
+          enum: [xml, package, manifest]
+        file_name:
+          type: string
+        size:
+          type: integer
+          nullable: true
+        download_path:
+          type: string
+          nullable: true
+
+    SarStructuredContextSectionKeyDto:
+      type: string
+      enum: [analysis, actions]
+
+    SarStructuredContextSectionDto:
+      type: object
+      required: [text, origin, reviewed]
+      properties:
+        text:
+          type: string
+        draft_text:
+          type: string
+          nullable: true
+        origin:
+          type: string
+          enum: [llm, manual]
+        reviewed:
+          type: boolean
+        human_value:
+          type: boolean
+        max_length:
+          type: integer
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    SarStructuredContextDto:
+      type: object
+      required: [analysis, actions]
+      properties:
+        analysis:
+          $ref: '#/components/schemas/SarStructuredContextSectionDto'
+        actions:
+          $ref: '#/components/schemas/SarStructuredContextSectionDto'
+        composed_max_length:
+          type: integer
+          nullable: true
+        composed_length:
+          type: integer
+          nullable: true
+        rewrite_supported:
+          type: boolean
+
+    SarUpdateStructuredContextBodyDto:
+      type: object
+      required: [version, section]
+      properties:
+        version:
+          type: integer
+        section:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+        text:
+          type: string
+        accept:
+          type: boolean
+
+    SarRewriteStructuredContextBodyDto:
+      type: object
+      required: [version]
+      properties:
+        version:
+          type: integer
+        instructions:
+          type: string
+          maxLength: 2000
+
+    SarStructuredContextProposalDto:
+      type: object
+      required: [section, proposed_text]
+      properties:
+        section:
+          $ref: '#/components/schemas/SarStructuredContextSectionKeyDto'
+        proposed_text:
+          type: string
+        rationale:
+          type: string
+          nullable: true
+
+    SarConfidenceLevelDto:
+      type: string
+      enum: [high, medium, low]
+
+    SarConfidenceRatingRoleDto:
+      type: string
+      enum: [analyst, validator]
+
+    SarConfidenceRatingDto:
+      type: object
+      required: [section_key, role, user_id, rating, updated_at]
+      properties:
+        section_key:
+          type: string
+        role:
+          $ref: '#/components/schemas/SarConfidenceRatingRoleDto'
+        user_id:
+          type: string
+          format: uuid
+        rating:
+          $ref: '#/components/schemas/SarConfidenceLevelDto'
+        note:
+          type: string
+          nullable: true
+        updated_at:
+          type: string
+          format: date-time
+
+    SarRatingSectionDto:
+      type: object
+      required: [key, label]
+      properties:
+        key:
+          type: string
+        label:
+          type: string
+
+    SarPutConfidenceRatingBodyDto:
+      type: object
+      required: [rating]
+      properties:
+        rating:
+          $ref: '#/components/schemas/SarConfidenceLevelDto'
+        note:
+          type: string
+          maxLength: 2000
+          nullable: true

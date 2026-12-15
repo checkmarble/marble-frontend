@@ -125,25 +125,35 @@ function SarDraftStepReady({
 
   const effectiveJump = pendingFieldJump ?? localJump;
 
-  useEffect(() => {
-    if (!effectiveJump || (narrative && effectiveJump.path === narrative.template)) return;
-    if (tab !== 'facts') onTabChange('facts');
-  }, [effectiveJump, narrative, onTabChange, tab]);
+  const isContextPath = useCallback(
+    (path: string) =>
+      (narrative !== null && path === narrative.template) ||
+      path === 'structured_context' ||
+      path === 'structured_context.analysis' ||
+      path === 'structured_context.actions',
+    [narrative],
+  );
 
   useEffect(() => {
-    if (!effectiveJump || !narrative || effectiveJump.path !== narrative.template) return;
+    if (!effectiveJump || isContextPath(effectiveJump.path)) return;
+    if (tab !== 'facts') onTabChange('facts');
+  }, [effectiveJump, isContextPath, onTabChange, tab]);
+
+  useEffect(() => {
+    if (!effectiveJump || !narrative || !isContextPath(effectiveJump.path)) return;
     if (tab !== 'context') {
       onTabChange('context');
       return;
     }
-    const textarea = document.getElementById('sar-summary');
+    const targetId = effectiveJump.path === 'structured_context.actions' ? 'sar-actions' : 'sar-summary';
+    const textarea = document.getElementById(targetId) ?? document.getElementById('sar-summary');
     if (textarea) {
       textarea.scrollIntoView({ block: 'center', behavior: 'smooth' });
       textarea.focus();
     }
     if (pendingFieldJump) onFieldJumpHandled();
     else setLocalJump(null);
-  }, [effectiveJump, narrative, onFieldJumpHandled, onTabChange, pendingFieldJump, tab]);
+  }, [effectiveJump, isContextPath, narrative, onFieldJumpHandled, onTabChange, pendingFieldJump, tab]);
 
   const handleRecheck = async () => {
     try {
@@ -179,14 +189,14 @@ function SarDraftStepReady({
 
   const handleFixField = useCallback(
     (path: string) => {
-      if (narrative && path === narrative.template) {
+      if (isContextPath(path)) {
         onTabChange('context');
       } else if (tab !== 'facts') {
         onTabChange('facts');
       }
       setLocalJump({ path, nonce: Date.now() });
     },
-    [narrative, onTabChange, tab],
+    [isContextPath, onTabChange, tab],
   );
 
   const blockerGroups = useMemo(

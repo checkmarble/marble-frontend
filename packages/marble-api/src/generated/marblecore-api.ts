@@ -1052,9 +1052,13 @@ export type SarDeclarationSummaryDto = {
     filed_at?: string | null;
     receipt_reference?: string | null;
     cancelled_at?: string | null;
+    complement_of?: string | null;
+    complement_of_receipt_reference?: string | null;
 };
 export type SarCreateDeclarationBodyDto = {
     format_key: string;
+    /** Optional Filed SAR id to start a pre-filled Complement from. */
+    complement_of?: string;
 };
 export type SarJobStatusDto = "pending" | "running" | "done" | "failed";
 export type SarGenerationStateDto = {
@@ -1111,13 +1115,23 @@ export type SarTodoDto = {
     };
     ref_id?: string;
 };
-export type SarDeclarationActionDto = "send_for_review" | "recall" | "send_back" | "file" | "cancel";
+export type SarDeclarationActionDto = "send_for_review" | "recall" | "send_back" | "file" | "cancel" | "draft_complement";
 export type SarAcknowledgmentDto = {
     id: string;
     file_name: string;
     content_type?: string;
     size?: number;
     created_at: string;
+};
+export type SarDocumentDeliveryModeDto = "embedded_xml" | "zip_package" | "listed_only";
+export type SarExportDocumentDto = {
+    case_file_id: string;
+    file_name: string;
+    mime_type: string;
+    size?: number | null;
+    attachment_type?: string | null;
+    label?: string | null;
+    delivery_mode?: (SarDocumentDeliveryModeDto) | null;
 };
 export type SarFilingDto = {
     export_id: string;
@@ -1127,6 +1141,38 @@ export type SarFilingDto = {
     filed_by: string;
     recorded_at?: string;
     acknowledgment: (SarAcknowledgmentDto) | null;
+    /** Frozen list of supporting documents attached at filing. */
+    documents?: SarExportDocumentDto[];
+};
+export type SarStructuredContextSectionDto = {
+    text: string;
+    draft_text?: string | null;
+    origin: "llm" | "manual";
+    reviewed: boolean;
+    human_value?: boolean;
+    max_length?: number | null;
+    updated_at?: string | null;
+};
+export type SarStructuredContextDto = {
+    analysis: SarStructuredContextSectionDto;
+    actions: SarStructuredContextSectionDto;
+    composed_max_length?: number | null;
+    composed_length?: number | null;
+    rewrite_supported?: boolean;
+};
+export type SarConfidenceRatingRoleDto = "analyst" | "validator";
+export type SarConfidenceLevelDto = "high" | "medium" | "low";
+export type SarConfidenceRatingDto = {
+    section_key: string;
+    role: SarConfidenceRatingRoleDto;
+    user_id: string;
+    rating: SarConfidenceLevelDto;
+    note?: string | null;
+    updated_at: string;
+};
+export type SarRatingSectionDto = {
+    key: string;
+    label: string;
 };
 export type SarDeclarationDto = {
     id: string;
@@ -1161,6 +1207,12 @@ export type SarDeclarationDto = {
     cancelled_at?: string | null;
     cancelled_by?: string | null;
     cancel_reason?: string | null;
+    structured_context?: (SarStructuredContextDto) | null;
+    confidence_ratings?: SarConfidenceRatingDto[];
+    rating_sections?: SarRatingSectionDto[];
+    linked_documents_count?: number;
+    complement_of?: string | null;
+    complement_of_receipt_reference?: string | null;
 };
 export type SarFieldInputDto = {
     path: string;
@@ -1196,6 +1248,12 @@ export type SarXsdCheckDto = {
     status: "passed" | "failed";
     errors: SarXsdErrorDto[];
 };
+export type SarExportArtifactDto = {
+    kind: "xml" | "package" | "manifest";
+    file_name: string;
+    size?: number | null;
+    download_path?: string | null;
+};
 export type SarExportDto = {
     id: string;
     declaration_id: string;
@@ -1205,6 +1263,8 @@ export type SarExportDto = {
     created_at: string;
     /** Proposed in MAR-2545. The check of the file against the format's XSD; absent when it did not run. */
     xsd_check?: (SarXsdCheckDto) | null;
+    documents?: SarExportDocumentDto[];
+    artifacts?: SarExportArtifactDto[];
 };
 export type SarVersionBodyDto = {
     version: number;
@@ -1357,6 +1417,80 @@ export type SarExportSnapshotDto = {
     declaration_version: number;
     format_key: string;
     document: SarDocumentDto;
+};
+export type SarDocumentConstraintsDto = {
+    max_count?: number | null;
+    max_file_size_bytes?: number | null;
+    max_total_size_bytes?: number | null;
+    allowed_mime_types?: string[];
+    label_max_length?: number | null;
+    type_code_list?: (SarFactCodeListDto) | null;
+    identity_type_codes?: string[];
+};
+export type SarDocumentIdentityDetailsDto = {
+    document_number?: string | null;
+    issuing_authority?: string | null;
+    issuing_country?: string | null;
+    issue_date?: string | null;
+    expiry_date?: string | null;
+};
+export type SarDeclarationDocumentDto = {
+    case_file_id: string;
+    file_name: string;
+    mime_type: string;
+    size?: number | null;
+    source: "case_file" | "comment" | "screening" | "uploaded";
+    source_label?: string | null;
+    created_at: string;
+    selected: boolean;
+    delivery_mode?: (SarDocumentDeliveryModeDto) | null;
+    attachment_type?: string | null;
+    label?: string | null;
+    identity_details?: (SarDocumentIdentityDetailsDto) | null;
+};
+export type SarDocumentsResponseDto = {
+    version: number;
+    frozen: boolean;
+    delivery_modes: SarDocumentDeliveryModeDto[];
+    constraints: SarDocumentConstraintsDto;
+    documents: SarDeclarationDocumentDto[];
+    export_invalidated?: boolean;
+};
+export type SarDocumentUpdateDto = {
+    case_file_id: string;
+    selected: boolean;
+    delivery_mode?: (SarDocumentDeliveryModeDto) | null;
+    attachment_type?: string | null;
+    label?: string | null;
+    identity_details?: (SarDocumentIdentityDetailsDto) | null;
+};
+export type SarUpdateDocumentsBodyDto = {
+    version: number;
+    updates: SarDocumentUpdateDto[];
+};
+export type SarUpdateDocumentsResponseDto = {
+    sar: SarDeclarationDto;
+    documents: SarDocumentsResponseDto;
+};
+export type SarStructuredContextSectionKeyDto = "analysis" | "actions";
+export type SarUpdateStructuredContextBodyDto = {
+    version: number;
+    section: SarStructuredContextSectionKeyDto;
+    text?: string;
+    accept?: boolean;
+};
+export type SarRewriteStructuredContextBodyDto = {
+    version: number;
+    instructions?: string;
+};
+export type SarStructuredContextProposalDto = {
+    section: SarStructuredContextSectionKeyDto;
+    proposed_text: string;
+    rationale?: string | null;
+};
+export type SarPutConfidenceRatingBodyDto = {
+    rating: SarConfidenceLevelDto;
+    note?: string | null;
 };
 export type Tag = {
     id: string;
@@ -5357,6 +5491,138 @@ export function getSarExportSnapshot(declarationId: string, exportId: string, op
     }>(`/sar-declarations/${encodeURIComponent(declarationId)}/exports/${encodeURIComponent(exportId)}/snapshot`, {
         ...opts
     }));
+}
+/**
+ * List case files and their SAR attachment metadata and limits
+ */
+export function listSarDocuments(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDocumentsResponseDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/documents`, {
+        ...opts
+    }));
+}
+/**
+ * Select, deselect or update attachment details of case files on a SAR
+ */
+export function updateSarDocuments(declarationId: string, sarUpdateDocumentsBodyDto: SarUpdateDocumentsBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarUpdateDocumentsResponseDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/documents`, oazapfts.json({
+        ...opts,
+        method: "PATCH",
+        body: sarUpdateDocumentsBodyDto
+    })));
+}
+/**
+ * Edit or accept one section (Analysis or Actions) of Structured context
+ */
+export function updateSarStructuredContext(declarationId: string, sarUpdateStructuredContextBodyDto: SarUpdateStructuredContextBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/structured-context`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: sarUpdateStructuredContextBodyDto
+    })));
+}
+/**
+ * Ask the Case Agent for a proposed revision of Analysis or Actions
+ */
+export function rewriteSarStructuredContextSection(declarationId: string, section: SarStructuredContextSectionKeyDto, sarRewriteStructuredContextBodyDto: SarRewriteStructuredContextBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarStructuredContextProposalDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/structured-context/${encodeURIComponent(section)}/rewrite`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body: sarRewriteStructuredContextBodyDto
+    })));
+}
+/**
+ * Record the acting user's Confidence rating for one SAR section
+ */
+export function putSarConfidenceRating(declarationId: string, sectionKey: string, sarPutConfidenceRatingBodyDto: SarPutConfidenceRatingBodyDto, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: SarDeclarationDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/confidence-ratings/${encodeURIComponent(sectionKey)}`, oazapfts.json({
+        ...opts,
+        method: "PUT",
+        body: sarPutConfidenceRatingBodyDto
+    })));
 }
 /**
  * List tags

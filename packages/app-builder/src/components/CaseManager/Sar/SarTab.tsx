@@ -24,7 +24,7 @@ import { Icon } from 'ui-icons';
 import { CreateSarPopover } from './CreateSarPopover';
 import { SarDraftStep } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
-import { SarCancelAction, SarHistory, SarStateBanner, SarStatusTag } from './SarLifecycle';
+import { SarCancelAction, SarComplementTag, SarHistory, SarStateBanner, SarStatusTag } from './SarLifecycle';
 import { SarReviewStep } from './SarReviewStep';
 import { SarShortcutHelp } from './SarShortcutHelp';
 import { SarSidePanel, type SarSidePanelTab } from './SarSidePanel';
@@ -94,6 +94,11 @@ export function SarTab({
       <SarWorkspace
         key={shownId}
         sarId={shownId}
+        hasCurrentSar={current !== null}
+        onComplementCreated={(created) => {
+          onSearchChange({ step: created.generation ? 'draft' : 'inputs' });
+          onCaseChanged?.();
+        }}
         dataModel={dataModel}
         search={search}
         onSearchChange={changeSearch}
@@ -171,6 +176,8 @@ function SarSkeleton() {
 
 function SarWorkspace({
   sarId,
+  hasCurrentSar,
+  onComplementCreated,
   dataModel,
   search,
   onSearchChange,
@@ -178,7 +185,11 @@ function SarWorkspace({
   canEditFormatParameters,
   caseDetail,
   caseClients,
-}: Omit<SarTabProps, 'caseId' | 'inboxName' | 'onCaseChanged'> & { sarId: string }) {
+}: Omit<SarTabProps, 'caseId' | 'inboxName' | 'onCaseChanged'> & {
+  sarId: string;
+  hasCurrentSar: boolean;
+  onComplementCreated: (created: Sar) => void;
+}) {
   const { t } = useTranslation(['sar', 'common']);
   const { lifecycle } = useSarCapabilities();
   const sarQuery = useSarQuery(sarId);
@@ -190,6 +201,7 @@ function SarWorkspace({
   const [focusedFieldPath, setFocusedFieldPath] = useState<string | null>(null);
   const { jobId, activeJobId, setReviewJobId } = useTrackSarJob(sarQuery.data);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [panelActionRequest, setPanelActionRequest] = useState(0);
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Keep the current draft tab: the draft step picks Facts or Context from the target path.
@@ -279,6 +291,7 @@ function SarWorkspace({
             <div className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-b px-md py-md">
               <SarStepper sar={sar} step={step} onStepChange={(next) => onSearchChange(place(next))} />
               <div className="flex items-center gap-sm">
+                <SarComplementTag sar={sar} />
                 {lifecycle ? <SarStatusTag status={sar.status} /> : null}
                 <SarCancelAction sar={sar} />
                 <ShortcutButton
@@ -328,7 +341,14 @@ function SarWorkspace({
                 />
               ) : null}
               {step === 'review' ? (
-                <SarReviewStep sar={sar} onBack={() => onSearchChange(place('draft'))} onFixPath={handleJumpToField} />
+                <SarReviewStep
+                  sar={sar}
+                  onBack={() => onSearchChange(place('draft'))}
+                  onFixPath={handleJumpToField}
+                  hasCurrentSar={hasCurrentSar}
+                  onComplementCreated={onComplementCreated}
+                  panelActionRequest={panelActionRequest}
+                />
               ) : null}
             </div>
           </Card>
@@ -350,6 +370,7 @@ function SarWorkspace({
               caseDetail={caseDetail}
               caseClients={caseClients}
               dataModel={dataModel}
+              onTriggerReviewAction={() => setPanelActionRequest((count) => count + 1)}
             />
           ) : null}
         </div>

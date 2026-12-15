@@ -19,6 +19,14 @@ export type SarCapabilities = {
    * (`SAR_VALIDATE` is only a proposal) and its configuration are agreed. Needs `lifecycle`.
    */
   validation: boolean;
+  /** Review & file Documents tab, attachment Facts, format limits and frozen download list. */
+  documents: boolean;
+  /** Two-section Structured context (Analysis and Actions) with optional Case Agent revision proposals. */
+  structuredContext: boolean;
+  /** Per-section Confidence ratings in Review & file, gating send and file for the acting side. */
+  confidenceRatings: boolean;
+  /** Draft a pre-filled Complement from a Filed SAR when no current SAR exists. Needs `lifecycle`. */
+  complement: boolean;
 };
 
 export const SAR_CAPABILITIES_OFF: SarCapabilities = {
@@ -28,6 +36,10 @@ export const SAR_CAPABILITIES_OFF: SarCapabilities = {
   exportChecks: false,
   filing: false,
   validation: false,
+  documents: false,
+  structuredContext: false,
+  confidenceRatings: false,
+  complement: false,
 };
 
 export const SAR_CAPABILITIES: SarCapabilities = {
@@ -37,6 +49,10 @@ export const SAR_CAPABILITIES: SarCapabilities = {
   exportChecks: false,
   filing: false,
   validation: false,
+  documents: false,
+  structuredContext: false,
+  confidenceRatings: false,
+  complement: false,
 };
 
 export const SarCapabilitiesContext = createContext<SarCapabilities>(SAR_CAPABILITIES);
@@ -57,6 +73,20 @@ export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
     canRecall: lifecycle && validation && isSarActionAllowed(sar, 'recall'),
     primary,
   };
+}
+
+export function canDraftSarComplement(
+  sar: Pick<Sar, 'status' | 'allowedActions'>,
+  capabilities: SarCapabilities,
+  hasCurrentSar: boolean,
+): boolean {
+  return (
+    capabilities.lifecycle &&
+    capabilities.complement &&
+    sar.status === 'filed' &&
+    !hasCurrentSar &&
+    isSarActionAllowed(sar, 'draft_complement')
+  );
 }
 
 export function sarComingSoon(sar: Pick<Sar, 'status'>, capabilities: SarCapabilities) {

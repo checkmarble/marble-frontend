@@ -21,12 +21,28 @@ import {
   type SarQuestionDto,
   type SarReachedFromDto,
   type SarSelectedObjectDto,
+  type SarStructuredContextDto,
+  type SarStructuredContextProposalDto,
+  type SarStructuredContextSectionDto,
+  type SarStructuredContextSectionKeyDto,
   type SarTodoDto,
   type SarTransitionDto,
   type SarValueDto,
   type SarXsdCheckDto,
 } from 'marble-api';
 import { type DataModelObjectValue } from './data-model';
+import {
+  adaptSarExportArtifact,
+  adaptSarExportDocument,
+  type SarExportArtifact,
+  type SarExportDocument,
+} from './sar-documents';
+import {
+  adaptSarConfidenceRating,
+  adaptSarRatingSection,
+  type SarConfidenceRating,
+  type SarRatingSection,
+} from './sar-ratings';
 
 export type SarObjectData = Record<string, DataModelObjectValue>;
 
@@ -185,6 +201,8 @@ export type SarExport = {
   version: number;
   createdAt: string;
   xsdCheck: SarXsdCheck | null;
+  documents: SarExportDocument[];
+  artifacts: SarExportArtifact[];
 };
 
 export function adaptSarExport(dto: SarExportDto): SarExport {
@@ -203,6 +221,8 @@ export function adaptSarExport(dto: SarExportDto): SarExport {
           })),
         }
       : null,
+    documents: (dto.documents ?? []).map(adaptSarExportDocument),
+    artifacts: (dto.artifacts ?? []).map(adaptSarExportArtifact),
   };
 }
 
@@ -212,7 +232,14 @@ type SarJobStatus = SarJobDto['status'];
 export type SarStatus = SarDeclarationStatusDto;
 
 type SarAction = SarDeclarationActionDto;
-const SAR_ACTIONS = exhaustiveUnionList<SarAction>()(['send_for_review', 'recall', 'send_back', 'file', 'cancel']);
+const SAR_ACTIONS = exhaustiveUnionList<SarAction>()([
+  'send_for_review',
+  'recall',
+  'send_back',
+  'file',
+  'cancel',
+  'draft_complement',
+]);
 
 function isCurrentSarStatus(status: SarStatus): boolean {
   return status === 'pending' || status === 'in_review';
@@ -232,7 +259,64 @@ type SarFiling = {
   filedAt: string;
   filedBy: string;
   acknowledgment: SarAcknowledgment | null;
+  documents: SarExportDocument[];
 };
+
+export type SarStructuredContextSectionKey = SarStructuredContextSectionKeyDto;
+
+export type SarStructuredContextSection = {
+  text: string;
+  draftText: string | null;
+  origin: SarStructuredContextSectionDto['origin'];
+  reviewed: boolean;
+  humanValue: boolean;
+  maxLength: number | null;
+  updatedAt: string | null;
+};
+
+export type SarStructuredContext = {
+  analysis: SarStructuredContextSection;
+  actions: SarStructuredContextSection;
+  composedMaxLength: number | null;
+  composedLength: number | null;
+  rewriteSupported: boolean;
+};
+
+export type SarStructuredContextProposal = {
+  section: SarStructuredContextSectionKey;
+  proposedText: string;
+  rationale: string | null;
+};
+
+function adaptSarStructuredContextSection(dto: SarStructuredContextSectionDto): SarStructuredContextSection {
+  return {
+    text: dto.text,
+    draftText: dto.draft_text ?? null,
+    origin: dto.origin,
+    reviewed: dto.reviewed,
+    humanValue: dto.human_value ?? (dto.origin === 'manual' || dto.reviewed),
+    maxLength: dto.max_length ?? null,
+    updatedAt: dto.updated_at ?? null,
+  };
+}
+
+export function adaptSarStructuredContext(dto: SarStructuredContextDto): SarStructuredContext {
+  return {
+    analysis: adaptSarStructuredContextSection(dto.analysis),
+    actions: adaptSarStructuredContextSection(dto.actions),
+    composedMaxLength: dto.composed_max_length ?? null,
+    composedLength: dto.composed_length ?? null,
+    rewriteSupported: dto.rewrite_supported ?? false,
+  };
+}
+
+export function adaptSarStructuredContextProposal(dto: SarStructuredContextProposalDto): SarStructuredContextProposal {
+  return {
+    section: dto.section,
+    proposedText: dto.proposed_text,
+    rationale: dto.rationale?.trim() || null,
+  };
+}
 
 export type SarGeneration = { status: SarJobStatus; jobId: string; error: string | null };
 
@@ -262,6 +346,12 @@ export type Sar = {
   filing: SarFiling | null;
   cancelledAt: string | null;
   cancelReason: string | null;
+  structuredContext: SarStructuredContext | null;
+  confidenceRatings: SarConfidenceRating[];
+  ratingSections: SarRatingSection[] | null;
+  linkedDocumentsCount: number | null;
+  complementOfId: string | null;
+  complementOfReceiptReference: string | null;
 };
 
 type SarDocument = Pick<Sar, 'values' | 'items' | 'itemSources'>;
@@ -321,10 +411,17 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
           filedAt: dto.filing.filed_at,
           filedBy: dto.filing.filed_by,
           acknowledgment: dto.filing.acknowledgment ? adaptSarAcknowledgment(dto.filing.acknowledgment) : null,
+          documents: (dto.filing.documents ?? []).map(adaptSarExportDocument),
         }
       : null,
     cancelledAt: dto.cancelled_at ?? null,
     cancelReason: dto.cancel_reason ?? null,
+    structuredContext: dto.structured_context ? adaptSarStructuredContext(dto.structured_context) : null,
+    confidenceRatings: (dto.confidence_ratings ?? []).map(adaptSarConfidenceRating),
+    ratingSections: dto.rating_sections ? dto.rating_sections.map(adaptSarRatingSection) : null,
+    linkedDocumentsCount: dto.linked_documents_count ?? null,
+    complementOfId: dto.complement_of ?? null,
+    complementOfReceiptReference: dto.complement_of_receipt_reference ?? null,
   };
 }
 
@@ -352,6 +449,8 @@ export type SarSummary = {
   filedAt: string | null;
   receiptReference: string | null;
   cancelledAt: string | null;
+  complementOfId: string | null;
+  complementOfReceiptReference: string | null;
 };
 
 export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
@@ -365,7 +464,18 @@ export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
     filedAt: dto.filed_at ?? null,
     receiptReference: dto.receipt_reference ?? null,
     cancelledAt: dto.cancelled_at ?? null,
+    complementOfId: dto.complement_of ?? null,
+    complementOfReceiptReference: dto.complement_of_receipt_reference ?? null,
   };
+}
+
+export function sarComplementReceiptReference(
+  item: Pick<SarSummary, 'complementOfId' | 'complementOfReceiptReference'>,
+  summaries: readonly SarSummary[],
+): string | null {
+  if (item.complementOfReceiptReference) return item.complementOfReceiptReference;
+  if (!item.complementOfId) return null;
+  return summaries.find((s) => s.id === item.complementOfId)?.receiptReference ?? null;
 }
 
 /** Not a string compare: offsets vary, and Go trims trailing zeros, so `09:00:00.5Z` sorts before `09:00:00Z`. */
@@ -423,22 +533,25 @@ export function sarSendBackComment(sar: Pick<Sar, 'status'>, transitions: SarTra
 }
 
 /** Why an export cannot be filed. An export whose XSD check is missing is not blocked, but never shown as passed. */
-export type SarFilingBlocker = 'no_export' | 'outdated' | 'not_latest' | 'xsd_failed';
+export type SarFilingBlocker = 'no_export' | 'outdated' | 'not_latest' | 'xsd_failed' | 'documents_outdated';
 
 export function sarFilingBlockers({
   sar,
   selected,
   latest,
+  documentsInvalidated = false,
 }: {
   sar: Pick<Sar, 'version'>;
   selected: SarExport | null;
   latest: SarExport | null;
+  documentsInvalidated?: boolean;
 }): SarFilingBlocker[] {
   if (!selected) return ['no_export'];
   const blockers: SarFilingBlocker[] = [];
   if (selected.version !== sar.version) blockers.push('outdated');
   if (latest && selected.id !== latest.id) blockers.push('not_latest');
   if (selected.xsdCheck?.status === 'failed') blockers.push('xsd_failed');
+  if (documentsInvalidated && !blockers.includes('outdated')) blockers.push('documents_outdated');
   return blockers;
 }
 
@@ -631,6 +744,8 @@ const SAR_REFUSAL_CODES = [
   'sar_export_outdated',
   'sar_export_invalid',
   'sar_current_exists',
+  'sar_ratings_incomplete',
+  'sar_documents_invalid',
 ] as const;
 export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
 

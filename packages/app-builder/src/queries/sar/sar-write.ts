@@ -11,6 +11,7 @@ import { sarQueryKey, useApplySar } from './sar';
 export const SarCaseChangeContext = createContext<((transitioned?: Sar) => void) | undefined>(undefined);
 export const sarExportsQueryKey = (sarId: string) => ['sar', 'exports', sarId] as const;
 export const sarTransitionsQueryKey = (sarId: string) => ['sar', 'transitions', sarId] as const;
+export const sarDocumentsQueryKey = (sarId: string) => ['sar', 'documents', sarId] as const;
 
 export function useRefreshSarCase({ id, caseId }: Pick<Sar, 'id' | 'caseId'>) {
   const queryClient = useQueryClient();
@@ -23,6 +24,7 @@ export function useRefreshSarCase({ id, caseId }: Pick<Sar, 'id' | 'caseId'>) {
         queryClient.invalidateQueries({ queryKey: caseSarsQueryKey(caseId) }),
         queryClient.invalidateQueries({ queryKey: sarTransitionsQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: sarExportsQueryKey(id) }),
+        queryClient.invalidateQueries({ queryKey: sarDocumentsQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: ['cases'] }),
       ]);
     },
@@ -48,6 +50,8 @@ export const sarRefusalMessageKey = {
   sar_export_outdated: 'sar:refusal.sar_export_outdated',
   sar_export_invalid: 'sar:refusal.sar_export_invalid',
   sar_current_exists: 'sar:refusal.sar_current_exists',
+  sar_ratings_incomplete: 'sar:refusal.sar_ratings_incomplete',
+  sar_documents_invalid: 'sar:refusal.sar_documents_invalid',
 } as const satisfies Record<SarRefusalCode, ParseKeys<['sar']>>;
 
 export function isSarRefusal(result: object): result is SarRefusal {

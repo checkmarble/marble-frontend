@@ -4,7 +4,14 @@ import { DockableSidePanel } from '@app-builder/components/DockableSidePanel';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel, getObjectName } from '@app-builder/models/data-model';
-import { type Sar, type SarObjectRef, type SarQuestion, type SarStep } from '@app-builder/models/sar';
+import {
+  isSarLocked,
+  type Sar,
+  type SarObjectRef,
+  type SarQuestion,
+  type SarStep,
+  sarFilingBlockers,
+} from '@app-builder/models/sar';
 import {
   isSarDraftReadOnly,
   sarFieldAtPath,
@@ -12,16 +19,24 @@ import {
   sarQuestionAnswerablePaths,
   sarRefSelectOptions,
 } from '@app-builder/models/sar-draft';
+import {
+  actingConfidenceRatingRole,
+  sarConfidenceRatingsProgress,
+  sarRatableSections,
+} from '@app-builder/models/sar-ratings';
 import { type SarSchema } from '@app-builder/models/sar-schema';
+import { useSarDocumentsQuery } from '@app-builder/queries/sar/documents';
 import {
   useAnswerSarQuestionMutation,
   useChooseSarQuestionOptionMutation,
   useDismissSarQuestionMutation,
   useSarQuestionsQuery,
 } from '@app-builder/queries/sar/draft';
+import { useSarExportsQuery } from '@app-builder/queries/sar/exports';
 import { sarRefusalMessageKey } from '@app-builder/queries/sar/sar-write';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
+import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { isRedirect, Link } from '@tanstack/react-router';
@@ -78,6 +93,7 @@ type SarSidePanelProps = {
   caseDetail?: CaseDetail;
   caseClients?: CaseClient[];
   dataModel: DataModel;
+  onTriggerReviewAction?: () => void;
 };
 
 const PANEL_TAB_BUTTON_CLASS = 'h-6 rounded-md px-sm text-xs';
@@ -99,6 +115,7 @@ export function SarSidePanel({
   caseDetail,
   caseClients,
   dataModel,
+  onTriggerReviewAction,
 }: SarSidePanelProps) {
   const { t } = useTranslation(['sar']);
   const tabsId = useId();
@@ -207,6 +224,7 @@ export function SarSidePanel({
             caseClients={caseClients}
             onJumpToField={onJumpToField}
             onJumpToObject={onJumpToObject}
+            onTriggerReviewAction={onTriggerReviewAction}
           />
         ) : (
           <CaseTab caseDetail={caseDetail} caseClients={caseClients} dataModel={dataModel} />
@@ -237,6 +255,7 @@ function CaseAgentTab({
   caseClients,
   onJumpToField,
   onJumpToObject,
+  onTriggerReviewAction,
 }: {
   sar: Sar;
   step: SarStep;
@@ -258,8 +277,10 @@ function CaseAgentTab({
   caseClients?: CaseClient[];
   onJumpToField: (path: string) => void;
   onJumpToObject: (object: SarObjectRef) => void;
+  onTriggerReviewAction?: () => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
+  const { confidenceRatings } = useSarCapabilities();
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   const selectionQuery = useSarSelectionQuery(sar.id);
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
@@ -439,6 +460,10 @@ function CaseAgentTab({
         />
       ) : null}
 
+      {step === 'review' && confidenceRatings ? (
+        <ReviewReadinessPanelCard sar={sar} schema={schemaQuery.data} onTriggerReviewAction={onTriggerReviewAction} />
+      ) : null}
+
       {previewed ? (
         <IngestedObjectDetailModal
           tableName={previewed.table}
@@ -447,6 +472,90 @@ function CaseAgentTab({
         />
       ) : null}
     </>
+  );
+}
+
+function ReviewReadinessPanelCard({
+  sar,
+  schema,
+  onTriggerReviewAction,
+}: {
+  sar: Sar;
+  schema: SarSchema | undefined;
+  onTriggerReviewAction?: () => void;
+}) {
+  const { t } = useTranslation(['sar']);
+  const capabilities = useSarCapabilities();
+  const reasonId = useId();
+  const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: capabilities.documents });
+  const exportsQuery = useSarExportsQuery(sar.id);
+  const { primary } = sarReviewActions(sar, capabilities);
+
+  if (!capabilities.confidenceRatings) return null;
+  const sections = sarRatableSections(sar, schema);
+  const role = actingConfidenceRatingRole(sar, capabilities);
+  const progress =
+    role && sections.length > 0
+      ? sarConfidenceRatingsProgress({ sections, ratings: sar.confidenceRatings, role })
+      : null;
+  if (!progress && isSarLocked(sar)) return null;
+
+  const exports = exportsQuery.data ?? [];
+  const latest = exports[0] ?? null;
+  const filingBlockers = sarFilingBlockers({
+    sar,
+    selected: latest,
+    latest,
+    documentsInvalidated: documentsQuery.data?.exportInvalidated ?? false,
+  });
+  const ratingsBlocked = Boolean(progress && !progress.complete);
+  const actionBlocked = ratingsBlocked || (primary === 'file' && filingBlockers.length > 0);
+  const linkedCount = documentsQuery.data?.documents.filter((doc) => doc.selected).length ?? sar.linkedDocumentsCount;
+  const actionLabel =
+    primary === 'file'
+      ? sar.status === 'in_review'
+        ? t('sar:filing.file')
+        : t('sar:filing.mark_as_filed')
+      : primary === 'send_for_review'
+        ? t('sar:actions.send_for_review')
+        : null;
+
+  return (
+    <Card
+      as="section"
+      color="purple"
+      aria-label={t('sar:panel.review.title')}
+      className="flex flex-col gap-sm p-2.5 text-xs"
+    >
+      <div className="flex items-center justify-between gap-xs">
+        <span className="text-2xs text-purple-primary font-semibold uppercase">{t('sar:panel.review.title')}</span>
+        {progress ? (
+          <Tag color={progress.complete ? 'green' : 'orange'} size="xs">
+            {t('sar:ratings.progress', { rated: progress.rated, total: progress.total })}
+          </Tag>
+        ) : null}
+      </div>
+      {capabilities.documents && linkedCount !== null && linkedCount !== undefined ? (
+        <p className="text-grey-secondary">{t('sar:documents.linked_count', { count: linkedCount })}</p>
+      ) : null}
+      {ratingsBlocked && progress ? (
+        <p id={reasonId} className="text-orange-primary">
+          {t('sar:ratings.blocked_summary', { rated: progress.rated, total: progress.total })}
+        </p>
+      ) : null}
+      {actionLabel && onTriggerReviewAction ? (
+        <Button
+          variant="primary"
+          size="small"
+          className="self-start"
+          disabled={actionBlocked}
+          aria-describedby={ratingsBlocked ? reasonId : undefined}
+          onClick={onTriggerReviewAction}
+        >
+          {actionLabel}
+        </Button>
+      ) : null}
+    </Card>
   );
 }
 

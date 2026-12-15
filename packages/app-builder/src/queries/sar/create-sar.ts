@@ -8,14 +8,17 @@ import { caseSarsQueryKey } from './case-sars';
 import { sarQueryKey } from './sar';
 import { isSarRefusal, sarRefusalMessageKey } from './sar-write';
 
+type CreateSarInput = string | { formatKey: string; complementOf?: string };
+
 export function useCreateSarMutation(caseId: string) {
   const { t } = useTranslation(['sar']);
   const createSar = useServerFn(createSarFn);
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ['sar', 'create', caseId],
-    mutationFn: async (formatKey: string): Promise<Sar | null> => {
-      const result = await createSar({ data: { caseId, formatKey } });
+    mutationFn: async (input: CreateSarInput): Promise<Sar | null> => {
+      const { formatKey, complementOf } = typeof input === 'string' ? { formatKey: input } : input;
+      const result = await createSar({ data: { caseId, formatKey, ...(complementOf ? { complementOf } : {}) } });
       if (!result) return null;
       if (isSarRefusal(result)) {
         // Another SAR became current meanwhile: show it rather than displace it.
