@@ -101,6 +101,7 @@ import { Route as RessourcesScreeningsDownloadScreeningIdFileIdRouteImport } fro
 import { Route as AppBuilderCasesCaseIdDDecisionIdRouteImport } from './routes/_app/_builder/cases/$caseId/d/$decisionId'
 import { Route as AppBuilderCasesDetailSCaseIdRouteImport } from './routes/_app/_builder/cases/_detail/s.$caseId'
 import { Route as AppBuilderDetectionScenariosScenarioIdIndexRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/index'
+import { Route as AppBuilderDetectionScenariosScenarioIdCompareRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/compare'
 import { Route as AppBuilderDetectionScenariosScenarioIdHomeRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/home'
 import { Route as AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/scheduled-executions'
 import { Route as AppBuilderDetectionScenariosScenarioIdTestRunRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/test-run'
@@ -639,6 +640,12 @@ const AppBuilderDetectionScenariosScenarioIdIndexRoute =
     path: '/',
     getParentRoute: () => AppBuilderDetectionScenariosScenarioIdRoute,
   } as any)
+const AppBuilderDetectionScenariosScenarioIdCompareRoute =
+  AppBuilderDetectionScenariosScenarioIdCompareRouteImport.update({
+    id: '/compare',
+    path: '/compare',
+    getParentRoute: () => AppBuilderDetectionScenariosScenarioIdRoute,
+  } as any)
 const AppBuilderDetectionScenariosScenarioIdHomeRoute =
   AppBuilderDetectionScenariosScenarioIdHomeRouteImport.update({
     id: '/home',
@@ -907,6 +914,7 @@ export interface FileRoutesByFullPath {
   '/detection/scenarios/': typeof AppBuilderDetectionScenariosIndexRoute
   '/cases/$caseId/d/$decisionId': typeof AppBuilderCasesCaseIdDDecisionIdRouteWithChildren
   '/cases/s/$caseId': typeof AppBuilderCasesDetailSCaseIdRouteWithChildren
+  '/detection/scenarios/$scenarioId/compare': typeof AppBuilderDetectionScenariosScenarioIdCompareRoute
   '/detection/scenarios/$scenarioId/home': typeof AppBuilderDetectionScenariosScenarioIdHomeRoute
   '/detection/scenarios/$scenarioId/scheduled-executions': typeof AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRoute
   '/detection/scenarios/$scenarioId/test-run': typeof AppBuilderDetectionScenariosScenarioIdTestRunRouteWithChildren
@@ -1007,6 +1015,7 @@ export interface FileRoutesByTo {
   '/detection/lists': typeof AppBuilderDetectionListsIndexRoute
   '/detection/scenarios': typeof AppBuilderDetectionScenariosIndexRoute
   '/cases/$caseId/d/$decisionId': typeof AppBuilderCasesCaseIdDDecisionIdRouteWithChildren
+  '/detection/scenarios/$scenarioId/compare': typeof AppBuilderDetectionScenariosScenarioIdCompareRoute
   '/detection/scenarios/$scenarioId/home': typeof AppBuilderDetectionScenariosScenarioIdHomeRoute
   '/detection/scenarios/$scenarioId/scheduled-executions': typeof AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRoute
   '/detection/scenarios/$scenarioId/workflow': typeof AppBuilderDetectionScenariosScenarioIdWorkflowRoute
@@ -1123,6 +1132,7 @@ export interface FileRoutesById {
   '/_app/_builder/detection/scenarios/': typeof AppBuilderDetectionScenariosIndexRoute
   '/_app/_builder/cases/$caseId/d/$decisionId': typeof AppBuilderCasesCaseIdDDecisionIdRouteWithChildren
   '/_app/_builder/cases/_detail/s/$caseId': typeof AppBuilderCasesDetailSCaseIdRouteWithChildren
+  '/_app/_builder/detection/scenarios/$scenarioId/compare': typeof AppBuilderDetectionScenariosScenarioIdCompareRoute
   '/_app/_builder/detection/scenarios/$scenarioId/home': typeof AppBuilderDetectionScenariosScenarioIdHomeRoute
   '/_app/_builder/detection/scenarios/$scenarioId/scheduled-executions': typeof AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRoute
   '/_app/_builder/detection/scenarios/$scenarioId/test-run': typeof AppBuilderDetectionScenariosScenarioIdTestRunRouteWithChildren
@@ -1242,6 +1252,7 @@ export interface FileRouteTypes {
     | '/detection/scenarios/'
     | '/cases/$caseId/d/$decisionId'
     | '/cases/s/$caseId'
+    | '/detection/scenarios/$scenarioId/compare'
     | '/detection/scenarios/$scenarioId/home'
     | '/detection/scenarios/$scenarioId/scheduled-executions'
     | '/detection/scenarios/$scenarioId/test-run'
@@ -1342,6 +1353,7 @@ export interface FileRouteTypes {
     | '/detection/lists'
     | '/detection/scenarios'
     | '/cases/$caseId/d/$decisionId'
+    | '/detection/scenarios/$scenarioId/compare'
     | '/detection/scenarios/$scenarioId/home'
     | '/detection/scenarios/$scenarioId/scheduled-executions'
     | '/detection/scenarios/$scenarioId/workflow'
@@ -1457,6 +1469,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/detection/scenarios/'
     | '/_app/_builder/cases/$caseId/d/$decisionId'
     | '/_app/_builder/cases/_detail/s/$caseId'
+    | '/_app/_builder/detection/scenarios/$scenarioId/compare'
     | '/_app/_builder/detection/scenarios/$scenarioId/home'
     | '/_app/_builder/detection/scenarios/$scenarioId/scheduled-executions'
     | '/_app/_builder/detection/scenarios/$scenarioId/test-run'
@@ -2153,6 +2166,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBuilderDetectionScenariosScenarioIdIndexRouteImport
       parentRoute: typeof AppBuilderDetectionScenariosScenarioIdRoute
     }
+    '/_app/_builder/detection/scenarios/$scenarioId/compare': {
+      id: '/_app/_builder/detection/scenarios/$scenarioId/compare'
+      path: '/compare'
+      fullPath: '/detection/scenarios/$scenarioId/compare'
+      preLoaderRoute: typeof AppBuilderDetectionScenariosScenarioIdCompareRouteImport
+      parentRoute: typeof AppBuilderDetectionScenariosScenarioIdRoute
+    }
     '/_app/_builder/detection/scenarios/$scenarioId/home': {
       id: '/_app/_builder/detection/scenarios/$scenarioId/home'
       path: '/home'
@@ -2712,6 +2732,7 @@ const AppBuilderDetectionScenariosScenarioIdIIterationIdRouteWithChildren =
   )
 
 interface AppBuilderDetectionScenariosScenarioIdRouteChildren {
+  AppBuilderDetectionScenariosScenarioIdCompareRoute: typeof AppBuilderDetectionScenariosScenarioIdCompareRoute
   AppBuilderDetectionScenariosScenarioIdHomeRoute: typeof AppBuilderDetectionScenariosScenarioIdHomeRoute
   AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRoute: typeof AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRoute
   AppBuilderDetectionScenariosScenarioIdTestRunRoute: typeof AppBuilderDetectionScenariosScenarioIdTestRunRouteWithChildren
@@ -2722,6 +2743,8 @@ interface AppBuilderDetectionScenariosScenarioIdRouteChildren {
 
 const AppBuilderDetectionScenariosScenarioIdRouteChildren: AppBuilderDetectionScenariosScenarioIdRouteChildren =
   {
+    AppBuilderDetectionScenariosScenarioIdCompareRoute:
+      AppBuilderDetectionScenariosScenarioIdCompareRoute,
     AppBuilderDetectionScenariosScenarioIdHomeRoute:
       AppBuilderDetectionScenariosScenarioIdHomeRoute,
     AppBuilderDetectionScenariosScenarioIdScheduledExecutionsRoute:
