@@ -10,7 +10,11 @@ import {
 } from '@app-builder/models/astNode/data-accessor';
 import { type ContinuousScreeningConfig } from '@app-builder/models/continuous-screening';
 import { type CustomList } from '@app-builder/models/custom-list';
-import { isStatusBadRequestHttpError, isStatusConflictHttpError } from '@app-builder/models/http-errors';
+import {
+  isNotFoundHttpError,
+  isStatusBadRequestHttpError,
+  isStatusConflictHttpError,
+} from '@app-builder/models/http-errors';
 import {
   type EvaluationError,
   type NodeEvaluation,
@@ -19,7 +23,8 @@ import {
 } from '@app-builder/models/node-evaluation';
 import { adaptSnoozesOfIteration, type RuleSnoozeInformation } from '@app-builder/models/rule-snooze';
 import { adaptScenario } from '@app-builder/models/scenario';
-import { adaptScenarioIteration } from '@app-builder/models/scenario/iteration';
+import { adaptScenarioIteration, type ScenarioIteration } from '@app-builder/models/scenario/iteration';
+import { computeIterationDiff, type IterationDiff } from '@app-builder/models/scenario/iteration-diff';
 import { type ScenarioIterationRule } from '@app-builder/models/scenario/iteration-rule';
 import {
   IsDraftError,
@@ -503,6 +508,27 @@ export const commitIterationFn = createServerFn({ method: 'POST' })
       if (error instanceof Response || (error as { _isRedirect?: boolean })._isRedirect) throw error;
       if (isStatusBadRequestHttpError(error)) return { error: 'validation_error' as const };
       return { error: 'unknown' as const };
+    }
+  });
+
+export const getIterationDiffFn = createServerFn()
+  .middleware([authMiddleware])
+  .validator(z.object({ scenarioId: z.string(), baseIterationId: z.string(), targetIterationId: z.string() }))
+  .handler(async ({ context, data }): Promise<{ status: 'not_found' } | { status: 'ok'; diff: IterationDiff }> => {
+    try {
+      const [base, target] = await Promise.all(
+        [data.baseIterationId, data.targetIterationId].map(async (iterationId) =>
+          adaptScenarioIteration(await context.api.getScenarioIteration(iterationId)),
+        ),
+      );
+      // Archived iterations are never compared.
+      const isComparable = (iteration: ScenarioIteration | undefined): iteration is ScenarioIteration =>
+        iteration?.scenarioId === data.scenarioId && !iteration.archived;
+      if (!isComparable(base) || !isComparable(target)) return { status: 'not_found' };
+      return { status: 'ok', diff: computeIterationDiff(base, target) };
+    } catch (error) {
+      if (isNotFoundHttpError(error)) return { status: 'not_found' };
+      throw error;
     }
   });
 

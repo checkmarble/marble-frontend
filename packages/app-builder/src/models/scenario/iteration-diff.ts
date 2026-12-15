@@ -2,7 +2,11 @@ import * as R from 'remeda';
 
 import { type AstNode } from '../astNode/ast-node';
 import { type ScreeningConfig } from '../screening-config';
-import { type ScenarioIteration, type ScenarioIterationWithoutRules } from './iteration';
+import {
+  type ScenarioIteration,
+  type ScenarioIterationSummaryWithType,
+  type ScenarioIterationWithoutRules,
+} from './iteration';
 import { type ScenarioIterationRule } from './iteration-rule';
 
 interface ValueChange<T> {
@@ -10,10 +14,10 @@ interface ValueChange<T> {
   after: T;
 }
 
-type ThresholdKind = 'review' | 'block_and_review' | 'decline';
+export type ThresholdKind = 'review' | 'block_and_review' | 'decline';
 
 const comparedRuleFields = ['name', 'description', 'ruleGroup', 'scoreModifier', 'formula'] as const;
-type ComparedRuleField = (typeof comparedRuleFields)[number];
+export type ComparedRuleField = (typeof comparedRuleFields)[number];
 
 const comparedScreeningConfigFields = [
   'name',
@@ -28,16 +32,16 @@ const comparedScreeningConfigFields = [
   'counterPartyId',
   'preprocessing',
 ] as const;
-type ComparedScreeningConfigField = (typeof comparedScreeningConfigFields)[number];
+export type ComparedScreeningConfigField = (typeof comparedScreeningConfigFields)[number];
 
 type TriggerDiff = { status: 'unchanged' } | ({ status: 'modified' } & ValueChange<AstNode | null>);
 
-interface RuleModification extends ValueChange<ScenarioIterationRule> {
+export interface RuleModification extends ValueChange<ScenarioIterationRule> {
   stableRuleId: string;
   changedFields: ComparedRuleField[];
 }
 
-interface ScreeningConfigModification extends ValueChange<ScreeningConfig> {
+export interface ScreeningConfigModification extends ValueChange<ScreeningConfig> {
   stableScreeningConfigId: string;
   changedFields: ComparedScreeningConfigField[];
 }
@@ -52,7 +56,7 @@ interface ItemsDiff<Item, Modification> {
  * The iteration diff between two iterations of the same scenario. Plain data, so that the backend
  * can return the same shape if the computation ever moves there.
  */
-interface IterationDiff {
+export interface IterationDiff {
   trigger: TriggerDiff;
   thresholds: Array<{ kind: ThresholdKind } & ValueChange<number | null>>;
   schedule: ValueChange<string> | null;
@@ -199,4 +203,42 @@ function astNodeEquals(a: AstNode | null | undefined, b: AstNode | null | undefi
 function sameKeys(a: Record<string, unknown>, b: Record<string, unknown>): boolean {
   const aKeys = R.keys(a);
   return aKeys.length === R.keys(b).length && aKeys.every((key) => key in b);
+}
+
+type ComparableIteration = Pick<ScenarioIterationSummaryWithType, 'id' | 'version' | 'type' | 'archived'>;
+
+/** The iterations that can be compared: archived ones never are. */
+export function comparableIterations<T extends ComparableIteration>(iterations: T[]): T[] {
+  return iterations.filter(({ archived }) => !archived);
+}
+
+export function versionsNewestFirst<T extends ComparableIteration>(iterations: T[]): T[] {
+  return R.sortBy(
+    iterations.filter(({ version }) => version !== null),
+    [({ version }) => version ?? 0, 'desc'],
+  );
+}
+
+function latestVersion<T extends ComparableIteration>(iterations: T[], below = Number.POSITIVE_INFINITY) {
+  return versionsNewestFirst(iterations).find(({ version }) => (version ?? 0) < below);
+}
+
+/** The draft if there is one, otherwise the live version, otherwise the latest version. */
+export function defaultComparisonTarget<T extends ComparableIteration>(iterations: T[]): T | undefined {
+  return (
+    iterations.find((iteration) => iteration.type === 'draft') ??
+    iterations.find((iteration) => iteration.type === 'live version') ??
+    latestVersion(iterations)
+  );
+}
+
+/**
+ * What a target is compared with by default: for a draft, the live version (or the latest version
+ * when nothing is live); for a version, the previous version.
+ */
+export function defaultComparisonBase<T extends ComparableIteration>(iterations: T[], target: T): T | undefined {
+  if (target.version === null) {
+    return iterations.find((iteration) => iteration.type === 'live version') ?? latestVersion(iterations);
+  }
+  return latestVersion(iterations, target.version);
 }
