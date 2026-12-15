@@ -7,7 +7,7 @@ export const activateIterationPayloadSchema = z.object({
 export type ActivateIterationPayload = z.infer<typeof activateIterationPayloadSchema>;
 
 /** The backend rejects a longer version note. */
-const VERSION_NOTE_MAX_LENGTH = 5000;
+export const VERSION_NOTE_MAX_LENGTH = 5000;
 
 export const commitIterationPayloadSchema = z.object({
   draftIsReadOnly: z.boolean().pipe(z.literal(true)),
