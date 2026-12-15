@@ -127,6 +127,16 @@ function ScenarioHome() {
             </Page.Description>
           ) : null}
           <div className="flex flex-row gap-md">
+            {scenarioIterations.length > 0 ? (
+              <Link
+                to="/detection/scenarios/$scenarioId/history"
+                params={{ scenarioId: fromUUIDtoSUUID(currentScenario.id) }}
+                className={CtaV2ClassName({ variant: 'secondary', appearance: 'stroked', size: 'medium' })}
+              >
+                <Icon icon="history" className="size-4" />
+                {t('scenarios:history.title')}
+              </Link>
+            ) : null}
             {scenarioToWatch ? (
               <Link
                 to="/detection/scenarios/$scenarioId/i/$iterationId"
