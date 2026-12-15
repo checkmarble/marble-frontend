@@ -368,9 +368,14 @@ export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
   };
 }
 
+/** Not a string compare: offsets vary, and Go trims trailing zeros, so `09:00:00.5Z` sorts before `09:00:00Z`. */
+function byCreatedAtDesc(a: Pick<SarSummary, 'createdAt'>, b: Pick<SarSummary, 'createdAt'>): number {
+  return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+}
+
 function newestCreated(summaries: SarSummary[]): SarSummary | null {
   return summaries.reduce<SarSummary | null>(
-    (latest, s) => (latest === null || s.createdAt > latest.createdAt ? s : latest),
+    (latest, s) => (latest === null || byCreatedAtDesc(s, latest) < 0 ? s : latest),
     null,
   );
 }
@@ -381,9 +386,7 @@ type CaseSars = { current: SarSummary | null; history: SarSummary[] };
 export function caseSars(summaries: SarSummary[], { lifecycle }: { lifecycle: boolean }): CaseSars {
   if (!lifecycle) return { current: newestCreated(summaries), history: [] };
   const current = newestCreated(summaries.filter((s) => isCurrentSarStatus(s.status ?? 'pending')));
-  const history = summaries
-    .filter((s) => s.status === 'filed' || s.status === 'cancelled')
-    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const history = summaries.filter((s) => s.status === 'filed' || s.status === 'cancelled').sort(byCreatedAtDesc);
   return { current, history };
 }
 
@@ -414,10 +417,8 @@ export function adaptSarTransition(dto: SarTransitionDto): SarTransition {
 /** The validator's comment to show the analyst: only while the SAR is back in Pending from a send back. */
 export function sarSendBackComment(sar: Pick<Sar, 'status'>, transitions: SarTransition[]): SarTransition | null {
   if (sar.status !== 'pending') return null;
-  const last = transitions.reduce<SarTransition | null>(
-    (latest, t) => (latest === null || t.createdAt >= latest.createdAt ? t : latest),
-    null,
-  );
+  // The API lists transitions oldest first, which also settles transitions made in the same instant.
+  const last = transitions.at(-1);
   return last?.action === 'send_back' ? last : null;
 }
 

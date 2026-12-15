@@ -13,7 +13,9 @@ import {
   SAR_JOB_STUCK_AFTER_MS,
   type SarExport,
   type SarSummary,
+  type SarTransition,
   sarFilingBlockers,
+  sarSendBackComment,
 } from './sar';
 import { buildSarDraft, groupSarExportBlockers, sarConfidenceSummary, sarItemLabel, sarValueStatus } from './sar-draft';
 import draftDto from './sar-fixtures/declaration.draft.json';
@@ -261,6 +263,36 @@ describe('caseSars', () => {
     const stateless = { ...inReview, status: null };
     expect(caseSars([stateless, filed], { lifecycle: true }).current).toBe(stateless);
     expect(caseSars([inReview, filed], { lifecycle: false })).toEqual({ current: filed, history: [] });
+  });
+
+  it('orders by creation instant, whatever the offset or fractional seconds', () => {
+    const parisMorning = summary('paris', '2026-12-10T10:00:00+02:00', 'filed');
+    const utcMorning = summary('utc', '2026-12-10T09:00:00Z', 'cancelled');
+    expect(caseSars([parisMorning, utcMorning], { lifecycle: true }).history).toEqual([utcMorning, parisMorning]);
+    const whole = summary('whole', '2026-12-10T09:00:00Z', 'pending');
+    const later = summary('later', '2026-12-10T09:00:00.5Z', 'pending');
+    expect(caseSars([later, whole], { lifecycle: true }).current).toBe(later);
+  });
+});
+
+describe('sarSendBackComment', () => {
+  const transition = (action: SarTransition['action'], createdAt: string): SarTransition => ({
+    id: `${action}-${createdAt}`,
+    action,
+    from: 'in_review',
+    to: 'pending',
+    actorId: 'user',
+    createdAt,
+    note: action === 'send_back' ? 'Add the counterparty' : null,
+    exportId: null,
+  });
+
+  it('shows the send back only while it is the last transition of a Pending SAR', () => {
+    const sendBack = transition('send_back', '2026-12-10T09:00:00Z');
+    const recall = transition('recall', '2026-12-10T09:00:00.5Z');
+    expect(sarSendBackComment({ status: 'pending' }, [sendBack])).toBe(sendBack);
+    expect(sarSendBackComment({ status: 'pending' }, [sendBack, recall])).toBeNull();
+    expect(sarSendBackComment({ status: 'in_review' }, [sendBack])).toBeNull();
   });
 });
 

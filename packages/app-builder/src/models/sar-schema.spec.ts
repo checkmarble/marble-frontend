@@ -90,6 +90,10 @@ describe('adaptSarSchema on the TRACFIN 1.4.0 spec', () => {
   });
 });
 
+const SCOPED_CODES: Record<string, string[]> = {
+  relationship_category: ['TLP54', 'TLP53', 'TLP57', 'TLP52', 'TLP55', 'TLP56'],
+};
+
 describe('adaptSarFactSchema on the TRACFIN 1.4.0 Fact schema', () => {
   // Both fixtures come from marble-backend 0cd8013e (draft PR #2192): `dto.AdaptSarSpecDto` and `core.BuildSchema`.
   const facts = adaptSarFactSchema(factSchemaDto as SarFactSchemaDto);
@@ -155,6 +159,7 @@ describe('adaptSarFactSchema on the TRACFIN 1.4.0 Fact schema', () => {
           scopedCodes.every((code) => allowed.includes(code)),
           field.template,
         ).toBe(true);
+        expect(scopedCodes, field.template).toEqual(SCOPED_CODES[fromFacts.codeList.name]);
         expect(
           fromFacts.codeList.otherCodes.every(
             (code) => field.codeList?.otherCodes.includes(code) && scopedCodes.includes(code),
