@@ -22,7 +22,7 @@ export function ChangeSummaryTable({ header, children }: { header: ReactNode; ch
   );
 }
 
-function ChangeSummaryTableMessage({ error = false, children }: { error?: boolean; children: ReactNode }) {
+export function ChangeSummaryTableMessage({ error = false, children }: { error?: boolean; children: ReactNode }) {
   return <p className={cn(rowClassName, 'text-s', error ? 'text-red-primary' : 'text-grey-secondary')}>{children}</p>;
 }
 
