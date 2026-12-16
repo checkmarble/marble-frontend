@@ -955,7 +955,7 @@ export type SarIssueDto = {
     params?: {
         [key: string]: string;
     };
-    /** Proposed in MAR-2570 (MAR-2548). A Warning the analyst chose to ignore. */
+    /** True when the analyst chose to ignore this Warning. */
     ignored?: boolean;
 };
 export type SarErrorDto = {
@@ -1096,7 +1096,7 @@ export type SarValueDto = {
     computation?: SarComputationDto;
     task_id?: string;
     cleared: boolean;
-    /** Proposed in MAR-2570 (MAR-2548). Ranked runner-up values, best first. */
+    /** Ranked runner-up values the Case Agent considered, best first. */
     alternatives?: SarValueAlternativeDto[];
 };
 export type SarObjectRefDto = {
@@ -1153,11 +1153,11 @@ export type SarFilingDto = {
     acknowledgment: (SarAcknowledgmentDto) | null;
     /** Frozen list of supporting documents attached at filing. */
     documents?: SarExportDocumentDto[];
-    /** Proposed in MAR-2548. The case timeline event recorded for the filing. */
+    /** The case timeline event recorded when the SAR was filed. */
     case_event_id?: string;
-    /** Proposed in MAR-2548. Set only when the backend recorded the package download. */
+    /** When the filing package was downloaded. Absent until that download is recorded. */
     package_downloaded_at?: string;
-    /** Proposed in MAR-2548. Set only when the backend scheduled a follow-up reminder. */
+    /** When a follow-up reminder is due. Absent until one is scheduled. */
     reminder_at?: string;
 };
 export type SarStructuredContextSectionDto = {
@@ -1207,7 +1207,7 @@ export type SarDeclarationDto = {
     last_export_at: string | null;
     active_job_id: string | null;
     generation: (SarGenerationStateDto) | null;
-    /** Proposed in MAR-2548. The latest standalone pre-fill of the Inputs. */
+    /** The latest standalone pre-fill of the Inputs. */
     prefill?: (SarGenerationStateDto) | null;
     document: SarDocumentDto;
     issues: SarIssueDto[] | null;
@@ -1216,7 +1216,7 @@ export type SarDeclarationDto = {
         [key: string]: string;
     };
     status?: SarDeclarationStatusDto;
-    /** Proposed in MAR-2545. The transitions the current user may make now. */
+    /** The state transitions the current user may make now. */
     allowed_actions?: SarDeclarationActionDto[];
     submitted_at?: string | null;
     submitted_by?: string | null;
@@ -1278,7 +1278,7 @@ export type SarExportDto = {
     sha256: string;
     created_by: string | null;
     created_at: string;
-    /** Proposed in MAR-2545. The check of the file against the format's XSD; absent when it did not run. */
+    /** The check of the generated file against the format's XSD. Absent when the check did not run. */
     xsd_check?: (SarXsdCheckDto) | null;
     documents?: SarExportDocumentDto[];
     artifacts?: SarExportArtifactDto[];
@@ -1369,7 +1369,7 @@ export type SarTaskDto = {
 export type SarJobDto = {
     id: string;
     declaration_id: string;
-    /** prefill is proposed in MAR-2548. */
+    /** generate writes the Draft, review re-checks it, and prefill suggests Inputs before the first Draft. */
     kind: "generate" | "review" | "prefill";
     status: SarJobStatusDto;
     done: number;
@@ -1401,11 +1401,11 @@ export type SarQuestionDto = {
     paths: string[] | null;
     text: string;
     options: SarQuestionOptionDto[] | null;
-    /** Proposed in MAR-2548. Why the Case Agent asks. */
+    /** Why the Case Agent asks. */
     reason?: string;
-    /** Proposed in MAR-2548. The Inputs the Question is about, for Questions raised before the first Draft. */
+    /** The Inputs the Question is about, when it was raised before the first Draft. */
     objects?: SarObjectRefDto[];
-    /** Proposed in MAR-2570 (MAR-2548). What the Question cites. */
+    /** The case material, rules or notes the Question cites. */
     sources?: SarCitationDto[];
     created_at: string;
     closed_at: string | null;
@@ -1420,7 +1420,7 @@ export type SarAnswerQuestionBodyDto = {
     path?: string;
 };
 export type SarDismissQuestionBodyDto = {
-    /** Proposed in MAR-2570 (MAR-2548). Why the analyst keeps their Human value. */
+    /** Why the analyst dismisses the Question and keeps their Human value. */
     reason?: string;
 };
 export type SarSendForReviewBodyDto = {
