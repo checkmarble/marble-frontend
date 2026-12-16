@@ -850,7 +850,7 @@
     tags:
       - SAR generation
     summary: Send a Pending SAR to a validator
-    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    description: Moves a Pending SAR to In review and records an optional note for the validator. A stale version is refused.
     operationId: sendSarForReview
     security:
       - bearerAuth: []
@@ -885,7 +885,7 @@
     tags:
       - SAR generation
     summary: Recall an In review SAR to Pending
-    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    description: Returns an In review SAR to Pending so preparation can continue. A stale version is refused.
     operationId: recallSar
     security:
       - bearerAuth: []
@@ -920,7 +920,7 @@
     tags:
       - SAR generation
     summary: Send an In review SAR back to Pending with a comment
-    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    description: Returns an In review SAR to Pending with a comment explaining what to change. A stale version is refused.
     operationId: sendSarBack
     security:
       - bearerAuth: []
@@ -955,7 +955,9 @@
     tags:
       - SAR generation
     summary: Record that the regulator received an export of the SAR
-    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    description: >-
+      Records the SAR as Filed and freezes it at the version that was sent, with the export, the regulator's receipt
+      reference, the filing date and the acknowledgment of receipt. A stale version is refused.
     operationId: fileSar
     security:
       - bearerAuth: []
@@ -990,7 +992,9 @@
     tags:
       - SAR generation
     summary: Cancel a Pending or In review SAR with a reason
-    description: Proposed in MAR-2545, not served yet. The frontend calls it only behind a disabled SAR capability switch.
+    description: >-
+      Drops a Pending or In review SAR before filing and keeps it in the case history with the given reason. A stale
+      version is refused.
     operationId: cancelSar
     security:
       - bearerAuth: []
@@ -1025,7 +1029,9 @@
     tags:
       - SAR generation
     summary: List the state transitions of a SAR, oldest first
-    description: Proposed in MAR-2545, not served yet.
+    description: >-
+      Each move between Pending, In review, Filed and Cancelled, with the actor and the note, comment or cancel reason
+      recorded with it.
     operationId: listSarTransitions
     security:
       - bearerAuth: []
@@ -1052,7 +1058,7 @@
     tags:
       - SAR generation
     summary: Upload the regulator's acknowledgment of receipt before filing
-    description: Proposed in MAR-2545, not served yet. The upload does not file the SAR; `file` refers to it by id.
+    description: Stores the regulator's acknowledgment so filing can refer to it by id. Uploading does not file the SAR.
     operationId: uploadSarAcknowledgment
     security:
       - bearerAuth: []
@@ -1092,7 +1098,7 @@
     tags:
       - SAR generation
     summary: Download the acknowledgment of receipt of a SAR
-    description: Proposed in MAR-2545, not served yet.
+    description: The acknowledgment file previously uploaded for this SAR.
     operationId: downloadSarAcknowledgment
     security:
       - bearerAuth: []
@@ -1124,7 +1130,7 @@
     tags:
       - SAR generation
     summary: Get the document saved with an export, for the Report recap
-    description: Proposed in MAR-2545, not served yet. Later Draft edits never change it.
+    description: The SAR document frozen with this export. Later edits in Draft & edit never change it.
     operationId: getSarExportSnapshot
     security:
       - bearerAuth: []
@@ -1155,7 +1161,9 @@
     tags:
       - SAR generation
     summary: List case files and their SAR attachment metadata and limits
-    description: Proposed in MAR-2545 (MAR-2547), not served yet.
+    description: >-
+      Every case file the SAR may attach, with its selection and delivery details, and the format's count, size and
+      type limits.
     operationId: listSarDocuments
     security:
       - bearerAuth: []
@@ -1178,7 +1186,7 @@
     tags:
       - SAR generation
     summary: Select, deselect or update attachment details of case files on a SAR
-    description: Proposed in MAR-2545 (MAR-2547), not served yet.
+    description: Selects, deselects or updates the label, type and delivery mode of case files attached to the SAR.
     operationId: updateSarDocuments
     security:
       - bearerAuth: []
@@ -1213,7 +1221,9 @@
     tags:
       - SAR generation
     summary: Edit or accept one section (Analysis or Actions) of Structured context
-    description: Proposed in MAR-2545 (MAR-2547), not served yet. The backend composes the Format output.
+    description: >-
+      Writes the analyst's text for Analysis or Actions, or accepts the Case Agent's draft of that section. The backend
+      composes the format output from both sections.
     operationId: updateSarStructuredContext
     security:
       - bearerAuth: []
@@ -1248,7 +1258,7 @@
     tags:
       - SAR generation
     summary: Ask the Case Agent for a proposed revision of Analysis or Actions
-    description: Proposed in MAR-2545 (MAR-2547), not served yet. Returns a proposal without writing it.
+    description: Returns a proposed revision of Analysis or Actions. The proposal is not written until the analyst accepts it.
     operationId: rewriteSarStructuredContextSection
     security:
       - bearerAuth: []
@@ -1288,7 +1298,9 @@
     tags:
       - SAR generation
     summary: Record the acting user's Confidence rating for one SAR section
-    description: Proposed in MAR-2545 (MAR-2547), not served yet. Does not modify locked SAR content or bump version.
+    description: >-
+      Records how sure the acting user is of one section (High, Medium or Low), with an optional note. It does not
+      change the SAR's content or version.
     operationId: putSarConfidenceRating
     security:
       - bearerAuth: []
@@ -1329,8 +1341,8 @@
       - SAR generation
     summary: Start the standalone pre-fill of a SAR's Inputs
     description: >-
-      Proposed in MAR-2545 (MAR-2548), not served yet. Suggests Inputs from the case and raises early Questions before
-      the first Draft. The backend may also start it when the SAR is created.
+      Suggests Inputs from the case and raises Questions the Case Agent cannot settle before the first Draft. The
+      backend may also start this when the SAR is created.
     operationId: startSarPrefill
     security:
       - bearerAuth: []
@@ -1359,8 +1371,7 @@
     tags:
       - SAR generation
     summary: Stop a running pre-fill, Draft or Re-check job
-    description: >-
-      Proposed in MAR-2570 (MAR-2548), not served yet. Values already written stay; Human values are never touched.
+    description: Stops the job. Values already written stay, and Human values are left untouched.
     operationId: cancelSarJob
     security:
       - bearerAuth: []
@@ -1389,7 +1400,9 @@
     tags:
       - SAR generation
     summary: Exclude a suggested input, or restore an excluded suggestion
-    description: Proposed in MAR-2545 (MAR-2548), not served yet. Including a suggestion goes through the selection.
+    description: >-
+      Excludes a suggested input, or restores one that was excluded. Including a suggestion is done by adding it to the
+      selection.
     operationId: updateSarSuggestions
     security:
       - bearerAuth: []
@@ -1425,8 +1438,8 @@
       - SAR generation
     summary: Ignore Warnings, or restore ignored ones
     description: >-
-      Proposed in MAR-2570 (MAR-2548), not served yet. Persisted on the SAR, apart from Question dismissal. Blocking
-      issues are refused.
+      Marks Warnings as ignored, or restores ignored ones. The choice is stored on the SAR and is separate from
+      dismissing a Question. Blocking issues are refused.
     operationId: ignoreSarIssues
     security:
       - bearerAuth: []
@@ -1462,8 +1475,8 @@
       - SAR generation
     summary: Undo the answer to a Question
     description: >-
-      Proposed in MAR-2570 (MAR-2548), not served yet. Restores the values the answer wrote and reopens the Question in
-      one write, or refuses with sar_version_conflict when the SAR changed since.
+      Restores the values the answer wrote and reopens the Question in one write. A version that no longer matches is
+      refused with sar_version_conflict.
     operationId: undoSarQuestion
     security:
       - bearerAuth: []
@@ -1498,7 +1511,7 @@
     tags:
       - SAR generation
     summary: List the Case Agent chat of a SAR
-    description: Proposed in MAR-2545 (MAR-2548), not served yet.
+    description: The messages of the Case Agent chat for this SAR, oldest first.
     operationId: listSarMessages
     security:
       - bearerAuth: []
@@ -1524,8 +1537,8 @@
       - SAR generation
     summary: Ask the Case Agent a question about the SAR, optionally scoped to one Fact
     description: >-
-      Proposed in MAR-2545 (MAR-2548), not served yet. The reply cites its sources and may propose changes; a proposal
-      is never applied until the analyst accepts it.
+      Asks the Case Agent about the SAR, optionally scoped to one Fact. The reply cites its sources and may propose
+      changes. A proposal is not applied until the analyst accepts it.
     operationId: postSarMessage
     security:
       - bearerAuth: []
@@ -1561,8 +1574,8 @@
       - SAR generation
     summary: Accept or refuse a change the Case Agent proposed in the chat
     description: >-
-      Proposed in MAR-2545 (MAR-2548), not served yet. Accepting writes the change with the given version and refuses
-      with sar_version_conflict on a stale one. It never replaces a Human value the proposal did not name.
+      Accepts or refuses a change the Case Agent proposed. Accepting writes it at the given version and refuses a stale
+      one with sar_version_conflict. It never replaces a Human value the proposal did not name.
     operationId: decideSarMessageAction
     security:
       - bearerAuth: []
@@ -1609,8 +1622,8 @@
       - SAR generation
     summary: List every recorded event of a SAR for its Audit trail
     description: >-
-      Proposed in MAR-2545 (MAR-2548), not served yet. Questions, answers, edits, decisions, chat messages, jobs and
-      transitions, oldest first. The case timeline keeps only the SAR's transitions.
+      Questions, answers, edits, decisions, chat messages, jobs and state transitions, oldest first. The case timeline
+      keeps only the SAR's transitions.
     operationId: listSarAuditTrail
     security:
       - bearerAuth: []
@@ -1981,7 +1994,7 @@ components:
             type: string
         ignored:
           type: boolean
-          description: Proposed in MAR-2570 (MAR-2548). A Warning the analyst chose to ignore.
+          description: True when the analyst chose to ignore this Warning.
 
     SarFormatSettingsDto:
       type: object
@@ -2072,7 +2085,7 @@ components:
           type: boolean
         alternatives:
           type: array
-          description: Proposed in MAR-2570 (MAR-2548). Ranked runner-up values, best first.
+          description: Ranked runner-up values the Case Agent considered, best first.
           items:
             $ref: '#/components/schemas/SarValueAlternativeDto'
 
@@ -2209,7 +2222,7 @@ components:
             - $ref: '#/components/schemas/SarGenerationStateDto'
         prefill:
           nullable: true
-          description: Proposed in MAR-2548. The latest standalone pre-fill of the Inputs.
+          description: The latest standalone pre-fill of the Inputs.
           allOf:
             - $ref: '#/components/schemas/SarGenerationStateDto'
         document:
@@ -2232,7 +2245,7 @@ components:
           $ref: '#/components/schemas/SarDeclarationStatusDto'
         allowed_actions:
           type: array
-          description: Proposed in MAR-2545. The transitions the current user may make now.
+          description: The state transitions the current user may make now.
           items:
             $ref: '#/components/schemas/SarDeclarationActionDto'
         submitted_at:
@@ -2453,7 +2466,7 @@ components:
           type: string
           format: date-time
         xsd_check:
-          description: Proposed in MAR-2545. The check of the file against the format's XSD; absent when it did not run.
+          description: The check of the generated file against the format's XSD. Absent when the check did not run.
           nullable: true
           allOf:
             - $ref: '#/components/schemas/SarXsdCheckDto'
@@ -2644,7 +2657,7 @@ components:
           format: uuid
         kind:
           type: string
-          description: prefill is proposed in MAR-2548.
+          description: generate writes the Draft, review re-checks it, and prefill suggests Inputs before the first Draft.
           enum: [generate, review, prefill]
         status:
           $ref: '#/components/schemas/SarJobStatusDto'
@@ -2732,15 +2745,15 @@ components:
             $ref: '#/components/schemas/SarQuestionOptionDto'
         reason:
           type: string
-          description: Proposed in MAR-2548. Why the Case Agent asks.
+          description: Why the Case Agent asks.
         objects:
           type: array
-          description: Proposed in MAR-2548. The Inputs the Question is about, for Questions raised before the first Draft.
+          description: The Inputs the Question is about, when it was raised before the first Draft.
           items:
             $ref: '#/components/schemas/SarObjectRefDto'
         sources:
           type: array
-          description: Proposed in MAR-2570 (MAR-2548). What the Question cites.
+          description: The case material, rules or notes the Question cites.
           items:
             $ref: '#/components/schemas/SarCitationDto'
         created_at:
@@ -2753,7 +2766,7 @@ components:
 
     SarDeclarationStatusDto:
       type: string
-      description: Proposed in MAR-2545. Pending and In review are current; Filed and Cancelled are history.
+      description: Pending and In review are current. Filed and Cancelled stay in the case history.
       enum: [pending, in_review, filed, cancelled]
 
     SarDeclarationActionDto:
@@ -2808,15 +2821,15 @@ components:
         case_event_id:
           type: string
           format: uuid
-          description: Proposed in MAR-2548. The case timeline event recorded for the filing.
+          description: The case timeline event recorded when the SAR was filed.
         package_downloaded_at:
           type: string
           format: date-time
-          description: Proposed in MAR-2548. Set only when the backend recorded the package download.
+          description: When the filing package was downloaded. Absent until that download is recorded.
         reminder_at:
           type: string
           format: date
-          description: Proposed in MAR-2548. Set only when the backend scheduled a follow-up reminder.
+          description: When a follow-up reminder is due. Absent until one is scheduled.
 
     SarTransitionDto:
       type: object
@@ -3264,7 +3277,7 @@ components:
 
     SarCitationDto:
       type: object
-      description: Proposed in MAR-2548. Something a Question, suggestion or chat reply relies on.
+      description: A source a Question, a suggestion or a chat reply relies on.
       required: [kind, label]
       properties:
         kind:
@@ -3282,7 +3295,7 @@ components:
 
     SarSuggestionDto:
       type: object
-      description: Proposed in MAR-2548. Why the pre-fill suggests an input, and what the analyst decided.
+      description: Why the pre-fill suggests an input, and whether the analyst left it suggested, included it or excluded it.
       required: [state, reason]
       properties:
         state:
@@ -3297,7 +3310,7 @@ components:
 
     SarValueAlternativeDto:
       type: object
-      description: Proposed in MAR-2548. A ranked runner-up for a Case Agent value, with categorical confidence only.
+      description: A ranked runner-up for a value the Case Agent wrote. Confidence is High, Medium or Low.
       required: [value, confidence]
       properties:
         value:
@@ -3358,7 +3371,7 @@ components:
         reason:
           type: string
           maxLength: 2000
-          description: Proposed in MAR-2570 (MAR-2548). Why the analyst keeps their Human value.
+          description: Why the analyst dismisses the Question and keeps their Human value.
 
     SarUndoQuestionResponseDto:
       type: object
@@ -3385,7 +3398,7 @@ components:
 
     SarProposedActionDto:
       type: object
-      description: Proposed in MAR-2548. A change the Case Agent offers in the chat, applied only once accepted.
+      description: A change the Case Agent offers in the chat. It is written only when the analyst accepts it.
       required: [id, label, kind, status]
       properties:
         id:
@@ -3411,7 +3424,7 @@ components:
 
     SarMessageDto:
       type: object
-      description: Proposed in MAR-2548. One message of the Case Agent chat.
+      description: One message in the Case Agent chat for this SAR.
       required: [id, role, text, created_at]
       properties:
         id:
@@ -3484,7 +3497,7 @@ components:
 
     SarAuditEventDto:
       type: object
-      description: Proposed in MAR-2548. One event of the SAR's Audit trail.
+      description: One recorded event on the SAR's audit trail.
       required: [id, step, kind, actor, summary, created_at]
       properties:
         id:
