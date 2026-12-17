@@ -22,7 +22,7 @@ import { Fragment, type ReactNode, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Input, Separator, Tag, type TagProps, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { SarCollapsible, useSarStickyOffset } from './SarCollapsible';
+import { SarCollapsible, useSarStickyScrollMargin } from './SarCollapsible';
 import {
   type SarDraftIssueFilter,
   sarDraftDomId,
@@ -528,7 +528,7 @@ function FieldRowLayout({
 }) {
   const { t } = useTranslation(['sar']);
   const { activeField, setActiveField, selectedFields } = useSarDraft();
-  const stickyOffset = useSarStickyOffset();
+  const scrollMargin = useSarStickyScrollMargin();
   const active = activeField === path;
   const selected = selectedFields.has(path);
   return (
@@ -539,7 +539,7 @@ function FieldRowLayout({
       aria-current={active ? 'true' : undefined}
       tabIndex={-1}
       data-sar-field
-      style={stickyOffset > 0 ? { scrollMarginTop: stickyOffset + 8 } : undefined}
+      style={scrollMargin}
       onFocusCapture={() => {
         setActiveField(path);
         onFocus?.();

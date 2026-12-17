@@ -5,7 +5,7 @@ import { buildSarRecap, type SarRecapField, type SarRecapSection } from '@app-bu
 import { useSarExportSnapshotQuery } from '@app-builder/queries/sar/lifecycle';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { type ParseKeys } from 'i18next';
-import { useId, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag, type TagProps, Typo } from 'ui-design-system';
 import { SarCollapsible } from './SarCollapsible';
@@ -128,14 +128,12 @@ function Completeness({ missing, unknown }: { missing: number; unknown: number }
 function RecapSection({ section }: { section: SarRecapSection }) {
   const { t } = useTranslation(['sar']);
   const [open, setOpen] = useState(false);
-  const bodyId = useId();
   return (
     <SarCollapsible
       variant="default"
       sticky
       as="section"
       ariaLabel={section.label}
-      contentId={bodyId}
       contentSize="null"
       open={open}
       onOpenChange={setOpen}
