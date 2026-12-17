@@ -2714,7 +2714,8 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     expect(onCaseChanged).toHaveBeenCalled();
     expect(await screen.findByText('sar:complement.of_receipt:ERMES-2026-001')).toBeTruthy();
 
-    // History shows the complement relationship; when a current SAR exists, Draft a complement is hidden on the Filed SAR.
+    // History starts collapsed while a SAR is open; expanding it shows the complement relationship,
+    // and opening a historical SAR collapses history again while hiding Draft a complement.
     const filedComplement = makeFiledSar(complementSar, { receiptReference: 'ERMES-2026-002' });
     cleanup();
     renderTab({
@@ -2723,10 +2724,83 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
       step: 'review',
       capabilities: { ...BLOCK2_ON, documents: false, confidenceRatings: false },
     });
-    const openButtons = await screen.findAllByRole('button', { name: 'common:open' });
+    const historyRegion = await screen.findByRole('region', { name: 'sar:history.title:2' });
+    expect(within(historyRegion).queryByRole('list')).toBeNull();
+    fireEvent.click(within(historyRegion).getByRole('heading', { name: 'sar:history.title:2' }));
+    expect(await within(historyRegion).findByText('sar:complement.of_receipt:ERMES-2026-001')).toBeTruthy();
+    const openButtons = within(historyRegion).getAllByRole('button', { name: 'common:open' });
     fireEvent.click(openButtons.at(-1)!);
-    expect(await screen.findByText('sar:complement.of_receipt:ERMES-2026-001')).toBeTruthy();
+    await waitFor(() => expect(within(historyRegion).queryByRole('list')).toBeNull());
     expect(screen.queryByRole('button', { name: 'sar:complement.draft_button' })).toBeNull();
+  });
+
+  it('supports collapsible sticky draft subheaders and separates multiple items in a list', async () => {
+    const twoPersonsDraft: Sar = {
+      ...draft,
+      items: {
+        ...draft.items,
+        'personnes.pp': ['pp-1', 'pp-2'],
+      },
+      values: {
+        ...draft.values,
+        'personnes.pp[pp-2].etatCivil.nomNaissance': {
+          value: 'Martin',
+          origin: 'llm',
+          confidence: 'high',
+          reviewed: false,
+          cleared: false,
+          humanValue: false,
+          sources: [],
+          justification: null,
+          computation: null,
+        },
+      },
+    };
+    renderTab({ sar: twoPersonsDraft, step: 'draft' });
+
+    const sectionToggle = await waitFor(() => {
+      const toggle = document.getElementById('sar-node-personnes-content-toggle');
+      expect(toggle).not.toBeNull();
+      return toggle!;
+    });
+    if (sectionToggle.getAttribute('aria-expanded') === 'false') fireEvent.click(sectionToggle);
+
+    // Sticky top-level section header when open.
+    expect(sectionToggle.className).toContain('sticky');
+
+    const ppList = document.getElementById('sar-node-personnes.pp')!;
+    // Visible separator between the two natural persons.
+    expect(within(ppList).getAllByRole('none').length).toBeGreaterThanOrEqual(1);
+
+    // Collapsing a person hides its fields; nested subgroups (e.g. Civil status, Address) are also sticky with decreasing z-index.
+    const person1 = screen.getByRole('region', { name: /Personne physique 1/ });
+    const person1Toggle = person1.querySelector<HTMLElement>('[aria-expanded]')!;
+    expect(person1Toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(person1Toggle.className).toContain('sticky');
+
+    const civilStatus = document.getElementById('sar-node-personnes.pp[pp-1].etatCivil')!;
+    const civilStatusToggle = civilStatus.querySelector<HTMLElement>('[aria-expanded]')!;
+    expect(civilStatusToggle.className).toContain('sticky');
+    expect(Number(civilStatusToggle.style.zIndex)).toBeLessThan(Number(person1Toggle.style.zIndex));
+
+    const address = document.getElementById('sar-node-personnes.pp[pp-1].coordonnees.adresse')!;
+    const addressToggle = address.querySelector<HTMLElement>('[aria-expanded]')!;
+    expect(addressToggle.className).toContain('sticky');
+    expect(Number(addressToggle.style.zIndex)).toBeLessThan(Number(civilStatusToggle.style.zIndex));
+
+    fireEvent.click(person1Toggle);
+    expect(person1Toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(document.getElementById(`sar-node-${NOM_NAISSANCE}`)).toBeNull();
+
+    // Collapsing the list subheader hides all items inside it.
+    const ppListToggle = ppList.querySelector<HTMLElement>('[aria-expanded]')!;
+    fireEvent.click(ppListToggle);
+    expect(ppListToggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByRole('region', { name: /Personne physique 2/ })).toBeNull();
+
+    // Expanding back restores items.
+    fireEvent.click(ppListToggle);
+    expect(screen.getByRole('region', { name: /Personne physique 2/ })).toBeTruthy();
   });
 });
 

@@ -18,10 +18,11 @@ import {
 } from '@app-builder/models/sar-draft';
 import { type SarCodeList } from '@app-builder/models/sar-schema';
 import { type ParseKeys } from 'i18next';
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, Input, Tag, type TagProps } from 'ui-design-system';
+import { Button, cn, Input, Separator, Tag, type TagProps, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarCollapsible, useSarStickyOffset } from './SarCollapsible';
 import {
   type SarDraftIssueFilter,
   sarDraftDomId,
@@ -62,47 +63,65 @@ function nodeMatchesFilter(node: SarDraftNode, toReviewOnly: boolean, issueFilte
 }
 
 export function SarDraftNodeView({ node, depth }: { node: SarDraftNode; depth: number }) {
-  const { toReviewOnly, issueFilter } = useSarDraft();
+  const { toReviewOnly, issueFilter, collapsed, setNodeOpen } = useSarDraft();
   if (!nodeMatchesFilter(node, toReviewOnly, issueFilter)) return null;
   if (node.kind === 'field') return <SarDraftFieldView node={node} />;
   if (node.kind === 'list') return <SarDraftListView node={node} depth={depth} />;
-  return (
-    <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
-      {depth > 0 ? <NodeHeading label={node.group.label} depth={depth} /> : null}
-      <div className={cn('flex flex-col gap-xs', depth > 0 && 'ps-sm')}>
+  if (depth === 0) {
+    return (
+      <div id={sarDraftDomId(node.path)} className="flex flex-col gap-sm">
         {node.children.map((child) => (
           <SarDraftNodeView key={child.path} node={child} depth={depth + 1} />
         ))}
       </div>
-    </div>
-  );
-}
-
-function NodeHeading({ label, depth }: { label: string; depth: number }) {
+    );
+  }
   return (
-    <span className={cn('text-grey-secondary font-medium uppercase', depth > 1 ? 'text-2xs' : 'text-xs')}>{label}</span>
+    <SarCollapsible
+      variant="plain"
+      sticky
+      id={sarDraftDomId(node.path)}
+      open={!collapsed.has(node.path)}
+      onOpenChange={(open) => setNodeOpen(node.path, open)}
+      title={node.group.label}
+      contentClassName="flex flex-col gap-xs ps-md pt-xs"
+    >
+      {node.children.map((child) => (
+        <SarDraftNodeView key={child.path} node={child} depth={depth + 1} />
+      ))}
+    </SarCollapsible>
   );
 }
 
 function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }) {
   const { t } = useTranslation(['sar']);
-  const { readOnly, toReviewOnly, issueFilter, addItem } = useSarDraft();
+  const { readOnly, toReviewOnly, issueFilter, collapsed, setNodeOpen, addItem } = useSarDraft();
   const { group } = node;
   const canAdd = group.itemsEditable && !readOnly && (group.maxItems === null || node.items.length < group.maxItems);
   const items = node.items.filter((item) => itemMatchesFilter(item, toReviewOnly, issueFilter));
 
   return (
-    <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
-      <div className="flex items-center gap-sm">
-        <NodeHeading label={group.label} depth={depth} />
-        <span className="text-2xs text-grey-secondary">
+    <SarCollapsible
+      variant="plain"
+      sticky
+      id={sarDraftDomId(node.path)}
+      open={!collapsed.has(node.path)}
+      onOpenChange={(open) => setNodeOpen(node.path, open)}
+      title={group.label}
+      headerMeta={
+        <span className="text-xs text-grey-secondary">
           {t('sar:draft.list.count', { count: node.items.length, max: group.maxItems ?? '∞' })}
         </span>
-      </div>
+      }
+      contentClassName="flex flex-col gap-sm ps-md pt-xs"
+    >
       <IssueList issues={node.issues} />
       <TodoList todos={node.todos} />
-      {items.map((item) => (
-        <SarDraftItemView key={item.path} list={node} item={item} depth={depth} />
+      {items.map((item, index) => (
+        <Fragment key={item.path}>
+          {index > 0 ? <Separator decorative className="bg-grey-disabled my-xs" /> : null}
+          <SarDraftItemView list={node} item={item} depth={depth} />
+        </Fragment>
       ))}
       {canAdd ? (
         <Button
@@ -116,47 +135,58 @@ function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }
           <span className="truncate">{t('sar:draft.list.add', { label: group.label })}</span>
         </Button>
       ) : null}
-    </div>
+    </SarCollapsible>
   );
 }
 
 function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: SarDraftItem; depth: number }) {
   const { t } = useTranslation(['sar']);
-  const { schema, sar, readOnly, removeItem, preview, jumpTo } = useSarDraft();
+  const { schema, sar, readOnly, collapsed, setNodeOpen, removeItem, preview, jumpTo } = useSarDraft();
   const label = sarItemLabel(schema, sar, item.path) ?? `${list.group.label} ${item.index + 1}`;
 
   return (
-    <section
+    <SarCollapsible
+      variant="plain"
+      sticky
+      as="section"
       id={sarDraftDomId(item.path)}
-      aria-label={label}
-      className="border-purple-border flex flex-col gap-xs border-s-2 ps-sm"
-    >
-      <div className="flex flex-wrap items-center gap-sm">
-        <span className="text-s font-medium">{label}</span>
-        {item.sources.map((source) => (
-          <button
-            key={`${source.table}/${source.objectId}`}
-            type="button"
-            className="text-xs text-purple-primary hover:underline"
-            aria-label={t('sar:draft.reference.preview', { label: `${source.table} ${source.objectId}` })}
-            onClick={() => preview(source)}
-          >
-            {source.table} · {source.objectId}
-          </button>
-        ))}
-        {list.group.itemsEditable && !readOnly ? (
+      ariaLabel={label}
+      open={!collapsed.has(item.path)}
+      onOpenChange={(open) => setNodeOpen(item.path, open)}
+      title={label}
+      headerMeta={item.sources.map((source) => (
+        <button
+          key={`${source.table}/${source.objectId}`}
+          type="button"
+          className="text-xs text-purple-primary hover:underline"
+          aria-label={t('sar:draft.reference.preview', { label: `${source.table} ${source.objectId}` })}
+          onClick={(event) => {
+            event.stopPropagation();
+            preview(source);
+          }}
+        >
+          {source.table} · {source.objectId}
+        </button>
+      ))}
+      headerActions={
+        list.group.itemsEditable && !readOnly ? (
           <Button
             variant="secondary"
             appearance="link"
             size="small"
-            className="ms-auto max-w-full min-w-0"
+            className="max-w-full min-w-0"
             title={t('sar:draft.list.remove', { label })}
-            onClick={() => void removeItem(item.path)}
+            onClick={(event) => {
+              event.stopPropagation();
+              void removeItem(item.path);
+            }}
           >
             <span className="truncate">{t('sar:draft.list.remove', { label })}</span>
           </Button>
-        ) : null}
-      </div>
+        ) : null
+      }
+      contentClassName="flex flex-col gap-xs ps-md pt-xs"
+    >
       {item.computedFrom.length > 0 ? (
         <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
           <span>{t('sar:draft.computed.from')}</span>
@@ -181,7 +211,7 @@ function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: Sar
       {item.children.map((child) => (
         <SarDraftNodeView key={child.path} node={child} depth={depth + 1} />
       ))}
-    </section>
+    </SarCollapsible>
   );
 }
 
@@ -198,7 +228,9 @@ function SarDraftFieldView({ node }: { node: SarDraftField }) {
   const canAdd = field.editable && !readOnly && (field.maxItems === null || node.rows.length < field.maxItems);
   return (
     <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
-      <span className="text-s font-medium">{field.label}</span>
+      <Typo variant="subtitle2" as="span">
+        {field.label}
+      </Typo>
       <IssueList issues={node.issues} />
       <TodoList todos={node.todos} />
       {rows.map((row) => (
@@ -496,6 +528,7 @@ function FieldRowLayout({
 }) {
   const { t } = useTranslation(['sar']);
   const { activeField, setActiveField, selectedFields } = useSarDraft();
+  const stickyOffset = useSarStickyOffset();
   const active = activeField === path;
   const selected = selectedFields.has(path);
   return (
@@ -506,6 +539,7 @@ function FieldRowLayout({
       aria-current={active ? 'true' : undefined}
       tabIndex={-1}
       data-sar-field
+      style={stickyOffset > 0 ? { scrollMarginTop: stickyOffset + 8 } : undefined}
       onFocusCapture={() => {
         setActiveField(path);
         onFocus?.();

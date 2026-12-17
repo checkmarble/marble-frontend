@@ -488,7 +488,7 @@ export function sarDraftReviewFields(draft: SarDraft): SarDraftReviewField[] {
   return fields;
 }
 
-export function sarDraftSectionOf(draft: SarDraft, path: string): number {
+function sarDraftSectionOf(draft: SarDraft, path: string): number {
   return draft.sections.findIndex(
     (section) =>
       path === section.node.path ||

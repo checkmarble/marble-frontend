@@ -23,4 +23,25 @@ describe('Collapsible', () => {
 
     expect(collapsible).toHaveAttribute('data-state', 'closed');
   });
+
+  it('renders plain variant without border, rounded corners, or padding', async () => {
+    render(
+      <Collapsible.Container variant="plain" aria-label="plain-collapsible">
+        <Collapsible.Title>Plain header</Collapsible.Title>
+        <Collapsible.Content>Plain content</Collapsible.Content>
+      </Collapsible.Container>,
+    );
+
+    const container = screen.getByLabelText('plain-collapsible');
+    expect(container.className).not.toContain('border');
+    expect(container.className).not.toContain('rounded-lg');
+
+    const title = screen.getByText('Plain header');
+    expect(title.className).toContain('p-0');
+    expect(screen.getByText('Plain content')).toBeInTheDocument();
+
+    await userEvent.click(title);
+    expect(container).toHaveAttribute('data-state', 'closed');
+    expect(screen.queryByText('Plain content')).not.toBeInTheDocument();
+  });
 });
