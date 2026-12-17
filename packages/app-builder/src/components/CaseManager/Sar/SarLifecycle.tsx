@@ -97,35 +97,47 @@ export function SarHistory({
           </Typo>
         </Collapsible.Title>
         <Collapsible.Content>
-          <ul className="border-grey-border divide-grey-border bg-surface-card mt-xs max-h-[25vh] divide-y overflow-y-auto rounded-md border">
+          <ul className="border-grey-border divide-grey-border bg-surface-card mt-xs max-h-[75vh] divide-y overflow-y-auto rounded-md border">
             {history.map((summary) => {
               const isOpen = summary.id === openId;
               return (
-                <li key={summary.id} className="flex flex-wrap items-center justify-between gap-sm px-md py-sm text-s">
-                  <div className="flex flex-wrap items-center gap-sm">
-                    <SarStatusTag status={summary.status} />
-                    <span className="font-medium">{sarFormatFamily(summary.formatKey).toUpperCase()}</span>
-                    <span className="text-grey-secondary text-xs">
-                      {summary.status === 'filed' && summary.filedAt
-                        ? t('sar:history.filed_on', { date: formatSarDate(summary.filedAt) })
-                        : summary.status === 'cancelled' && summary.cancelledAt
-                          ? t('sar:history.cancelled_on', {
-                              date: formatDateTime(summary.cancelledAt, { dateStyle: 'medium' }),
-                            })
-                          : t('sar:history.created_on', {
-                              date: formatDateTime(summary.createdAt, { dateStyle: 'medium' }),
-                            })}
-                    </span>
-                    {summary.receiptReference ? (
-                      <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
-                    ) : null}
-                    {summary.complementOfId ? (
-                      <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
+                <li key={summary.id} className="flex items-center justify-between gap-sm px-md py-sm text-s">
+                  <div className="flex min-w-0 flex-col gap-2xs">
+                    <div className="flex flex-wrap items-center gap-sm">
+                      <SarStatusTag status={summary.status} />
+                      <span className="font-medium">{sarFormatFamily(summary.formatKey).toUpperCase()}</span>
+                      <span className="text-grey-secondary text-xs">
+                        {summary.status === 'filed' && summary.filedAt
+                          ? t('sar:history.filed_on', { date: formatSarDate(summary.filedAt) })
+                          : summary.status === 'cancelled' && summary.cancelledAt
+                            ? t('sar:history.cancelled_on', {
+                                date: formatDateTime(summary.cancelledAt, { dateStyle: 'medium' }),
+                              })
+                            : t('sar:history.created_on', {
+                                date: formatDateTime(summary.createdAt, { dateStyle: 'medium' }),
+                              })}
+                      </span>
+                      {summary.receiptReference ? (
+                        <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
+                      ) : null}
+                      {summary.complementOfId ? (
+                        <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
+                      ) : null}
+                    </div>
+                    {summary.status === 'cancelled' && summary.cancelReason ? (
+                      <p
+                        dir="auto"
+                        title={summary.cancelReason}
+                        className="text-grey-secondary line-clamp-2 whitespace-pre-wrap break-words text-xs"
+                      >
+                        {summary.cancelReason}
+                      </p>
                     ) : null}
                   </div>
                   <Button
                     variant="secondary"
                     size="small"
+                    className="shrink-0"
                     aria-pressed={isOpen}
                     disabled={isOpen}
                     onClick={() => {

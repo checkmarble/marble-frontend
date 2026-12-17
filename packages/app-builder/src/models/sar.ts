@@ -387,6 +387,7 @@ export type Sar = {
   contextTruncated?: boolean;
   generation: SarGeneration | null;
   prefill: SarGeneration | null;
+  analysisGeneration: SarGeneration | null;
   values: Record<string, SarValue>;
   items: Record<string, string[]>;
   itemSources: Record<string, SarObjectRef[]>;
@@ -451,6 +452,13 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
       ? { status: dto.generation.status, jobId: dto.generation.job_id, error: dto.generation.error }
       : null,
     prefill: dto.prefill ? { status: dto.prefill.status, jobId: dto.prefill.job_id, error: dto.prefill.error } : null,
+    analysisGeneration: dto.analysis_generation
+      ? {
+          status: dto.analysis_generation.status,
+          jobId: dto.analysis_generation.job_id,
+          error: dto.analysis_generation.error,
+        }
+      : null,
     ...adaptSarDocument(dto.document),
     issues: (dto.issues ?? []).map(adaptSarIssue),
     todos: (dto.todo ?? []).map(adaptSarTodo),
@@ -504,6 +512,7 @@ export type SarSummary = {
   filedAt: string | null;
   receiptReference: string | null;
   cancelledAt: string | null;
+  cancelReason: string | null;
   complementOfId: string | null;
   complementOfReceiptReference: string | null;
 };
@@ -519,6 +528,7 @@ export function adaptSarSummary(dto: SarDeclarationSummaryDto): SarSummary {
     filedAt: dto.filed_at ?? null,
     receiptReference: dto.receipt_reference ?? null,
     cancelledAt: dto.cancelled_at ?? null,
+    cancelReason: dto.cancel_reason ?? null,
     complementOfId: dto.complement_of ?? null,
     complementOfReceiptReference: dto.complement_of_receipt_reference ?? null,
   };
@@ -813,6 +823,8 @@ const SAR_REFUSAL_CODES = [
   'sar_current_exists',
   'sar_ratings_incomplete',
   'sar_documents_invalid',
+  'sar_analysis_human_written',
+  'sar_analysis_overwrite_unconfirmed',
 ] as const;
 export type SarRefusalCode = (typeof SAR_REFUSAL_CODES)[number];
 
@@ -825,8 +837,24 @@ export function adaptSarRefusal(dto: SarErrorDto): SarRefusal | null {
   return { error: code, ...(message ? { message } : {}), issues: (dto.details?.issues ?? []).map(adaptSarIssue) };
 }
 
+/** The Analysis every draft step reads, as the backend resolves it: Structured context first, then legacy fields. */
+export function sarAnalysisText(sar: Sar): string {
+  if (sar.structuredContext) return sar.structuredContext.analysis.text;
+  return sar.inputText.trim() ? sar.inputText : sar.narrativeDraft;
+}
+
+/** Who wrote the Analysis: the Case Agent replaces its own text once confirmed, never the analyst's. */
+type SarAnalysisAuthor = 'none' | 'case_agent' | 'analyst';
+
+export function sarAnalysisAuthor(sar: Sar): SarAnalysisAuthor {
+  if (!sarAnalysisText(sar).trim()) return 'none';
+  if (sar.structuredContext) return sar.structuredContext.analysis.origin === 'manual' ? 'analyst' : 'case_agent';
+  return sar.inputText.trim() ? 'analyst' : 'case_agent';
+}
+
 export type GenerateDraftBlocker =
   | { reason: 'nothing_selected' }
+  | { reason: 'analysis_empty' }
   | { reason: 'format_parameters_incomplete' }
   | { reason: 'blocking_questions'; count: number };
 
@@ -838,13 +866,16 @@ export function generateDraftBlockers({
   selectionCount,
   formatParameters,
   blockingQuestions = 0,
+  analysisEmpty = false,
 }: {
   selectionCount: number;
   formatParameters: SarFormatParameters | null;
   blockingQuestions?: number;
+  analysisEmpty?: boolean;
 }): GenerateDraftBlocker[] {
   const blockers: GenerateDraftBlocker[] = [];
   if (selectionCount === 0) blockers.push({ reason: 'nothing_selected' });
+  if (analysisEmpty) blockers.push({ reason: 'analysis_empty' });
   if (formatParameters && !formatParameters.complete) blockers.push({ reason: 'format_parameters_incomplete' });
   if (blockingQuestions > 0) blockers.push({ reason: 'blocking_questions', count: blockingQuestions });
   return blockers;

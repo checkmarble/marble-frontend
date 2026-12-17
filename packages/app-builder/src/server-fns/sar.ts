@@ -11,6 +11,7 @@ import {
   decideSarMessageAction,
   dismissSarQuestion,
   generateSar,
+  generateSarAnalysis,
   getSar,
   getSarExportContent,
   getSarExportSnapshot,
@@ -203,6 +204,14 @@ export const generateSarFn = createServerFn({ method: 'POST' })
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ job: await generateSar(context.api, data.sarId) }));
+  });
+
+export const generateSarAnalysisFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator(sarIdSchema.extend({ overwrite: z.boolean() }))
+  .handler(async ({ context, data }) => {
+    assertSarAvailable(context.entitlements);
+    return withSarRefusal(async () => ({ job: await generateSarAnalysis(context.api, data) }));
   });
 
 export const getSarJobFn = createServerFn({ method: 'GET' })
