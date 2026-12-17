@@ -1,7 +1,35 @@
 import {
   type CreateScenarioPublicationBody as CreateScenarioPublicationBodyDto,
+  type PublicationAction,
+  type ScenarioPublication as ScenarioPublicationDto,
   type ScenarioPublicationStatusDto,
 } from 'marble-api';
+
+import { adaptUserRef, type UserRef } from '../user';
+
+export interface ScenarioPublication {
+  id: string;
+  createdAt: string;
+  scenarioIterationId: string;
+  publicationAction: PublicationAction;
+  /** Null on publications made with an API key or before publication authors were recorded. */
+  publishedBy: UserRef | null;
+}
+
+/**
+ * Adapts a publication, or returns `null` for a `prepare` action: the backend lists the
+ * preparation of a version along with its publications, but preparing makes nothing live.
+ */
+export function adaptScenarioPublication(dto: ScenarioPublicationDto): ScenarioPublication | null {
+  if (dto.publication_action === 'prepare') return null;
+  return {
+    id: dto.id,
+    createdAt: dto.created_at,
+    scenarioIterationId: dto.scenario_iteration_id,
+    publicationAction: dto.publication_action,
+    publishedBy: adaptUserRef(dto.published_by),
+  };
+}
 
 export interface ScenarioPublicationStatus {
   status: 'required' | 'ready_to_activate';

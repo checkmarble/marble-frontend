@@ -24,11 +24,13 @@ import {
 } from '@app-builder/models/scenario/iteration';
 import {
   adaptCreateScenarioPublicationBodyDto,
+  adaptScenarioPublication,
   adaptScenarioPublicationStatus,
   type CreateScenarioPublicationBody,
   IsDraftError,
   PreparationIsRequiredError,
   PreparationServiceOccupied,
+  type ScenarioPublication,
   type ScenarioPublicationStatus,
   ValidationError,
 } from '@app-builder/models/scenario/publication';
@@ -150,6 +152,14 @@ export async function startPublicationPreparation(
     }
     throw error;
   }
+}
+
+export async function listScenarioPublications(
+  api: MarbleCoreApi,
+  { scenarioId }: { scenarioId: string },
+): Promise<ScenarioPublication[]> {
+  const publications = await api.listScenarioPublications({ scenarioId });
+  return publications.flatMap((dto) => adaptScenarioPublication(dto) ?? []);
 }
 
 export async function createScenarioPublication(
