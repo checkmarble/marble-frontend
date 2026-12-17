@@ -1,4 +1,3 @@
-import { Callout } from '@app-builder/components/Callout';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type Sar, type SarExport } from '@app-builder/models/sar';
 import { type SarValueStatus } from '@app-builder/models/sar-draft';
@@ -10,6 +9,7 @@ import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Tag, type TagProps, Typo } from 'ui-design-system';
 import { SarCollapsible } from './SarCollapsible';
+import { SarRegenerateExportCallout } from './SarShared';
 
 const provenanceKey = {
   case_agent: 'sar:draft.status.case_agent',
@@ -33,7 +33,15 @@ const provenanceColor = {
   empty: 'grey',
 } as const satisfies Record<SarValueStatus, TagProps['color']>;
 
-export function SarExportRecap({ sar, selected }: { sar: Sar; selected: SarExport }) {
+export function SarExportRecap({
+  sar,
+  selected,
+  onExported,
+}: {
+  sar: Sar;
+  selected: SarExport;
+  onExported?: () => void;
+}) {
   const { t } = useTranslation(['sar', 'common']);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
   const snapshotQuery = useSarExportSnapshotQuery(sar.id, selected.id, { enabled: true });
@@ -48,9 +56,11 @@ export function SarExportRecap({ sar, selected }: { sar: Sar; selected: SarExpor
     <div className="flex flex-col gap-md">
       <p className="text-grey-secondary text-s">{t('sar:recap.source', { version: recap.version })}</p>
       {recap.version < sar.version ? (
-        <Callout color="orange" icon="warning" iconColor="orange" bordered role="status">
-          {t('sar:recap.later_edits', { exported: recap.version, current: sar.version })}
-        </Callout>
+        <SarRegenerateExportCallout
+          sar={sar}
+          message={t('sar:recap.later_edits', { exported: recap.version, current: sar.version })}
+          onExported={onExported}
+        />
       ) : null}
       {recap.sections.map((section) => (
         <RecapSection key={section.path} section={section} />

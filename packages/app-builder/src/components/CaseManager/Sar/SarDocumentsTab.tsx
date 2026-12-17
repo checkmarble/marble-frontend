@@ -24,12 +24,14 @@ import {
   useUploadSarCaseDocumentMutation,
 } from '@app-builder/queries/sar/documents';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
+import { useFormatDateTime } from '@app-builder/utils/format';
 import { isRedirect } from '@tanstack/react-router';
 import { type ParseKeys } from 'i18next';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Input, Tag, Typo } from 'ui-design-system';
+import { Button, Card, Checkbox, cn, Input, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarRegenerateExportCallout } from './SarShared';
 import { useSarEditGuard } from './useSarEditGuard';
 
 export const sarDeliveryModeLabelKey = {
@@ -80,9 +82,12 @@ const IDENTITY_FIELDS: readonly {
   { key: 'expiryDate', labelKey: 'sar:documents.facts.expiry_date', type: 'date' },
 ];
 
+const DOCUMENT_SELECT_CLASS_NAME =
+  'border-grey-border bg-surface-card text-grey-primary h-8 rounded-md border px-sm text-small font-medium outline-hidden focus:border-purple-primary disabled:opacity-60';
+
 type PendingLink = { caseFileId: string; fileName: string };
 
-export function SarDocumentsTab({ sar }: { sar: Sar }) {
+export function SarDocumentsTab({ sar, onExported }: { sar: Sar; onExported?: () => void }) {
   const { t } = useTranslation(['sar', 'common']);
   const runAction = useSarAction();
   const docsQuery = useSarDocumentsQuery(sar.id, { enabled: true });
@@ -178,13 +183,24 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
   const formattedMaxTotal = formatDocumentSize(data.constraints.maxTotalSizeBytes);
 
   return (
-    <div className="flex flex-col gap-md">
+    <div className="flex min-w-0 flex-col gap-md">
+      <Card color="grey" className="flex flex-col gap-xs border-none px-md py-sm text-s">
+        <p className="text-grey-primary">{t('sar:documents.intro')}</p>
+        {data.deliveryModes.length > 0 ? (
+          <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
+            <span>{t('sar:documents.supported_delivery_modes')}</span>
+            {data.deliveryModes.map((mode) => (
+              <Tag key={mode} color="grey" size="small">
+                {t(sarDeliveryModeLabelKey[mode])}
+              </Tag>
+            ))}
+          </div>
+        ) : null}
+      </Card>
+
       <div className="flex flex-wrap items-center justify-between gap-sm">
-        <div className="flex flex-wrap items-center gap-sm">
-          <Typo variant="subtitle1" as="h3">
-            {t('common:documents')}
-          </Typo>
-          <Tag color={countExceeded ? 'red' : 'purple'} size="small">
+        <div className="flex flex-wrap items-center gap-xs">
+          <Tag color={countExceeded ? 'red' : 'grey'} size="small">
             {data.constraints.maxCount !== null
               ? t('sar:documents.linked_count_max', { count: linkedCount, max: data.constraints.maxCount })
               : t('sar:documents.linked_count', { count: linkedCount })}
@@ -214,37 +230,21 @@ export function SarDocumentsTab({ sar }: { sar: Sar }) {
             />
             <Button
               size="small"
-              variant="secondary"
+              variant="primary"
+              appearance="stroked"
               disabled={busy}
               aria-busy={uploadDoc.isPending || undefined}
               onClick={() => fileInputRef.current?.click()}
             >
-              <Icon
-                icon={uploadDoc.isPending ? 'spinner' : 'plus'}
-                className={uploadDoc.isPending ? 'size-4 animate-spin' : 'size-4'}
-                aria-hidden
-              />
+              {uploadDoc.isPending ? <Icon icon="spinner" className="size-4 animate-spin" aria-hidden /> : null}
               {t('sar:documents.add')}
             </Button>
           </div>
         ) : null}
       </div>
 
-      {data.deliveryModes.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
-          <span>{t('sar:documents.supported_delivery_modes')}</span>
-          {data.deliveryModes.map((mode) => (
-            <Tag key={mode} color="grey" size="small">
-              {t(sarDeliveryModeLabelKey[mode])}
-            </Tag>
-          ))}
-        </div>
-      ) : null}
-
       {data.exportInvalidated ? (
-        <Callout color="orange" icon="warning" iconColor="orange" bordered role="status">
-          {t('sar:documents.export_invalidated')}
-        </Callout>
+        <SarRegenerateExportCallout sar={sar} message={t('sar:documents.export_invalidated')} onExported={onExported} />
       ) : null}
 
       {uploadError ? (
@@ -313,6 +313,7 @@ function SarDocumentRow({
   onSave: (update: SarDocumentUpdate) => Promise<boolean>;
 }) {
   const { t } = useTranslation(['sar']);
+  const formatDateTime = useFormatDateTime();
   const baseId = useId();
   const fieldId = (suffix: string) => `${baseId}-${suffix}`;
 
@@ -334,6 +335,12 @@ function SarDocumentRow({
   const labelTooLong = constraints.labelMaxLength !== null && label.length > constraints.labelMaxLength;
   const missingIdentity = requiresIdentity && identity.documentNumber.trim() === '';
   const sizeLabel = formatDocumentSize(doc.size);
+  const sourceLabel = doc.sourceLabel ?? t(sourceLabelKey[doc.source]);
+  const createdLabel = doc.createdAt ? formatDateTime(doc.createdAt, { dateStyle: 'medium' }) : null;
+  const subtitle = [sourceLabel, createdLabel, sizeLabel].filter(Boolean).join(' · ');
+  const typeTagLabel = effectiveType
+    ? (constraints.typeCodeList?.codes.find((code) => code.code === effectiveType)?.label ?? effectiveType)
+    : sourceLabel;
 
   const saveDetails = () =>
     onSave({
@@ -353,34 +360,62 @@ function SarDocumentRow({
   });
 
   return (
-    <li>
-      <Card className="flex flex-col gap-sm p-md text-s">
-        <div className="flex flex-wrap items-center justify-between gap-sm">
-          <div className="flex min-w-0 items-center gap-sm">
-            <input
+    <li className="min-w-0">
+      <Card
+        color={doc.selected ? 'default' : 'grey'}
+        className={cn('flex min-w-0 flex-col gap-sm p-md text-s', !doc.selected && 'border-grey-border')}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-md">
+          <div className="flex min-w-0 flex-1 items-center gap-md">
+            <Checkbox
               id={fieldId('select')}
-              type="checkbox"
+              size="small"
               checked={doc.selected}
               disabled={readOnly || busy || (!doc.selected && selectBlocker !== null)}
               aria-label={t('sar:documents.select_file', { fileName: doc.fileName })}
-              onChange={onToggle}
+              onCheckedChange={onToggle}
             />
-            <label htmlFor={fieldId('select')} className="truncate font-medium" dir="auto">
-              {doc.fileName}
-            </label>
+            <div className="flex min-w-0 flex-col gap-2xs">
+              <label
+                htmlFor={fieldId('select')}
+                className={cn(
+                  'cursor-pointer truncate font-semibold',
+                  doc.selected ? 'text-grey-primary' : 'text-grey-secondary',
+                )}
+                dir="auto"
+              >
+                {doc.fileName}
+              </label>
+              <span className="truncate text-xs text-grey-secondary">{subtitle}</span>
+            </div>
           </div>
-          <div className="flex flex-wrap items-center gap-xs">
+
+          <div className="flex shrink-0 flex-col items-end gap-xs">
             <Tag color="grey" size="small">
-              {doc.sourceLabel ?? t(sourceLabelKey[doc.source])}
+              {typeTagLabel}
             </Tag>
-            <Tag color="grey" size="small">
-              {doc.mimeType}
-            </Tag>
-            {sizeLabel ? <span className="text-xs text-grey-secondary">{sizeLabel}</span> : null}
-            {doc.selected ? (
-              <Tag color="purple" size="small">
-                {t('sar:inputs.add.reason.linked')}
-              </Tag>
+            {doc.selected && deliveryModes.length > 0 ? (
+              deliveryModes.length > 1 && !readOnly ? (
+                <select
+                  aria-label={t('sar:documents.facts.delivery_mode')}
+                  value={deliveryMode}
+                  disabled={busy}
+                  onChange={(event) =>
+                    setDeliveryMode(SAR_DOCUMENT_DELIVERY_MODES.find((m) => m === event.target.value) ?? '')
+                  }
+                  className={DOCUMENT_SELECT_CLASS_NAME}
+                >
+                  {deliveryModes.map((mode) => (
+                    <option key={mode} value={mode}>
+                      {t(sarDeliveryModeLabelKey[mode])}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs text-grey-secondary">
+                  {t(sarDeliveryModeLabelKey[deliveryMode || deliveryModes[0]!])}
+                </span>
+              )
             ) : null}
           </div>
         </div>
@@ -390,9 +425,9 @@ function SarDocumentRow({
         ) : null}
 
         {doc.selected ? (
-          <div className="border-grey-border flex flex-col gap-sm border-t pt-sm">
-            <div className="grid grid-cols-1 gap-sm @min-[640px]/sar:grid-cols-3">
-              <div className="flex flex-col gap-2xs">
+          <div className="border-grey-border flex min-w-0 flex-col gap-sm border-t pt-sm">
+            <div className="grid grid-cols-1 gap-sm @min-[640px]/sar:grid-cols-2">
+              <div className="flex min-w-0 flex-col gap-2xs">
                 <label htmlFor={fieldId('type')} className="text-xs font-medium text-grey-secondary">
                   {t('sar:documents.facts.type')}
                 </label>
@@ -402,7 +437,7 @@ function SarDocumentRow({
                     value={attachmentType}
                     disabled={readOnly || busy}
                     onChange={(event) => setAttachmentType(event.target.value)}
-                    className="border-grey-border bg-surface-card text-grey-primary h-8 rounded-md border px-2 text-xs outline-none focus:border-purple-primary disabled:opacity-60"
+                    className={cn(DOCUMENT_SELECT_CLASS_NAME, 'w-full min-w-0')}
                   >
                     <option value="">{t('sar:field.select_placeholder')}</option>
                     {constraints.typeCodeList.codes.map((code) => (
@@ -414,6 +449,7 @@ function SarDocumentRow({
                 ) : (
                   <Input
                     id={fieldId('type')}
+                    size="medium"
                     value={attachmentType}
                     disabled={readOnly || busy}
                     onChange={(event) => setAttachmentType(event.target.value)}
@@ -421,8 +457,8 @@ function SarDocumentRow({
                 )}
               </div>
 
-              <div className="flex flex-col gap-2xs">
-                <div className="flex items-center justify-between gap-xs">
+              <div className="flex min-w-0 flex-col gap-2xs">
+                <div className="flex items-baseline justify-between gap-xs">
                   <label htmlFor={fieldId('label')} className="text-xs font-medium text-grey-secondary">
                     {t('sar:documents.facts.label')}
                   </label>
@@ -434,56 +470,29 @@ function SarDocumentRow({
                 </div>
                 <Input
                   id={fieldId('label')}
+                  size="medium"
                   value={label}
                   disabled={readOnly || busy}
                   maxLength={constraints.labelMaxLength ?? undefined}
                   onChange={(event) => setLabel(event.target.value)}
                 />
               </div>
-
-              {deliveryModes.length > 0 ? (
-                <div className="flex flex-col gap-2xs">
-                  <label htmlFor={fieldId('delivery')} className="text-xs font-medium text-grey-secondary">
-                    {t('sar:documents.facts.delivery_mode')}
-                  </label>
-                  {deliveryModes.length > 1 && !readOnly ? (
-                    <select
-                      id={fieldId('delivery')}
-                      value={deliveryMode}
-                      disabled={busy}
-                      onChange={(event) =>
-                        setDeliveryMode(SAR_DOCUMENT_DELIVERY_MODES.find((m) => m === event.target.value) ?? '')
-                      }
-                      className="border-grey-border bg-surface-card text-grey-primary h-8 rounded-md border px-2 text-xs outline-none focus:border-purple-primary"
-                    >
-                      {deliveryModes.map((mode) => (
-                        <option key={mode} value={mode}>
-                          {t(sarDeliveryModeLabelKey[mode])}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <span id={fieldId('delivery')} className="flex h-8 items-center text-xs text-grey-primary">
-                      {t(sarDeliveryModeLabelKey[deliveryMode || deliveryModes[0]!])}
-                    </span>
-                  )}
-                </div>
-              ) : null}
             </div>
 
             {requiresIdentity ? (
-              <fieldset className="border-grey-border flex flex-col gap-sm rounded-md border p-sm">
+              <fieldset className="border-grey-border flex min-w-0 flex-col gap-sm rounded-md border p-sm">
                 <legend className="px-xs text-xs font-medium text-grey-secondary">
                   {t('sar:documents.facts.identity_details')}
                 </legend>
                 <div className="grid grid-cols-1 gap-sm @min-[640px]/sar:grid-cols-3">
                   {IDENTITY_FIELDS.map(({ key, labelKey, required, type }) => (
-                    <div key={key} className="flex flex-col gap-2xs">
-                      <label htmlFor={fieldId(key)} className="text-xs text-grey-secondary">
+                    <div key={key} className="flex min-w-0 flex-col gap-2xs">
+                      <label htmlFor={fieldId(key)} className="text-xs font-medium text-grey-secondary">
                         {t(labelKey)}
                       </label>
                       <Input
                         id={fieldId(key)}
+                        size="medium"
                         type={type}
                         required={required}
                         disabled={readOnly || busy}
