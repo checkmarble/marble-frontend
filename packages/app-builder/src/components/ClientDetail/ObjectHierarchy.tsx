@@ -20,7 +20,6 @@ type ObjectHierarchyProps = {
   metadata: Client360Table;
   allMetadata: Client360Table[];
   dataModel: DataModel;
-  handleExplore: (parent: HierarchyNode, child: HierarchyLeaf) => void;
 };
 
 export const ObjectHierarchy = ({
@@ -29,7 +28,6 @@ export const ObjectHierarchy = ({
   objectId,
   metadata,
   allMetadata,
-  handleExplore: handleExploreProps,
   dataModel,
 }: ObjectHierarchyProps) => {
   const { t } = useTranslation(['common', 'client360']);
@@ -46,20 +44,22 @@ export const ObjectHierarchy = ({
         ? navigationOptions?.find((option) => option.id === child.navigationOptionId)
         : undefined) ?? navigationOptions?.find((option) => option.targetTableName === child.objectType);
     if (!navigationOption) return;
-    dataModelExplorerContext.startNavigation({
-      pivotObject: {
-        isIngested: true,
-        pivotValue: parent.data['object_id'] as string,
-        pivotObjectName: parent.objectType,
+    dataModelExplorerContext.startNavigation(
+      {
+        pivotObject: {
+          isIngested: true,
+          pivotValue: parent.data['object_id'] as string,
+          pivotObjectName: parent.objectType,
+        },
+        sourceObject: parent.data,
+        sourceTableName: navigationOption.sourceTableName,
+        sourceFieldName: navigationOption.sourceFieldName,
+        targetTableName: navigationOption.targetTableName,
+        filterFieldName: navigationOption.filterFieldName,
+        orderingFieldName: navigationOption.orderingFieldName,
       },
-      sourceObject: parent.data,
-      sourceTableName: navigationOption.sourceTableName,
-      sourceFieldName: navigationOption.sourceFieldName,
-      targetTableName: navigationOption.targetTableName,
-      filterFieldName: navigationOption.filterFieldName,
-      orderingFieldName: navigationOption.orderingFieldName,
-    });
-    handleExploreProps(parent, child);
+      { objectType, objectId },
+    );
   };
 
   return match(hierarchyQuery)

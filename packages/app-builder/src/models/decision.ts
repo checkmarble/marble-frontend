@@ -124,6 +124,9 @@ export function isRuleExecutionHit(ruleExecution: RuleExecution): ruleExecution 
   return ruleExecution.outcome === 'hit';
 }
 
+export const isDecisionPendingReview = (decision: Pick<Decision, 'outcome' | 'reviewStatus'>) =>
+  decision.outcome === 'block_and_review' && decision.reviewStatus === 'pending';
+
 type ExecutionError = {
   code: 'division_by_zero' | 'null_value_found' | 'unknown_error';
   message: string;
