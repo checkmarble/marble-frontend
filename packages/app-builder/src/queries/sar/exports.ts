@@ -1,4 +1,5 @@
 import { type Sar, type SarExport, type SarIssue } from '@app-builder/models/sar';
+import { type SarDocumentsState } from '@app-builder/models/sar-documents';
 import { createSarExportFn, getSarExportContentFn, listSarExportsFn } from '@app-builder/server-fns/sar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -6,7 +7,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { sarQuestionsQueryKey } from './draft';
 import { sarQueryKey } from './sar';
-import { isSarRefusal, sarExportsQueryKey, useSettleSarWrite } from './sar-write';
+import { isSarRefusal, sarDocumentsQueryKey, sarExportsQueryKey, useSettleSarWrite } from './sar-write';
 import { flushPendingSarWrites } from './save-state';
 
 export function sarExportDownloadUrl(sarId: string, exportId: string): string {
@@ -42,6 +43,10 @@ type CreateSarExportResult =
   | { kind: 'blocked'; version: number; issues: SarIssue[] }
   | null;
 
+export function sarCreateExportMutationKey(sarId: string) {
+  return ['sar', 'create-export', sarId] as const;
+}
+
 export function useCreateSarExportMutation(sar: Sar) {
   const { t } = useTranslation(['sar']);
   const createSarExport = useServerFn(createSarExportFn);
@@ -49,7 +54,7 @@ export function useCreateSarExportMutation(sar: Sar) {
   const settle = useSettleSarWrite(sar);
 
   return useMutation({
-    mutationKey: ['sar', 'create-export', sar.id],
+    mutationKey: sarCreateExportMutationKey(sar.id),
     mutationFn: async (): Promise<CreateSarExportResult> => {
       const flushed = await flushPendingSarWrites(queryClient, sar.id);
       if (!flushed.ok) {
@@ -86,8 +91,12 @@ export function useCreateSarExportMutation(sar: Sar) {
             }
           : previous,
       );
+      queryClient.setQueryData<SarDocumentsState>(sarDocumentsQueryKey(sar.id), (previous) =>
+        previous ? { ...previous, exportInvalidated: false } : previous,
+      );
       void queryClient.invalidateQueries({ queryKey: sarExportsQueryKey(sar.id) });
       void queryClient.invalidateQueries({ queryKey: sarQueryKey(sar.id) });
+      void queryClient.invalidateQueries({ queryKey: sarDocumentsQueryKey(sar.id) });
       return { kind: 'exported', export: created };
     },
   });

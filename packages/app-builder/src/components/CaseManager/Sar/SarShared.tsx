@@ -1,4 +1,6 @@
+import { Callout } from '@app-builder/components/Callout';
 import { type Sar, type SarStep, type SarValue, sarFilingBlockers } from '@app-builder/models/sar';
+import { isSarDraftReadOnly } from '@app-builder/models/sar-draft';
 import {
   actingConfidenceRatingRole,
   sarConfidenceRatingsProgress,
@@ -6,11 +8,17 @@ import {
 } from '@app-builder/models/sar-ratings';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import { useSarDocumentsQuery } from '@app-builder/queries/sar/documents';
-import { useSarExportsQuery } from '@app-builder/queries/sar/exports';
+import {
+  sarCreateExportMutationKey,
+  useCreateSarExportMutation,
+  useSarExportsQuery,
+} from '@app-builder/queries/sar/exports';
+import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useIsMutating } from '@tanstack/react-query';
 import { type ParseKeys } from 'i18next';
 import { type ReactNode, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CtaV2ClassName, cn, type TagProps } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -132,12 +140,60 @@ export function SarInlineConfirm({
   );
 }
 
+export function SarRegenerateExportCallout({
+  sar,
+  message,
+  onExported,
+}: {
+  sar: Sar;
+  message: ReactNode;
+  onExported?: () => void;
+}) {
+  const { t } = useTranslation(['sar']);
+  const runAction = useSarAction();
+  const createExport = useCreateSarExportMutation(sar);
+  const readOnly = isSarDraftReadOnly(sar);
+  const exporting = createExport.isPending || useIsMutating({ mutationKey: sarCreateExportMutationKey(sar.id) }) > 0;
+  const canGenerate = !readOnly && !exporting;
+
+  async function handleGenerateReport() {
+    if (!canGenerate) return;
+    const result = await runAction(() => createExport.mutateAsync());
+    if (!result) return;
+    if (result.kind === 'blocked') {
+      toast.error(t('sar:export.blocked.description'));
+      return;
+    }
+    onExported?.();
+  }
+
+  return (
+    <Callout color="orange" icon="warning" iconColor="orange" bordered role="status" className="shrink-0">
+      <div className="flex flex-1 flex-wrap items-center justify-between gap-sm">
+        <span>{message}</span>
+        {!readOnly ? (
+          <Button
+            variant="primary"
+            size="small"
+            disabled={!canGenerate}
+            aria-busy={exporting || undefined}
+            onClick={() => void handleGenerateReport()}
+          >
+            {exporting ? <Icon icon="spinner" className="size-4 animate-spin" aria-hidden /> : null}
+            {exporting ? t('sar:export.generating') : t('sar:export.generate')}
+          </Button>
+        ) : null}
+      </div>
+    </Callout>
+  );
+}
+
 /** Shared review-readiness state for Review & file and the Case Agent readiness card. */
 export function useSarReviewReadiness(sar: Sar, schema: SarSchema | undefined) {
   const capabilities = useSarCapabilities();
   const exportsQuery = useSarExportsQuery(sar.id);
   const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: capabilities.documents });
-  const exporting = useIsMutating({ mutationKey: ['sar', 'create-export', sar.id] }) > 0;
+  const exporting = useIsMutating({ mutationKey: sarCreateExportMutationKey(sar.id) }) > 0;
   const actions = sarReviewActions(sar, capabilities);
 
   const exports = exportsQuery.data ?? [];
