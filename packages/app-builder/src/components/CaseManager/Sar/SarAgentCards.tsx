@@ -75,8 +75,10 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
   const jobQuery = useSarJobQuery(jobId);
   const [showAllTasks, setShowAllTasks] = useState(false);
   const job = jobQuery.data;
+  const isAnalysis = job?.kind === 'analysis' || (job === undefined && sar.analysisGeneration?.jobId === jobId);
   const isPrefill = job?.kind === 'prefill' || (job === undefined && sar.prefill?.jobId === jobId);
-  const isReview = !isPrefill && (job?.kind === 'review' || (job === undefined && sar.generation?.jobId !== jobId));
+  const isReview =
+    !isPrefill && !isAnalysis && (job?.kind === 'review' || (job === undefined && sar.generation?.jobId !== jobId));
   const { humanCount } = sarConfidenceSummary(sar);
   const progress = job && job.total > 0 ? Math.min(100, Math.round((job.done / job.total) * 100)) : 0;
 
@@ -98,9 +100,11 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
           {t(
             isPrefill
               ? 'sar:panel.agent.working.prefill_title'
-              : isReview
-                ? 'sar:panel.agent.working.recheck_title'
-                : 'sar:panel.agent.working.title',
+              : isAnalysis
+                ? 'sar:panel.agent.working.analysis_title'
+                : isReview
+                  ? 'sar:panel.agent.working.recheck_title'
+                  : 'sar:panel.agent.working.title',
           )}
         </span>
         <span className="flex items-center gap-xs">

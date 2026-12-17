@@ -8,6 +8,7 @@ import {
   type SarReachedFrom,
   type SarSelectedObject,
   type SarSelectionChange,
+  sarAnalysisText,
   sarFormatFamily,
   sarObjectKey,
 } from '@app-builder/models/sar';
@@ -80,6 +81,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
     selectionCount: declaredCount,
     formatParameters: settings.data ?? null,
     blockingQuestions,
+    analysisEmpty: !sarAnalysisText(sar).trim(),
   });
   const canGenerate =
     !frozen &&

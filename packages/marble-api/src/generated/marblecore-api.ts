@@ -1054,6 +1054,7 @@ export type SarDeclarationSummaryDto = {
     filed_at?: string | null;
     receipt_reference?: string | null;
     cancelled_at?: string | null;
+    cancel_reason?: string | null;
     complement_of?: string | null;
     complement_of_receipt_reference?: string | null;
 };
@@ -1209,6 +1210,8 @@ export type SarDeclarationDto = {
     generation: (SarGenerationStateDto) | null;
     /** The latest standalone pre-fill of the Inputs. */
     prefill?: (SarGenerationStateDto) | null;
+    /** The latest job that drafted the Analysis section of Structured context. */
+    analysis_generation?: (SarGenerationStateDto) | null;
     document: SarDocumentDto;
     issues: SarIssueDto[] | null;
     todo: SarTodoDto[] | null;
@@ -1369,8 +1372,8 @@ export type SarTaskDto = {
 export type SarJobDto = {
     id: string;
     declaration_id: string;
-    /** generate writes the Draft, review re-checks it, and prefill suggests Inputs before the first Draft. */
-    kind: "generate" | "review" | "prefill";
+    /** generate writes the Draft, review re-checks it, prefill suggests Inputs before the first Draft, and analysis drafts the Analysis section of Structured context. */
+    kind: "generate" | "review" | "prefill" | "analysis";
     status: SarJobStatusDto;
     done: number;
     total: number;
@@ -5703,6 +5706,37 @@ export function updateSarStructuredContext(declarationId: string, sarUpdateStruc
         ...opts,
         method: "PUT",
         body: sarUpdateStructuredContextBodyDto
+    })));
+}
+/**
+ * Ask the Case Agent to draft the Analysis section of Structured context
+ */
+export function generateSarAnalysis(declarationId: string, body?: {
+    /** Confirms the replacement of an Analysis the Case Agent drafted. An Analysis the analyst wrote is never replaced. */
+    overwrite?: boolean;
+}, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 202;
+        data: SarJobDto;
+    } | {
+        status: 400;
+        data: SarErrorDto;
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    } | {
+        status: 409;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/structured-context/analysis/generate`, oazapfts.json({
+        ...opts,
+        method: "POST",
+        body
     })));
 }
 /**

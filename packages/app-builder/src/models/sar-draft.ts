@@ -489,6 +489,15 @@ export function sarDraftReviewFields(draft: SarDraft): SarDraftReviewField[] {
 }
 
 /** Whether `path` is `ancestor` itself or a field, group or item below it. */
+export function sarDraftFieldPosition(fields: readonly SarDraftReviewField[], path: string): number {
+  return fields.findIndex(
+    (field) =>
+      sarPathContains(field.path, path) ||
+      sarPathContains(path, field.path) ||
+      field.rows.some((row) => row.precision?.path === path),
+  );
+}
+
 export function sarPathContains(ancestor: string, path: string): boolean {
   return path === ancestor || path.startsWith(`${ancestor}.`) || path.startsWith(`${ancestor}[`);
 }

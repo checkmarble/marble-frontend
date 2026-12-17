@@ -13,6 +13,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, cn, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarGenerateBlockers } from './SarGenerateBlockers';
+import { SarInputsAnalysis } from './SarInputsAnalysis';
 import { SarTableTab } from './SarTableTab';
 import { useSarInputs } from './useSarInputs';
 
@@ -229,6 +230,8 @@ export function SarInputsStep({
             />
           )
         ) : null}
+
+        <SarInputsAnalysis sar={sar} />
       </div>
       {frozen ? null : (
         <footer className="border-grey-border flex shrink-0 items-center gap-md border-t px-md py-sm">
