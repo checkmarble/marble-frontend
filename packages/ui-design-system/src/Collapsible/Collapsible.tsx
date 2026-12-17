@@ -46,7 +46,7 @@ const CollapsibleContext = createContext<CollapsibleVariant>('default');
 const CollapsibleContainer = function CollapsibleContainer({
   ref,
   className,
-  variant = 'default',
+  variant,
   ...props
 }: CollapsibleProps & VariantProps<typeof collapsibleContainer> & { ref?: React.Ref<HTMLDivElement> }) {
   const resolvedVariant: CollapsibleVariant = variant ?? 'default';

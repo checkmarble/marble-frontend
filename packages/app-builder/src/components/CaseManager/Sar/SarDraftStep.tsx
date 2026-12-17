@@ -15,6 +15,7 @@ import {
   type SarDraftReviewField,
   type SarDraftSection,
   sarDraftReviewFields,
+  sarPathContains,
   sarPathFromTemplate,
   sarTemplateOf,
 } from '@app-builder/models/sar-draft';
@@ -323,10 +324,6 @@ function defaultCollapsedSections(draft: SarDraft): ReadonlySet<string> {
   return new Set(draft.sections.filter((section) => section !== first).map((section) => section.node.path));
 }
 
-function isPathDescendantOrSelf(ancestor: string, target: string): boolean {
-  return target === ancestor || target.startsWith(`${ancestor}.`) || target.startsWith(`${ancestor}[`);
-}
-
 function chunked<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
@@ -601,7 +598,7 @@ function SarDraftEditor({
       });
       if (!open) {
         setActiveField((currentActive) =>
-          currentActive && isPathDescendantOrSelf(path, currentActive) ? null : currentActive,
+          currentActive && sarPathContains(path, currentActive) ? null : currentActive,
         );
       }
     },
@@ -610,15 +607,8 @@ function SarDraftEditor({
 
   const openAncestors = useCallback((targetPath: string) => {
     setCollapsed((paths) => {
-      let changed = false;
-      const next = new Set(paths);
-      for (const path of paths) {
-        if (isPathDescendantOrSelf(path, targetPath)) {
-          next.delete(path);
-          changed = true;
-        }
-      }
-      return changed ? next : paths;
+      const next = new Set([...paths].filter((path) => !sarPathContains(path, targetPath)));
+      return next.size === paths.size ? paths : next;
     });
   }, []);
 
@@ -635,7 +625,7 @@ function SarDraftEditor({
         const matches = target === 'blocking' ? section.blocking > 0 : section.warnings > 0;
         if (!matches) continue;
         for (const path of paths) {
-          if (isPathDescendantOrSelf(section.node.path, path)) updated.delete(path);
+          if (sarPathContains(section.node.path, path)) updated.delete(path);
         }
       }
       return updated;
@@ -791,13 +781,8 @@ function SarDraftEditor({
   const activeIndex = fields.findIndex((f) => f.path === activeField);
   if (activeIndex >= 0) lastIndex.current = activeIndex;
   const active = fields[activeIndex];
-  const isPathCollapsed = (path: string) => {
-    for (const collapsedPath of collapsed) {
-      if (isPathDescendantOrSelf(collapsedPath, path)) return true;
-    }
-    return false;
-  };
-  const visibleActive = active && !isPathCollapsed(active.path) ? active : undefined;
+  const visibleActive =
+    active && ![...collapsed].some((path) => sarPathContains(path, active.path)) ? active : undefined;
 
   const unreviewedOf = (field: SarDraftReviewField) =>
     readOnly || !field.editable
