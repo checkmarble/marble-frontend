@@ -248,7 +248,6 @@
   "filing.description": "Enregistrez que ce XML a été transmis à {{format}}. Marble n'envoie pas le fichier.",
   "filing.download_acknowledgment": "Télécharger l’accusé de réception",
   "filing.export": "Export v{{version}} · {{date}}",
-  "filing.file": "Transmettre",
   "filing.file_failed": "L'accusé est téléversé, mais la SAR n'a pas pu être marquée comme transmise. Réessayez.",
   "filing.filed_at": "Date de transmission",
   "filing.filed_file": "XML transmis v{{version}}",

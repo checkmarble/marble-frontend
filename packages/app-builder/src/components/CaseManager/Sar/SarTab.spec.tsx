@@ -2122,7 +2122,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
 });
 
 describe('SAR life cycle, with its proposed contract switched on', () => {
-  const ALL_ON = on({ lifecycle: true, exportRecap: true, exportChecks: true, filing: true, validation: true });
+  const ALL_ON = on({ lifecycle: true, exportRecap: true, exportChecks: true, manualFiling: true, validation: true });
   const passed = makeExport(EXPORT_NEW_ID, draft.version);
   const failed = makeExport(EXPORT_OLD_ID, draft.version - 1, {
     status: 'failed',
@@ -2310,13 +2310,13 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     });
     expect(onCaseChanged).toHaveBeenCalled();
 
-    // Validator view on In review: shows Send back + File label and hides Fix on locked XSD errors.
+    // Validator view on In review: shows Send back + Mark as filed and hides Fix on locked XSD errors.
     cleanup();
     const inReview: Sar = { ...exported, status: 'in_review', allowedActions: ['send_back', 'file', 'cancel'] };
     renderTab({ sar: inReview, step: 'review', capabilities: ALL_ON });
     expect(await screen.findByRole('link', { name: 'sar:tab_state:sar:status.in_review,3,3' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'sar:actions.send_back' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'sar:filing.file' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'sar:filing.mark_as_filed' })).toBeTruthy();
     fireEvent.click(screen.getByRole('tab', { name: 'sar:review.tabs.download' }));
     fireEvent.click(
       within(await screen.findByRole('region', { name: 'sar:review.exports.title' })).getAllByRole('button')[1]!,
@@ -2349,7 +2349,7 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
         exportId: null,
       },
     ]);
-    renderTab({ sar: pending, step: 'review', capabilities: { ...ALL_ON, filing: false, exportRecap: false } });
+    renderTab({ sar: pending, step: 'review', capabilities: { ...ALL_ON, manualFiling: false, exportRecap: false } });
 
     expect(await screen.findByText('Add the IBAN of the second account.')).toBeTruthy();
     expect(
@@ -2379,13 +2379,20 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     );
 
     cleanup();
-    renderTab({ sar: { ...pending, allowedActions: ['cancel'] }, step: 'review', capabilities: SAR_CAPABILITIES });
+    // Shipped switches: Mark as filed is live, Send for review still coming soon.
+    renderTab({
+      sar: { ...pending, allowedActions: ['file', 'cancel'] },
+      step: 'review',
+      capabilities: SAR_CAPABILITIES,
+    });
     await screen.findByRole('tab', { name: 'sar:review.tabs.report' });
-    for (const name of ['sar:actions.send_for_review', 'sar:filing.mark_as_filed']) {
-      expect(
-        screen.getByRole('button', { name, description: 'sar:soon.review_actions' }).hasAttribute('disabled'),
-      ).toBe(true);
-    }
+    expect(
+      screen
+        .getByRole('button', { name: 'sar:actions.send_for_review', description: 'sar:soon.validation' })
+        .hasAttribute('disabled'),
+    ).toBe(true);
+    expect(screen.queryByRole('button', { name: 'sar:filing.mark_as_filed', description: /sar:soon/ })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'sar:filing.mark_as_filed' }).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole('tab', { name: 'sar:review.tabs.download' }));
     expect(await screen.findByText('sar:soon.export_checks')).toBeTruthy();
     expect(screen.queryByText(/sar:xsd\./)).toBeNull();
@@ -2397,7 +2404,7 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     lifecycle: true,
     exportRecap: true,
     exportChecks: true,
-    filing: true,
+    manualFiling: true,
     validation: true,
     documents: true,
     structuredContext: true,
@@ -2762,7 +2769,7 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     const validatorRatings = screen.getByRole('region', { name: 'sar:ratings.title' });
     fireEvent.click(within(validatorRatings).getByRole('heading', { name: 'sar:ratings.title' }));
     expect(screen.getByText('sar:ratings.role_note:sar:ratings.role.analyst,Birthplace unconfirmed')).toBeTruthy();
-    for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:filing.file' })) {
+    for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:filing.mark_as_filed' })) {
       expect(btn.disabled).toBe(true);
     }
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'sar:actions.send_back' }).disabled).toBe(false);
@@ -2790,12 +2797,12 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
       }),
     );
     await waitFor(() => {
-      for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:filing.file' })) {
+      for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:filing.mark_as_filed' })) {
         expect(btn.disabled).toBe(false);
       }
     });
     const panel = screen.getByRole('complementary', { name: 'sar:panel.label' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'sar:filing.file' }));
+    fireEvent.click(within(panel).getByRole('button', { name: 'sar:filing.mark_as_filed' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
   });
 

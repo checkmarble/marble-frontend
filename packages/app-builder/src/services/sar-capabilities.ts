@@ -12,8 +12,11 @@ export type SarCapabilities = {
   factSchema: boolean;
   exportRecap: boolean;
   exportChecks: boolean;
-  /** Mark as filed: export, receipt reference, filing date and acknowledgment of receipt. Needs `lifecycle`. */
-  filing: boolean;
+  /**
+   * Mark as filed: the analyst files the downloaded XML on the regulator's platform, then records the export, receipt
+   * reference, filing date and acknowledgment of receipt. Marble sends nothing. Needs `lifecycle`.
+   */
+  manualFiling: boolean;
   /**
    * Validation: an analyst sends for review or recalls, a validator files or sends back. Off by default until the role
    * (`SAR_VALIDATE` is only a proposal) and its configuration are agreed. Needs `lifecycle`.
@@ -49,7 +52,7 @@ export const SAR_CAPABILITIES_OFF: SarCapabilities = {
   factSchema: false,
   exportRecap: false,
   exportChecks: false,
-  filing: false,
+  manualFiling: false,
   validation: false,
   documents: false,
   structuredContext: false,
@@ -68,7 +71,7 @@ export const SAR_CAPABILITIES: SarCapabilities = {
   factSchema: true,
   exportRecap: true,
   exportChecks: false,
-  filing: false,
+  manualFiling: true,
   validation: false,
   documents: true,
   structuredContext: true,
@@ -89,8 +92,9 @@ export function useSarCapabilities(): SarCapabilities {
 }
 
 export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
-  const { lifecycle, validation, filing } = capabilities;
-  const canFile = lifecycle && filing && (sar.status !== 'in_review' || validation) && isSarActionAllowed(sar, 'file');
+  const { lifecycle, validation, manualFiling } = capabilities;
+  const canFile =
+    lifecycle && manualFiling && (sar.status !== 'in_review' || validation) && isSarActionAllowed(sar, 'file');
   const canSendForReview = lifecycle && validation && isSarActionAllowed(sar, 'send_for_review');
   const primary: 'file' | 'send_for_review' | null = canFile ? 'file' : canSendForReview ? 'send_for_review' : null;
   return {
@@ -102,9 +106,10 @@ export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
   };
 }
 
-export function sarPrimaryActionLabelKey(sar: Pick<Sar, 'status'>, primary: 'file' | 'send_for_review') {
-  if (primary === 'send_for_review') return 'sar:actions.send_for_review' as const;
-  return sar.status === 'in_review' ? ('sar:filing.file' as const) : ('sar:filing.mark_as_filed' as const);
+export function sarPrimaryActionLabelKey(primary: 'file' | 'send_for_review') {
+  return primary === 'send_for_review'
+    ? ('sar:actions.send_for_review' as const)
+    : ('sar:filing.mark_as_filed' as const);
 }
 
 export function canDraftSarComplement(
@@ -125,7 +130,7 @@ export function sarComingSoon(sar: Pick<Sar, 'status'>, capabilities: SarCapabil
   const soon = capabilities.lifecycle && !isSarLocked(sar);
   return {
     exportChecks: soon && !capabilities.exportChecks,
-    filing: soon && !capabilities.filing,
+    filing: soon && !capabilities.manualFiling,
     validation: soon && !capabilities.validation,
   };
 }
