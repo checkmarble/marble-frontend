@@ -488,7 +488,6 @@ export function sarDraftReviewFields(draft: SarDraft): SarDraftReviewField[] {
   return fields;
 }
 
-/** Whether `path` is `ancestor` itself or a field, group or item below it. */
 export function sarDraftFieldPosition(fields: readonly SarDraftReviewField[], path: string): number {
   return fields.findIndex(
     (field) =>
@@ -498,6 +497,7 @@ export function sarDraftFieldPosition(fields: readonly SarDraftReviewField[], pa
   );
 }
 
+/** Whether `path` is `ancestor` itself or a field, group or item below it. */
 export function sarPathContains(ancestor: string, path: string): boolean {
   return path === ancestor || path.startsWith(`${ancestor}.`) || path.startsWith(`${ancestor}[`);
 }
