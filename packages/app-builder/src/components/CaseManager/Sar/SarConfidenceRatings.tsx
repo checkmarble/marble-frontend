@@ -17,7 +17,8 @@ import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { type ParseKeys } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cn, Tag, type TagProps, TextArea, Typo } from 'ui-design-system';
+import { Button, cn, Tag, type TagProps, TextArea } from 'ui-design-system';
+import { SarCollapsible } from './SarCollapsible';
 import { sarConfidenceLabelKey } from './SarShared';
 import { useSarEditGuard } from './useSarEditGuard';
 
@@ -45,33 +46,38 @@ export function SarConfidenceRatingsPanel({
   const capabilities = useSarCapabilities();
   const actingRole = actingConfidenceRatingRole(sar, capabilities);
   const bySection = groupSarRatingsBySection(sar.confidenceRatings);
-  const headingId = useId();
+  const [open, setOpen] = useState(false);
   const hasValidatorColumn =
     actingRole === 'validator' || sar.confidenceRatings.some((rating) => rating.role === 'validator');
 
   if (sections.length === 0) return null;
 
   return (
-    <Card as="section" aria-labelledby={headingId} className="flex shrink-0 flex-col gap-sm p-md text-s">
-      <div className="flex flex-wrap items-center justify-between gap-sm">
-        <div className="flex flex-wrap items-center gap-sm">
-          <Typo variant="subtitle2" as="h3" id={headingId}>
-            {t('sar:ratings.title')}
-          </Typo>
-          {actingRole ? (
-            <Tag color="grey" size="small">
-              {t(roleLabelKey[actingRole])}
-            </Tag>
-          ) : null}
-        </div>
-        {progress ? (
+    <SarCollapsible
+      variant="default"
+      sticky
+      as="section"
+      ariaLabel={t('sar:ratings.title')}
+      open={open}
+      onOpenChange={setOpen}
+      title={t('sar:ratings.title')}
+      titleAs="h3"
+      headerMeta={
+        actingRole ? (
+          <Tag color="grey" size="small">
+            {t(roleLabelKey[actingRole])}
+          </Tag>
+        ) : null
+      }
+      headerActions={
+        progress ? (
           <Tag color={progress.complete ? 'green' : 'orange'} size="small">
             {t('sar:ratings.progress', { rated: progress.rated, total: progress.total })}
           </Tag>
-        ) : null}
-      </div>
-
-      <ul className="divide-grey-border divide-y">
+        ) : null
+      }
+    >
+      <ul className="divide-grey-border divide-y text-s">
         {sections.map((section) => {
           const pair = bySection[section.key] ?? {};
           return (
@@ -87,7 +93,7 @@ export function SarConfidenceRatingsPanel({
           );
         })}
       </ul>
-    </Card>
+    </SarCollapsible>
   );
 }
 

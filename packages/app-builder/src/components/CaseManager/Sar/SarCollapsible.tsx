@@ -97,7 +97,7 @@ export function SarCollapsible({
       <Container
         id={id}
         aria-label={ariaLabel}
-        className={variant === 'default' ? 'bg-surface-card' : undefined}
+        className={variant === 'default' ? 'bg-surface-card shrink-0' : undefined}
         style={parentStack.offset > 0 ? { scrollMarginTop: parentStack.offset + 8 } : undefined}
       >
         <Collapsible.Title
