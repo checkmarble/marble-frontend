@@ -153,11 +153,9 @@ export function SarRegenerateExportCallout({
   const runAction = useSarAction();
   const createExport = useCreateSarExportMutation(sar);
   const readOnly = isSarDraftReadOnly(sar);
-  const exporting = createExport.isPending || useIsMutating({ mutationKey: sarCreateExportMutationKey(sar.id) }) > 0;
-  const canGenerate = !readOnly && !exporting;
+  const exporting = useIsMutating({ mutationKey: sarCreateExportMutationKey(sar.id) }) > 0;
 
   async function handleGenerateReport() {
-    if (!canGenerate) return;
     const result = await runAction(() => createExport.mutateAsync());
     if (!result) return;
     if (result.kind === 'blocked') {
@@ -175,7 +173,7 @@ export function SarRegenerateExportCallout({
           <Button
             variant="primary"
             size="small"
-            disabled={!canGenerate}
+            disabled={exporting}
             aria-busy={exporting || undefined}
             onClick={() => void handleGenerateReport()}
           >

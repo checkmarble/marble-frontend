@@ -1,5 +1,5 @@
 import { useIsomorphicLayoutEffect } from '@app-builder/utils/hooks/use-isomorphic-layout-effect';
-import { createContext, type ReactNode, useContext, useRef, useState } from 'react';
+import { type CSSProperties, createContext, type ReactNode, useContext, useRef, useState } from 'react';
 import { Collapsible, cn, Typo } from 'ui-design-system';
 
 type StickyStack = {
@@ -10,8 +10,13 @@ type StickyStack = {
 const MAX_STICKY_Z_INDEX = 9;
 const StickyStackContext = createContext<StickyStack>({ offset: 0, depth: 0 });
 
-export function useSarStickyOffset(): number {
-  return useContext(StickyStackContext).offset;
+function stickyScrollMargin(offset: number): CSSProperties | undefined {
+  return offset > 0 ? { scrollMarginTop: offset + 8 } : undefined;
+}
+
+/** Keeps an element scrolled into view from landing under the sticky headers above it. */
+export function useSarStickyScrollMargin(): CSSProperties | undefined {
+  return stickyScrollMargin(useContext(StickyStackContext).offset);
 }
 
 function useElementHeight(ref: React.RefObject<HTMLElement | null>, active: boolean): number {
@@ -46,7 +51,6 @@ type SarCollapsibleProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   title: string;
-  titleVariant?: 'subtitle1' | 'subtitle2';
   titleAs?: 'span' | 'h2' | 'h3' | 'h4';
   headerMeta?: ReactNode;
   headerActions?: ReactNode;
@@ -71,7 +75,6 @@ export function SarCollapsible({
   open,
   onOpenChange,
   title,
-  titleVariant,
   titleAs = 'span',
   headerMeta,
   headerActions,
@@ -88,7 +91,6 @@ export function SarCollapsible({
     ? { offset: parentStack.offset + headerHeight, depth: parentStack.depth + 1 }
     : parentStack;
 
-  const resolvedTitleVariant = titleVariant ?? (variant === 'default' ? 'subtitle1' : 'subtitle2');
   const resolvedContentSize = contentSize ?? (variant === 'default' ? 'small' : 'null');
   const Container = as;
 
@@ -98,12 +100,12 @@ export function SarCollapsible({
         id={id}
         aria-label={ariaLabel}
         className={variant === 'default' ? 'bg-surface-card shrink-0' : undefined}
-        style={parentStack.offset > 0 ? { scrollMarginTop: parentStack.offset + 8 } : undefined}
+        style={stickyScrollMargin(parentStack.offset)}
       >
         <Collapsible.Title
           ref={headerRef}
           id={toggleId}
-          aria-controls={contentId}
+          {...(contentId ? { 'aria-controls': contentId } : null)}
           iconPosition="left"
           size={variant === 'default' ? 'small' : 'null'}
           className={cn(
@@ -114,7 +116,7 @@ export function SarCollapsible({
           style={isSticky ? { top: parentStack.offset, zIndex: stickyZIndex } : undefined}
         >
           <div className="flex flex-wrap items-center gap-sm">
-            <Typo variant={resolvedTitleVariant} as={titleAs}>
+            <Typo variant={variant === 'default' ? 'subtitle1' : 'subtitle2'} as={titleAs}>
               {title}
             </Typo>
             {headerMeta}
@@ -123,7 +125,8 @@ export function SarCollapsible({
             ) : null}
           </div>
         </Collapsible.Title>
-        <Collapsible.Content id={contentId} size={resolvedContentSize}>
+        {/* Spread only when set: an explicit `undefined` would override the ids Radix links itself. */}
+        <Collapsible.Content {...(contentId ? { id: contentId } : null)} size={resolvedContentSize}>
           <StickyStackContext.Provider value={nextStack}>
             {contentClassName ? <div className={contentClassName}>{children}</div> : children}
           </StickyStackContext.Provider>
