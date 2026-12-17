@@ -564,7 +564,7 @@ function ReviewReadinessPanelCard({
   ).length;
   const { humanCount } = sarConfidenceSummary(sar);
   const xsdCheck = latest && latest.version === sar.version ? latest.xsdCheck : null;
-  const actionLabel = primary ? t(sarPrimaryActionLabelKey(sar, primary)) : null;
+  const actionLabel = primary ? t(sarPrimaryActionLabelKey(primary)) : null;
 
   return (
     <Card as="section" color="purple" aria-label={t('sar:steps.review')} className="flex flex-col gap-sm p-2.5 text-xs">

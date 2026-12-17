@@ -143,7 +143,7 @@ export function SarReviewStep({
             {t('sar:export.in_progress')}
           </Callout>
         ) : null}
-        {capabilities.filing ? (
+        {capabilities.manualFiling ? (
           <SarFiledArtifacts
             sar={sar}
             exports={exports}
@@ -278,7 +278,7 @@ export function SarReviewStep({
               selected={activeExport}
               blocked={fileBlocked}
               describedBy={ratingsBlocked ? ratingsBlockerId : undefined}
-              label={t(sarPrimaryActionLabelKey(sar, 'file'))}
+              label={t(sarPrimaryActionLabelKey('file'))}
               open={openDialog === 'file'}
               onOpenChange={(open) => setOpenDialog(open ? 'file' : null)}
             />
