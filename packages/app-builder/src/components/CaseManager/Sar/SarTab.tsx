@@ -122,6 +122,7 @@ export function SarTab({
         <SarHistory
           history={history}
           openId={opened?.id ?? null}
+          activeSarId={shownId}
           onOpen={(sarId) => onSearchChange({ step: 'review', sar: sarId })}
         />
         {!current && !opened ? (

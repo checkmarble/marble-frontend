@@ -8,8 +8,8 @@ import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { type ParseKeys } from 'i18next';
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { cn, Tag, type TagProps, Typo } from 'ui-design-system';
-import { Icon } from 'ui-icons';
+import { Tag, type TagProps, Typo } from 'ui-design-system';
+import { SarCollapsible } from './SarCollapsible';
 
 const provenanceKey = {
   case_agent: 'sar:draft.status.case_agent',
@@ -120,34 +120,28 @@ function RecapSection({ section }: { section: SarRecapSection }) {
   const [open, setOpen] = useState(false);
   const bodyId = useId();
   return (
-    <section className="border-grey-border rounded-md border">
-      <Typo variant="subtitle2" as="h3">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={bodyId}
-          onClick={() => setOpen((value) => !value)}
-          className="flex w-full flex-wrap items-center gap-sm px-md py-sm text-start text-s"
-        >
-          <Icon
-            icon="caret-down"
-            className={cn('size-4 shrink-0 transition-transform', !open && '-rotate-90 rtl:rotate-90')}
-            aria-hidden
-          />
-          <span className="font-medium">{section.label}</span>
-          <span className="text-grey-secondary text-xs">{t('sar:recap.fields', { count: section.fields.length })}</span>
-          <span className="flex-1" />
-          <Completeness missing={section.missing} unknown={section.unknown} />
-        </button>
-      </Typo>
-      {open ? (
-        <ul id={bodyId} className="border-grey-border divide-grey-border divide-y border-t">
-          {section.fields.map((field) => (
-            <RecapField key={field.path} field={field} />
-          ))}
-        </ul>
-      ) : null}
-    </section>
+    <SarCollapsible
+      variant="default"
+      sticky
+      as="section"
+      ariaLabel={section.label}
+      contentId={bodyId}
+      contentSize="null"
+      open={open}
+      onOpenChange={setOpen}
+      title={section.label}
+      titleAs="h3"
+      headerMeta={
+        <span className="text-grey-secondary text-xs">{t('sar:recap.fields', { count: section.fields.length })}</span>
+      }
+      headerActions={<Completeness missing={section.missing} unknown={section.unknown} />}
+    >
+      <ul className="divide-grey-border divide-y">
+        {section.fields.map((field) => (
+          <RecapField key={field.path} field={field} />
+        ))}
+      </ul>
+    </SarCollapsible>
   );
 }
 
