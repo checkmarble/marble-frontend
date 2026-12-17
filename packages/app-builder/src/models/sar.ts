@@ -15,6 +15,7 @@ import {
   type SarFactSchemaDto,
   type SarFormatDto,
   type SarFormatSettingsDto,
+  type SarGenerationStateDto,
   type SarIssueDto,
   type SarJobDto,
   type SarMappingsDto,
@@ -434,6 +435,10 @@ export function adaptSarExportSnapshot(dto: SarExportSnapshotDto): SarExportSnap
   };
 }
 
+function adaptSarGeneration(dto: SarGenerationStateDto | null | undefined): SarGeneration | null {
+  return dto ? { status: dto.status, jobId: dto.job_id, error: dto.error } : null;
+}
+
 export function adaptSar(dto: SarDeclarationDto): Sar {
   return {
     id: dto.id,
@@ -448,17 +453,9 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     activeJobId: dto.active_job_id,
     selectionFrozen: dto.selection_frozen,
     contextTruncated: dto.context_truncated,
-    generation: dto.generation
-      ? { status: dto.generation.status, jobId: dto.generation.job_id, error: dto.generation.error }
-      : null,
-    prefill: dto.prefill ? { status: dto.prefill.status, jobId: dto.prefill.job_id, error: dto.prefill.error } : null,
-    analysisGeneration: dto.analysis_generation
-      ? {
-          status: dto.analysis_generation.status,
-          jobId: dto.analysis_generation.job_id,
-          error: dto.analysis_generation.error,
-        }
-      : null,
+    generation: adaptSarGeneration(dto.generation),
+    prefill: adaptSarGeneration(dto.prefill),
+    analysisGeneration: adaptSarGeneration(dto.analysis_generation),
     ...adaptSarDocument(dto.document),
     issues: (dto.issues ?? []).map(adaptSarIssue),
     todos: (dto.todo ?? []).map(adaptSarTodo),
