@@ -13,15 +13,17 @@ import {
 } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useEffect, useId, useRef, useState } from 'react';
+import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, cn, Tabs, Tag, Typo } from 'ui-design-system';
+import { Button, cn, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarCollapsible } from './SarCollapsible';
 import { SarConfidenceBlockersCallout, SarConfidenceRatingsPanel } from './SarConfidenceRatings';
 import { SarDocumentsTab } from './SarDocumentsTab';
 import { SarExportRecap } from './SarExportRecap';
 import { SarFileAction, SarFiledArtifacts, sarFilingBlockerKey } from './SarFiling';
 import { SarDraftComplementAction, SarNoteAction, SarRecallAction } from './SarLifecycle';
-import { SarDownloadLink, useSarReviewReadiness } from './SarShared';
+import { SarDownloadLink, SarRegenerateExportCallout, useSarReviewReadiness } from './SarShared';
 import { SarXsdCheckPanel, SarXsdCheckSummary } from './SarXsdCheck';
 
 type SarReviewStepProps = {
@@ -131,6 +133,7 @@ export function SarReviewStep({
   }, [exporting, latest, latestFilingBlocked, panelActionRequest, primary, ratingsBlocked]);
 
   const showTabs = showRecap || showDocuments;
+  const resetSelectedExport = () => setSelectedExportId(null);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -164,24 +167,26 @@ export function SarReviewStep({
           <p className="text-s text-red-primary">{t('common:global_error')}</p>
         ) : !activeExport ? (
           <p className="text-s text-grey-secondary">{t('sar:review.empty')}</p>
-        ) : showTabs ? (
+        ) : (
           <>
-            <Tabs
-              variant="pills"
-              value={view}
-              onValueChange={(next) => setView(toReviewView(next, { showRecap, showDocuments }))}
-            >
-              {showRecap ? <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button> : null}
-              {showDocuments ? (
-                <Tabs.Button value="documents">
-                  {t('common:documents')}
-                  <Tabs.Count>{linkedDocumentsCount ?? 0}</Tabs.Count>
-                </Tabs.Button>
-              ) : null}
-              <Tabs.Button value="download">{t('sar:review.tabs.download')}</Tabs.Button>
-            </Tabs>
+            {showTabs ? (
+              <Tabs
+                variant="pills"
+                value={view}
+                onValueChange={(next) => setView(toReviewView(next, { showRecap, showDocuments }))}
+              >
+                {showRecap ? <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button> : null}
+                {showDocuments ? (
+                  <Tabs.Button value="documents">
+                    {t('common:documents')}
+                    <Tabs.Count>{linkedDocumentsCount ?? 0}</Tabs.Count>
+                  </Tabs.Button>
+                ) : null}
+                <Tabs.Button value="download">{t('sar:review.tabs.download')}</Tabs.Button>
+              </Tabs>
+            ) : null}
             {view === 'report' && showRecap ? (
-              <SarExportRecap sar={sar} selected={activeExport} />
+              <SarExportRecap sar={sar} selected={activeExport} onExported={resetSelectedExport} />
             ) : view === 'documents' && showDocuments ? null : (
               <SarDownloadView
                 sar={sar}
@@ -190,24 +195,16 @@ export function SarReviewStep({
                 historical={historical}
                 documentsInvalidated={documentsInvalidated}
                 onSelectExport={setSelectedExportId}
+                onExported={resetSelectedExport}
               />
             )}
             {/* Kept mounted while hidden: its unsaved metadata survives a tab switch and stays in the save guard. */}
             {showDocuments ? (
               <div hidden={view !== 'documents'}>
-                <SarDocumentsTab sar={sar} />
+                <SarDocumentsTab sar={sar} onExported={resetSelectedExport} />
               </div>
             ) : null}
           </>
-        ) : (
-          <SarDownloadView
-            sar={sar}
-            exports={exports}
-            activeExport={activeExport}
-            historical={historical}
-            documentsInvalidated={documentsInvalidated}
-            onSelectExport={setSelectedExportId}
-          />
         )}
         {ratingsProgress && !ratingsProgress.complete && (canSendForReview || canFile) ? (
           <SarConfidenceBlockersCallout id={ratingsBlockerId} progress={ratingsProgress} />
@@ -299,6 +296,7 @@ function SarDownloadView({
   historical,
   documentsInvalidated,
   onSelectExport,
+  onExported,
 }: {
   sar: Sar;
   exports: SarExport[];
@@ -306,36 +304,56 @@ function SarDownloadView({
   historical: boolean;
   documentsInvalidated: boolean;
   onSelectExport: (id: string) => void;
+  onExported: () => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const { exportChecks } = useSarCapabilities();
   const formatDateTime = useFormatDateTime();
-  const contentQuery = useSarExportContentQuery(sar.id, activeExport.id);
+  const [xmlOpen, setXmlOpen] = useState(false);
+  const [copiedExportId, setCopiedExportId] = useState<string | null>(null);
+  const xmlCopied = copiedExportId === activeExport.id;
+  const contentQuery = useSarExportContentQuery(sar.id, xmlOpen ? activeExport.id : null);
   const extraArtifacts = activeExport.artifacts.filter((artifact) => artifact.kind !== 'xml');
+
+  useEffect(() => {
+    if (!copiedExportId) return;
+    const timer = setTimeout(() => setCopiedExportId(null), 2000);
+    return () => clearTimeout(timer);
+  }, [copiedExportId]);
+
+  async function handleCopyXml() {
+    if (!contentQuery.data) return;
+    try {
+      await navigator.clipboard.writeText(contentQuery.data);
+      setCopiedExportId(activeExport.id);
+      toast.success(t('sar:review.xml_copied'));
+    } catch {
+      toast.error(t('common:errors.unknown'));
+    }
+  }
 
   return (
     <>
       {activeExport.version < sar.version ? (
-        <Callout role="status" color="orange" icon="warning" className="shrink-0">
-          {t('sar:review.outdated', { exported: activeExport.version, current: sar.version })}
-        </Callout>
+        <SarRegenerateExportCallout
+          sar={sar}
+          message={t('sar:review.outdated', { exported: activeExport.version, current: sar.version })}
+          onExported={onExported}
+        />
       ) : null}
       {documentsInvalidated ? (
-        <Callout role="status" color="orange" icon="warning" className="shrink-0">
-          {t('sar:documents.export_invalidated')}
-        </Callout>
+        <SarRegenerateExportCallout sar={sar} message={t('sar:documents.export_invalidated')} onExported={onExported} />
       ) : null}
-      <Card
+      <SarCollapsible
+        variant="default"
+        sticky
         as="section"
-        aria-label={t('sar:review.xml_section')}
-        className="flex shrink-0 flex-col overflow-hidden p-0"
-      >
-        <header className="border-grey-border bg-grey-background-light flex flex-wrap items-center justify-between gap-sm border-b px-md py-sm">
-          <div className="flex flex-wrap items-center gap-sm text-s">
-            <Icon icon="code" className="size-4 text-purple-primary" />
-            <span className="font-medium">
-              {t('sar:review.xml_title', { format: sarFormatFamily(sar.formatKey).toUpperCase() })}
-            </span>
+        ariaLabel={t('sar:review.xml_section')}
+        open={xmlOpen}
+        onOpenChange={setXmlOpen}
+        title={t('sar:review.xml_title', { format: sarFormatFamily(sar.formatKey).toUpperCase() })}
+        headerMeta={
+          <>
             <span className="text-xs text-grey-secondary">
               {formatDateTime(activeExport.createdAt, { dateStyle: 'medium', timeStyle: 'short' })}
             </span>
@@ -348,30 +366,44 @@ function SarDownloadView({
               </Tag>
             ) : null}
             {exportChecks ? <SarXsdCheckSummary check={activeExport.xsdCheck} /> : null}
+          </>
+        }
+        headerActions={
+          <div className="flex flex-wrap items-center gap-xs" onClick={(event) => event.stopPropagation()}>
+            {xmlOpen ? (
+              <Button
+                variant="secondary"
+                size="small"
+                disabled={!contentQuery.data}
+                onClick={() => void handleCopyXml()}
+              >
+                <Icon icon={xmlCopied ? 'tick' : 'copy'} className="size-4" aria-hidden />
+                {t(xmlCopied ? 'sar:review.xml_copied' : 'sar:review.xml_copy')}
+              </Button>
+            ) : null}
+            <SarDownloadLink
+              href={sarExportDownloadUrl(sar.id, activeExport.id)}
+              ariaLabel={historical ? t('sar:review.download_version', { version: activeExport.version }) : undefined}
+              variant="primary"
+              appearance="filled"
+              label={t('sar:review.download')}
+            />
           </div>
-          <SarDownloadLink
-            href={sarExportDownloadUrl(sar.id, activeExport.id)}
-            ariaLabel={historical ? t('sar:review.download_version', { version: activeExport.version }) : undefined}
-            variant="primary"
-            appearance="filled"
-            label={t('sar:review.download')}
-          />
-        </header>
-        <div className="p-md">
-          {contentQuery.isPending ? (
-            <Spinner className="size-5" />
-          ) : contentQuery.isError ? (
-            <p className="text-s text-red-primary">{t('common:global_error')}</p>
-          ) : (
-            <pre
-              aria-label={t('sar:review.xml_view')}
-              className="bg-grey-background-light max-h-[32rem] overflow-auto rounded-md p-md font-mono text-xs whitespace-pre"
-            >
-              <code>{contentQuery.data}</code>
-            </pre>
-          )}
-        </div>
-      </Card>
+        }
+      >
+        {contentQuery.isPending ? (
+          <Spinner className="size-5" />
+        ) : contentQuery.isError ? (
+          <p className="text-s text-red-primary">{t('common:global_error')}</p>
+        ) : (
+          <pre
+            aria-label={t('sar:review.xml_view')}
+            className="bg-grey-background-light max-h-[32rem] overflow-auto rounded-md p-md font-mono text-xs whitespace-pre"
+          >
+            <code>{contentQuery.data}</code>
+          </pre>
+        )}
+      </SarCollapsible>
 
       {extraArtifacts.length > 0 ? (
         <section aria-label={t('sar:review.artifacts_title')} className="flex flex-col gap-sm">

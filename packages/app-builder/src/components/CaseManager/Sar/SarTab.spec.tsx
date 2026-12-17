@@ -1872,13 +1872,22 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     fireEvent.click(generateReport);
 
     await waitFor(() => expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'review' }));
+    // XML section starts collapsed by default with its download link still accessible in the header.
+    const xmlSection = await screen.findByRole('region', { name: 'sar:review.xml_section' });
+    expect(screen.queryByLabelText('sar:review.xml_view')).toBeNull();
+    expect(within(xmlSection).queryByRole('button', { name: 'sar:review.xml_copy' })).toBeNull();
+    const downloadLink = within(xmlSection).getByRole('link', { name: 'sar:review.download' });
+    expect(downloadLink.getAttribute('href')).toBe(`/ressources/sar/export/${draft.id}/${EXPORT_NEW_ID}`);
+
+    fireEvent.click(xmlSection.querySelector<HTMLElement>('[aria-expanded]')!);
     const xmlView = await screen.findByLabelText('sar:review.xml_view');
     expect(xmlView.textContent).toBe(latestXml);
 
-    // Download link in the XML view points to the streaming download proxy.
-    const xmlSection = screen.getByRole('region', { name: 'sar:review.xml_section' });
-    const downloadLink = within(xmlSection).getByRole('link', { name: 'sar:review.download' });
-    expect(downloadLink.getAttribute('href')).toBe(`/ressources/sar/export/${draft.id}/${EXPORT_NEW_ID}`);
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
+    fireEvent.click(within(xmlSection).getByRole('button', { name: 'sar:review.xml_copy' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith(latestXml));
+    expect(screen.getByLabelText('sar:review.xml_view')).toBeTruthy();
 
     // Previous exports list shows each export's formatted date and lets the analyst inspect older exports.
     const exportsSection = screen.getByRole('region', { name: 'sar:review.exports.title' });
@@ -2427,6 +2436,15 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     await waitFor(() => expect(screen.queryByText('sar:documents.link_failed:wire.pdf')).toBeNull());
     expect(uploadSarCaseDocumentFn).toHaveBeenCalledTimes(1);
 
+    // Regenerating the report directly from the export-invalidated callout clears the warning.
+    const refreshedExport = makeExport('5a700000-0000-4000-8000-000000000499', pending.version);
+    vi.mocked(createSarExportFn).mockResolvedValueOnce({ export: refreshedExport });
+    vi.mocked(listSarExportsFn).mockResolvedValue([refreshedExport, latestExport]);
+    vi.mocked(listSarDocumentsFn).mockResolvedValue({ ...linkedDocs, exportInvalidated: false });
+    fireEvent.click(screen.getByRole('button', { name: 'sar:export.generate' }));
+    await waitFor(() => expect(screen.queryByText('sar:documents.export_invalidated')).toBeNull());
+    expect(createSarExportFn).toHaveBeenCalledWith({ data: { sarId: pending.id, version: pending.version } });
+
     // Filed SAR shows frozen documents in Download alongside independent XML download and keeps Documents read-only.
     cleanup();
     const filedSar = makeFiledSar(exported, {
@@ -2584,8 +2602,10 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     };
 
     renderTab({ sar: pending, step: 'review', capabilities: { ...BLOCK2_ON, documents: false } });
-    expect(await screen.findByText('sar:ratings.title')).toBeTruthy();
+    const ratingsRegion = await screen.findByRole('region', { name: 'sar:ratings.title' });
     expect(screen.getAllByText('sar:ratings.progress:0,2').length).toBeGreaterThan(0);
+    // Collapsed by default in Review & file.
+    expect(document.querySelector('[data-sar-rating-section="organisme"]')).toBeNull();
 
     // Send for review is disabled in footer, in side panel, and blocked for Mod+Enter until all sections are rated.
     const sendButtons = screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:actions.send_for_review' });
@@ -2594,7 +2614,8 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     fireEvent.keyDown(document, { key: 'Enter', code: 'Enter', ...MOD });
     expect(screen.queryByRole('dialog')).toBeNull();
 
-    // Rate section 1 High, section 2 Low (requires note).
+    // Expand confidence ratings, then rate section 1 High and section 2 Low (requires note).
+    fireEvent.click(within(ratingsRegion).getByRole('heading', { name: 'sar:ratings.title' }));
     const ratedOne: Sar = { ...pending, confidenceRatings: [makeRating('organisme', 'analyst', 'high')] };
     vi.mocked(putSarConfidenceRatingFn).mockResolvedValueOnce({ sar: ratedOne });
     const orgRow = document.querySelector<HTMLElement>('[data-sar-rating-section="organisme"]')!;
@@ -2637,6 +2658,8 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     const inReview: Sar = { ...ratedBoth, status: 'in_review', allowedActions: ['file', 'send_back'] };
     renderTab({ sar: inReview, step: 'review', capabilities: { ...BLOCK2_ON, documents: false } });
     expect(await screen.findByText('sar:state.in_review')).toBeTruthy();
+    const validatorRatings = screen.getByRole('region', { name: 'sar:ratings.title' });
+    fireEvent.click(within(validatorRatings).getByRole('heading', { name: 'sar:ratings.title' }));
     expect(screen.getByText('sar:ratings.role_note:sar:ratings.role.analyst,Birthplace unconfirmed')).toBeTruthy();
     for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:filing.file' })) {
       expect(btn.disabled).toBe(true);
