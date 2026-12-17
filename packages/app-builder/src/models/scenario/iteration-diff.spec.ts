@@ -4,7 +4,12 @@ import { describe, expect, it } from 'vitest';
 
 import { type ScreeningConfig } from '../screening-config';
 import { type ScenarioIteration } from './iteration';
-import { computeIterationDiff, isEmptyIterationDiff } from './iteration-diff';
+import {
+  computeIterationDiff,
+  defaultComparisonBase,
+  defaultComparisonTarget,
+  isEmptyIterationDiff,
+} from './iteration-diff';
 import { type ScenarioIterationRule } from './iteration-rule';
 
 const formula = (constant: number) =>
@@ -161,5 +166,25 @@ describe('computeIterationDiff', () => {
     expect(diff.screeningConfigs.modified.map((m) => [m.stableScreeningConfigId, m.changedFields])).toEqual([
       ['c1', ['threshold', 'triggerRule']],
     ]);
+  });
+});
+
+describe('comparison defaults', () => {
+  const draft = { id: 'draft', version: null, type: 'draft', archived: false } as const;
+  const v1 = { id: 'v1', version: 1, type: 'version', archived: false } as const;
+  const v2 = { id: 'v2', version: 2, type: 'live version', archived: false } as const;
+  const v3 = { id: 'v3', version: 3, type: 'version', archived: false } as const;
+
+  it.each([
+    { iterations: [v1, v2, v3, draft], target: 'draft', base: 'v2' },
+    { iterations: [v1, { ...v2, type: 'version' as const }, v3, draft], target: 'draft', base: 'v3' },
+    { iterations: [v1, v2, v3], target: 'v2', base: 'v1' },
+    { iterations: [v3, v1], target: 'v3', base: 'v1' },
+    { iterations: [draft], target: 'draft', base: undefined },
+    { iterations: [v1], target: 'v1', base: undefined },
+  ])('targets $target and compares it with $base', ({ iterations, target, base }) => {
+    const defaultTarget = defaultComparisonTarget<(typeof iterations)[number]>(iterations);
+    expect(defaultTarget?.id).toBe(target);
+    expect(defaultTarget && defaultComparisonBase(iterations, defaultTarget)?.id).toBe(base);
   });
 });
