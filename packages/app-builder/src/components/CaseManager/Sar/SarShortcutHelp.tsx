@@ -75,7 +75,7 @@ export function SarShortcutHelp({
 }) {
   const { t } = useTranslation(['sar']);
   const { primary } = sarReviewActions(sar, useSarCapabilities());
-  const reviewLabel = primary ? t(sarPrimaryActionLabelKey(sar, primary)) : null;
+  const reviewLabel = primary ? t(sarPrimaryActionLabelKey(primary)) : null;
   return (
     <ShortcutHelp
       open={open}

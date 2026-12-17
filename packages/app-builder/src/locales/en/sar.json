@@ -248,7 +248,6 @@
   "filing.description": "Record that this XML was filed with {{format}}. Marble does not send the file.",
   "filing.download_acknowledgment": "Download acknowledgment",
   "filing.export": "Export v{{version}} · {{date}}",
-  "filing.file": "File",
   "filing.file_failed": "The acknowledgment is uploaded, but the SAR could not be marked as filed. Try again.",
   "filing.filed_at": "Filing date",
   "filing.filed_file": "Filed XML v{{version}}",
