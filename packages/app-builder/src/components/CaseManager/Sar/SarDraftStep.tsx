@@ -653,25 +653,56 @@ function SarDraftEditor({
 
   useEffect(() => {
     if (!pendingFocus || !shown) return;
-    const element = document.getElementById(sarDraftDomId(pendingFocus.path));
-    const control = pendingFocus.controlId ? document.getElementById(pendingFocus.controlId) : null;
-    if (pendingFocus.mode === 'jump') {
-      if (element) {
-        element.scrollIntoView({ block: element.tagName === 'SECTION' ? 'start' : 'center', behavior: 'smooth' });
-      }
-      if (control instanceof HTMLElement && !control.hasAttribute('disabled')) {
-        if (!element) control.scrollIntoView({ block: 'center', behavior: 'smooth' });
-        control.focus({ preventScroll: true });
+    let cancelled = false;
+    let frame = 0;
+    let attempts = 0;
+
+    const focusTarget = (element: HTMLElement | null, control: HTMLElement | null) => {
+      if (pendingFocus.mode === 'jump') {
+        if (element) {
+          element.scrollIntoView({ block: element.tagName === 'SECTION' ? 'start' : 'center', behavior: 'smooth' });
+        }
+        if (control && !control.hasAttribute('disabled')) {
+          if (!element) control.scrollIntoView({ block: 'center', behavior: 'smooth' });
+          control.focus({ preventScroll: true });
+        } else if (element) {
+          const focusable = element.querySelector<HTMLElement>(FIELD_CONTROL);
+          if (focusable) focusable.focus({ preventScroll: true });
+          else if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true });
+        }
       } else if (element) {
-        const focusable = element.querySelector<HTMLElement>(FIELD_CONTROL);
-        if (focusable) focusable.focus({ preventScroll: true });
-        else if (element.hasAttribute('tabindex')) element.focus({ preventScroll: true });
+        element.focus({ preventScroll: true });
+        element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
       }
-    } else if (element) {
-      element.focus({ preventScroll: true });
-      element.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-    }
-    setPendingFocus(null);
+      setPendingFocus(null);
+    };
+
+    // Radix mounts an opened collapsible's content a render later, then slides it open: scrolling earlier lands short.
+    const attempt = () => {
+      if (cancelled) return;
+      const element = document.getElementById(sarDraftDomId(pendingFocus.path));
+      const controlNode = pendingFocus.controlId ? document.getElementById(pendingFocus.controlId) : null;
+      const control = controlNode instanceof HTMLElement ? controlNode : null;
+      const target = element ?? control;
+      if (!target && attempts++ < MAX_FOCUS_ATTEMPTS) {
+        frame = requestAnimationFrame(attempt);
+        return;
+      }
+      const opening = target ? openingAnimationsAround(target) : [];
+      if (opening.length === 0) {
+        focusTarget(element, control);
+        return;
+      }
+      void Promise.allSettled(opening.map((animation) => animation.finished)).then(() => {
+        if (!cancelled) focusTarget(element, control);
+      });
+    };
+    attempt();
+
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+    };
   }, [pendingFocus, shown]);
 
   const failed = () => toast.error(t('common:errors.unknown'));
@@ -1067,6 +1098,17 @@ function SarDraftEditor({
 const FIELD_CONTROL =
   'input:not(:disabled), textarea:not(:disabled), button[aria-haspopup]:not(:disabled), button[role="radio"]:not(:disabled), [role="combobox"]:not(:disabled)';
 const SAR_DRAFT_FIND_ID = 'sar-draft-find';
+const MAX_FOCUS_ATTEMPTS = 10;
+
+function openingAnimationsAround(target: HTMLElement): Animation[] {
+  if (typeof document.getAnimations !== 'function') return [];
+  return document.getAnimations().filter((animation) => {
+    const effect = animation.effect;
+    if (!(effect instanceof KeyframeEffect) || animation.playState !== 'running') return false;
+    if (effect.getComputedTiming().endTime === Number.POSITIVE_INFINITY) return false;
+    return effect.target !== null && effect.target !== target && effect.target.contains(target);
+  });
+}
 
 function toggled(paths: ReadonlySet<string>, path: string): ReadonlySet<string> {
   const next = new Set(paths);

@@ -6,8 +6,12 @@ import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel, getObjectName } from '@app-builder/models/data-model';
 import { isSarLocked, type Sar, type SarObjectRef, type SarQuestion, type SarStep } from '@app-builder/models/sar';
 import {
+  buildSarDraft,
   isSarDraftReadOnly,
+  type SarDraftReviewField,
   sarConfidenceSummary,
+  sarDraftFieldPosition,
+  sarDraftReviewFields,
   sarFieldAtPath,
   sarPathLabel,
   sarQuestionAnswerablePaths,
@@ -31,7 +35,7 @@ import {
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { Link } from '@tanstack/react-router';
-import { type ReactNode, useEffect, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Input, Tabs, Tag, TextArea, Typo } from 'ui-design-system';
@@ -70,6 +74,19 @@ function questionPriority(question: SarQuestion): number {
   if (question.severity === 'major') return 1;
   if (question.severity === 'minor') return 3;
   return 2;
+}
+
+function orderQuestions(questions: SarQuestion[], draftFields: readonly SarDraftReviewField[] | null): SarQuestion[] {
+  const position = (question: SarQuestion) => {
+    if (!draftFields) return 0;
+    const path = question.paths[0];
+    const index = path ? sarDraftFieldPosition(draftFields, path) : -1;
+    return index === -1 ? draftFields.length : index;
+  };
+  return questions
+    .map((question) => ({ question, position: position(question), priority: questionPriority(question) }))
+    .sort((a, b) => a.position - b.position || a.priority - b.priority)
+    .map(({ question }) => question);
 }
 
 type SarSidePanelProps = {
@@ -298,7 +315,11 @@ function CaseAgentTab({
   const knownObjects = collectKnownObjects(sar, selectionQuery.data, caseClients);
   const beforeDraft = sar.generation === null;
 
-  const orderedQuestions = [...questions].sort((a, b) => questionPriority(a) - questionPriority(b));
+  const draftFields = useMemo(
+    () => (step === 'draft' && schema ? sarDraftReviewFields(buildSarDraft(schema, sar)) : null),
+    [step, schema, sar],
+  );
+  const orderedQuestions = orderQuestions(questions, draftFields);
   const activeQuestion =
     (activeQuestionId ? orderedQuestions.find((question) => question.id === activeQuestionId) : undefined) ??
     orderedQuestions[0];

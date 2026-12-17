@@ -185,6 +185,13 @@ export async function generateSar(api: MarbleCoreApi, sarId: string): Promise<Sa
   return adaptSarJob(await api.generateSar(sarId));
 }
 
+export async function generateSarAnalysis(
+  api: MarbleCoreApi,
+  { sarId, overwrite }: { sarId: string; overwrite: boolean },
+): Promise<SarJob> {
+  return adaptSarJob(await api.generateSarAnalysis(sarId, { overwrite }));
+}
+
 export async function getSarJob(api: MarbleCoreApi, jobId: string): Promise<SarJob> {
   return adaptSarJob(await api.getSarJob(jobId));
 }

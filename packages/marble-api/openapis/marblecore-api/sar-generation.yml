@@ -1253,6 +1253,46 @@
       '409':
         $ref: '#/components/responses/SarError'
 
+/sar-declarations/{declarationId}/structured-context/analysis/generate:
+  post:
+    tags:
+      - SAR generation
+    summary: Ask the Case Agent to draft the Analysis section of Structured context
+    description: >-
+      Starts an analysis job. The Case Agent drafts the Analysis from the case data alone: the case context, the
+      declared and context-only objects, and the extra information. When the job is done, the text is in
+      structured_context.analysis (origin llm, not reviewed) and the draft generation reads it. An Analysis the analyst
+      wrote is never replaced (409 sar_analysis_human_written); one the Case Agent drafted is replaced only with
+      overwrite (409 sar_analysis_overwrite_unconfirmed otherwise).
+    operationId: generateSarAnalysis
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    requestBody:
+      required: false
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/SarGenerateAnalysisBodyDto'
+    responses:
+      '202':
+        description: The started job
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SarJobDto'
+      '400':
+        $ref: '#/components/responses/SarError'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+      '409':
+        $ref: '#/components/responses/SarError'
+
 /sar-declarations/{declarationId}/structured-context/{section}/rewrite:
   post:
     tags:
@@ -2225,6 +2265,11 @@ components:
           description: The latest standalone pre-fill of the Inputs.
           allOf:
             - $ref: '#/components/schemas/SarGenerationStateDto'
+        analysis_generation:
+          nullable: true
+          description: The latest job that drafted the Analysis section of Structured context.
+          allOf:
+            - $ref: '#/components/schemas/SarGenerationStateDto'
         document:
           $ref: '#/components/schemas/SarDocumentDto'
         issues:
@@ -2325,6 +2370,9 @@ components:
         cancelled_at:
           type: string
           format: date-time
+          nullable: true
+        cancel_reason:
+          type: string
           nullable: true
         complement_of:
           type: string
@@ -2657,8 +2705,10 @@ components:
           format: uuid
         kind:
           type: string
-          description: generate writes the Draft, review re-checks it, and prefill suggests Inputs before the first Draft.
-          enum: [generate, review, prefill]
+          description: >-
+            generate writes the Draft, review re-checks it, prefill suggests Inputs before the first Draft, and analysis
+            drafts the Analysis section of Structured context.
+          enum: [generate, review, prefill, analysis]
         status:
           $ref: '#/components/schemas/SarJobStatusDto'
         done:
@@ -3204,6 +3254,13 @@ components:
           type: string
         accept:
           type: boolean
+
+    SarGenerateAnalysisBodyDto:
+      type: object
+      properties:
+        overwrite:
+          type: boolean
+          description: Confirms the replacement of an Analysis the Case Agent drafted. An Analysis the analyst wrote is never replaced.
 
     SarRewriteStructuredContextBodyDto:
       type: object

@@ -6,6 +6,7 @@ import {
   type SarStructuredContextProposal,
   type SarStructuredContextSection,
   type SarStructuredContextSectionKey,
+  sarAnalysisText,
 } from '@app-builder/models/sar';
 import { isSarDraftReadOnly, sarValueStatus } from '@app-builder/models/sar-draft';
 import { type SarSchemaField } from '@app-builder/models/sar-schema';
@@ -22,7 +23,7 @@ import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Tag, type TagProps, TextArea } from 'ui-design-system';
+import { Button, Card, Tag, type TagProps } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { useSarEditGuard } from './useSarEditGuard';
 
@@ -50,7 +51,60 @@ function SarIssueCallouts({ issues }: { issues: SarIssue[] }) {
   );
 }
 
+export function SarAnalysisEditor({ sar, field, actions }: { sar: Sar; field: SarSchemaField; actions: ReactNode }) {
+  const { t } = useTranslation(['sar']);
+  const { structuredContext: enabled } = useSarCapabilities();
+  if (enabled && sar.structuredContext) {
+    return (
+      <StructuredContextSectionEditor
+        sar={sar}
+        sectionKey="analysis"
+        inputId="sar-inputs-analysis"
+        title={t('sar:draft.analysis')}
+        hint={t('sar:inputs.analysis.hint')}
+        section={sar.structuredContext.analysis}
+        saved={sarAnalysisText(sar)}
+        rewriteSupported={sar.structuredContext.rewriteSupported}
+        actions={actions}
+      />
+    );
+  }
+  return (
+    <SingleAnalysisSection
+      sar={sar}
+      field={field}
+      inputId="sar-inputs-analysis"
+      hint={t('sar:inputs.analysis.hint')}
+      actions={actions}
+    />
+  );
+}
+
 function SingleAnalysisFallback({ sar, field }: { sar: Sar; field: SarSchemaField }) {
+  const { t } = useTranslation(['sar']);
+  return (
+    <section className="flex flex-col gap-md p-md">
+      <Callout color="purple" icon="lightbulb">
+        {t('sar:draft.context_help')}
+      </Callout>
+      <SingleAnalysisSection sar={sar} field={field} inputId="sar-summary" />
+    </section>
+  );
+}
+
+function SingleAnalysisSection({
+  sar,
+  field,
+  inputId,
+  hint,
+  actions,
+}: {
+  sar: Sar;
+  field: SarSchemaField;
+  inputId: string;
+  hint?: string;
+  actions?: ReactNode;
+}) {
   const { t } = useTranslation(['sar']);
   const save = useUpdateSarInputTextMutation(sar);
   const accept = useMarkSarReviewedMutation(sar);
@@ -67,27 +121,24 @@ function SingleAnalysisFallback({ sar, field }: { sar: Sar; field: SarSchemaFiel
           : null;
 
   return (
-    <section className="flex flex-col gap-md p-md">
-      <Callout color="purple" icon="lightbulb">
-        {t('sar:draft.context_help')}
-      </Callout>
-      <ContextTextSection
-        sar={sar}
-        inputId="sar-summary"
-        title={t('sar:draft.analysis')}
-        rows={14}
-        saved={saved}
-        maxLength={field.maxLength}
-        writeKey={SAR_INPUT_TEXT_WRITE_KEY}
-        tag={tag}
-        canAccept={status === 'case_agent'}
-        saving={save.isPending}
-        busy={save.isPending || accept.isPending}
-        issues={sar.issues.filter((issue) => issue.path === field.template)}
-        onSave={(next) => save.mutateAsync(next)}
-        onAccept={() => accept.mutateAsync([field.template])}
-      />
-    </section>
+    <ContextTextSection
+      sar={sar}
+      inputId={inputId}
+      title={t('sar:draft.analysis')}
+      hint={hint}
+      rows={14}
+      saved={saved}
+      maxLength={field.maxLength}
+      writeKey={SAR_INPUT_TEXT_WRITE_KEY}
+      tag={tag}
+      canAccept={status === 'case_agent'}
+      saving={save.isPending}
+      busy={save.isPending || accept.isPending}
+      issues={sar.issues.filter((issue) => issue.path === field.template)}
+      onSave={(next) => save.mutateAsync(next)}
+      onAccept={() => accept.mutateAsync([field.template])}
+      headerExtra={actions}
+    />
   );
 }
 
@@ -179,6 +230,7 @@ function StructuredContextSectionEditor({
   saved,
   rewriteSupported,
   onLengthChange,
+  actions,
 }: {
   sar: Sar;
   sectionKey: SarStructuredContextSectionKey;
@@ -188,7 +240,8 @@ function StructuredContextSectionEditor({
   section: SarStructuredContextSection;
   saved: string;
   rewriteSupported: boolean;
-  onLengthChange: (length: number | null) => void;
+  onLengthChange?: (length: number | null) => void;
+  actions?: ReactNode;
 }) {
   const { t } = useTranslation(['sar']);
   const queryClient = useQueryClient();
@@ -230,7 +283,7 @@ function StructuredContextSectionEditor({
     if (!updated) return;
     setProposal(null);
     setResetVersion((v) => v + 1);
-    onLengthChange(null);
+    onLengthChange?.(null);
   }
 
   return (
@@ -252,28 +305,31 @@ function StructuredContextSectionEditor({
       issues={sar.issues.filter((issue) => issue.path === `structured_context.${sectionKey}`)}
       onSave={async (next) => {
         const updated = await update.mutateAsync({ section: sectionKey, text: next });
-        if (updated) onLengthChange(null);
+        if (updated) onLengthChange?.(null);
         return updated;
       }}
       onAccept={() => update.mutateAsync({ section: sectionKey, accept: true })}
       onLengthChange={onLengthChange}
       headerExtra={
-        rewriteSupported && !readOnly ? (
-          <Button
-            size="small"
-            variant="secondary"
-            disabled={busy || rewrite.isPending}
-            aria-busy={rewrite.isPending || undefined}
-            onClick={() => void handleRewrite()}
-          >
-            <Icon
-              icon={rewrite.isPending ? 'spinner' : 'ai-stars'}
-              className={rewrite.isPending ? 'size-3.5 animate-spin' : 'size-3.5'}
-              aria-hidden
-            />
-            {t('sar:draft.structured_context.revise')}
-          </Button>
-        ) : null
+        <>
+          {actions}
+          {rewriteSupported && !readOnly ? (
+            <Button
+              size="small"
+              variant="secondary"
+              disabled={busy || rewrite.isPending}
+              aria-busy={rewrite.isPending || undefined}
+              onClick={() => void handleRewrite()}
+            >
+              <Icon
+                icon={rewrite.isPending ? 'spinner' : 'ai-stars'}
+                className={rewrite.isPending ? 'size-3.5 animate-spin' : 'size-3.5'}
+                aria-hidden
+              />
+              {t('sar:draft.structured_context.revise')}
+            </Button>
+          ) : null}
+        </>
       }
       afterTextarea={(isDirty) =>
         proposal ? (
@@ -424,10 +480,10 @@ function ContextTextSection({
       {hint ? <p className="text-xs text-grey-secondary">{hint}</p> : null}
 
       <div className="relative">
-        <TextArea
+        <textarea
           id={inputId}
-          rows={rows}
-          className="pb-xl"
+          style={{ minHeight: `${rows}lh` }}
+          className="field-sizing-content text-s text-grey-primary disabled:bg-grey-background border-grey-border focus:border-purple-primary block max-h-[60vh] w-full resize-none overflow-y-auto rounded-sm border p-sm pb-xl font-medium outline-hidden"
           value={text}
           disabled={disabled}
           maxLength={maxLength ?? undefined}

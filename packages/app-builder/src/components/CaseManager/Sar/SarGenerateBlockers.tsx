@@ -21,6 +21,7 @@ export function SarGenerateBlockers({
           <span>
             {match(blocker)
               .with({ reason: 'nothing_selected' }, () => t('sar:inputs.blockers.nothing_selected'))
+              .with({ reason: 'analysis_empty' }, () => t('sar:inputs.blockers.analysis_empty'))
               .with({ reason: 'format_parameters_incomplete' }, () =>
                 canEditFormatParameters ? (
                   <>
