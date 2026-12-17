@@ -1268,7 +1268,7 @@ describe('Draft & edit', () => {
     );
   });
 
-  it('adds and removes repeated items, nested ones included, and follows a reference to its item or object', async () => {
+  it('adds and removes repeated items, nested ones included', async () => {
     const withLink = written(
       draft,
       {},
@@ -1330,8 +1330,9 @@ describe('Draft & edit', () => {
       }),
     );
     expect(screen.queryByRole('button', { name: /sar:draft.list.add:Opération$/ })).toBeNull();
+  });
 
-    cleanup();
+  it('follows a reference to its item or object', async () => {
     renderTab({ sar: draft, step: 'draft' });
     const beneficiary = await findRow('work.transactions[transactions-1].beneficiairePersonne');
     fireEvent.click(
