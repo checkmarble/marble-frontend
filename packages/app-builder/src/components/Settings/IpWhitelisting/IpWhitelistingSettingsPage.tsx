@@ -10,7 +10,7 @@ import { useRouter } from '@tanstack/react-router';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
-import { Button, Card, Input, Typo } from 'ui-design-system';
+import { Button, Card, Input } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SettingCard } from '../settingCard';
 import { ConfirmSaveModal } from './ConfirmSaveModal';
@@ -62,10 +62,7 @@ export const IpWhitelistingSettingsPage = ({
     <Page.Content width="readable">
       <SettingCard
         title={
-          <div className="flex items-center gap-sm">
-            <Typo variant="title2" className="flex-1">
-              {t('settings:ip_whitelisting')}
-            </Typo>
+          <div className="flex items-center justify-end gap-sm">
             <Button
               variant="secondary"
               appearance="stroked"

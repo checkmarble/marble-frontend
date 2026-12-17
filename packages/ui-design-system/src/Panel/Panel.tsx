@@ -1,5 +1,12 @@
 import { Slot } from '@radix-ui/react-slot';
-import { type ComponentPropsWithoutRef, type MouseEventHandler, type ReactNode, useEffect, useRef } from 'react';
+import {
+  type ComponentPropsWithoutRef,
+  type MouseEventHandler,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { createPortal } from 'react-dom';
 import { createSharpFactory } from 'sharpstate';
 import { match } from 'ts-pattern';
@@ -117,10 +124,19 @@ interface PanelContainerProps {
   'aria-label'?: string;
 }
 
+const subscribeNoop = () => () => undefined;
+
 function PanelContainer({ children, className, size = 'small', 'aria-label': ariaLabel }: PanelContainerProps) {
   const sharp = PanelSharpFactory.useSharp();
 
-  if (!sharp.value.isOpen) {
+  // The portal targets document.body, which only exists once hydrated: a panel open on load must not render during SSR.
+  const isHydrated = useSyncExternalStore(
+    subscribeNoop,
+    () => true,
+    () => false,
+  );
+
+  if (!isHydrated || !sharp.value.isOpen) {
     return null;
   }
 

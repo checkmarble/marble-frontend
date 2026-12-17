@@ -1,5 +1,6 @@
-import { CollapsiblePaper, Page } from '@app-builder/components';
+import { Page } from '@app-builder/components';
 import { CreateFilter } from '@app-builder/components/Settings/Scenario/CreateFilter';
+import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { ExportedFields } from '@app-builder/models';
 import type { DataModel, Pivot } from '@app-builder/models/data-model';
@@ -16,7 +17,7 @@ import { useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
-import { Button, Modal, Table, useTable } from 'ui-design-system';
+import { Button, Modal, useTable } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 type FilterRow = {
@@ -217,12 +218,7 @@ function Filters() {
     ];
   }, [columnHelper, deleteFilterMutation]);
 
-  const {
-    table,
-    getBodyProps,
-    rows: tableRows,
-    getContainerProps,
-  } = useTable({
+  const table = useTable({
     data: filters,
     columns,
     columnResizeMode: 'onChange',
@@ -258,28 +254,16 @@ function Filters() {
 
   return (
     <Page.Content width="readable">
-      <CollapsiblePaper.Container>
-        <CollapsiblePaper.Title>
-          <span className="flex-1">{t('settings:filters-settings')}</span>
+      <SettingCard
+        table={table}
+        addButton={
           <CreateFilter
             dataModel={dataModel}
             triggerFieldItems={triggerFieldItems}
             linkedFieldItems={linkedFieldItems}
           />
-        </CollapsiblePaper.Title>
-        <CollapsiblePaper.Content className="flex flex-col h-full">
-          <div className="flex flex-col gap-md flex-1 min-h-0">
-            <Table.Container {...getContainerProps()} className="flex-1 min-h-0">
-              <Table.Header headerGroups={table.getHeaderGroups()} />
-              <Table.Body {...getBodyProps()}>
-                {tableRows.map((row) => (
-                  <Table.Row key={row.id} row={row} className="hover:bg-purple-background-light group" />
-                ))}
-              </Table.Body>
-            </Table.Container>
-          </div>
-        </CollapsiblePaper.Content>
-      </CollapsiblePaper.Container>
+        }
+      />
       <Modal.Root open={isConfirmOpen} onOpenChange={setIsConfirmOpen}>
         <Modal.Content size="medium">
           <Modal.Title>{t('settings:filters.delete_filter.title')}</Modal.Title>
