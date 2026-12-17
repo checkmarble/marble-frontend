@@ -27,7 +27,15 @@ import {
   sarDocumentSelectBlocker,
   sarDocumentsLimitState,
 } from './sar-documents';
-import { buildSarDraft, groupSarExportBlockers, sarConfidenceSummary, sarItemLabel, sarValueStatus } from './sar-draft';
+import {
+  buildSarDraft,
+  groupSarExportBlockers,
+  sarConfidenceSummary,
+  sarDraftFieldPosition,
+  sarDraftReviewFields,
+  sarItemLabel,
+  sarValueStatus,
+} from './sar-draft';
 import draftDto from './sar-fixtures/declaration.draft.json';
 import jobFailedDto from './sar-fixtures/job.failed.json';
 import jobRunningDto from './sar-fixtures/job.running.json';
@@ -152,6 +160,20 @@ describe('groupSarExportBlockers', () => {
         (b) => b.kind === 'issue' && b.path === 'context.information.correspondanceBancaire',
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('sarDraftFieldPosition', () => {
+  const fields = sarDraftReviewFields(buildSarDraft(tracfinSchema, adaptSar(draftDto as SarDeclarationDto)));
+
+  it('places a path at its field, and a container at its first field, in draft order', () => {
+    const birthPlace = sarDraftFieldPosition(fields, 'personnes.pp[pp-1].etatCivil.lieuNaissance');
+    expect(birthPlace).toBe(fields.findIndex((field) => field.path === 'personnes.pp[pp-1].etatCivil.lieuNaissance'));
+    expect(sarDraftFieldPosition(fields, 'personnes.pp[pp-1]')).toBe(
+      fields.findIndex((field) => field.path.startsWith('personnes.pp[pp-1].')),
+    );
+    expect(sarDraftFieldPosition(fields, 'personnes.pp[pp-1]')).toBeLessThanOrEqual(birthPlace);
+    expect(sarDraftFieldPosition(fields, 'nowhere.at.all')).toBe(-1);
   });
 });
 

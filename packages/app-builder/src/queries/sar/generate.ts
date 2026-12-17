@@ -1,6 +1,7 @@
 import { isSarLocked, type Sar, type SarJob, type SarRefusal } from '@app-builder/models/sar';
 import {
   cancelSarJobFn,
+  generateSarAnalysisFn,
   generateSarFn,
   resumeSarJobFn,
   startSarPrefillFn,
@@ -49,6 +50,19 @@ export function useGenerateSarMutation(sar: Sar) {
     mutationFn: async () => {
       if (!(await guard())) return null;
       return settle(await generateSar({ data: { sarId: sar.id } }));
+    },
+  });
+}
+
+export function useGenerateSarAnalysisMutation(sar: Sar) {
+  const generateSarAnalysis = useServerFn(generateSarAnalysisFn);
+  const guard = useGuardSarPendingWrites(sar);
+  const settle = useSettleSarJobWrite(sar);
+  return useMutation({
+    mutationKey: ['sar', 'generate-analysis', sar.id],
+    mutationFn: async ({ overwrite }: { overwrite: boolean }) => {
+      if (!(await guard())) return null;
+      return settle(await generateSarAnalysis({ data: { sarId: sar.id, overwrite } }));
     },
   });
 }

@@ -65,7 +65,15 @@ export function SarTableTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [columnOverrides, setColumnOverrides] = useState<Record<string, boolean>>({});
   const available = candidates.filter((candidate) => candidate.table === table.name);
-  const ids = [...new Set([...selected.map((s) => s.objectId), ...available.map((c) => c.objectId)])];
+  const currentIds = [...new Set([...selected.map((s) => s.objectId), ...available.map((c) => c.objectId)])];
+  // Rows keep the order of their first appearance: a toggle reorders the selection and
+  // refetches the candidates, which must not move rows under the analyst's cursor.
+  const [rowOrder, setRowOrder] = useState(currentIds);
+  const knownIds = new Set(rowOrder);
+  const newIds = currentIds.filter((id) => !knownIds.has(id));
+  if (newIds.length > 0) setRowOrder([...rowOrder, ...newIds]);
+  const currentIdSet = new Set(currentIds);
+  const ids = [...rowOrder.filter((id) => currentIdSet.has(id)), ...newIds];
   const many = ids.length > 1 && !activeObjectId;
   const activeId = activeObjectId ?? ids[0];
   const selectedById = new Map(selected.map((s) => [s.objectId, s]));
