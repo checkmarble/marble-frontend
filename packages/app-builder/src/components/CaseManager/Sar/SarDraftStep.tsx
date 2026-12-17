@@ -15,7 +15,6 @@ import {
   type SarDraftReviewField,
   type SarDraftSection,
   sarDraftReviewFields,
-  sarDraftSectionOf,
   sarPathFromTemplate,
   sarTemplateOf,
 } from '@app-builder/models/sar-draft';
@@ -41,6 +40,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, cn, Input, Switch, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { SarCollapsible } from './SarCollapsible';
 import { type SarDraftActions, SarDraftContext, sarDraftDomId } from './SarDraftContext';
 import { SarDraftNodeView } from './SarDraftNodes';
 import { SarExportBlockedCard } from './SarExportBlockedCard';
@@ -323,6 +323,10 @@ function defaultCollapsedSections(draft: SarDraft): ReadonlySet<string> {
   return new Set(draft.sections.filter((section) => section !== first).map((section) => section.node.path));
 }
 
+function isPathDescendantOrSelf(ancestor: string, target: string): boolean {
+  return target === ancestor || target.startsWith(`${ancestor}.`) || target.startsWith(`${ancestor}[`);
+}
+
 function chunked<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
   for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
@@ -585,7 +589,7 @@ function SarDraftEditor({
     if (!only || canHideFields()) setToReviewOnly(only);
   };
 
-  const setSectionOpen = useCallback(
+  const setNodeOpen = useCallback(
     (path: string, open: boolean) => {
       if (!open && !canHideFields()) return;
       setCollapsed((paths) => {
@@ -596,15 +600,27 @@ function SarDraftEditor({
         return next;
       });
       if (!open) {
-        setActiveField((currentActive) => {
-          if (!currentActive) return null;
-          const section = draft.sections[sarDraftSectionOf(draft, currentActive)];
-          return section?.node.path === path ? null : currentActive;
-        });
+        setActiveField((currentActive) =>
+          currentActive && isPathDescendantOrSelf(path, currentActive) ? null : currentActive,
+        );
       }
     },
-    [draft, canHideFields],
+    [canHideFields],
   );
+
+  const openAncestors = useCallback((targetPath: string) => {
+    setCollapsed((paths) => {
+      let changed = false;
+      const next = new Set(paths);
+      for (const path of paths) {
+        if (isPathDescendantOrSelf(path, targetPath)) {
+          next.delete(path);
+          changed = true;
+        }
+      }
+      return changed ? next : paths;
+    });
+  }, []);
 
   function handleToggleIssueFilter(target: Exclude<SarDraftIssueFilter, 'all'>) {
     if (issueFilter === target) {
@@ -617,7 +633,10 @@ function SarDraftEditor({
       const updated = new Set(paths);
       for (const section of draft.sections) {
         const matches = target === 'blocking' ? section.blocking > 0 : section.warnings > 0;
-        if (matches) updated.delete(section.node.path);
+        if (!matches) continue;
+        for (const path of paths) {
+          if (isPathDescendantOrSelf(section.node.path, path)) updated.delete(path);
+        }
       }
       return updated;
     });
@@ -629,12 +648,11 @@ function SarDraftEditor({
       const targetIssues = fieldIssuesByPath.get(target.fieldPath) ?? [];
       if (toReviewOnly && !target.field?.toReview) setToReviewOnly(false);
       if (issueFilter !== 'all' && !matchesFieldIssueFilter(targetIssues, issueFilter)) setIssueFilter('all');
-      const section = draft.sections[sarDraftSectionOf(draft, target.fieldPath)];
-      if (section) setSectionOpen(section.node.path, true);
+      openAncestors(target.fieldPath);
       if (target.field) setActiveField(target.field.path);
       setPendingFocus({ path: target.fieldPath, controlId: target.controlId, mode: 'jump' });
     },
-    [allFields, draft, fieldIssuesByPath, issueFilter, schema, setSectionOpen, toReviewOnly],
+    [allFields, fieldIssuesByPath, issueFilter, openAncestors, schema, toReviewOnly],
   );
 
   useEffect(() => {
@@ -773,8 +791,13 @@ function SarDraftEditor({
   const activeIndex = fields.findIndex((f) => f.path === activeField);
   if (activeIndex >= 0) lastIndex.current = activeIndex;
   const active = fields[activeIndex];
-  const activeSection = active ? draft.sections[active.section] : undefined;
-  const visibleActive = active && activeSection && !collapsed.has(activeSection.node.path) ? active : undefined;
+  const isPathCollapsed = (path: string) => {
+    for (const collapsedPath of collapsed) {
+      if (isPathDescendantOrSelf(collapsedPath, path)) return true;
+    }
+    return false;
+  };
+  const visibleActive = active && !isPathCollapsed(active.path) ? active : undefined;
 
   const unreviewedOf = (field: SarDraftReviewField) =>
     readOnly || !field.editable
@@ -858,6 +881,8 @@ function SarDraftEditor({
     activeField,
     setActiveField,
     selectedFields: new Set(selected.map((f) => f.path)),
+    collapsed,
+    setNodeOpen,
   };
 
   // Mapped values count as to review, so Accept all takes them too; Accept high leaves them out.
@@ -892,8 +917,7 @@ function SarDraftEditor({
 
   const moveTo = (target: SarDraftReviewField | undefined) => {
     if (!target) return;
-    const section = draft.sections[target.section];
-    if (section) setSectionOpen(section.node.path, true);
+    openAncestors(target.path);
     setActiveField(target.path);
     setPendingFocus({ path: target.path, mode: 'field' });
   };
@@ -1039,7 +1063,7 @@ function SarDraftEditor({
               key={section.node.path}
               section={section}
               open={!collapsed.has(section.node.path)}
-              onOpenChange={(open) => setSectionOpen(section.node.path, open)}
+              onOpenChange={(open) => setNodeOpen(section.node.path, open)}
             />
           ))
         )}
@@ -1315,18 +1339,18 @@ function DraftSectionCard({
   const { t } = useTranslation(['sar']);
   const contentId = `${sarDraftDomId(section.node.path)}-content`;
   return (
-    <section aria-label={section.label} className="border-grey-border rounded-md border">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={contentId}
-        id={`${contentId}-toggle`}
-        className="flex w-full items-center gap-sm px-md py-sm text-start"
-        onClick={() => onOpenChange(!open)}
-      >
-        <Icon icon="caret-down" className={cn('size-4 shrink-0 transition-transform', !open && '-rotate-90')} />
-        <span className="text-m font-medium">{section.label}</span>
-        <span className="ms-auto flex flex-wrap justify-end gap-xs">
+    <SarCollapsible
+      variant="default"
+      sticky
+      as="section"
+      ariaLabel={section.label}
+      toggleId={`${contentId}-toggle`}
+      contentId={contentId}
+      open={open}
+      onOpenChange={onOpenChange}
+      title={section.label}
+      headerActions={
+        <>
           {section.blocking > 0 ? (
             <Tag color="red" size="small">
               {t('sar:draft.section.blocking', { count: section.blocking })}
@@ -1342,13 +1366,10 @@ function DraftSectionCard({
               ? t('sar:draft.section.to_review', { count: section.toReview })
               : t('sar:draft.section.ready')}
           </Tag>
-        </span>
-      </button>
-      {open ? (
-        <div id={contentId} className="border-grey-border border-t p-sm">
-          <SarDraftNodeView node={section.node} depth={0} />
-        </div>
-      ) : null}
-    </section>
+        </>
+      }
+    >
+      <SarDraftNodeView node={section.node} depth={0} />
+    </SarCollapsible>
   );
 }
