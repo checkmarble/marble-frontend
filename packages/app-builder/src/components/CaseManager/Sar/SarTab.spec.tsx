@@ -2799,6 +2799,8 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     const person1 = screen.getByRole('region', { name: /Personne physique 1/ });
     const person1Toggle = person1.querySelector<HTMLElement>('[aria-expanded]')!;
     expect(person1Toggle.getAttribute('aria-expanded')).toBe('true');
+    const person1ContentId = person1Toggle.getAttribute('aria-controls');
+    expect(person1ContentId && document.getElementById(person1ContentId)).toBeTruthy();
     expect(person1Toggle.className).toContain('sticky');
 
     const civilStatus = document.getElementById('sar-node-personnes.pp[pp-1].etatCivil')!;

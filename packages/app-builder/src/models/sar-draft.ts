@@ -488,13 +488,13 @@ export function sarDraftReviewFields(draft: SarDraft): SarDraftReviewField[] {
   return fields;
 }
 
+/** Whether `path` is `ancestor` itself or a field, group or item below it. */
+export function sarPathContains(ancestor: string, path: string): boolean {
+  return path === ancestor || path.startsWith(`${ancestor}.`) || path.startsWith(`${ancestor}[`);
+}
+
 function sarDraftSectionOf(draft: SarDraft, path: string): number {
-  return draft.sections.findIndex(
-    (section) =>
-      path === section.node.path ||
-      path.startsWith(`${section.node.path}.`) ||
-      path.startsWith(`${section.node.path}[`),
-  );
+  return draft.sections.findIndex((section) => sarPathContains(section.node.path, path));
 }
 
 export type SarExportBlocker =
