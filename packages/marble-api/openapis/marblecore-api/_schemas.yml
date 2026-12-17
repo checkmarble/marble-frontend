@@ -294,6 +294,8 @@ CreateScenarioIterationBody:
   $ref: scenario-iterations.yml#/components/schemas/CreateScenarioIterationBody
 UpdateScenarioIterationBody:
   $ref: scenario-iterations.yml#/components/schemas/UpdateScenarioIterationBody
+CommitScenarioIterationBody:
+  $ref: scenario-iterations.yml#/components/schemas/CommitScenarioIterationBody
 CreateScenarioIterationRuleBodyDto:
   $ref: scenario-iteration-rules.yml#/components/schemas/CreateScenarioIterationRuleBodyDto
 UpdateScenarioIterationRuleBodyDto:
@@ -598,6 +600,8 @@ OrganizationEnvironmentDto:
   $ref: users.yml#/components/schemas/OrganizationEnvironmentDto
 PersonalSettingsUnavailableDto:
   $ref: users.yml#/components/schemas/PersonalSettingsUnavailableDto
+UserRefDto:
+  $ref: users.yml#/components/schemas/UserRefDto
 
 # AI
 

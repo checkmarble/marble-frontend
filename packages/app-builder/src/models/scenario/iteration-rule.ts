@@ -9,6 +9,8 @@ import { type AstNode, adaptAstNode, adaptNodeDto } from '../astNode/ast-node';
 
 export interface ScenarioIterationRuleMetadata {
   id: string;
+  /** Identifies the rule across iterations: a draft created from an iteration keeps it. */
+  stableRuleId: string;
   scenarioIterationId: string;
   displayOrder: number;
   name: string;
@@ -28,6 +30,7 @@ export function adaptScenarioIterationRuleMetadata(
 ): ScenarioIterationRuleMetadata {
   return {
     id: dto.id,
+    stableRuleId: dto.stable_rule_id,
     scenarioIterationId: dto.scenario_iteration_id,
     displayOrder: dto.display_order,
     name: dto.name,
@@ -42,6 +45,7 @@ export function adaptScenarioIterationRuleMetadata(
 export function adaptScenarioIterationRule(dto: ScenarioIterationRuleDto): ScenarioIterationRule {
   return {
     id: dto.id,
+    stableRuleId: dto.stable_rule_id,
     scenarioIterationId: dto.scenario_iteration_id,
     displayOrder: dto.display_order,
     name: dto.name,

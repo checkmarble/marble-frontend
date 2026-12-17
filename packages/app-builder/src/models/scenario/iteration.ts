@@ -6,6 +6,7 @@ import {
 
 import { type AstNode, adaptAstNode, adaptNodeDto } from '../astNode/ast-node';
 import { adaptScreeningConfig, type ScreeningConfig } from '../screening-config';
+import { adaptUserRef, type UserRef } from '../user';
 import { adaptScenarioIterationRule, type ScenarioIterationRule } from './iteration-rule';
 
 interface ScenarioIterationSummary {
@@ -15,15 +16,15 @@ interface ScenarioIterationSummary {
   createdAt: string;
   updatedAt: string;
   archived: boolean;
+  /** Null on drafts and on versions committed without a note. */
+  versionNote: string | null;
+  /** Null on drafts and on versions committed before commit dates were recorded. */
+  committedAt: string | null;
+  /** Null on drafts, on old versions and on commits made with an API key. */
+  committedBy: UserRef | null;
 }
 
-export interface ScenarioIterationWithoutRules {
-  id: string;
-  scenarioId: string;
-  version: number | null;
-  createdAt: string;
-  updatedAt: string;
-  archived: boolean;
+export interface ScenarioIterationWithoutRules extends ScenarioIterationSummary {
   scoreReviewThreshold?: number;
   scoreBlockAndReviewThreshold?: number;
   scoreDeclineThreshold?: number;
@@ -87,6 +88,9 @@ export function adaptScenarioIteration(scenarioIterationWithBody: ScenarioIterat
     createdAt: scenarioIterationWithBody.created_at,
     updatedAt: scenarioIterationWithBody.updated_at,
     archived: scenarioIterationWithBody.archived,
+    versionNote: scenarioIterationWithBody.version_note,
+    committedAt: scenarioIterationWithBody.committed_at,
+    committedBy: adaptUserRef(scenarioIterationWithBody.committed_by),
     scoreReviewThreshold: scenarioIterationWithBody.body.score_review_threshold,
     scoreBlockAndReviewThreshold: scenarioIterationWithBody.body.score_block_and_review_threshold,
     scoreDeclineThreshold: scenarioIterationWithBody.body.score_decline_threshold,
@@ -109,6 +113,9 @@ export function adaptScenarioIterationWithoutRules(
     createdAt: scenarioIterationWithBody.created_at,
     updatedAt: scenarioIterationWithBody.updated_at,
     archived: scenarioIterationWithBody.archived,
+    versionNote: scenarioIterationWithBody.version_note,
+    committedAt: scenarioIterationWithBody.committed_at,
+    committedBy: adaptUserRef(scenarioIterationWithBody.committed_by),
     scoreReviewThreshold: scenarioIterationWithBody.body.score_review_threshold,
     scoreBlockAndReviewThreshold: scenarioIterationWithBody.body.score_block_and_review_threshold,
     scoreDeclineThreshold: scenarioIterationWithBody.body.score_decline_threshold,
@@ -126,5 +133,8 @@ export function adaptScenarioIterationSummary(dto: ScenarioIterationDto): Scenar
     createdAt: dto.created_at,
     updatedAt: dto.updated_at,
     archived: dto.archived,
+    versionNote: dto.version_note,
+    committedAt: dto.committed_at,
+    committedBy: adaptUserRef(dto.committed_by),
   };
 }

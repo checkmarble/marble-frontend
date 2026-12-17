@@ -1,6 +1,6 @@
 import { type SectionsVisibility, sectionsVisibility } from '@app-builder/models/custom-role-sections';
 import { type ParseKeys } from 'i18next';
-import { type CredentialsDto, type RoleBinding, type UserDto } from 'marble-api';
+import { type CredentialsDto, type RoleBinding, type UserDto, type UserRefDto } from 'marble-api';
 import * as R from 'remeda';
 
 export interface CurrentUser {
@@ -126,6 +126,17 @@ export interface TenantUser {
   email: string;
   firstName: string;
   lastName: string;
+}
+
+// The user who performed an action (a commit, a publication), with the name to show for them.
+// The name is embedded so that users who cannot list the organization's users can still read it.
+export interface UserRef {
+  userId: string;
+  name: string;
+}
+
+export function adaptUserRef(dto: UserRefDto | null): UserRef | null {
+  return dto ? { userId: dto.user_id, name: dto.name } : null;
 }
 
 export const isAdmin = (user: CurrentUser) => user.roles.includes('ADMIN');
