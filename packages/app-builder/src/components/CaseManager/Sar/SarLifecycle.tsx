@@ -20,7 +20,7 @@ import { formatDateTimeWithoutPresets, useFormatDateTime, useFormatLanguage } fr
 import { type ParseKeys } from 'i18next';
 import { useCallback, useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Modal, Tag, type TagProps, TextArea, Typo } from 'ui-design-system';
+import { Button, Collapsible, Modal, Tag, type TagProps, TextArea, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 export const sarStatusLabelKey = {
@@ -68,61 +68,79 @@ function ComplementTag({ receiptReference }: { receiptReference: string | null }
 export function SarHistory({
   history,
   openId,
+  activeSarId,
   onOpen,
 }: {
   history: SarSummary[];
   openId: string | null;
+  activeSarId: string | null;
   onOpen: (sarId: string) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const formatDateTime = useFormatDateTime();
   const formatSarDate = useFormatSarDate();
   const headingId = useId();
+  const [open, setOpen] = useState(activeSarId === null);
+  const [prevActiveSarId, setPrevActiveSarId] = useState(activeSarId);
+  if (activeSarId !== prevActiveSarId) {
+    setPrevActiveSarId(activeSarId);
+    setOpen(activeSarId === null);
+  }
+
   if (history.length === 0) return null;
   return (
-    <section aria-labelledby={headingId} className="flex shrink-0 flex-col gap-xs">
-      <Typo variant="subtitle2" as="h2" id={headingId}>
-        {t('sar:history.title', { count: history.length })}
-      </Typo>
-      <ul className="border-grey-border divide-grey-border bg-surface-card max-h-[25vh] divide-y overflow-y-auto rounded-md border">
-        {history.map((summary) => {
-          const open = summary.id === openId;
-          return (
-            <li key={summary.id} className="flex flex-wrap items-center justify-between gap-sm px-md py-sm text-s">
-              <div className="flex flex-wrap items-center gap-sm">
-                <SarStatusTag status={summary.status} />
-                <span className="font-medium">{sarFormatFamily(summary.formatKey).toUpperCase()}</span>
-                <span className="text-grey-secondary text-xs">
-                  {summary.status === 'filed' && summary.filedAt
-                    ? t('sar:history.filed_on', { date: formatSarDate(summary.filedAt) })
-                    : summary.status === 'cancelled' && summary.cancelledAt
-                      ? t('sar:history.cancelled_on', {
-                          date: formatDateTime(summary.cancelledAt, { dateStyle: 'medium' }),
-                        })
-                      : t('sar:history.created_on', {
-                          date: formatDateTime(summary.createdAt, { dateStyle: 'medium' }),
-                        })}
-                </span>
-                {summary.receiptReference ? (
-                  <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
-                ) : null}
-                {summary.complementOfId ? (
-                  <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
-                ) : null}
-              </div>
-              <Button
-                variant="secondary"
-                size="small"
-                aria-pressed={open}
-                disabled={open}
-                onClick={() => onOpen(summary.id)}
-              >
-                {open ? t('sar:history.viewing') : t('common:open')}
-              </Button>
-            </li>
-          );
-        })}
-      </ul>
+    <section aria-labelledby={headingId} className="shrink-0">
+      <Collapsible.Container variant="plain" open={open} onOpenChange={setOpen}>
+        <Collapsible.Title iconPosition="left">
+          <Typo variant="subtitle2" as="h2" id={headingId}>
+            {t('sar:history.title', { count: history.length })}
+          </Typo>
+        </Collapsible.Title>
+        <Collapsible.Content>
+          <ul className="border-grey-border divide-grey-border bg-surface-card mt-xs max-h-[25vh] divide-y overflow-y-auto rounded-md border">
+            {history.map((summary) => {
+              const isOpen = summary.id === openId;
+              return (
+                <li key={summary.id} className="flex flex-wrap items-center justify-between gap-sm px-md py-sm text-s">
+                  <div className="flex flex-wrap items-center gap-sm">
+                    <SarStatusTag status={summary.status} />
+                    <span className="font-medium">{sarFormatFamily(summary.formatKey).toUpperCase()}</span>
+                    <span className="text-grey-secondary text-xs">
+                      {summary.status === 'filed' && summary.filedAt
+                        ? t('sar:history.filed_on', { date: formatSarDate(summary.filedAt) })
+                        : summary.status === 'cancelled' && summary.cancelledAt
+                          ? t('sar:history.cancelled_on', {
+                              date: formatDateTime(summary.cancelledAt, { dateStyle: 'medium' }),
+                            })
+                          : t('sar:history.created_on', {
+                              date: formatDateTime(summary.createdAt, { dateStyle: 'medium' }),
+                            })}
+                    </span>
+                    {summary.receiptReference ? (
+                      <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
+                    ) : null}
+                    {summary.complementOfId ? (
+                      <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
+                    ) : null}
+                  </div>
+                  <Button
+                    variant="secondary"
+                    size="small"
+                    aria-pressed={isOpen}
+                    disabled={isOpen}
+                    onClick={() => {
+                      setOpen(false);
+                      onOpen(summary.id);
+                    }}
+                  >
+                    {isOpen ? t('sar:history.viewing') : t('common:open')}
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </Collapsible.Content>
+      </Collapsible.Container>
     </section>
   );
 }

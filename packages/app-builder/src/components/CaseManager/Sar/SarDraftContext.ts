@@ -37,6 +37,8 @@ export type SarDraftActions = {
   activeField: string | null;
   setActiveField: (path: string) => void;
   selectedFields: ReadonlySet<string>;
+  collapsed: ReadonlySet<string>;
+  setNodeOpen: (path: string, open: boolean) => void;
 };
 
 export const SarDraftContext = createContext<SarDraftActions | null>(null);
