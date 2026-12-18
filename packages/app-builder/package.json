@@ -18,7 +18,7 @@
   "license": "ISC",
   "devDependencies": {
     "@segment/analytics-next": "^1.84.4",
-    "@sentry/vite-plugin": "^5.4.1",
+    "@sentry/vite-plugin": "^11.23.0",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/devtools-vite": "^0.8.6",
     "@tanstack/react-devtools": "^0.10.14",
