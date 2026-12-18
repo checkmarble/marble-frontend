@@ -62,9 +62,11 @@ export function SarExportRecap({
           onExported={onExported}
         />
       ) : null}
-      {recap.sections.map((section) => (
-        <RecapSection key={section.path} section={section} />
-      ))}
+      <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-sm gap-y-md">
+        {recap.sections.map((section) => (
+          <RecapSection key={section.path} section={section} />
+        ))}
+      </div>
       {recap.persons.length > 0 ? (
         <section aria-label={t('sar:recap.persons')} className="flex flex-col gap-sm">
           <Typo variant="subtitle2" as="h3">
@@ -132,6 +134,7 @@ function RecapSection({ section }: { section: SarRecapSection }) {
     <SarCollapsible
       variant="default"
       sticky
+      subgrid
       as="section"
       ariaLabel={section.label}
       contentSize="null"
@@ -144,7 +147,7 @@ function RecapSection({ section }: { section: SarRecapSection }) {
       }
       headerActions={<Completeness missing={section.missing} unknown={section.unknown} />}
     >
-      <ul className="divide-grey-border divide-y">
+      <ul className="divide-grey-border col-span-full grid grid-cols-subgrid divide-y">
         {section.fields.map((field) => (
           <RecapField key={field.path} field={field} />
         ))}
@@ -156,7 +159,7 @@ function RecapSection({ section }: { section: SarRecapSection }) {
 function RecapField({ field }: { field: SarRecapField }) {
   const { t } = useTranslation(['sar', 'common']);
   return (
-    <li className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-start gap-sm px-md py-xs text-s">
+    <li className="col-span-full grid grid-cols-subgrid items-start px-md py-xs text-s">
       <span className="flex min-w-0 flex-col">
         <span>{field.field.label}</span>
         <span className="text-grey-secondary truncate font-mono text-2xs">{field.path}</span>
