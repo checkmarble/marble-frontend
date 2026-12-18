@@ -75,7 +75,6 @@ export function EntityAnnotated({ event }: EntityAnnotatedProps) {
         </span>
         {open ? (
           <IngestedObjectDetailModal
-            dataModel={[]}
             tableName={event.annotation.object_type}
             objectId={event.annotation.object_id}
             onClose={() => setOpen(false)}

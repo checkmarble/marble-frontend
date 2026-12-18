@@ -7,6 +7,7 @@ import {
   Trigger,
 } from '@radix-ui/react-collapsible';
 import { cva, type VariantProps } from 'class-variance-authority';
+import { createContext, useContext } from 'react';
 import { Icon } from 'ui-icons';
 import { cn } from '../utils';
 
@@ -26,18 +27,38 @@ export const HeadlessCollapsible = {
   Content: HeadlessCollapsibleContent,
 };
 
+const collapsibleContainer = cva('flex w-full flex-col', {
+  variants: {
+    variant: {
+      default: 'border-grey-border overflow-clip rounded-lg border',
+      plain: '',
+    },
+  },
+  defaultVariants: {
+    variant: 'default',
+  },
+});
+
+type CollapsibleVariant = NonNullable<VariantProps<typeof collapsibleContainer>['variant']>;
+
+const CollapsibleContext = createContext<CollapsibleVariant>('default');
+
 const CollapsibleContainer = function CollapsibleContainer({
   ref,
   className,
+  variant,
   ...props
-}: CollapsibleProps & { ref?: React.Ref<HTMLDivElement> }) {
+}: CollapsibleProps & VariantProps<typeof collapsibleContainer> & { ref?: React.Ref<HTMLDivElement> }) {
+  const resolvedVariant: CollapsibleVariant = variant ?? 'default';
   return (
-    <HeadlessCollapsibleRoot
-      defaultOpen={true}
-      ref={ref}
-      className={cn('border-grey-border flex w-full flex-col overflow-hidden rounded-lg border', className)}
-      {...props}
-    />
+    <CollapsibleContext.Provider value={resolvedVariant}>
+      <HeadlessCollapsibleRoot
+        defaultOpen={true}
+        ref={ref}
+        className={cn(collapsibleContainer({ variant: resolvedVariant }), className)}
+        {...props}
+      />
+    </CollapsibleContext.Provider>
   );
 };
 
@@ -48,14 +69,34 @@ const collapsibleSize = {
   null: 'p-0',
 };
 
-const collapsibleTitle = cva('group flex cursor-pointer items-center justify-between gap-md font-semibold', {
+const collapsibleTitle = cva('group flex cursor-pointer items-center justify-between', {
   variants: {
+    variant: {
+      default: 'gap-md font-semibold',
+      plain: 'gap-sm',
+    },
     size: collapsibleSize,
   },
   defaultVariants: {
+    variant: 'default',
     size: 'default',
   },
 });
+
+const collapsibleContentWrapper = cva(
+  'radix-state-open:animate-slide-down radix-state-closed:animate-slide-up overflow-clip',
+  {
+    variants: {
+      variant: {
+        default: 'border-grey-border border-t',
+        plain: '',
+      },
+    },
+    defaultVariants: {
+      variant: 'default',
+    },
+  },
+);
 
 const collapsibleContent = cva('', {
   variants: {
@@ -66,7 +107,7 @@ const collapsibleContent = cva('', {
   },
 });
 
-type CollapsibleTriggerProps = VariantProps<typeof collapsibleTitle> & RadixCollapsibleProps;
+type CollapsibleTriggerProps = Omit<VariantProps<typeof collapsibleTitle>, 'variant'> & RadixCollapsibleProps;
 
 const CollapsibleTitle = function CollapsibleTitle({
   ref,
@@ -79,8 +120,15 @@ const CollapsibleTitle = function CollapsibleTitle({
   iconPosition?: 'hidden' | 'left' | 'right';
   ref?: React.Ref<HTMLButtonElement>;
 }) {
+  const variant = useContext(CollapsibleContext);
+  const resolvedSize = size ?? (variant === 'plain' ? 'null' : 'default');
   return (
-    <HeadlessCollapsibleTrigger ref={ref} className={collapsibleTitle({ size, className })} asChild {...props}>
+    <HeadlessCollapsibleTrigger
+      ref={ref}
+      className={cn(collapsibleTitle({ variant, size: resolvedSize }), className)}
+      asChild
+      {...props}
+    >
       <div
         className={cn(
           'focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-purple-primary',
@@ -92,9 +140,12 @@ const CollapsibleTitle = function CollapsibleTitle({
             <Icon
               icon="smallarrow-up"
               aria-hidden
-              className=" group-radix-state-open:rotate-180 size-6 rounded-sm  transition-transform duration-200 self-start"
+              className={cn(
+                'group-radix-state-open:rotate-180 shrink-0 rounded-sm transition-transform duration-200',
+                variant === 'plain' ? 'size-5' : 'size-6 self-start',
+              )}
             />
-            <div>{children}</div>
+            <div className="min-w-0">{children}</div>
           </>
         ) : (
           children
@@ -103,16 +154,13 @@ const CollapsibleTitle = function CollapsibleTitle({
           <Icon
             icon="smallarrow-up"
             aria-hidden
-            className="border-grey-border group-radix-state-open:rotate-180 size-6 rounded-sm border transition-transform duration-200"
+            className="border-grey-border group-radix-state-open:rotate-180 size-6 shrink-0 rounded-sm border transition-transform duration-200"
           />
         )}
       </div>
     </HeadlessCollapsibleTrigger>
   );
 };
-
-const content =
-  'border-grey-border border-t radix-state-open:animate-slide-down radix-state-closed:animate-slide-up overflow-hidden';
 
 const CollapsibleContent = function CollapsibleContent({
   ref,
@@ -121,9 +169,11 @@ const CollapsibleContent = function CollapsibleContent({
   size,
   ...props
 }: VariantProps<typeof collapsibleContent> & CollapsibleContentProps & { ref?: React.Ref<HTMLDivElement> }) {
+  const variant = useContext(CollapsibleContext);
+  const resolvedSize = size ?? (variant === 'plain' ? 'null' : 'default');
   return (
-    <Content className={cn(content, className)} {...props} ref={ref}>
-      <div className={collapsibleContent({ size })}>{children}</div>
+    <Content className={cn(collapsibleContentWrapper({ variant }), className)} {...props} ref={ref}>
+      <div className={collapsibleContent({ size: resolvedSize })}>{children}</div>
     </Content>
   );
 };

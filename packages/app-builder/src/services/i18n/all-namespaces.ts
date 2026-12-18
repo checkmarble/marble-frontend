@@ -17,6 +17,7 @@ export const ALL_NAMESPACES = [
   'graph',
   'lists',
   'navigation',
+  'sar',
   'scenarios',
   'screeningTopics',
   'screenings',

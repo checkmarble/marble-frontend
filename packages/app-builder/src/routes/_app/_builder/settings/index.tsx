@@ -16,7 +16,7 @@ const settingsIndexLoader = createServerFn()
       listInboxes(context.api),
       getOrganizationFeatureFlags(context.api),
     ]);
-    const settings = getSettingsAccess(user, appConfig, inboxes, featureFlags);
+    const settings = getSettingsAccess(user, context.entitlements, appConfig, inboxes, featureFlags);
     const firstSetting = Object.values(settings).find((s) => s.settings.length > 0)?.settings[0];
 
     if (firstSetting) {
