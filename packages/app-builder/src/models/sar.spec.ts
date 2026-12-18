@@ -41,13 +41,6 @@ import jobFailedDto from './sar-fixtures/job.failed.json';
 import jobRunningDto from './sar-fixtures/job.running.json';
 import settingsIncompleteDto from './sar-fixtures/settings.incomplete.json';
 import specDto from './sar-fixtures/spec.tracfin.json';
-import {
-  actingConfidenceRatingRole,
-  adaptSarConfidenceRating,
-  isConfidenceRatingComplete,
-  sarConfidenceRatingsProgress,
-  sarRatableSections,
-} from './sar-ratings';
 import { buildSarRecap } from './sar-recap';
 import { adaptSarSchema } from './sar-schema';
 
@@ -367,77 +360,7 @@ describe('sarFilingBlockers', () => {
   });
 });
 
-describe('SAR confidence ratings and document rules', () => {
-  it('resolves acting role, enforces Low notes and computes ratings progress', () => {
-    const rHigh = adaptSarConfidenceRating({
-      section_key: 'organisme',
-      role: 'analyst',
-      user_id: 'u-1',
-      rating: 'high',
-      note: null,
-      updated_at: '2026-12-15T09:00:00Z',
-      outdated: false,
-    });
-    const rLowEmpty = adaptSarConfidenceRating({
-      section_key: 'personnes',
-      role: 'analyst',
-      user_id: 'u-1',
-      rating: 'low',
-      note: '   ',
-      updated_at: '2026-12-15T09:01:00Z',
-      outdated: false,
-    });
-    const rLowWithNote = { ...rLowEmpty, note: 'Missing birth place' };
-
-    expect(isConfidenceRatingComplete(rHigh)).toBe(true);
-    expect(isConfidenceRatingComplete(rLowEmpty)).toBe(false);
-    expect(isConfidenceRatingComplete(rLowWithNote)).toBe(true);
-
-    const roleCases = [
-      [{ status: 'pending', allowedActions: ['send_for_review'] }, true, 'analyst'],
-      [{ status: 'in_review', allowedActions: ['file', 'send_back'] }, true, 'validator'],
-      [{ status: 'in_review', allowedActions: ['recall'] }, true, null],
-      [{ status: 'filed', allowedActions: [] }, true, null],
-      [{ status: 'pending', allowedActions: ['file'] }, false, null],
-    ] as const;
-    for (const [sar, confidenceRatings, expected] of roleCases) {
-      expect(
-        actingConfidenceRatingRole(
-          { status: sar.status, allowedActions: [...sar.allowedActions] },
-          { confidenceRatings, validation: true },
-        ),
-      ).toBe(expected);
-    }
-
-    expect(sarRatableSections({ ratingSections: null }, tracfinSchema).some((s) => s.key === 'work')).toBe(false);
-    const sections = [
-      { key: 'organisme', label: 'Organisme' },
-      { key: 'personnes', label: 'Personnes' },
-      { key: 'operations', label: 'Opérations' },
-    ];
-    expect(sarConfidenceRatingsProgress({ sections, ratings: [rHigh, rLowEmpty], role: 'analyst' })).toMatchObject({
-      rated: 1,
-      total: 3,
-      complete: false,
-      missingSections: [{ key: 'operations' }],
-      missingNoteSections: [{ key: 'personnes' }],
-    });
-    expect(
-      sarConfidenceRatingsProgress({
-        sections,
-        ratings: [rHigh, rLowWithNote, { ...rHigh, sectionKey: 'operations' }],
-        role: 'analyst',
-      }),
-    ).toMatchObject({ rated: 3, total: 3, complete: true });
-    expect(
-      sarConfidenceRatingsProgress({
-        sections,
-        ratings: [rHigh, rLowWithNote, { ...rHigh, sectionKey: 'operations', outdated: true }],
-        role: 'analyst',
-      }),
-    ).toMatchObject({ rated: 2, complete: false, missingSections: [], outdatedSections: [{ key: 'operations' }] });
-  });
-
+describe('SAR document rules', () => {
   it('enforces document format limits, identity rules, structured context flags and complement lookup', () => {
     const docDto = (
       id: string,

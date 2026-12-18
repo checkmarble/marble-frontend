@@ -41,12 +41,6 @@ import {
   type SarExportArtifact,
   type SarExportDocument,
 } from './sar-documents';
-import {
-  adaptSarConfidenceRating,
-  adaptSarRatingSection,
-  type SarConfidenceRating,
-  type SarRatingSection,
-} from './sar-ratings';
 
 export type SarObjectData = Record<string, DataModelObjectValue>;
 
@@ -401,8 +395,6 @@ export type Sar = {
   cancelledAt: string | null;
   cancelReason: string | null;
   structuredContext: SarStructuredContext | null;
-  confidenceRatings: SarConfidenceRating[];
-  ratingSections: SarRatingSection[] | null;
   linkedDocumentsCount: number | null;
   complementOfId: string | null;
   complementOfReceiptReference: string | null;
@@ -477,8 +469,6 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     cancelledAt: dto.cancelled_at ?? null,
     cancelReason: dto.cancel_reason ?? null,
     structuredContext: dto.structured_context ? adaptSarStructuredContext(dto.structured_context) : null,
-    confidenceRatings: (dto.confidence_ratings ?? []).map(adaptSarConfidenceRating),
-    ratingSections: dto.rating_sections ? dto.rating_sections.map(adaptSarRatingSection) : null,
     linkedDocumentsCount: dto.linked_documents_count ?? null,
     complementOfId: dto.complement_of ?? null,
     complementOfReceiptReference: dto.complement_of_receipt_reference ?? null,
@@ -818,7 +808,6 @@ const SAR_REFUSAL_CODES = [
   'sar_export_outdated',
   'sar_export_invalid',
   'sar_current_exists',
-  'sar_ratings_incomplete',
   'sar_documents_invalid',
   'sar_analysis_human_written',
   'sar_analysis_overwrite_unconfirmed',

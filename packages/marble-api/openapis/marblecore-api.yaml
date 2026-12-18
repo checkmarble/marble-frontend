@@ -243,8 +243,6 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1structured-context~1analysis~1generate
   /sar-declarations/{declarationId}/structured-context/{section}/rewrite:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1structured-context~1{section}~1rewrite
-  /sar-declarations/{declarationId}/confidence-ratings/{sectionKey}:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1confidence-ratings~1{sectionKey}
   /sar-declarations/{declarationId}/pre-fill:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1pre-fill
   /sar-generation-jobs/{jobId}/cancel:

@@ -1,12 +1,6 @@
 import { Callout } from '@app-builder/components/Callout';
 import { type Sar, type SarStep, type SarValue, sarFilingBlockers } from '@app-builder/models/sar';
 import { isSarDraftReadOnly } from '@app-builder/models/sar-draft';
-import {
-  actingConfidenceRatingRole,
-  sarConfidenceRatingsProgress,
-  sarRatableSections,
-} from '@app-builder/models/sar-ratings';
-import { type SarSchema } from '@app-builder/models/sar-schema';
 import { useSarDocumentsQuery } from '@app-builder/queries/sar/documents';
 import {
   sarCreateExportMutationKey,
@@ -187,7 +181,7 @@ export function SarRegenerateExportCallout({
 }
 
 /** Shared review-readiness state for Review & file and the Case Agent readiness card. */
-export function useSarReviewReadiness(sar: Sar, schema: SarSchema | undefined) {
+export function useSarReviewReadiness(sar: Sar) {
   const capabilities = useSarCapabilities();
   const exportsQuery = useSarExportsQuery(sar.id);
   const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: capabilities.documents });
@@ -200,13 +194,6 @@ export function useSarReviewReadiness(sar: Sar, schema: SarSchema | undefined) {
   const linkedDocumentsCount =
     documentsQuery.data?.documents.filter((doc) => doc.selected).length ?? sar.linkedDocumentsCount;
 
-  const ratableSections = capabilities.confidenceRatings ? sarRatableSections(sar, schema) : [];
-  const actingRole = actingConfidenceRatingRole(sar, capabilities);
-  const ratingsProgress =
-    actingRole && ratableSections.length > 0
-      ? sarConfidenceRatingsProgress({ sections: ratableSections, ratings: sar.confidenceRatings, role: actingRole })
-      : null;
-  const ratingsBlocked = Boolean(ratingsProgress && !ratingsProgress.complete);
   const latestFilingBlockers = sarFilingBlockers({ sar, selected: latest, latest, documentsInvalidated });
 
   return {
@@ -218,9 +205,6 @@ export function useSarReviewReadiness(sar: Sar, schema: SarSchema | undefined) {
     documentsInvalidated,
     linkedDocumentsCount,
     actions,
-    ratableSections,
-    ratingsProgress,
-    ratingsBlocked,
     latestFilingBlockers,
   };
 }
