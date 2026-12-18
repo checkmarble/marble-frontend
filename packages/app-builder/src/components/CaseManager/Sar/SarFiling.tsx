@@ -46,7 +46,6 @@ export function SarFileAction({
   sar,
   selected,
   blocked,
-  describedBy,
   label,
   open,
   onOpenChange,
@@ -54,7 +53,6 @@ export function SarFileAction({
   sar: Sar;
   selected: SarExport | null;
   blocked: boolean;
-  describedBy?: string;
   label: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -73,14 +71,14 @@ export function SarFileAction({
   const transition = useTransitionSarMutation(sar);
   const busy = upload.isPending || transition.isPending;
   const tooLarge = file !== null && file.size > SAR_ACKNOWLEDGMENT_MAX_BYTES;
-  const complete =
-    selected !== null && receipt.trim() !== '' && filedAt !== '' && file !== null && file.size > 0 && !tooLarge;
+  const fileValid = file === null || (file.size > 0 && !tooLarge);
+  const complete = selected !== null && receipt.trim() !== '' && filedAt !== '' && fileValid;
 
   async function submit() {
-    if (!complete || blocked || busy || !selected || !file) return;
+    if (!complete || blocked || busy || !selected) return;
     setFailure(null);
-    let acknowledgment = uploaded?.file === file ? uploaded.acknowledgment : null;
-    if (!acknowledgment) {
+    let acknowledgment = file && uploaded?.file === file ? uploaded.acknowledgment : null;
+    if (file && !acknowledgment) {
       try {
         acknowledgment = await upload.mutateAsync(file);
         setUploaded({ file, acknowledgment });
@@ -96,7 +94,7 @@ export function SarFileAction({
         exportId: selected.id,
         receiptReference: receipt.trim(),
         filedAt,
-        acknowledgmentId: acknowledgment.id,
+        ...(acknowledgment ? { acknowledgmentId: acknowledgment.id } : {}),
       });
       if (!filed) {
         setFailure('file');
@@ -125,12 +123,7 @@ export function SarFileAction({
       }}
     >
       <Modal.Trigger asChild>
-        <Button
-          variant="primary"
-          disabled={blocked}
-          aria-describedby={describedBy}
-          aria-keyshortcuts="Meta+Enter Control+Enter"
-        >
+        <Button variant="primary" disabled={blocked} aria-keyshortcuts="Meta+Enter Control+Enter">
           {label}
         </Button>
       </Modal.Trigger>
@@ -184,12 +177,12 @@ export function SarFileAction({
             </div>
             <div className="flex flex-col gap-xs">
               <label htmlFor={ids.file} className="font-medium">
-                {t('sar:filing.acknowledgment')}
+                {t('sar:filing.acknowledgment')}{' '}
+                <span className="text-grey-secondary font-normal">{t('sar:actions.optional')}</span>
               </label>
               <input
                 id={ids.file}
                 type="file"
-                aria-required
                 className="text-s"
                 onChange={(event) => {
                   setFile(event.target.files?.[0] ?? null);
@@ -204,7 +197,13 @@ export function SarFileAction({
             </div>
             {failure ? (
               <Callout color="red" icon="error" iconColor="red" bordered role="alert">
-                {t(failure === 'upload' ? 'sar:filing.upload_failed' : 'sar:filing.file_failed')}
+                {t(
+                  failure === 'upload'
+                    ? 'sar:filing.upload_failed'
+                    : file && uploaded?.file === file
+                      ? 'sar:filing.file_failed'
+                      : 'sar:filing.file_failed_without_acknowledgment',
+                )}
               </Callout>
             ) : null}
           </div>

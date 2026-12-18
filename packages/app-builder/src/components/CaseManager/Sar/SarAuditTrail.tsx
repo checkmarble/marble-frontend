@@ -52,7 +52,7 @@ const kindCountKey = {
 
 const actorLabelKey = {
   agent: 'sar:panel.tabs.case_agent',
-  analyst: 'sar:ratings.role.analyst',
+  analyst: 'sar:audit.actor.analyst',
   system: 'sar:audit.actor.system',
 } as const satisfies Record<SarAuditActor, ParseKeys<['sar']>>;
 

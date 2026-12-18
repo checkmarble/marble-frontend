@@ -379,14 +379,6 @@ SarStructuredContextProposalDto:
   $ref: sar-generation.yml#/components/schemas/SarStructuredContextProposalDto
 SarConfidenceLevelDto:
   $ref: sar-generation.yml#/components/schemas/SarConfidenceLevelDto
-SarConfidenceRatingRoleDto:
-  $ref: sar-generation.yml#/components/schemas/SarConfidenceRatingRoleDto
-SarConfidenceRatingDto:
-  $ref: sar-generation.yml#/components/schemas/SarConfidenceRatingDto
-SarRatingSectionDto:
-  $ref: sar-generation.yml#/components/schemas/SarRatingSectionDto
-SarPutConfidenceRatingBodyDto:
-  $ref: sar-generation.yml#/components/schemas/SarPutConfidenceRatingBodyDto
 SarCitationDto:
   $ref: sar-generation.yml#/components/schemas/SarCitationDto
 SarSuggestionDto:

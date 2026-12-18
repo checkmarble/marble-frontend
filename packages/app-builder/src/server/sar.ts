@@ -44,7 +44,6 @@ import {
   type SarMessage,
 } from '@app-builder/models/sar-agent';
 import { adaptSarDocuments, type SarDocumentsState, type SarDocumentUpdate } from '@app-builder/models/sar-documents';
-import { type SarConfidenceLevel } from '@app-builder/models/sar-ratings';
 import { adaptSarFactSchema, adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
 import { getServerEnv } from '@app-builder/utils/environment';
 import { getCaseFileUploadEndpoint } from '@app-builder/utils/files';
@@ -329,7 +328,8 @@ export type SarTransitionRequest =
       exportId: string;
       receiptReference: string;
       filedAt: string;
-      acknowledgmentId: string;
+      /** The acknowledgment of receipt is optional: a regulator does not always send one. */
+      acknowledgmentId?: string;
     };
 
 export async function transitionSar(api: MarbleCoreApi, request: SarTransitionRequest): Promise<Sar> {
@@ -350,7 +350,7 @@ export async function transitionSar(api: MarbleCoreApi, request: SarTransitionRe
           export_id: request.exportId,
           receipt_reference: request.receiptReference,
           filed_at: request.filedAt,
-          acknowledgment_id: request.acknowledgmentId,
+          ...(request.acknowledgmentId ? { acknowledgment_id: request.acknowledgmentId } : {}),
         }),
       );
   }
@@ -539,28 +539,6 @@ export async function rewriteSarStructuredContextSection(
     await api.rewriteSarStructuredContextSection(sarId, section, {
       version,
       ...(instructions ? { instructions } : {}),
-    }),
-  );
-}
-
-export async function putSarConfidenceRating(
-  api: MarbleCoreApi,
-  {
-    sarId,
-    sectionKey,
-    rating,
-    note,
-  }: {
-    sarId: string;
-    sectionKey: string;
-    rating: SarConfidenceLevel;
-    note?: string | null;
-  },
-): Promise<Sar> {
-  return adaptSar(
-    await api.putSarConfidenceRating(sarId, sectionKey, {
-      rating,
-      ...(note !== undefined ? { note } : {}),
     }),
   );
 }

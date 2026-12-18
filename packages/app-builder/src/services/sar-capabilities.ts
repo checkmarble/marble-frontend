@@ -26,8 +26,6 @@ export type SarCapabilities = {
   documents: boolean;
   /** Two-section Structured context (Analysis and Actions) with optional Case Agent revision proposals. */
   structuredContext: boolean;
-  /** Per-section Confidence ratings in Review & file, gating send and file for the acting side. */
-  confidenceRatings: boolean;
   /** Draft a pre-filled Complement from a Filed SAR when no current SAR exists. Needs `lifecycle`. */
   complement: boolean;
   /**
@@ -56,7 +54,6 @@ export const SAR_CAPABILITIES_OFF: SarCapabilities = {
   validation: false,
   documents: false,
   structuredContext: false,
-  confidenceRatings: false,
   complement: false,
   prefill: false,
   chat: false,
@@ -75,9 +72,9 @@ export const SAR_CAPABILITIES: SarCapabilities = {
   validation: false,
   documents: true,
   structuredContext: true,
-  confidenceRatings: false,
   complement: false,
-  prefill: true,
+  // Off until the backend serves `POST /sar-declarations/{id}/pre-fill`.
+  prefill: false,
   chat: false,
   warningTriage: false,
   auditTrail: false,
