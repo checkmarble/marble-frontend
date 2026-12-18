@@ -128,89 +128,92 @@ export function SarReviewStep({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="flex min-h-0 flex-1 flex-col gap-lg overflow-y-auto overscroll-y-contain p-md">
-        {exporting ? (
-          <Callout role="status" color="purple" icon="spinner" iconColor="purple" bordered className="shrink-0">
-            {t('sar:export.in_progress')}
-          </Callout>
-        ) : null}
-        {capabilities.manualFiling ? (
-          <SarFiledArtifacts
-            sar={sar}
-            exports={exports}
-            frozenDocuments={showDocuments ? frozenDocuments : undefined}
-          />
-        ) : null}
-        {capabilities.exportChecks && activeExport ? (
-          <SarXsdCheckPanel check={activeExport.xsdCheck} onFixPath={isSarLocked(sar) ? undefined : onFixPath} />
-        ) : null}
-        {soon.exportChecks && activeExport ? (
-          <Callout className="shrink-0" color="grey" icon="lightbulb" bordered role="status">
-            {t('sar:soon.export_checks')}
-          </Callout>
-        ) : null}
-        {exportsQuery.isPending ? (
-          <Spinner className="size-6" />
-        ) : exportsQuery.isError ? (
-          <p className="text-s text-red-primary">{t('common:global_error')}</p>
-        ) : !activeExport ? (
-          <p className="text-s text-grey-secondary">{t('sar:review.empty')}</p>
-        ) : (
-          <>
-            {showTabs ? (
-              <Tabs
-                variant="pills"
-                value={view}
-                onValueChange={(next) => setView(toReviewView(next, { showRecap, showDocuments }))}
-              >
-                {showRecap ? <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button> : null}
-                {showDocuments ? (
-                  <Tabs.Button value="documents">
-                    {t('common:documents')}
-                    <Tabs.Count>{linkedDocumentsCount ?? 0}</Tabs.Count>
-                  </Tabs.Button>
-                ) : null}
-                <Tabs.Button value="download">{t('sar:review.tabs.download')}</Tabs.Button>
-              </Tabs>
-            ) : null}
-            {view === 'report' && showRecap ? (
-              <SarExportRecap sar={sar} selected={activeExport} onExported={resetSelectedExport} />
-            ) : view === 'documents' && showDocuments ? null : (
-              <SarDownloadView
-                sar={sar}
-                exports={exports}
-                activeExport={activeExport}
-                historical={historical}
-                documentsInvalidated={documentsInvalidated}
-                onSelectExport={setSelectedExportId}
-                onExported={resetSelectedExport}
-              />
-            )}
-            {/* Kept mounted while hidden: its unsaved metadata survives a tab switch and stays in the save guard. */}
-            {showDocuments ? (
-              <div hidden={view !== 'documents'}>
-                <SarDocumentsTab sar={sar} onExported={resetSelectedExport} />
-              </div>
-            ) : null}
-          </>
-        )}
-        {canFile && filingBlockers.length > 0 ? (
-          <Callout
-            role="status"
-            color="orange"
-            icon="lock"
-            iconColor="orange"
-            bordered
-            align="start"
-            className="shrink-0"
-          >
-            <ul className="flex flex-col gap-2xs">
-              {filingBlockers.map((blocker) => (
-                <li key={blocker}>{t(sarFilingBlockerKey[blocker])}</li>
-              ))}
-            </ul>
-          </Callout>
-        ) : null}
+      {/* Padding sits inside the scroller: on the scroller itself it would stop sticky headers short of the top. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
+        <div className="flex flex-col gap-lg p-md">
+          {exporting ? (
+            <Callout role="status" color="purple" icon="spinner" iconColor="purple" bordered className="shrink-0">
+              {t('sar:export.in_progress')}
+            </Callout>
+          ) : null}
+          {capabilities.manualFiling ? (
+            <SarFiledArtifacts
+              sar={sar}
+              exports={exports}
+              frozenDocuments={showDocuments ? frozenDocuments : undefined}
+            />
+          ) : null}
+          {capabilities.exportChecks && activeExport ? (
+            <SarXsdCheckPanel check={activeExport.xsdCheck} onFixPath={isSarLocked(sar) ? undefined : onFixPath} />
+          ) : null}
+          {soon.exportChecks && activeExport ? (
+            <Callout className="shrink-0" color="grey" icon="lightbulb" bordered role="status">
+              {t('sar:soon.export_checks')}
+            </Callout>
+          ) : null}
+          {exportsQuery.isPending ? (
+            <Spinner className="size-6" />
+          ) : exportsQuery.isError ? (
+            <p className="text-s text-red-primary">{t('common:global_error')}</p>
+          ) : !activeExport ? (
+            <p className="text-s text-grey-secondary">{t('sar:review.empty')}</p>
+          ) : (
+            <>
+              {showTabs ? (
+                <Tabs
+                  variant="pills"
+                  value={view}
+                  onValueChange={(next) => setView(toReviewView(next, { showRecap, showDocuments }))}
+                >
+                  {showRecap ? <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button> : null}
+                  {showDocuments ? (
+                    <Tabs.Button value="documents">
+                      {t('common:documents')}
+                      <Tabs.Count>{linkedDocumentsCount ?? 0}</Tabs.Count>
+                    </Tabs.Button>
+                  ) : null}
+                  <Tabs.Button value="download">{t('sar:review.tabs.download')}</Tabs.Button>
+                </Tabs>
+              ) : null}
+              {view === 'report' && showRecap ? (
+                <SarExportRecap sar={sar} selected={activeExport} onExported={resetSelectedExport} />
+              ) : view === 'documents' && showDocuments ? null : (
+                <SarDownloadView
+                  sar={sar}
+                  exports={exports}
+                  activeExport={activeExport}
+                  historical={historical}
+                  documentsInvalidated={documentsInvalidated}
+                  onSelectExport={setSelectedExportId}
+                  onExported={resetSelectedExport}
+                />
+              )}
+              {/* Kept mounted while hidden: its unsaved metadata survives a tab switch and stays in the save guard. */}
+              {showDocuments ? (
+                <div hidden={view !== 'documents'}>
+                  <SarDocumentsTab sar={sar} onExported={resetSelectedExport} />
+                </div>
+              ) : null}
+            </>
+          )}
+          {canFile && filingBlockers.length > 0 ? (
+            <Callout
+              role="status"
+              color="orange"
+              icon="lock"
+              iconColor="orange"
+              bordered
+              align="start"
+              className="shrink-0"
+            >
+              <ul className="flex flex-col gap-2xs">
+                {filingBlockers.map((blocker) => (
+                  <li key={blocker}>{t(sarFilingBlockerKey[blocker])}</li>
+                ))}
+              </ul>
+            </Callout>
+          ) : null}
+        </div>
       </div>
 
       <footer className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-t px-md py-sm">
