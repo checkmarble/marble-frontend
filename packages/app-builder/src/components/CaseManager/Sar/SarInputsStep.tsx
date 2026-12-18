@@ -53,6 +53,10 @@ function countTables(
   return counts;
 }
 
+function hasObjects(counts: TableCounts | undefined): boolean {
+  return !!counts && (counts.selected > 0 || counts.candidates > 0);
+}
+
 function tableTier(counts: TableCounts | undefined): number {
   if (!counts) return 2;
   if (counts.selected > 0) return 0;
@@ -103,15 +107,22 @@ export function SarInputsStep({
 
   const candidates = candidatesQuery.data ?? [];
   const tableCounts = countTables(dataModel, selection, candidates);
+  const linkedTables = new Set(candidates.flatMap((c) => c.links.map((link) => link.targetTable)));
+  const listed = (table: TableModel) =>
+    hasObjects(tableCounts.get(table.name)) ||
+    linkedTables.has(table.name) ||
+    ((selectionPending || candidatesQuery.isFetching) && table.name === place.table);
   // Ranked once: re-ranking on each toggle would switch the active table mid-selection.
   const [tableOrder, setTableOrder] = useState<string[] | null>(null);
   const ready = candidatesQuery.isSuccess && !selectionLoading && !selectionError;
   if (tableOrder === null && ready) {
     setTableOrder(orderTablesByRelevance(dataModel, tableCounts).map((table) => table.name));
   }
-  const orderedTables = tableOrder
-    ? [...dataModel].sort((a, b) => rankOf(tableOrder, a.name) - rankOf(tableOrder, b.name))
-    : orderTablesByRelevance(dataModel, tableCounts);
+  const orderedTables = (
+    tableOrder
+      ? [...dataModel].sort((a, b) => rankOf(tableOrder, a.name) - rankOf(tableOrder, b.name))
+      : orderTablesByRelevance(dataModel, tableCounts)
+  ).filter(listed);
   const activeTable = orderedTables.find((table) => table.name === place.table) ?? orderedTables[0];
   const selectionDisabled = frozen || generating;
   const changeSuggestion =
@@ -181,55 +192,56 @@ export function SarInputsStep({
           </div>
         ) : null}
 
-        <Tabs variant="pills" value={activeTable?.name} onValueChange={(table) => onPlaceChange({ table })}>
-          {orderedTables.map((table) => {
-            const counts = tableCounts.get(table.name);
-            const selectedCount = counts?.selected ?? 0;
-            const candidateCount = counts?.candidates ?? 0;
-            const isEmpty = selectedCount === 0 && candidateCount === 0;
-            const breakdownTitle =
-              counts && selectedCount > 0
-                ? t('sar:inputs.summary.table_breakdown', {
-                    declared: counts.declared,
-                    contextOnly: counts.contextOnly,
-                  })
-                : undefined;
-            return (
-              <Tabs.Button
-                key={table.name}
-                value={table.name}
-                title={breakdownTitle}
-                className={cn(isEmpty && 'opacity-70')}
-              >
-                {table.name}
-                {selectedCount > 0 ? <Tabs.Count>{selectedCount}</Tabs.Count> : null}
-              </Tabs.Button>
-            );
-          })}
-        </Tabs>
-
-        {activeTable ? (
-          candidatesQuery.isPending || selectionLoading ? (
-            <Spinner className="size-5" />
-          ) : candidatesQuery.isError || selectionError ? (
-            <p className="text-red-primary">{t('common:global_error')}</p>
-          ) : (
-            <SarTableTab
-              key={activeTable.name}
-              sarId={sar.id}
-              formatKey={sar.formatKey}
-              table={activeTable}
-              candidates={candidates}
-              selection={selection}
-              disabled={selectionDisabled}
-              activeObjectId={place.object}
-              onActiveObjectChange={(object) => onPlaceChange({ table: activeTable.name, object })}
-              onGoTo={(object) => onPlaceChange({ table: object.table, object: object.objectId })}
-              onToggle={toggleSelected}
-              onSuggestionChange={changeSuggestion}
-            />
-          )
+        {orderedTables.length > 0 ? (
+          <Tabs variant="pills" value={activeTable?.name} onValueChange={(table) => onPlaceChange({ table })}>
+            {orderedTables.map((table) => {
+              const counts = tableCounts.get(table.name);
+              const selectedCount = counts?.selected ?? 0;
+              const isEmpty = !hasObjects(counts);
+              const breakdownTitle =
+                counts && selectedCount > 0
+                  ? t('sar:inputs.summary.table_breakdown', {
+                      declared: counts.declared,
+                      contextOnly: counts.contextOnly,
+                    })
+                  : undefined;
+              return (
+                <Tabs.Button
+                  key={table.name}
+                  value={table.name}
+                  title={breakdownTitle}
+                  className={cn(isEmpty && 'opacity-70')}
+                >
+                  {table.name}
+                  {selectedCount > 0 ? <Tabs.Count>{selectedCount}</Tabs.Count> : null}
+                </Tabs.Button>
+              );
+            })}
+          </Tabs>
         ) : null}
+
+        {candidatesQuery.isPending || selectionLoading ? (
+          <Spinner className="size-5" />
+        ) : candidatesQuery.isError || selectionError ? (
+          <p className="text-red-primary">{t('common:global_error')}</p>
+        ) : activeTable ? (
+          <SarTableTab
+            key={activeTable.name}
+            sarId={sar.id}
+            formatKey={sar.formatKey}
+            table={activeTable}
+            candidates={candidates}
+            selection={selection}
+            disabled={selectionDisabled}
+            activeObjectId={place.object}
+            onActiveObjectChange={(object) => onPlaceChange({ table: activeTable.name, object })}
+            onGoTo={(object) => onPlaceChange({ table: object.table, object: object.objectId })}
+            onToggle={toggleSelected}
+            onSuggestionChange={changeSuggestion}
+          />
+        ) : (
+          <p className="text-s text-grey-secondary">{t('sar:inputs.tables_empty')}</p>
+        )}
 
         <SarInputsAnalysis sar={sar} />
       </div>

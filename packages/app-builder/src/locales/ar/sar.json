@@ -429,6 +429,7 @@
   "inputs.table.suggested": "مقترح",
   "inputs.table.suggested_reason": "اقترحه Case Agent: {{reason}}",
   "inputs.table.suggested_tab": "المقترحة · {{count}}",
+  "inputs.tables_empty": "لا يوجد في أي جدول كائن يمكن إضافته: لا يوجد مرشح لتقرير SAR بعد.",
   "inputs.temporarily_locked": "تعمل مهمة لوكيل الحالة حاليًا: التحديد مقفل مؤقتًا حتى تنتهي.",
   "panel.agent.briefing.accept_high": "قبول {{count}} عالية الثقة",
   "panel.agent.briefing.high": "{{count}} ثقة عالية · موثّقة",
