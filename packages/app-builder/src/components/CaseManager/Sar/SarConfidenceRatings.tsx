@@ -173,7 +173,14 @@ function SarSectionRatingRow({
   return (
     <li className="flex flex-col gap-xs py-sm first:pt-0 last:pb-0" data-sar-rating-section={section.key}>
       <div className="flex flex-wrap items-center justify-between gap-sm">
-        <span className="font-medium">{section.label}</span>
+        <span className="flex flex-wrap items-center gap-xs">
+          <span className="font-medium">{section.label}</span>
+          {currentRating?.outdated ? (
+            <Tag color="orange" size="small">
+              {t('sar:ratings.outdated')}
+            </Tag>
+          ) : null}
+        </span>
         <div className="flex flex-wrap items-center gap-md">
           {visibleRoles.map((role) =>
             actingRole === role ? (
@@ -317,9 +324,16 @@ function ReadOnlyRatingBadge({ role, rating }: { role: SarConfidenceRatingRole; 
     <span className="flex items-center gap-xs text-xs">
       <span className="text-grey-secondary">{t(roleLabelKey[role])}</span>
       {rating ? (
-        <Tag color={ratingLevelColor[rating.rating]} size="small">
-          {t(sarConfidenceLabelKey[rating.rating])}
-        </Tag>
+        <>
+          <Tag color={ratingLevelColor[rating.rating]} size="small">
+            {t(sarConfidenceLabelKey[rating.rating])}
+          </Tag>
+          {rating.outdated ? (
+            <Tag color="orange" size="small">
+              {t('sar:ratings.outdated')}
+            </Tag>
+          ) : null}
+        </>
       ) : (
         <Tag color="grey" size="small">
           {t('sar:ratings.unrated')}
@@ -357,6 +371,13 @@ export function SarConfidenceBlockersCallout({
           <p className="text-xs">
             {t('sar:ratings.blocked_missing', {
               sections: progress.missingSections.map((section) => section.label).join(', '),
+            })}
+          </p>
+        ) : null}
+        {progress.outdatedSections.length > 0 ? (
+          <p className="text-xs">
+            {t('sar:ratings.blocked_outdated', {
+              sections: progress.outdatedSections.map((section) => section.label).join(', '),
             })}
           </p>
         ) : null}

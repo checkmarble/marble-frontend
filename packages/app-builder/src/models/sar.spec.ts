@@ -376,6 +376,7 @@ describe('SAR confidence ratings and document rules', () => {
       rating: 'high',
       note: null,
       updated_at: '2026-12-15T09:00:00Z',
+      outdated: false,
     });
     const rLowEmpty = adaptSarConfidenceRating({
       section_key: 'personnes',
@@ -384,6 +385,7 @@ describe('SAR confidence ratings and document rules', () => {
       rating: 'low',
       note: '   ',
       updated_at: '2026-12-15T09:01:00Z',
+      outdated: false,
     });
     const rLowWithNote = { ...rLowEmpty, note: 'Missing birth place' };
 
@@ -427,6 +429,13 @@ describe('SAR confidence ratings and document rules', () => {
         role: 'analyst',
       }),
     ).toMatchObject({ rated: 3, total: 3, complete: true });
+    expect(
+      sarConfidenceRatingsProgress({
+        sections,
+        ratings: [rHigh, rLowWithNote, { ...rHigh, sectionKey: 'operations', outdated: true }],
+        role: 'analyst',
+      }),
+    ).toMatchObject({ rated: 2, complete: false, missingSections: [], outdatedSections: [{ key: 'operations' }] });
   });
 
   it('enforces document format limits, identity rules, structured context flags and complement lookup', () => {
