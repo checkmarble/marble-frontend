@@ -264,7 +264,6 @@ export function SarNoteAction({
   sar,
   action,
   disabled = false,
-  describedBy,
   open,
   onOpenChange,
   primary = false,
@@ -272,7 +271,6 @@ export function SarNoteAction({
   sar: Sar;
   action: NoteAction;
   disabled?: boolean;
-  describedBy?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   primary?: boolean;
@@ -307,7 +305,6 @@ export function SarNoteAction({
         <Button
           disabled={disabled}
           variant={primary ? 'primary' : 'secondary'}
-          aria-describedby={describedBy}
           aria-keyshortcuts={primary ? 'Meta+Enter Control+Enter' : undefined}
         >
           {t(keys.button)}

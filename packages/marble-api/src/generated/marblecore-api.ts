@@ -1177,21 +1177,6 @@ export type SarStructuredContextDto = {
     composed_length?: number | null;
     rewrite_supported?: boolean;
 };
-export type SarConfidenceRatingRoleDto = "analyst" | "validator";
-export type SarConfidenceRatingDto = {
-    section_key: string;
-    role: SarConfidenceRatingRoleDto;
-    user_id: string;
-    rating: SarConfidenceLevelDto;
-    note?: string | null;
-    updated_at: string;
-    /** The section changed since it was rated. An outdated rating does not count; the section must be rated again. */
-    outdated: boolean;
-};
-export type SarRatingSectionDto = {
-    key: string;
-    label: string;
-};
 export type SarDeclarationDto = {
     id: string;
     case_id: string;
@@ -1230,8 +1215,6 @@ export type SarDeclarationDto = {
     cancelled_by?: string | null;
     cancel_reason?: string | null;
     structured_context?: (SarStructuredContextDto) | null;
-    confidence_ratings?: SarConfidenceRatingDto[];
-    rating_sections?: SarRatingSectionDto[];
     linked_documents_count?: number;
     complement_of?: string | null;
     complement_of_receipt_reference?: string | null;
@@ -1442,7 +1425,8 @@ export type SarFileBodyDto = {
     export_id: string;
     receipt_reference: string;
     filed_at: string;
-    acknowledgment_id: string;
+    /** Optional. The acknowledgment of receipt uploaded beforehand, when the regulator sent one. */
+    acknowledgment_id?: string;
 };
 export type SarCancelBodyDto = {
     version: number;
@@ -1534,10 +1518,6 @@ export type SarStructuredContextProposalDto = {
     section: SarStructuredContextSectionKeyDto;
     proposed_text: string;
     rationale?: string | null;
-};
-export type SarPutConfidenceRatingBodyDto = {
-    rating: SarConfidenceLevelDto;
-    note?: string | null;
 };
 export type SarSuggestionUpdateDto = {
     table: string;
@@ -5792,34 +5772,6 @@ export function rewriteSarStructuredContextSection(declarationId: string, sectio
         ...opts,
         method: "POST",
         body: sarRewriteStructuredContextBodyDto
-    })));
-}
-/**
- * Record the acting user's Confidence rating for one SAR section
- */
-export function putSarConfidenceRating(declarationId: string, sectionKey: string, sarPutConfidenceRatingBodyDto: SarPutConfidenceRatingBodyDto, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: SarDeclarationDto;
-    } | {
-        status: 400;
-        data: SarErrorDto;
-    } | {
-        status: 401;
-        data: string;
-    } | {
-        status: 403;
-        data: string;
-    } | {
-        status: 404;
-        data: SarErrorDto;
-    } | {
-        status: 409;
-        data: SarErrorDto;
-    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/confidence-ratings/${encodeURIComponent(sectionKey)}`, oazapfts.json({
-        ...opts,
-        method: "PUT",
-        body: sarPutConfidenceRatingBodyDto
     })));
 }
 /**

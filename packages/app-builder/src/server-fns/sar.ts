@@ -33,7 +33,6 @@ import {
   markSarReviewed,
   navigateSar,
   postSarMessage,
-  putSarConfidenceRating,
   putSarFormatParameters,
   removeSarItem,
   resumeSarJob,
@@ -366,7 +365,7 @@ const sarTransitionSchema = z.discriminatedUnion('action', [
     exportId: z.uuid(),
     receiptReference: z.string().trim().min(1).max(200),
     filedAt: z.iso.date(),
-    acknowledgmentId: z.uuid(),
+    acknowledgmentId: z.uuid().optional(),
   }),
 ]);
 
@@ -494,21 +493,6 @@ export const rewriteSarStructuredContextSectionFn = createServerFn({ method: 'PO
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return withSarRefusal(async () => ({ proposal: await rewriteSarStructuredContextSection(context.api, data) }));
-  });
-
-export const putSarConfidenceRatingFn = createServerFn({ method: 'POST' })
-  .middleware([authMiddleware])
-  .validator(
-    z.object({
-      sarId: z.uuid(),
-      sectionKey: z.string().min(1).max(200),
-      rating: z.enum(['high', 'medium', 'low']),
-      note: z.string().trim().max(2000).nullable().optional(),
-    }),
-  )
-  .handler(async ({ context, data }) => {
-    assertSarAvailable(context.entitlements);
-    return withSarRefusal(async () => ({ sar: await putSarConfidenceRating(context.api, data) }));
   });
 
 export const startSarPrefillFn = createServerFn({ method: 'POST' })

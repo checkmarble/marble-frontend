@@ -4,7 +4,6 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarExport, sarFilingBlockers, sarFormatFamily } from '@app-builder/models/sar';
 import { formatDocumentSize } from '@app-builder/models/sar-documents';
 import { sarExportDownloadUrl, useSarExportContentQuery } from '@app-builder/queries/sar/exports';
-import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import {
   canDraftSarComplement,
   sarComingSoon,
@@ -18,7 +17,6 @@ import { useTranslation } from 'react-i18next';
 import { Button, cn, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarCollapsible } from './SarCollapsible';
-import { SarConfidenceBlockersCallout, SarConfidenceRatingsPanel } from './SarConfidenceRatings';
 import { SarDocumentsTab } from './SarDocumentsTab';
 import { SarExportRecap } from './SarExportRecap';
 import { SarFileAction, SarFiledArtifacts, sarFilingBlockerKey } from './SarFiling';
@@ -59,7 +57,6 @@ export function SarReviewStep({
   const capabilities = useSarCapabilities();
   const showRecap = capabilities.exportRecap;
   const showDocuments = capabilities.documents;
-  const schemaQuery = useSarSchemaQuery(sar.formatKey, { enabled: capabilities.confidenceRatings });
   const {
     exportsQuery,
     documentsQuery,
@@ -69,11 +66,8 @@ export function SarReviewStep({
     documentsInvalidated,
     linkedDocumentsCount,
     actions: { canFile, canSendForReview, canSendBack, canRecall, primary },
-    ratableSections,
-    ratingsProgress,
-    ratingsBlocked,
     latestFilingBlockers,
-  } = useSarReviewReadiness(sar, schemaQuery.data);
+  } = useSarReviewReadiness(sar);
 
   const [selectedExportId, setSelectedExportId] = useState<string | null>(null);
   const activeExport: SarExport | null =
@@ -89,7 +83,6 @@ export function SarReviewStep({
   const canComplement = Boolean(onComplementCreated) && canDraftSarComplement(sar, capabilities, hasCurrentSar);
   const soon = sarComingSoon(sar, capabilities);
   const soonNoteId = useId();
-  const ratingsBlockerId = useId();
   const soonNote =
     soon.validation && soon.filing
       ? 'sar:soon.review_actions'
@@ -102,10 +95,8 @@ export function SarReviewStep({
   const filingBlockers = historical
     ? sarFilingBlockers({ sar, selected: activeExport, latest, documentsInvalidated })
     : latestFilingBlockers;
-  const sendBlocked = exporting || ratingsBlocked;
-  const fileBlocked = exporting || filingBlockers.length > 0 || ratingsBlocked;
-  const primaryEnabled =
-    !exporting && !ratingsBlocked && primary !== null && (primary !== 'file' || filingBlockers.length === 0);
+  const fileBlocked = exporting || filingBlockers.length > 0;
+  const primaryEnabled = !exporting && primary !== null && (primary !== 'file' || filingBlockers.length === 0);
 
   useShortcuts([
     {
@@ -123,14 +114,14 @@ export function SarReviewStep({
   useEffect(() => {
     if (panelActionRequest === handledPanelRequestRef.current) return;
     handledPanelRequestRef.current = panelActionRequest;
-    if (exporting || ratingsBlocked) return;
+    if (exporting) return;
     if (primary === 'file' && latest && !latestFilingBlocked) {
       setSelectedExportId(latest.id);
       setOpenDialog('file');
     } else if (primary === 'send_for_review') {
       setOpenDialog('send_for_review');
     }
-  }, [exporting, latest, latestFilingBlocked, panelActionRequest, primary, ratingsBlocked]);
+  }, [exporting, latest, latestFilingBlocked, panelActionRequest, primary]);
 
   const showTabs = showRecap || showDocuments;
   const resetSelectedExport = () => setSelectedExportId(null);
@@ -157,9 +148,6 @@ export function SarReviewStep({
           <Callout className="shrink-0" color="grey" icon="lightbulb" bordered role="status">
             {t('sar:soon.export_checks')}
           </Callout>
-        ) : null}
-        {capabilities.confidenceRatings && ratableSections.length > 0 ? (
-          <SarConfidenceRatingsPanel sar={sar} sections={ratableSections} progress={ratingsProgress} />
         ) : null}
         {exportsQuery.isPending ? (
           <Spinner className="size-6" />
@@ -206,9 +194,6 @@ export function SarReviewStep({
             ) : null}
           </>
         )}
-        {ratingsProgress && !ratingsProgress.complete && (canSendForReview || canFile) ? (
-          <SarConfidenceBlockersCallout id={ratingsBlockerId} progress={ratingsProgress} />
-        ) : null}
         {canFile && filingBlockers.length > 0 ? (
           <Callout
             role="status"
@@ -264,8 +249,7 @@ export function SarReviewStep({
             <SarNoteAction
               sar={sar}
               action="send_for_review"
-              disabled={sendBlocked}
-              describedBy={ratingsBlocked ? ratingsBlockerId : undefined}
+              disabled={exporting}
               open={openDialog === 'send_for_review'}
               onOpenChange={(open) => setOpenDialog(open ? 'send_for_review' : null)}
               primary={primary === 'send_for_review'}
@@ -277,7 +261,6 @@ export function SarReviewStep({
               sar={sar}
               selected={activeExport}
               blocked={fileBlocked}
-              describedBy={ratingsBlocked ? ratingsBlockerId : undefined}
               label={t(sarPrimaryActionLabelKey('file'))}
               open={openDialog === 'file'}
               onOpenChange={(open) => setOpenDialog(open ? 'file' : null)}
