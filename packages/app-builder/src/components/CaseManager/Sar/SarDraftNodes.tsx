@@ -547,7 +547,7 @@ function FieldRowLayout({
       className={cn(
         'flex flex-col gap-xs rounded-md px-sm py-xs outline-none',
         invalid ? 'bg-red-background' : selected && 'bg-purple-background-light',
-        active && 'ring-2 ring-purple-primary',
+        active && 'ring-2 ring-inset ring-purple-primary',
       )}
     >
       <div className="grid grid-cols-1 gap-xs @[640px]/draft:grid-cols-[minmax(10rem,12rem)_minmax(0,1fr)_auto] @[640px]/draft:items-start @[640px]/draft:gap-x-sm">
