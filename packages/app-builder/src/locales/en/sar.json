@@ -365,6 +365,7 @@
   "inputs.table.suggested": "Suggested",
   "inputs.table.suggested_reason": "Suggested by the Case Agent: {{reason}}",
   "inputs.table.suggested_tab": "Suggested · {{count}}",
+  "inputs.tables_empty": "No table has an object to add: the SAR has no candidate yet.",
   "inputs.temporarily_locked": "A Case Agent job is running: the selection is temporarily locked until it finishes.",
   "panel.agent.briefing.accept_high": "Accept the {{count}} high",
   "panel.agent.briefing.high": "{{count}} high · sourced",

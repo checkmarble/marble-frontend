@@ -245,6 +245,8 @@ const dataModel: DataModel = [
   ),
   tableModel('accounts', ['object_id', 'iban', 'client_id'], [{ field: 'client_id', parent: 'clients' }]),
   tableModel('clients', ['object_id', 'last_name', 'first_name']),
+  tableModel('merchants', ['object_id', 'name']),
+  tableModel('devices', ['object_id', 'fingerprint']),
 ];
 
 const readOnlyDataModel: DataModelPermissions = {
@@ -854,6 +856,24 @@ describe('SAR inputs', () => {
     expect(screen.getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' })).toBeTruthy();
   });
 
+  it('lists a table without objects only when a candidate carries a link to it, without probing navigate', async () => {
+    const candidates = (candidatesDto as SarCandidateDto[]).map(adaptSarCandidate);
+    vi.mocked(listSarCandidatesFn).mockResolvedValue(
+      candidates.map((candidate) =>
+        candidate.objectId === 'cl-42'
+          ? {
+              ...candidate,
+              links: [...candidate.links, { name: 'merchant', kind: 'to_many', targetTable: 'merchants' }],
+            }
+          : candidate,
+      ),
+    );
+    renderTab();
+    expect(await screen.findByRole('tab', { name: 'merchants' })).toBeTruthy();
+    expect(screen.queryByRole('tab', { name: 'devices' })).toBeNull();
+    expect(navigateSarFn).not.toHaveBeenCalled();
+  });
+
   it('adds a candidate and a linked object from "Add", storing reachedFrom', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
     vi.mocked(navigateSarFn).mockResolvedValue({
@@ -889,6 +909,7 @@ describe('SAR inputs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'accounts1' }));
     fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:accounts' }));
     const accountsMenu = await screen.findByRole('dialog');
+    expect(navigateSarFn).not.toHaveBeenCalled();
     fireEvent.click(
       within(accountsMenu).getByRole('button', { name: 'sar:inputs.add.follow_link:accounts.client_id,clients,cl-42' }),
     );

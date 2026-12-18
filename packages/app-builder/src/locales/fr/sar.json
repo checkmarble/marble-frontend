@@ -365,6 +365,7 @@
   "inputs.table.suggested": "Suggéré",
   "inputs.table.suggested_reason": "Suggéré par le Case Agent : {{reason}}",
   "inputs.table.suggested_tab": "Suggérés · {{count}}",
+  "inputs.tables_empty": "Aucune table n'a d'objet à ajouter : la SAR n'a pas encore de candidat.",
   "inputs.temporarily_locked": "Une tâche du Case Agent est en cours : la sélection est temporairement verrouillée jusqu'à sa fin.",
   "panel.agent.briefing.accept_high": "Accepter les {{count}} élevées",
   "panel.agent.briefing.high": "{{count}} confiance élevée · sourcées",
