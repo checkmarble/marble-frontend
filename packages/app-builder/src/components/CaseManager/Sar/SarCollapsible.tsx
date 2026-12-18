@@ -43,6 +43,7 @@ function useElementHeight(ref: React.RefObject<HTMLElement | null>, active: bool
 type SarCollapsibleProps = {
   variant?: 'default' | 'plain';
   sticky?: boolean;
+  subgrid?: boolean;
   as?: 'div' | 'section';
   id?: string;
   ariaLabel?: string;
@@ -67,6 +68,7 @@ type SarCollapsibleProps = {
 export function SarCollapsible({
   variant = 'plain',
   sticky = false,
+  subgrid = false,
   as = 'div',
   id,
   ariaLabel,
@@ -99,7 +101,10 @@ export function SarCollapsible({
       <Container
         id={id}
         aria-label={ariaLabel}
-        className={variant === 'default' ? 'bg-surface-card shrink-0' : undefined}
+        className={cn(
+          variant === 'default' && 'bg-surface-card shrink-0',
+          subgrid && 'col-span-full grid grid-cols-subgrid',
+        )}
         style={stickyScrollMargin(parentStack.offset)}
       >
         <Collapsible.Title
@@ -110,6 +115,7 @@ export function SarCollapsible({
           size={variant === 'default' ? 'small' : 'null'}
           className={cn(
             variant === 'plain' && 'py-xs',
+            subgrid && 'col-span-full',
             isSticky && 'bg-surface-card sticky',
             isSticky && variant === 'default' && 'shadow-[0_1.5px_0_0_var(--color-grey-border)]',
           )}
@@ -126,7 +132,12 @@ export function SarCollapsible({
           </div>
         </Collapsible.Title>
         {/* Spread only when set: an explicit `undefined` would override the ids Radix links itself. */}
-        <Collapsible.Content {...(contentId ? { id: contentId } : null)} size={resolvedContentSize}>
+        <Collapsible.Content
+          {...(contentId ? { id: contentId } : null)}
+          size={resolvedContentSize}
+          // The DS wraps the children in a padding div: it has to pass the columns down too.
+          className={cn(subgrid && 'col-span-full grid grid-cols-subgrid *:col-span-full *:grid *:grid-cols-subgrid')}
+        >
           <StickyStackContext.Provider value={nextStack}>
             {contentClassName ? <div className={contentClassName}>{children}</div> : children}
           </StickyStackContext.Provider>
