@@ -7,12 +7,6 @@ import {
   sarFilingBlockers,
 } from '@app-builder/models/sar';
 import { type SarDocumentsState } from '@app-builder/models/sar-documents';
-import {
-  actingConfidenceRatingRole,
-  sarConfidenceRatingsProgress,
-  sarRatableSections,
-} from '@app-builder/models/sar-ratings';
-import { type SarSchema } from '@app-builder/models/sar-schema';
 import { type SarTransitionRequest } from '@app-builder/server/sar';
 import {
   getSarExportSnapshotFn,
@@ -20,7 +14,6 @@ import {
   transitionSarFn,
   uploadSarAcknowledgmentFn,
 } from '@app-builder/server-fns/sar';
-import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import toast from 'react-hot-toast';
@@ -37,7 +30,6 @@ import {
   useSettleSarWrite,
 } from './sar-write';
 import { settleSarWrites } from './save-state';
-import { sarSchemaQueryKey } from './schema';
 
 export function useSarTransitionsQuery(sarId: string, { enabled }: { enabled: boolean }) {
   const listSarTransitions = useServerFn(listSarTransitionsFn);
@@ -74,7 +66,6 @@ const SAVES_FIRST: ReadonlySet<SarTransitionInput['action']> = new Set(['send_fo
 /** A refusal (another user acted, the version moved) refreshes the SAR, the case's SARs and the case. */
 export function useTransitionSarMutation(sar: Sar) {
   const { t } = useTranslation(['sar']);
-  const capabilities = useSarCapabilities();
   const transitionSar = useServerFn(transitionSarFn);
   const queryClient = useQueryClient();
   const applySar = useApplySar();
@@ -94,21 +85,6 @@ export function useTransitionSarMutation(sar: Sar) {
         toast.error(t('sar:refusal.sar_transition_not_allowed'));
         await refresh();
         return null;
-      }
-      if (capabilities.confidenceRatings && (input.action === 'send_for_review' || input.action === 'file')) {
-        const role = actingConfidenceRatingRole(current, capabilities);
-        const schema = queryClient.getQueryData<SarSchema>(
-          sarSchemaQueryKey(current.formatKey, capabilities.factSchema),
-        );
-        const sections = sarRatableSections(current, schema);
-        if (
-          role &&
-          sections.length > 0 &&
-          !sarConfidenceRatingsProgress({ sections, ratings: current.confidenceRatings, role }).complete
-        ) {
-          toast.error(t('sar:refusal.sar_ratings_incomplete'));
-          return null;
-        }
       }
       if (input.action === 'file') {
         const exports = queryClient.getQueryData<SarExport[]>(sarExportsQueryKey(sar.id)) ?? [];

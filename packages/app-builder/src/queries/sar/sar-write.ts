@@ -52,7 +52,6 @@ export const sarRefusalMessageKey = {
   sar_export_outdated: 'sar:refusal.sar_export_outdated',
   sar_export_invalid: 'sar:refusal.sar_export_invalid',
   sar_current_exists: 'sar:refusal.sar_current_exists',
-  sar_ratings_incomplete: 'sar:refusal.sar_ratings_incomplete',
   sar_documents_invalid: 'sar:refusal.sar_documents_invalid',
   sar_analysis_human_written: 'sar:refusal.sar_analysis_human_written',
   sar_analysis_overwrite_unconfirmed: 'sar:refusal.sar_analysis_overwrite_unconfirmed',

@@ -497,8 +497,8 @@ function CaseAgentTab({
         <IssuesTriageCard sar={sar} schema={schema} defaultOpen={!hasOpenQuestions} onJumpToField={onJumpToField} />
       ) : null}
 
-      {step === 'review' && (capabilities.confidenceRatings || capabilities.lifecycle) ? (
-        <ReviewReadinessPanelCard sar={sar} schema={schema} onTriggerReviewAction={onTriggerReviewAction} />
+      {step === 'review' && capabilities.lifecycle ? (
+        <ReviewReadinessPanelCard sar={sar} onTriggerReviewAction={onTriggerReviewAction} />
       ) : null}
 
       {step === 'review' ? (
@@ -531,33 +531,22 @@ function CaseAgentTab({
 
 /**
  * Figma A11 · Before sending: the actual checks, attachments and Human values, when known, and the footer's action
- * behind the same send, filing and rating gates.
+ * behind the same send and filing gates.
  */
-function ReviewReadinessPanelCard({
-  sar,
-  schema,
-  onTriggerReviewAction,
-}: {
-  sar: Sar;
-  schema: SarSchema | undefined;
-  onTriggerReviewAction?: () => void;
-}) {
+function ReviewReadinessPanelCard({ sar, onTriggerReviewAction }: { sar: Sar; onTriggerReviewAction?: () => void }) {
   const { t } = useTranslation(['sar']);
   const capabilities = useSarCapabilities();
-  const reasonId = useId();
   const {
     latest,
     exporting,
     linkedDocumentsCount,
     actions: { primary },
-    ratingsProgress: progress,
-    ratingsBlocked,
     latestFilingBlockers,
-  } = useSarReviewReadiness(sar, schema);
+  } = useSarReviewReadiness(sar);
 
-  if (isSarLocked(sar) && !progress) return null;
+  if (isSarLocked(sar)) return null;
 
-  const actionBlocked = exporting || ratingsBlocked || (primary === 'file' && latestFilingBlockers.length > 0);
+  const actionBlocked = exporting || (primary === 'file' && latestFilingBlockers.length > 0);
   const blockingCount = sar.issues.filter((issue) => issue.severity === 'blocking').length;
   const warningCount = sar.issues.filter(
     (issue) => issue.severity === 'warning' && !(capabilities.warningTriage && issue.ignored),
@@ -568,14 +557,7 @@ function ReviewReadinessPanelCard({
 
   return (
     <Card as="section" color="purple" aria-label={t('sar:steps.review')} className="flex flex-col gap-sm p-2.5 text-xs">
-      <div className="flex items-center justify-between gap-xs">
-        <span className="text-2xs text-purple-primary font-semibold uppercase">{t('sar:steps.review')}</span>
-        {progress ? (
-          <Tag color={progress.complete ? 'green' : 'orange'} size="xs">
-            {t('sar:ratings.progress', { rated: progress.rated, total: progress.total })}
-          </Tag>
-        ) : null}
-      </div>
+      <span className="text-2xs text-purple-primary font-semibold uppercase">{t('sar:steps.review')}</span>
       <ul aria-label={t('sar:panel.review.checks')} className="flex flex-col gap-1 text-grey-primary">
         {xsdCheck ? (
           <li className="flex items-center gap-xs">
@@ -608,18 +590,12 @@ function ReviewReadinessPanelCard({
         ) : null}
         <li className="text-grey-secondary">{t('sar:panel.review.human_values', { count: humanCount })}</li>
       </ul>
-      {ratingsBlocked && progress ? (
-        <p id={reasonId} className="text-orange-primary">
-          {t('sar:ratings.blocked_summary', { rated: progress.rated, total: progress.total })}
-        </p>
-      ) : null}
-      {actionLabel && onTriggerReviewAction && capabilities.confidenceRatings ? (
+      {actionLabel && onTriggerReviewAction ? (
         <Button
           variant="primary"
           size="small"
           className="self-start"
           disabled={actionBlocked}
-          aria-describedby={ratingsBlocked ? reasonId : undefined}
           onClick={onTriggerReviewAction}
         >
           {actionLabel}

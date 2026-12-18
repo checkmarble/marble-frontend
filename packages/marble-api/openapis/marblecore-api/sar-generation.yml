@@ -987,7 +987,7 @@
     summary: Record that the regulator received an export of the SAR
     description: >-
       Records the SAR as Filed and freezes it at the version that was sent, with the export, the regulator's receipt
-      reference, the filing date and the acknowledgment of receipt. A stale version is refused.
+      reference, the filing date and, when one was uploaded, the acknowledgment of receipt. A stale version is refused.
     operationId: fileSar
     security:
       - bearerAuth: []
@@ -1352,48 +1352,6 @@
           application/json:
             schema:
               $ref: '#/components/schemas/SarStructuredContextProposalDto'
-      '400':
-        $ref: '#/components/responses/SarError'
-      '401':
-        $ref: 'components.yml#/responses/401'
-      '403':
-        $ref: 'components.yml#/responses/403'
-      '404':
-        $ref: '#/components/responses/SarError'
-      '409':
-        $ref: '#/components/responses/SarError'
-
-/sar-declarations/{declarationId}/confidence-ratings/{sectionKey}:
-  put:
-    tags:
-      - SAR generation
-    summary: Record the acting user's Confidence rating for one SAR section
-    description: >-
-      Records how sure the acting user is of one section (High, Medium or Low), with an optional note. It does not
-      change the SAR's content or version.
-    operationId: putSarConfidenceRating
-    security:
-      - bearerAuth: []
-    parameters:
-      - $ref: '#/components/parameters/declarationId'
-      - name: sectionKey
-        in: path
-        required: true
-        schema:
-          type: string
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/SarPutConfidenceRatingBodyDto'
-    responses:
-      '200':
-        description: The updated declaration with the recorded rating
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SarDeclarationDto'
       '400':
         $ref: '#/components/responses/SarError'
       '401':
@@ -2363,14 +2321,6 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/SarStructuredContextDto'
-        confidence_ratings:
-          type: array
-          items:
-            $ref: '#/components/schemas/SarConfidenceRatingDto'
-        rating_sections:
-          type: array
-          items:
-            $ref: '#/components/schemas/SarRatingSectionDto'
         linked_documents_count:
           type: integer
         complement_of:
@@ -2984,7 +2934,7 @@ components:
 
     SarFileBodyDto:
       type: object
-      required: [version, export_id, receipt_reference, filed_at, acknowledgment_id]
+      required: [version, export_id, receipt_reference, filed_at]
       properties:
         version:
           type: integer
@@ -3002,6 +2952,7 @@ components:
         acknowledgment_id:
           type: string
           format: uuid
+          description: Optional. The acknowledgment of receipt uploaded beforehand, when the regulator sent one.
 
     SarXsdErrorDto:
       type: object
@@ -3330,53 +3281,6 @@ components:
     SarConfidenceLevelDto:
       type: string
       enum: [high, medium, low]
-
-    SarConfidenceRatingRoleDto:
-      type: string
-      enum: [analyst, validator]
-
-    SarConfidenceRatingDto:
-      type: object
-      required: [section_key, role, user_id, rating, updated_at, outdated]
-      properties:
-        section_key:
-          type: string
-        role:
-          $ref: '#/components/schemas/SarConfidenceRatingRoleDto'
-        user_id:
-          type: string
-          format: uuid
-        rating:
-          $ref: '#/components/schemas/SarConfidenceLevelDto'
-        note:
-          type: string
-          nullable: true
-        updated_at:
-          type: string
-          format: date-time
-        outdated:
-          type: boolean
-          description: The section changed since it was rated. An outdated rating does not count; the section must be rated again.
-
-    SarRatingSectionDto:
-      type: object
-      required: [key, label]
-      properties:
-        key:
-          type: string
-        label:
-          type: string
-
-    SarPutConfidenceRatingBodyDto:
-      type: object
-      required: [rating]
-      properties:
-        rating:
-          $ref: '#/components/schemas/SarConfidenceLevelDto'
-        note:
-          type: string
-          maxLength: 2000
-          nullable: true
 
     SarCitationDto:
       type: object
