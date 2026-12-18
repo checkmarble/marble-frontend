@@ -21,6 +21,8 @@ export type SarConfidenceRating = {
   rating: SarConfidenceLevel;
   note: string | null;
   updatedAt: string;
+  /** The section changed since it was rated: the rating no longer counts and the section must be rated again. */
+  outdated: boolean;
 };
 
 export type SarRatingSection = {
@@ -36,6 +38,7 @@ export function adaptSarConfidenceRating(dto: SarConfidenceRatingDto): SarConfid
     rating: dto.rating,
     note: dto.note?.trim() || null,
     updatedAt: dto.updated_at,
+    outdated: dto.outdated,
   };
 }
 
@@ -97,6 +100,7 @@ export type SarConfidenceRatingsProgress = {
   total: number;
   complete: boolean;
   missingSections: SarRatingSection[];
+  outdatedSections: SarRatingSection[];
   missingNoteSections: SarRatingSection[];
 };
 
@@ -111,6 +115,7 @@ export function sarConfidenceRatingsProgress({
 }): SarConfidenceRatingsProgress {
   const bySection = groupSarRatingsBySection(ratings);
   const missingSections: SarRatingSection[] = [];
+  const outdatedSections: SarRatingSection[] = [];
   const missingNoteSections: SarRatingSection[] = [];
   let rated = 0;
 
@@ -118,6 +123,8 @@ export function sarConfidenceRatingsProgress({
     const entry = bySection[section.key]?.[role];
     if (!entry) {
       missingSections.push(section);
+    } else if (entry.outdated) {
+      outdatedSections.push(section);
     } else if (!isConfidenceRatingComplete(entry)) {
       missingNoteSections.push(section);
     } else {
@@ -130,6 +137,7 @@ export function sarConfidenceRatingsProgress({
     total: sections.length,
     complete: sections.length > 0 && rated === sections.length,
     missingSections,
+    outdatedSections,
     missingNoteSections,
   };
 }

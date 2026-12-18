@@ -332,7 +332,7 @@ function makeRating(
   rating: 'high' | 'medium' | 'low',
   note: string | null = null,
 ): Sar['confidenceRatings'][number] {
-  return { sectionKey, role, userId: `${role}-1`, rating, note, updatedAt: '2026-12-15T09:00:00Z' };
+  return { sectionKey, role, userId: `${role}-1`, rating, note, updatedAt: '2026-12-15T09:00:00Z', outdated: false };
 }
 
 function summaryOf(sar: Sar): SarSummary {
@@ -2804,6 +2804,44 @@ describe('MAR-2547: Documents, Structured context, Confidence ratings and Comple
     const panel = screen.getByRole('complementary', { name: 'sar:panel.label' });
     fireEvent.click(within(panel).getByRole('button', { name: 'sar:filing.mark_as_filed' }));
     expect(await screen.findByRole('dialog')).toBeTruthy();
+  });
+
+  it('blocks send for review on a rating whose section changed since, until the section is rated again', async () => {
+    const pending: Sar = {
+      ...exported,
+      status: 'pending',
+      allowedActions: ['send_for_review', 'cancel'],
+      ratingSections: [{ key: 'organisme', label: 'Organisme' }],
+      confidenceRatings: [{ ...makeRating('organisme', 'analyst', 'high'), outdated: true }],
+    };
+
+    renderTab({ sar: pending, step: 'review', capabilities: { ...BLOCK2_ON, documents: false } });
+    const ratingsRegion = await screen.findByRole('region', { name: 'sar:ratings.title' });
+    expect(screen.getAllByText('sar:ratings.progress:0,1').length).toBeGreaterThan(0);
+    expect(screen.getByText('sar:ratings.blocked_outdated:Organisme')).toBeTruthy();
+    for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:actions.send_for_review' })) {
+      expect(btn.disabled).toBe(true);
+    }
+
+    fireEvent.click(within(ratingsRegion).getByRole('heading', { name: 'sar:ratings.title' }));
+    const row = document.querySelector<HTMLElement>('[data-sar-rating-section="organisme"]')!;
+    expect(within(row).getByText('sar:ratings.outdated')).toBeTruthy();
+
+    vi.mocked(putSarConfidenceRatingFn).mockResolvedValueOnce({
+      sar: { ...pending, confidenceRatings: [makeRating('organisme', 'analyst', 'high')] },
+    });
+    fireEvent.click(within(row).getByRole('button', { name: 'sar:draft.confidence.high' }));
+    await waitFor(() =>
+      expect(putSarConfidenceRatingFn).toHaveBeenCalledWith({
+        data: { sarId: draft.id, sectionKey: 'organisme', rating: 'high', note: null },
+      }),
+    );
+    await waitFor(() => {
+      for (const btn of screen.getAllByRole<HTMLButtonElement>('button', { name: 'sar:actions.send_for_review' })) {
+        expect(btn.disabled).toBe(false);
+      }
+    });
+    expect(within(row).queryByText('sar:ratings.outdated')).toBeNull();
   });
 
   it('offers Draft a complement from a Filed SAR only when allowed and no current SAR exists, creates a linked Pending SAR and shows the relationship in history', async () => {

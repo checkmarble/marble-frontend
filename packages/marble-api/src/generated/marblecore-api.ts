@@ -1185,6 +1185,8 @@ export type SarConfidenceRatingDto = {
     rating: SarConfidenceLevelDto;
     note?: string | null;
     updated_at: string;
+    /** The section changed since it was rated. An outdated rating does not count; the section must be rated again. */
+    outdated: boolean;
 };
 export type SarRatingSectionDto = {
     key: string;
@@ -5197,6 +5199,31 @@ export function updateSarSelection(declarationId: string, sarUpdateSelectionBody
         method: "PATCH",
         body: sarUpdateSelectionBodyDto
     })));
+}
+/**
+ * List the values the data-model mappings suggest for the fields of a SAR declaration
+ */
+export function listSarFieldSuggestions(declarationId: string, opts?: Oazapfts.RequestOpts) {
+    return oazapfts.ok(oazapfts.fetchJson<{
+        status: 200;
+        data: {
+            /** The field the value is for or, for a repeatable field, the list it would be added to. */
+            path: string;
+            value: string;
+            source: SarSourceRefDto;
+        }[];
+    } | {
+        status: 401;
+        data: string;
+    } | {
+        status: 403;
+        data: string;
+    } | {
+        status: 404;
+        data: SarErrorDto;
+    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/field-suggestions`, {
+        ...opts
+    }));
 }
 /**
  * Start the generation of the draft of a SAR declaration

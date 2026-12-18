@@ -613,6 +613,36 @@
       '409':
         $ref: '#/components/responses/SarError'
 
+/sar-declarations/{declarationId}/field-suggestions:
+  get:
+    tags:
+      - SAR generation
+    summary: List the values the data-model mappings suggest for the fields of a SAR declaration
+    description: >-
+      Values read through the organization's data-model mappings in the frozen snapshots of the selection, offered as
+      possible answers for the fields of the declaration's items. Nothing is written. For a repeatable field, path is the
+      list the value would be added to.
+    operationId: listSarFieldSuggestions
+    security:
+      - bearerAuth: []
+    parameters:
+      - $ref: '#/components/parameters/declarationId'
+    responses:
+      '200':
+        description: The suggested values
+        content:
+          application/json:
+            schema:
+              type: array
+              items:
+                $ref: '#/components/schemas/SarFieldSuggestionDto'
+      '401':
+        $ref: 'components.yml#/responses/401'
+      '403':
+        $ref: 'components.yml#/responses/403'
+      '404':
+        $ref: '#/components/responses/SarError'
+
 /sar-declarations/{declarationId}/generate:
   post:
     tags:
@@ -2081,6 +2111,19 @@ components:
         raw_value:
           type: string
 
+    SarFieldSuggestionDto:
+      type: object
+      description: A value the data-model mappings read for a field, offered to the analyst as a possible answer.
+      required: [path, value, source]
+      properties:
+        path:
+          type: string
+          description: The field the value is for or, for a repeatable field, the list it would be added to.
+        value:
+          type: string
+        source:
+          $ref: '#/components/schemas/SarSourceRefDto'
+
     SarComputationDto:
       type: object
       required: [name, inputs]
@@ -3294,7 +3337,7 @@ components:
 
     SarConfidenceRatingDto:
       type: object
-      required: [section_key, role, user_id, rating, updated_at]
+      required: [section_key, role, user_id, rating, updated_at, outdated]
       properties:
         section_key:
           type: string
@@ -3311,6 +3354,9 @@ components:
         updated_at:
           type: string
           format: date-time
+        outdated:
+          type: boolean
+          description: The section changed since it was rated. An outdated rating does not count; the section must be rated again.
 
     SarRatingSectionDto:
       type: object
