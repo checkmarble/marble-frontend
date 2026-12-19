@@ -15,6 +15,7 @@ import {
   notifyOtherTabsToCheckSession,
   preserveSignedOut,
   signedOutPageSearch,
+  signedOutTabHref,
 } from '@app-builder/utils/cross-tab-session';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute, ErrorComponent, Link, redirect } from '@tanstack/react-router';
@@ -43,6 +44,12 @@ const signInLoader = createServerFn()
     }
 
     const authProviders = appConfig?.auth.providers ?? ['firebase'];
+
+    // This page only offers Firebase and the deployment-wide provider: `/sign-in` handles the others.
+    if (appConfig && !authProviders.includes('firebase') && getAuthMode(authProviders) !== 'oidc-legacy') {
+      throw redirect({ href: signedOut ? signedOutTabHref() : '/sign-in' });
+    }
+
     const isSsoEnabled = appConfig && appConfig.features.sso;
     // Handle email parameter manually to preserve literal '+' characters
     const emailParam = url.searchParams.toString().match(/email=([^&]*)/)?.[1];
