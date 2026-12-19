@@ -1944,10 +1944,10 @@ export type AppConfigDto = {
         providers: ("firebase" | "oidc" | "oidc-legacy")[];
         firebase: {
             is_emulator: boolean;
-            emulator_host: string;
-            project_id: string;
-            api_key: string;
-            auth_domain: string;
+            emulator_host?: string;
+            project_id: string | null;
+            api_key: string | null;
+            auth_domain: string | null;
         };
         oidc?: {
             issuer: string;

@@ -16,9 +16,9 @@ export const useFirebase = () => {
 
 const initializeFirebaseClient = (config: AppConfigDto['auth']['firebase']) => {
   const app = initializeApp({
-    apiKey: config.api_key,
-    authDomain: config.auth_domain,
-    projectId: config.project_id,
+    apiKey: config.api_key ?? undefined,
+    authDomain: config.auth_domain ?? undefined,
+    projectId: config.project_id ?? undefined,
   });
 
   const clientAuth = getAuth(app);
