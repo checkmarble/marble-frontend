@@ -44,9 +44,11 @@ const signInLoader = createServerFn()
     }
 
     const authProviders = appConfig?.auth.providers ?? ['firebase'];
-    const authMode = getAuthMode(authProviders);
     const isSsoEnabled = appConfig?.features.sso ?? false;
-    const isEmailDiscoveryEnabled = isSsoEnabled && authMode === 'firebase-oidc';
+    const announcedAuthMode = getAuthMode(authProviders);
+    // Tenant OIDC requires the SSO license, so an OIDC-only deployment without it has no way to sign in.
+    const authMode = announcedAuthMode === 'oidc' && !isSsoEnabled ? null : announcedAuthMode;
+    const isEmailDiscoveryEnabled = isSsoEnabled && (authMode === 'firebase-oidc' || authMode === 'oidc');
     // Handle email parameter manually to preserve literal '+' characters
     const emailParam = url.searchParams.toString().match(/email=([^&]*)/)?.[1];
     const prefilledEmail = emailParam ? decodeURIComponent(emailParam.replace(/\+/g, '%2B')) : '';

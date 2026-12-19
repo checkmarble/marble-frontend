@@ -7,13 +7,15 @@ export type AuthProvider = AppConfigDto['auth']['providers'][number];
  * - `firebase`: Google, Microsoft and email/password through Firebase
  * - `oidc-legacy`: a single OpenID Connect provider configured for the whole deployment
  * - `firebase-oidc`: per-tenant OpenID Connect found from the email domain, Firebase otherwise
+ * - `oidc`: per-tenant OpenID Connect found from the email domain, nothing otherwise
  */
-type AuthMode = 'firebase' | 'oidc-legacy' | 'firebase-oidc';
+type AuthMode = 'firebase' | 'oidc-legacy' | 'firebase-oidc' | 'oidc';
 
 const AUTH_MODES: { mode: AuthMode; providers: AuthProvider[] }[] = [
   { mode: 'firebase', providers: ['firebase'] },
   { mode: 'oidc-legacy', providers: ['oidc-legacy'] },
   { mode: 'firebase-oidc', providers: ['firebase', 'oidc'] },
+  { mode: 'oidc', providers: ['oidc'] },
 ];
 
 /** Returns `null` for any other combination: the deployment is misconfigured. */
