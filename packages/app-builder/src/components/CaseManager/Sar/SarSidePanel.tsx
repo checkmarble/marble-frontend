@@ -109,6 +109,8 @@ type SarSidePanelProps = {
   onTriggerReviewAction?: () => void;
   hasCurrentSar?: boolean;
   onComplementCreated?: (created: Sar) => void;
+  toReviewOnly: boolean;
+  onToReviewOnlyChange: (only: boolean) => void;
 };
 
 const PANEL_TAB_BUTTON_CLASS = 'h-6 rounded-md px-sm text-xs';
@@ -305,6 +307,8 @@ function CaseAgentTab({
     onTriggerReviewAction,
     hasCurrentSar = false,
     onComplementCreated,
+    toReviewOnly,
+    onToReviewOnlyChange,
   } = panel;
   const { t } = useTranslation(['sar', 'common']);
   const capabilities = useSarCapabilities();
@@ -490,7 +494,14 @@ function CaseAgentTab({
       ) : null}
 
       {step === 'draft' && !activeJobId ? (
-        <DraftBriefingCard sar={sar} schema={schema} defaultOpen={!hasOpenQuestions} onJumpToField={onJumpToField} />
+        <DraftBriefingCard
+          sar={sar}
+          schema={schema}
+          defaultOpen={!hasOpenQuestions}
+          onJumpToField={onJumpToField}
+          toReviewOnly={toReviewOnly}
+          onToReviewOnlyChange={onToReviewOnlyChange}
+        />
       ) : null}
 
       {step === 'draft' ? (
