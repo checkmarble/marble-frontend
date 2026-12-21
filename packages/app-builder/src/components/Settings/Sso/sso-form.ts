@@ -13,11 +13,14 @@ type SsoFormValues = {
   ssoEnabled: boolean;
 };
 
+// Most providers only issue a refresh token with offline_access: without it users sign in again every session.
+const NEW_CONFIGURATION_SCOPES = [...DEFAULT_OIDC_SCOPES, 'offline_access'];
+
 export const toSsoFormValues = (configuration: TenantOidcConfiguration | null): SsoFormValues => ({
   issuer: configuration?.issuer ?? '',
   clientId: configuration?.clientId ?? '',
   clientSecret: '',
-  scopes: formatScopes(configuration?.scopes ?? DEFAULT_OIDC_SCOPES),
+  scopes: formatScopes(configuration?.scopes ?? NEW_CONFIGURATION_SCOPES),
   extraParams: formatExtraParams(configuration?.extraParams ?? {}),
   emailClaim: configuration?.emailClaim ?? '',
   ssoEnabled: configuration?.ssoEnabled ?? false,

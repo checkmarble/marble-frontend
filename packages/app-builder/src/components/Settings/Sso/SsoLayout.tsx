@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { cn, Input } from 'ui-design-system';
 
 export const SSO_HIGHLIGHTED_CARD_CLASSNAME =
-  'rounded-lg border border-purple-border-light bg-purple-background-light p-md dark:border-grey-border';
+  'rounded-lg border border-purple-border-light bg-purple-background-light p-lg dark:border-grey-border';
 
 export function SsoSection({
   title,
@@ -25,8 +25,8 @@ export function SsoSection({
   return (
     <section
       className={cn(
-        'flex flex-col gap-md',
-        highlighted ? SSO_HIGHLIGHTED_CARD_CLASSNAME : 'rounded-lg border border-grey-border bg-surface-card p-md',
+        'flex flex-col gap-lg',
+        highlighted ? SSO_HIGHLIGHTED_CARD_CLASSNAME : 'rounded-lg border border-grey-border bg-surface-card p-lg',
       )}
     >
       <div className="flex flex-col gap-xs">

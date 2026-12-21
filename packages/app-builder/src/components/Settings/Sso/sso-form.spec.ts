@@ -36,7 +36,7 @@ describe('sso-form', () => {
     ],
     [
       'enable: scopes edited after the test',
-      () => enable({ ...fresh, scopes: 'openid profile email offline_access' }, { testedConnection: tested }),
+      () => enable({ ...fresh, scopes: 'openid email' }, { testedConnection: tested }),
       false,
     ],
     [

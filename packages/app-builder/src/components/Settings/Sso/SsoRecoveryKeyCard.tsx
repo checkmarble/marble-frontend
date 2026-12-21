@@ -13,7 +13,8 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { Fragment, type ReactNode, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, CtaV2ClassName, cn, Modal, Tag } from 'ui-design-system';
+import { Button, CtaV2ClassName, cn, HeadlessCollapsible, Modal, Tag } from 'ui-design-system';
+import { Icon } from 'ui-icons';
 import {
   SSO_HIGHLIGHTED_CARD_CLASSNAME,
   SsoCopyableValue,
@@ -31,10 +32,12 @@ export function SsoRecoveryKeyCard({
   apiUrl,
   configuration,
   recoveryKeys,
+  onCreated,
 }: {
   apiUrl: string | null;
   configuration: TenantOidcConfiguration | null;
   recoveryKeys: RecoveryKey[] | null;
+  onCreated: () => void;
 }) {
   const { t } = useTranslation(['settings']);
   const router = useRouter();
@@ -75,21 +78,32 @@ export function SsoRecoveryKeyCard({
           onCreated={(created) => {
             setCreatedKey(created);
             setHasCreatedKey(true);
+            onCreated();
           }}
         />
       )}
-      <RecoveryCommand
-        title={t('settings:sso.recovery.example.title')}
-        description={t('settings:sso.recovery.example.description')}
-        curl={buildSsoRecoveryCurl({ apiUrl, apiKey: createdKey?.key })}
-      />
-      <RecoveryCommand
-        title={t('settings:sso.recovery.update_example.title')}
-        description={t('settings:sso.recovery.update_example.description')}
-        curl={buildSsoUpdateCurl({ apiUrl, configuration })}
-      >
-        <UpdateFields />
-      </RecoveryCommand>
+      <HeadlessCollapsible.Root defaultOpen={false} className="flex flex-col gap-md">
+        <HeadlessCollapsible.Trigger className="group text-xs text-grey-primary flex items-center gap-xs self-start font-medium">
+          <Icon icon="caret-down" className="size-4 -rotate-90 transition-transform group-radix-state-open:rotate-0" />
+          {t('settings:sso.recovery.api_commands')}
+        </HeadlessCollapsible.Trigger>
+        <HeadlessCollapsible.Content>
+          <div className="flex flex-col gap-lg">
+            <RecoveryCommand
+              title={t('settings:sso.recovery.example.title')}
+              description={t('settings:sso.recovery.example.description')}
+              curl={buildSsoRecoveryCurl({ apiUrl, apiKey: createdKey?.key })}
+            />
+            <RecoveryCommand
+              title={t('settings:sso.recovery.update_example.title')}
+              description={t('settings:sso.recovery.update_example.description')}
+              curl={buildSsoUpdateCurl({ apiUrl, configuration })}
+            >
+              <UpdateFields />
+            </RecoveryCommand>
+          </div>
+        </HeadlessCollapsible.Content>
+      </HeadlessCollapsible.Root>
     </SsoSection>
   );
 }
