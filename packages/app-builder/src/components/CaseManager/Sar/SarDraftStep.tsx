@@ -6,18 +6,14 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarDraftTab, type SarIssue, type SarObjectRef } from '@app-builder/models/sar';
 import {
   buildSarDraft,
-  findSarDraftRows,
   groupSarExportBlockers,
   isSarDraftReadOnly,
   isSarValueReviewable,
-  isSarValueUnreviewed,
   type SarDraft,
   type SarDraftReviewField,
   type SarDraftSection,
   sarDraftReviewFields,
   sarPathContains,
-  sarPathFromTemplate,
-  sarTemplateOf,
 } from '@app-builder/models/sar-draft';
 import { type SarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
 import {
@@ -39,15 +35,30 @@ import { isRedirect } from '@tanstack/react-router';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, Input, Switch, Tabs, Tag } from 'ui-design-system';
+import { Button, cn, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarCollapsible } from './SarCollapsible';
-import { type SarDraftActions, SarDraftContext, sarDraftDomId } from './SarDraftContext';
+import { type SarDraftActions, SarDraftContext, type SarDraftIssueFilter, sarDraftDomId } from './SarDraftContext';
 import { SarDraftNodeView } from './SarDraftNodes';
+import { DraftToolbar, SAR_DRAFT_FIND_ID } from './SarDraftToolbar';
 import { SarExportBlockedCard } from './SarExportBlockedCard';
 import { SarGenerationStatus } from './SarGenerationStatus';
 import { SarLeaveGuard, SarSaveStatusIndicator } from './SarSaveStatus';
 import { SarStructuredContext } from './SarStructuredContext';
+import {
+  buildDraftFindItems,
+  chunked,
+  collectFieldIssues,
+  defaultCollapsedSections,
+  isHighConfidenceSuggestion,
+  isReviewableRow,
+  matchesFieldIssueFilter,
+  resolveDraftJumpTarget,
+  reviewablePrecisionOf,
+  SAR_DRAFT_WRITE_CHUNK_SIZE,
+  type SarDraftViewState,
+  viewKey,
+} from './sarDraftReview';
 
 /** Filtering or collapsing would unmount a field editor holding unsaved text: refuse and say why. */
 export function useCanHideSarFields(sarId: string): () => boolean {
@@ -321,222 +332,6 @@ function SarDraftStepReady({
   );
 }
 
-type SarDraftIssueFilter = SarDraftActions['issueFilter'];
-
-type SarDraftViewState = {
-  collapsed: ReadonlySet<string>;
-  activeField: string | null;
-};
-
-type SarDraftFindItem = {
-  path: string;
-  label: string;
-  name: string;
-  sectionLabel: string;
-  searchText: string;
-};
-
-const SAR_DRAFT_WRITE_CHUNK_SIZE = 500;
-const viewKey = (sarId: string) => ['sar', 'draft-view', sarId] as const;
-
-function defaultCollapsedSections(draft: SarDraft): ReadonlySet<string> {
-  const first =
-    draft.sections.find((s) => s.blocking > 0) ?? draft.sections.find((s) => s.toReview > 0) ?? draft.sections[0];
-  return new Set(draft.sections.filter((section) => section !== first).map((section) => section.node.path));
-}
-
-function chunked<T>(items: readonly T[], size: number): T[][] {
-  const chunks: T[][] = [];
-  for (let i = 0; i < items.length; i += size) chunks.push(items.slice(i, i + size));
-  return chunks;
-}
-
-function normalizeSearch(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase();
-}
-
-function isReviewableRow(row: SarDraft['rows'][number]): boolean {
-  return isSarValueReviewable(row.value);
-}
-
-function reviewablePrecisionOf(row: SarDraft['rows'][number]): string[] {
-  return row.precision?.field.editable && isSarValueReviewable(row.precision.value) ? [row.precision.path] : [];
-}
-
-function isHighConfidenceSuggestion(value: SarDraft['rows'][number]['value']): boolean {
-  return isSarValueUnreviewed(value) && value?.confidence === 'high';
-}
-
-function collectFieldIssues(draft: SarDraft): Map<string, SarIssue[]> {
-  const map = new Map<string, SarIssue[]>();
-  const visit = (node: SarDraftSection['node']) => {
-    if (node.kind === 'group') {
-      for (const child of node.children) visit(child);
-    } else if (node.kind === 'list') {
-      for (const item of node.items) for (const child of item.children) visit(child);
-    } else if (node.field.repeatable && node.field.codeList) {
-      map.set(node.path, [...node.issues, ...node.rows.flatMap((row) => row.issues)]);
-    } else {
-      for (const row of node.rows) {
-        map.set(row.path, row.issues);
-      }
-    }
-  };
-  for (const section of draft.sections) visit(section.node);
-  return map;
-}
-
-function buildDraftFindItems(draft: SarDraft, schema: SarSchema): SarDraftFindItem[] {
-  const items: SarDraftFindItem[] = [];
-  const seen = new Set<string>();
-  const addItem = (item: Omit<SarDraftFindItem, 'searchText'> & { extra?: string }) => {
-    if (seen.has(item.path)) return;
-    seen.add(item.path);
-    items.push({
-      path: item.path,
-      label: item.label,
-      name: item.name,
-      sectionLabel: item.sectionLabel,
-      searchText: normalizeSearch([item.label, item.name, item.path, item.sectionLabel, item.extra ?? ''].join(' ')),
-    });
-  };
-
-  const addPrecision = (
-    otherPrecision: string | null,
-    contextPath: string,
-    sectionLabel: string,
-    parentLabel: string,
-  ) => {
-    if (!otherPrecision) return;
-    const precisionNode = schema.nodes[otherPrecision];
-    if (precisionNode?.kind !== 'field') return;
-    const precisionPath = sarPathFromTemplate(precisionNode.template, contextPath);
-    addItem({
-      path: precisionPath,
-      label: precisionNode.label,
-      name: precisionNode.name,
-      sectionLabel,
-      extra: parentLabel,
-    });
-  };
-
-  const visit = (node: SarDraftSection['node'], sectionLabel: string) => {
-    if (node.kind === 'group') {
-      for (const child of node.children) visit(child, sectionLabel);
-    } else if (node.kind === 'list') {
-      for (const item of node.items) for (const child of item.children) visit(child, sectionLabel);
-    } else if (node.field.repeatable && node.field.codeList) {
-      addItem({
-        path: node.path,
-        label: node.field.label,
-        name: node.field.name,
-        sectionLabel,
-        extra: node.rows.map((r) => r.path).join(' '),
-      });
-      addPrecision(node.field.otherPrecision, node.path, sectionLabel, node.field.label);
-    } else if (node.rows.length === 0) {
-      addItem({
-        path: node.path,
-        label: node.field.label,
-        name: node.field.name,
-        sectionLabel,
-      });
-    } else {
-      for (const row of node.rows) {
-        addItem({
-          path: row.path,
-          label: row.field.label,
-          name: row.field.name,
-          sectionLabel,
-        });
-        addPrecision(row.field.otherPrecision, row.path, sectionLabel, row.field.label);
-      }
-    }
-  };
-
-  for (const section of draft.sections) visit(section.node, section.label);
-  return items;
-}
-
-type ResolvedDraftJump = {
-  fieldPath: string;
-  controlId?: string;
-  field?: SarDraftReviewField;
-};
-
-function resolveDraftJumpTarget(
-  allFields: readonly SarDraftReviewField[],
-  schema: SarSchema,
-  path: string,
-): ResolvedDraftJump {
-  const exact = allFields.find((field) => field.path === path);
-  if (exact) {
-    return {
-      fieldPath: exact.path,
-      controlId: exact.multiSelect ? `sar-draft-input-${exact.path}` : undefined,
-      field: exact,
-    };
-  }
-
-  // Concrete item path of a repeatable multi-select (e.g. context.natureSoupcon.natureSoupconPenale[id-1]).
-  const multiMatch = allFields.find((field) => field.multiSelect && field.rows.some((row) => row.path === path));
-  if (multiMatch) {
-    return {
-      fieldPath: multiMatch.path,
-      controlId: `sar-draft-input-${multiMatch.path}`,
-      field: multiMatch,
-    };
-  }
-  const containerOfIndexed = path.replace(/\[[^\]]*\]$/, '');
-  if (containerOfIndexed !== path) {
-    const multiContainer = allFields.find((field) => field.multiSelect && field.path === containerOfIndexed);
-    if (multiContainer) {
-      return {
-        fieldPath: multiContainer.path,
-        controlId: `sar-draft-input-${multiContainer.path}`,
-        field: multiContainer,
-      };
-    }
-  }
-
-  const singlePrecisionOwner = allFields.find(
-    (field) => !field.multiSelect && field.rows.some((row) => row.precision?.path === path),
-  );
-  if (singlePrecisionOwner) {
-    return {
-      fieldPath: singlePrecisionOwner.path,
-      controlId: `sar-draft-precision-${path}`,
-      field: singlePrecisionOwner,
-    };
-  }
-
-  // Schema-linked precision path (covers repeatable multi-select precisions even when 0 items exist).
-  const schemaNode = schema.nodes[sarTemplateOf(path)];
-  if (schemaNode?.kind === 'field' && schemaNode.precisionOf) {
-    const ownerTemplate = schemaNode.precisionOf.endsWith('[]')
-      ? schemaNode.precisionOf.slice(0, -2)
-      : schemaNode.precisionOf;
-    const ownerPath = sarPathFromTemplate(ownerTemplate, path);
-    const ownerField = allFields.find((field) => field.path === ownerPath);
-    return {
-      fieldPath: ownerField?.path ?? ownerPath,
-      controlId: `sar-draft-precision-${path}`,
-      field: ownerField,
-    };
-  }
-
-  return { fieldPath: path };
-}
-
-function matchesFieldIssueFilter(issues: readonly SarIssue[], filter: SarDraftIssueFilter): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'blocking') return issues.some((issue) => issue.severity === 'blocking');
-  return issues.some((issue) => issue.severity === 'warning');
-}
-
 function SarDraftEditor({
   sar,
   schema,
@@ -729,7 +524,13 @@ function SarDraftEditor({
     };
   }, [pendingFocus, shown]);
 
-  const failed = () => toast.error(t('common:errors.unknown'));
+  // A failed write toasts and resolves to null; a redirect still navigates.
+  const orToast = <T,>(pending: Promise<T>): Promise<T | null> =>
+    pending.catch((error: unknown) => {
+      if (isRedirect(error)) throw error;
+      toast.error(t('common:errors.unknown'));
+      return null;
+    });
 
   const bumpResetCounts = (paths: readonly string[]) => {
     if (paths.length === 0) return;
@@ -745,11 +546,7 @@ function SarDraftEditor({
     let latest = sarRef.current;
     for (const chunk of chunked(writes, SAR_DRAFT_WRITE_CHUNK_SIZE)) {
       const previous = chunk.map((w) => [w.path, latest.values[w.path]?.value ?? ''] as const);
-      const updated = await updateFields.mutateAsync(chunk).catch((error: unknown) => {
-        if (isRedirect(error)) throw error;
-        failed();
-        return null;
-      });
+      const updated = await orToast(updateFields.mutateAsync(chunk));
       if (!updated) return false;
       latest = updated;
       setHistory((h) => new Map([...h, ...previous.filter(([path]) => !path.includes('[+'))]));
@@ -794,11 +591,7 @@ function SarDraftEditor({
   async function removeValues(items: string[]): Promise<boolean> {
     const removed: string[] = [];
     for (const item of items) {
-      const updated = await removeSarItem.mutateAsync(item).catch((error: unknown) => {
-        if (isRedirect(error)) throw error;
-        failed();
-        return null;
-      });
+      const updated = await orToast(removeSarItem.mutateAsync(item));
       if (!updated) break;
       removed.push(item);
     }
@@ -810,13 +603,7 @@ function SarDraftEditor({
   async function accept(requested: string[], highOnly = false): Promise<boolean> {
     if (requested.length === 0) return true;
     const paths = withPrecisions(requested, highOnly);
-    try {
-      return (await markReviewed.mutateAsync(paths)) !== null;
-    } catch (error) {
-      if (isRedirect(error)) throw error;
-      failed();
-      return false;
-    }
+    return (await orToast(markReviewed.mutateAsync(paths))) !== null;
   }
 
   // Provisional keys (`list[+v0]`) make the backend create items and fill them all-or-nothing.
@@ -875,11 +662,7 @@ function SarDraftEditor({
       });
       if (writes.length === 0) return true;
       for (const chunk of chunked(writes, SAR_DRAFT_WRITE_CHUNK_SIZE)) {
-        const updated = await updateFields.mutateAsync(chunk).catch((error: unknown) => {
-          if (isRedirect(error)) throw error;
-          failed();
-          return null;
-        });
+        const updated = await orToast(updateFields.mutateAsync(chunk));
         if (!updated) return false;
         const undone = new Set(chunk.map((item) => item.path));
         setHistory((h) => new Map([...h].filter(([path]) => !undone.has(path))));
@@ -888,11 +671,7 @@ function SarDraftEditor({
       return true;
     },
     addItem: async (container) => {
-      const updated = await addSarItem.mutateAsync(container).catch((error: unknown) => {
-        if (isRedirect(error)) throw error;
-        failed();
-        return null;
-      });
+      const updated = await orToast(addSarItem.mutateAsync(container));
       return updated !== null;
     },
     addValue: (container, value, extraWrites) => addValues(container, [value], extraWrites),
@@ -901,19 +680,12 @@ function SarDraftEditor({
     dropFailedAdd: (container, value) => dropFailedSarItemAdd(client, sar.id, container, value),
     dropFailedWrites: (paths) => dropFailedSarFieldWrites(client, sar.id, paths),
     removeItem: async (item) => {
-      const updated = await removeSarItem.mutateAsync(item).catch((error: unknown) => {
-        if (isRedirect(error)) throw error;
-        failed();
-        return null;
-      });
+      const updated = await orToast(removeSarItem.mutateAsync(item));
       return updated !== null;
     },
     questions,
     chooseOption: async (questionId, optionIndex) => {
-      await chooseQuestionOption.mutateAsync({ questionId, optionIndex }).catch((error: unknown) => {
-        if (isRedirect(error)) throw error;
-        failed();
-      });
+      await orToast(chooseQuestionOption.mutateAsync({ questionId, optionIndex }));
     },
     jumpTo,
     focusField: onFocusField,
@@ -1121,7 +893,6 @@ function SarDraftEditor({
 
 const FIELD_CONTROL =
   'input:not(:disabled), textarea:not(:disabled), button[aria-haspopup]:not(:disabled), button[role="radio"]:not(:disabled), [role="combobox"]:not(:disabled)';
-const SAR_DRAFT_FIND_ID = 'sar-draft-find';
 const MAX_FOCUS_ATTEMPTS = 10;
 
 function openingAnimationsAround(target: HTMLElement): Animation[] {
@@ -1138,244 +909,6 @@ function toggled(paths: ReadonlySet<string>, path: string): ReadonlySet<string> 
   const next = new Set(paths);
   if (!next.delete(path)) next.add(path);
   return next;
-}
-
-function DraftToolbar({
-  draft,
-  findItems,
-  readyCount,
-  totalCount,
-  selectedCount,
-  onAcceptSelection,
-  onClearSelection,
-  toReviewOnly,
-  onToReviewOnlyChange,
-  issueFilter,
-  onToggleIssueFilter,
-  highConfidenceCount,
-  onAcceptHighConfidence,
-  unreviewed,
-  onAcceptAll,
-  bulkBusy,
-  readOnly,
-  onJump,
-}: {
-  draft: SarDraft;
-  findItems: readonly SarDraftFindItem[];
-  readyCount: number;
-  totalCount: number;
-  selectedCount: number;
-  onAcceptSelection: () => void;
-  onClearSelection: () => void;
-  toReviewOnly: boolean;
-  onToReviewOnlyChange: (value: boolean) => void;
-  issueFilter: SarDraftIssueFilter;
-  onToggleIssueFilter: (filter: Exclude<SarDraftIssueFilter, 'all'>) => void;
-  highConfidenceCount: number;
-  onAcceptHighConfidence: () => void;
-  unreviewed: number;
-  onAcceptAll: () => void;
-  bulkBusy: boolean;
-  readOnly: boolean;
-  onJump: (path: string) => void;
-}) {
-  const { t } = useTranslation(['sar']);
-  const [query, setQuery] = useState('');
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(0);
-  const searchContainerRef = useRef<HTMLDivElement>(null);
-
-  const matches = useMemo(() => {
-    const trimmed = query.trim();
-    if (trimmed === '') return [];
-    const normalized = normalizeSearch(trimmed);
-    const directRowPaths = new Set(findSarDraftRows(draft.rows, trimmed).map((row) => row.path));
-    return findItems
-      .filter((item) => item.searchText.includes(normalized) || directRowPaths.has(item.path))
-      .slice(0, 10);
-  }, [draft.rows, findItems, query]);
-
-  const activeHighlight = matches.length === 0 ? 0 : Math.min(highlightedIndex, matches.length - 1);
-  const showResults = dropdownOpen && query.trim() !== '';
-
-  const selectMatch = (path: string) => {
-    setQuery('');
-    setDropdownOpen(false);
-    setHighlightedIndex(0);
-    onJump(path);
-  };
-
-  const factsBlocking = draft.sections.reduce((sum, section) => sum + section.blocking, 0);
-  const factsWarnings = draft.sections.reduce((sum, section) => sum + section.warnings, 0);
-
-  return (
-    <div className="border-purple-background bg-purple-background-light flex flex-col gap-sm rounded-lg border p-sm">
-      <div className="flex flex-wrap items-center gap-sm">
-        <span className="text-s text-purple-primary font-medium">
-          {t('sar:draft.summary_ready', { ready: readyCount, total: totalCount })}
-        </span>
-        <div className="flex flex-wrap items-center gap-xs">
-          <button
-            type="button"
-            aria-pressed={issueFilter === 'blocking'}
-            onClick={() => onToggleIssueFilter('blocking')}
-            className={cn(
-              'rounded-full border px-sm py-0.5 text-xs font-medium transition-colors',
-              issueFilter === 'blocking'
-                ? 'border-red-primary bg-red-primary text-white'
-                : factsBlocking > 0
-                  ? 'border-red-primary bg-surface-card text-red-primary hover:bg-red-background'
-                  : 'border-grey-border bg-surface-card text-grey-secondary hover:border-purple-border',
-            )}
-          >
-            {t('sar:draft.filter.blocking', { count: factsBlocking })}
-          </button>
-          <button
-            type="button"
-            aria-pressed={issueFilter === 'warnings'}
-            onClick={() => onToggleIssueFilter('warnings')}
-            className={cn(
-              'rounded-full border px-sm py-0.5 text-xs font-medium transition-colors',
-              issueFilter === 'warnings'
-                ? 'border-orange-primary bg-orange-primary text-white'
-                : factsWarnings > 0
-                  ? 'border-orange-primary bg-surface-card text-orange-primary hover:bg-orange-background'
-                  : 'border-grey-border bg-surface-card text-grey-secondary hover:border-purple-border',
-            )}
-          >
-            {t('sar:draft.filter.warnings', { count: factsWarnings })}
-          </button>
-        </div>
-        <div className="flex items-center gap-xs">
-          <label className="flex items-center gap-xs text-s">
-            <Switch checked={toReviewOnly} onCheckedChange={onToReviewOnlyChange} />
-            {t('sar:draft.to_review_filter')}
-          </label>
-          {draft.toReview > 0 ? <span className="text-xs text-grey-secondary">({draft.toReview})</span> : null}
-        </div>
-        {!readOnly && unreviewed > 0 ? (
-          <div className="ms-auto flex flex-wrap items-center gap-xs">
-            {highConfidenceCount > 0 ? (
-              <Button variant="primary" size="small" disabled={bulkBusy} onClick={onAcceptHighConfidence}>
-                <Icon icon="tick" className="size-4" />
-                {t('sar:draft.bulk.accept_high', { count: highConfidenceCount })}
-              </Button>
-            ) : null}
-            <Button variant="secondary" size="small" disabled={bulkBusy} onClick={onAcceptAll}>
-              <Icon icon="tick" className="size-4" />
-              {t('sar:draft.bulk.accept_all', { count: unreviewed })}
-            </Button>
-          </div>
-        ) : null}
-      </div>
-      {selectedCount > 0 ? (
-        <div className="flex flex-wrap items-center gap-sm">
-          <span className="text-s font-medium">{t('sar:draft.selection.count', { count: selectedCount })}</span>
-          <ShortcutButton
-            tone="primary"
-            size="small"
-            hotkeys={['Enter']}
-            aria-keyshortcuts="Enter"
-            disabled={bulkBusy}
-            onClick={onAcceptSelection}
-          >
-            <Icon icon="tick" className="size-4" />
-            {t('sar:draft.selection.accept')}
-          </ShortcutButton>
-          <ShortcutButton
-            tone="neutral"
-            size="small"
-            hotkeys={['Shift+A']}
-            aria-keyshortcuts="Shift+A"
-            onClick={onClearSelection}
-          >
-            {t('sar:draft.selection.clear')}
-          </ShortcutButton>
-        </div>
-      ) : null}
-      <div
-        ref={searchContainerRef}
-        className="relative"
-        onBlur={(event) => {
-          if (!searchContainerRef.current?.contains(event.relatedTarget)) {
-            setDropdownOpen(false);
-          }
-        }}
-      >
-        <Input
-          id={SAR_DRAFT_FIND_ID}
-          size="medium"
-          type="search"
-          aria-keyshortcuts="/"
-          aria-label={t('sar:draft.find.label')}
-          aria-expanded={showResults}
-          placeholder={t('sar:draft.find.placeholder')}
-          startAdornment="search"
-          value={query}
-          onFocus={() => {
-            if (query.trim() !== '') setDropdownOpen(true);
-          }}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setDropdownOpen(true);
-            setHighlightedIndex(0);
-          }}
-          onKeyDown={(e) => {
-            if (e.key === 'ArrowDown' && showResults && matches.length > 0) {
-              e.preventDefault();
-              e.stopPropagation();
-              setHighlightedIndex((index) => (index + 1) % matches.length);
-            } else if (e.key === 'ArrowUp' && showResults && matches.length > 0) {
-              e.preventDefault();
-              e.stopPropagation();
-              setHighlightedIndex((index) => (index - 1 + matches.length) % matches.length);
-            } else if (e.key === 'Enter' && showResults && matches.length > 0) {
-              e.preventDefault();
-              e.stopPropagation();
-              const selectedMatch = matches[activeHighlight];
-              if (selectedMatch) selectMatch(selectedMatch.path);
-            } else if (e.key === 'Escape' && (query !== '' || dropdownOpen)) {
-              e.preventDefault();
-              e.stopPropagation();
-              setQuery('');
-              setDropdownOpen(false);
-              setHighlightedIndex(0);
-            }
-          }}
-        />
-        {showResults ? (
-          <ul
-            aria-label={t('sar:draft.find.results')}
-            className="border-grey-border bg-surface-card absolute inset-x-0 top-full z-10 mt-xs flex max-h-80 flex-col overflow-y-auto rounded-md border p-xs shadow-md"
-          >
-            {matches.length === 0 ? (
-              <li className="text-s text-grey-secondary p-sm">{t('sar:draft.find.none')}</li>
-            ) : (
-              matches.map((item, index) => (
-                <li key={item.path}>
-                  <button
-                    type="button"
-                    data-highlighted={index === activeHighlight ? 'true' : undefined}
-                    className={cn(
-                      'hover:bg-purple-background-light flex w-full flex-col items-start rounded-sm p-sm text-start',
-                      index === activeHighlight && 'bg-purple-background-light',
-                    )}
-                    onMouseEnter={() => setHighlightedIndex(index)}
-                    onClick={() => selectMatch(item.path)}
-                  >
-                    <span className="text-s">{item.label}</span>
-                    <span className="text-2xs text-grey-secondary">
-                      {item.sectionLabel} · {item.path}
-                    </span>
-                  </button>
-                </li>
-              ))
-            )}
-          </ul>
-        ) : null}
-      </div>
-    </div>
-  );
 }
 
 function DraftSectionCard({

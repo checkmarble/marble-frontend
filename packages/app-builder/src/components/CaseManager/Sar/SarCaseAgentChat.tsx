@@ -1,13 +1,13 @@
 import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarCitation, type SarObjectRef, type SarStep } from '@app-builder/models/sar';
-import { isSarProposalActionable, type SarMessage, type SarProposedAction } from '@app-builder/models/sar-agent';
+import { isSarProposalActionable, type SarMessage, type SarProposedAction } from '@app-builder/models/sar-case-agent';
 import { sarPathLabel } from '@app-builder/models/sar-draft';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import {
   useDecideSarMessageActionMutation,
   usePostSarMessageMutation,
   useSarMessagesQuery,
-} from '@app-builder/queries/sar/agent';
+} from '@app-builder/queries/sar/case-agent';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { type ParseKeys } from 'i18next';
@@ -36,7 +36,7 @@ const proposalStatusKey = {
  * Figma A5 / A9 · The Case Agent chat at the bottom of the panel. It follows the focused Fact, cites its sources and
  * applies a proposed change only once the analyst confirms it.
  */
-export function SarAgentChat({
+export function SarCaseAgentChat({
   sar,
   schema,
   step,

@@ -7,6 +7,7 @@ import { DataExplorerPanel } from '@app-builder/components/DataModelExplorer/Dat
 import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { DataModel } from '@app-builder/models';
 import { CaseClient, CaseDetail } from '@app-builder/models/cases';
+import { getObjectName } from '@app-builder/models/data-model';
 import { useGetAnnotationsQuery } from '@app-builder/queries/data/get-annotations';
 import { hasGraphExplorationEntitlement } from '@app-builder/services/entitlements';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
@@ -28,7 +29,6 @@ import { isGraphEligibleClient } from './graph-pivots';
 import { CommentContext } from './hooks/comment-context';
 import { MainLinksGraph, mainLinksGraphMinHeight } from './MainLinksGraph';
 import { NavigationOptions } from './NavigationOptions';
-import { getObjectName } from './PivotTabs';
 import { UserScoreBadge } from './UserScore/UserScoreBadge';
 
 /** Fills the viewport so the embedded graph gets its height without the page scrolling. */

@@ -23,7 +23,7 @@ import type { MarbleTableFeatures } from 'ui-design-system';
 import { Button, Checkbox, Input, Table, Tabs, Tag, useTable } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarAddObjectMenu } from './SarAddObjectMenu';
-import { SarCitations } from './SarAgentChat';
+import { SarCitations } from './SarCaseAgentChat';
 import { SarColumnPicker, type SarFieldGroup } from './SarColumnPicker';
 
 type SarTableTabProps = {

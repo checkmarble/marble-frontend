@@ -76,7 +76,14 @@ function RouteComponent() {
 
   return (
     <CommentContext.Provider value={{ info: currentlyInvestigated, set: setCurrentlyInvestigated }}>
-      <CaseManagerPageLayout {...routeContext} inboxName={inbox.name}>
+      <CaseManagerPageLayout
+        {...routeContext}
+        sarTargetCase={
+          routeContext.sarAvailable
+            ? { id: routeContext.caseDetail.id, name: routeContext.caseDetail.name, inboxName: inbox.name }
+            : null
+        }
+      >
         <Outlet />
       </CaseManagerPageLayout>
     </CommentContext.Provider>

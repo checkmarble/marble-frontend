@@ -21,11 +21,11 @@ import { Icon } from 'ui-icons';
 import { ExpandableText } from './SarExpandableText';
 import { SarGenerateBlockers } from './SarGenerateBlockers';
 import { SarCollapsibleCard, SarInlineConfirm, sarConfidenceColor, sarConfidenceLabelKey } from './SarShared';
-import { canExecuteUndo, isUndoStale, type SarLastAnswerUndo } from './sarAgentUndo';
+import { canExecuteUndo, isUndoStale, type SarLastAnswerUndo } from './sarCaseAgentUndo';
 import { useSarInputs } from './useSarInputs';
 
 export { IssuesTriageCard } from './SarIssuesTriageCard';
-export type { SarLastAnswerUndo } from './sarAgentUndo';
+export type { SarLastAnswerUndo } from './sarCaseAgentUndo';
 
 const COMPACT_TASK_LIMIT = 6;
 const TASK_STATUS_ORDER = ['running', 'failed', 'pending'];

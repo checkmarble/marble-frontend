@@ -1,4 +1,5 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
+import { type FeatureAccesses } from '@app-builder/models/feature-access';
 import { SAR_ACKNOWLEDGMENT_MAX_BYTES } from '@app-builder/models/sar';
 import { SAR_CASE_DOCUMENT_MAX_BYTES } from '@app-builder/models/sar-documents';
 import {
@@ -58,7 +59,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { z } from 'zod/v4';
 
-function assertSarAvailable(entitlements: Parameters<typeof hasSarGenerationEntitlement>[0]) {
+function assertSarAvailable(entitlements: FeatureAccesses) {
   if (!hasSarGenerationEntitlement(entitlements)) throw redirect({ to: '/app-router' });
 }
 

@@ -8,19 +8,20 @@ import { useTranslation } from 'react-i18next';
 import { Button, Popover, SelectV2, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
+/** The case a SAR is created for, as the Create SAR popover names it. */
+export type SarTargetCase = { id: string; name: string; inboxName: string };
+
 type CreateSarPopoverProps = {
-  caseId: string;
-  caseName: string;
-  inboxName: string;
+  targetCase: SarTargetCase;
   onCreated: () => void;
 };
 
-export function CreateSarPopover({ caseId, caseName, inboxName, onCreated }: CreateSarPopoverProps) {
+export function CreateSarPopover({ targetCase, onCreated }: CreateSarPopoverProps) {
   const { t } = useTranslation(['sar', 'common']);
   const [open, setOpen] = useState(false);
   const startRef = useRef<HTMLButtonElement>(null);
   const formatsQuery = useSarFormatsQuery({ enabled: open });
-  const createSar = useCreateSarMutation(caseId);
+  const createSar = useCreateSarMutation(targetCase.id);
   const formats = (formatsQuery.data ?? []).filter((f) => f.status !== 'retired');
   const [chosenKey, setChosenKey] = useState<string | null>(null);
   const formatKey = chosenKey ?? formats.find((f) => f.status === 'active')?.key ?? formats[0]?.key ?? null;
@@ -58,7 +59,9 @@ export function CreateSarPopover({ caseId, caseName, inboxName, onCreated }: Cre
       >
         <div className="flex flex-col gap-sm">
           <Typo variant="title2">{t('sar:create.title')}</Typo>
-          <p className="text-grey-secondary">{t('sar:create.context', { caseName, inboxName })}</p>
+          <p className="text-grey-secondary">
+            {t('sar:create.context', { caseName: targetCase.name, inboxName: targetCase.inboxName })}
+          </p>
           <span className="font-medium">{t('sar:create.format_label')}</span>
           {formatsQuery.isPending ? (
             <span className="text-grey-secondary">{t('common:loading')}</span>

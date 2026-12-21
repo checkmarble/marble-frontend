@@ -2890,6 +2890,8 @@ components:
         actor_id:
           type: string
           format: uuid
+          nullable: true
+          description: Null when the user who made the transition was deleted.
         created_at:
           type: string
           format: date-time

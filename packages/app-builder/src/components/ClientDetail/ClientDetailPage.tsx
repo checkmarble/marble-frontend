@@ -8,6 +8,7 @@ import { Page } from '@app-builder/components/Page';
 import { Spinner } from '@app-builder/components/Spinner';
 import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { DataModelObject } from '@app-builder/models';
+import { getObjectName } from '@app-builder/models/data-model';
 import {
   getScoringLevelLabel,
   type MaxRiskLevel,
@@ -32,7 +33,6 @@ import { match } from 'ts-pattern';
 import { Button, Card, cn, Panel, Popover, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { MainLinksGraph, mainLinksGraphMinHeight } from '../CaseManager/MainLinksGraph';
-import { getObjectName } from '../CaseManager/PivotTabs';
 import { GraphSessionProvider, useGraphSession } from '../Graph/contexts/GraphSessionContext';
 import { GraphAccessPlaceholder } from '../Graph/GraphAccessPlaceholder';
 import { SessionGraphCanvas } from '../Graph/SessionGraphCanvas';

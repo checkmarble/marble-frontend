@@ -8,10 +8,14 @@ export const sarQueryKey = (sarId: string) => ['sar', 'declaration', sarId] as c
 
 export function useSarQuery(sarId: string) {
   const getSar = useServerFn(getSarFn);
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: sarQueryKey(sarId),
-    queryFn: () => getSar({ data: { sarId } }),
-    structuralSharing: (cached, fetched) => newestSar(cached as Sar | undefined, fetched as Sar),
+    queryFn: async () => {
+      const fetched = await getSar({ data: { sarId } });
+      // Read the cache after the fetch: a write may have landed a newer SAR meanwhile.
+      return newestSar(queryClient.getQueryData<Sar>(sarQueryKey(sarId)), fetched);
+    },
   });
 }
 
