@@ -1449,6 +1449,59 @@ describe('Draft & edit', () => {
     );
   });
 
+  it('scrolls to a reference in a collapsed section once its opening animation has really finished', async () => {
+    renderTab({ sar: draft, step: 'draft' });
+    const beneficiary = await findRow('work.transactions[transactions-1].beneficiairePersonne');
+    const sectionToggle = document.getElementById('sar-node-personnes-content-toggle')!;
+    if (sectionToggle.getAttribute('aria-expanded') === 'true') fireEvent.click(sectionToggle);
+    expect(sectionToggle.getAttribute('aria-expanded')).toBe('false');
+
+    // Radix starts the opening animation, then restarts it a render later: the first one is cancelled.
+    const first = Promise.withResolvers<void>();
+    const restarted = Promise.withResolvers<void>();
+    let restartedDone = false;
+    let calls = 0;
+    class FakeKeyframeEffect {
+      constructor(readonly target: Element) {}
+      getComputedTiming() {
+        return { endTime: 200 };
+      }
+    }
+    vi.stubGlobal('KeyframeEffect', FakeKeyframeEffect);
+    Object.defineProperty(document, 'getAnimations', {
+      configurable: true,
+      value: () => {
+        const content = document.getElementById(sectionToggle.getAttribute('aria-controls') ?? '');
+        if (!content || restartedDone) return [];
+        const effect = new FakeKeyframeEffect(content);
+        return [{ effect, playState: 'running', finished: calls++ === 0 ? first.promise : restarted.promise }];
+      },
+    });
+
+    try {
+      fireEvent.click(
+        within(beneficiary).getByRole('button', {
+          name: 'sar:draft.reference.go_to:Paul Martin · Personne physique 1',
+        }),
+      );
+      await waitFor(() => expect(calls).toBeGreaterThan(0));
+      await act(async () => {
+        first.reject(new DOMException('cancelled', 'AbortError'));
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).not.toContain(rowOf('personnes.pp[pp-1]'));
+
+      restartedDone = true;
+      restarted.resolve();
+      await waitFor(() =>
+        expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf('personnes.pp[pp-1]')),
+      );
+    } finally {
+      Reflect.deleteProperty(document, 'getAnimations');
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('links an issue on an empty computed value to the items it is computed from', async () => {
     const path = 'operations.operation[operation-1].paysOrigineFonds';
     const { [path]: _removed, ...values } = draft.values;
