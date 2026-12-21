@@ -140,7 +140,7 @@ export function SarFileAction({
               {t('sar:filing.description', { format: sarFormatFamily(sar.formatKey).toUpperCase() })}
             </p>
             {selected ? (
-              <div className="border-grey-border flex flex-col gap-xs rounded-md border p-sm">
+              <div className="border-grey-border flex justify-between gap-xs rounded-md border p-sm">
                 <span className="font-medium">
                   {t('sar:filing.export', {
                     version: selected.version,
