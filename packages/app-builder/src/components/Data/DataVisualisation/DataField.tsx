@@ -1,3 +1,4 @@
+import { CopyToClipboardButton } from '@app-builder/components/CopyToClipboardButton';
 import { Spinner } from '@app-builder/components/Spinner';
 import {
   type DataModelField,
@@ -446,7 +447,16 @@ function StringVpn() {
 function StringId() {
   const value = useStringValue();
   if (!value) return <EmptyValue />;
-  return <CopyableValue value={value} />;
+  return <IdChip value={value} />;
+}
+
+/** An identifier in the design system's small copy chip, one line tall. */
+export function IdChip({ value }: { value: string }) {
+  return (
+    <CopyToClipboardButton toCopy={value} size="sm" className="bg-surface-card font-mono text-2xs" title={value}>
+      <span className="line-clamp-1">{value}</span>
+    </CopyToClipboardButton>
+  );
 }
 
 function StringForeignKey() {
@@ -713,7 +723,7 @@ function DataDerivedData({ metaData }: { metaData?: Record<string, unknown> }) {
 }
 
 function LinkToValue({ value, linkedTo }: { value?: string; linkedTo?: string }) {
-  const { t } = useTranslation(['data']);
+  const { t } = useTranslation(['data', 'common']);
   const [isOpen, setIsOpen] = useState(false);
   const options = useOptions();
   const objectDetailQuery = useObjectDetailsQuery(linkedTo, value, isOpen);
@@ -724,9 +734,10 @@ function LinkToValue({ value, linkedTo }: { value?: string; linkedTo?: string })
 
   return (
     <div className="grid gap-xs">
-      <ExpandButton isOpen={isOpen} onClick={() => setIsOpen((prev) => !prev)}>
-        {value}
-      </ExpandButton>
+      <span className="grid w-fit max-w-full grid-cols-[minmax(0,auto)_auto] items-center gap-2xs">
+        <IdChip value={value} />
+        <ExpandButton isOpen={isOpen} onClick={() => setIsOpen((prev) => !prev)} aria-label={t('common:expand')} />
+      </span>
       {isOpen && (
         <div className={subClassName}>
           {match(objectDetailQuery)
@@ -750,15 +761,26 @@ function LinkToValue({ value, linkedTo }: { value?: string; linkedTo?: string })
   );
 }
 
-function ExpandButton({ isOpen, onClick, children }: { isOpen: boolean; onClick: () => void; children: ReactNode }) {
+function ExpandButton({
+  isOpen,
+  onClick,
+  children,
+  'aria-label': ariaLabel,
+}: {
+  isOpen: boolean;
+  onClick: () => void;
+  children?: ReactNode;
+  'aria-label'?: string;
+}) {
   return (
     <button
       type="button"
       aria-expanded={isOpen}
+      aria-label={ariaLabel}
       className="hover:text-purple-primary inline-flex w-fit cursor-pointer items-baseline gap-2xs text-start wrap-anywhere"
       onClick={onClick}
     >
-      <span>{children}</span>
+      {children ? <span>{children}</span> : null}
       <Icon
         icon="caret-down"
         className={cn('size-3.5 shrink-0 self-center transition-transform duration-200', isOpen && 'rotate-180')}
