@@ -116,7 +116,10 @@ export interface Case {
   snoozedUntil?: string;
   assignedTo?: string;
   dueAt?: string;
+  sarStatus?: CaseSarStatus;
 }
+
+export type CaseSarStatus = NonNullable<CaseDto['sar_status']>;
 
 export const adaptCase = (dto: CaseDto): Case => ({
   id: dto.id,
@@ -133,6 +136,7 @@ export const adaptCase = (dto: CaseDto): Case => ({
   snoozedUntil: dto.snoozed_until,
   assignedTo: dto.assigned_to,
   dueAt: dto.due_at,
+  sarStatus: dto.sar_status,
 });
 
 //

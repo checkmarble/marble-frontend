@@ -236,6 +236,33 @@ export function CasesList({
             .otherwise(() => '-');
         },
       }),
+      columnHelper.accessor('sarStatus', {
+        id: 'sar',
+        header: t('cases:inbox.heading.sar'),
+        size: 64,
+        minSize: 64,
+        enableSorting: false,
+        enableResizing: false,
+        cell: ({ getValue }) => {
+          const sarStatus = getValue();
+          if (!sarStatus) return null;
+          const label = t(`cases:inbox.tooltip.sar_${sarStatus}`);
+          return (
+            <Tooltip.Default content={label}>
+              <div
+                role="img"
+                aria-label={label}
+                className={cn('flex items-center justify-center size-8 rounded-sm', {
+                  'bg-yellow-background-light text-yellow-primary': sarStatus === 'pending',
+                  'bg-green-background-light text-green-primary': sarStatus === 'filed',
+                })}
+              >
+                <Icon icon={sarStatus === 'pending' ? 'status-pending' : 'tick'} className="size-5 shrink-0" />
+              </div>
+            </Tooltip.Default>
+          );
+        },
+      }),
       columnHelper.accessor('createdAt', {
         id: 'created_at',
         header: t('cases:inbox.heading.date'),
