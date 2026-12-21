@@ -43,6 +43,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
   const dataModel = useDataModel();
   const [showHidden, setShowHidden] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
   const tableModel = dataModel.find((tbl) => tbl.name === table);
   const { t } = useTranslation(['data']);
 
@@ -57,7 +58,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
     return filterFieldsByPreset(tableModel?.fields ?? [], preset ?? 'full', options);
   }, [tableModel, preset, customFields, options]);
 
-  const contextValue = useMemo(() => {
+  const tableContext = useMemo(() => {
     if (!tableModel) return { currency: undefined, country: undefined, preset, options, table: undefined };
 
     // Detect country
@@ -89,6 +90,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
     options?.withId,
     options?.layout,
   ]);
+  const contextValue = useMemo(() => ({ ...tableContext, raw: showRaw }), [tableContext, showRaw]);
 
   const metaData = useMemo(() => {
     const allParsed = R.pipe(object.data, R.omit(METADATA_FIELDS), R.mapValues(parseUnknownData));
@@ -113,6 +115,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
 
   const hasMoreFields = visibleFields.length > maxVisibleFields;
   const displayedFields = showAllFields || !hasMoreFields ? visibleFields : visibleFields.slice(0, maxVisibleFields);
+  const canShowHidden = fields.some((field) => field?.hidden) && options?.withOptionalHidden;
 
   return (
     <DataVisualisationProvider value={contextValue}>
@@ -120,7 +123,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
       <div className={options?.layout === '2-columns' || options?.layout === '3-columns' ? '@container' : undefined}>
         <div
           className={cn(
-            'grid auto-rows-[minmax(2rem,auto)] items-stretch gap-x-md gap-y-sm break-all',
+            'text-xs grid gap-x-md gap-y-sm [overflow-wrap:anywhere]',
             'grid-cols-[fit-content(20ch)_minmax(0,1fr)]',
             options?.layout === '2-columns' && '@[700px]:grid-cols-[repeat(2,fit-content(20ch)_minmax(0,1fr))]',
             options?.layout === '3-columns' && '@[700px]:grid-cols-[repeat(3,fit-content(20ch)_minmax(0,1fr))]',
@@ -137,36 +140,51 @@ export function DataFields({ table, object, preset, customFields, className, opt
                 key={field.id}
                 field={field}
                 value={formatValue(object.data?.[field.name])}
+                rawValue={object.data?.[field.name]}
                 linkedTo={linkedTo}
                 metaData={metaDataValue}
                 currency={fieldCurrency}
               />
             );
           })}
-          {hasMoreFields && displayExpandButton ? (
-            <div className="col-span-full flex justify-start">
-              <Button
-                variant="secondary"
-                size="small"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setShowAllFields(!showAllFields);
-                }}
-              >
-                {showAllFields
-                  ? t('data:fields_show_less')
-                  : t('data:fields_show_more', { count: visibleFields.length - maxVisibleFields })}
-              </Button>
-            </div>
-          ) : null}
-          {fields.some((field) => field?.hidden) && options?.withOptionalHidden ? (
-            <div className="col-span-full flex justify-start">
-              <Button variant="secondary" size="small" onClick={() => setShowHidden(!showHidden)}>
-                {showHidden
-                  ? t('data:hide_hidden_fields')
-                  : t('data:show_hidden_fields', { count: fields.filter((field) => field?.hidden).length })}
-              </Button>
+          {displayedFields.length > 0 || canShowHidden ? (
+            <div className="col-span-full flex flex-wrap justify-start gap-sm">
+              {hasMoreFields && displayExpandButton ? (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowAllFields(!showAllFields);
+                  }}
+                >
+                  {showAllFields
+                    ? t('data:fields_show_less')
+                    : t('data:fields_show_more', { count: visibleFields.length - maxVisibleFields })}
+                </Button>
+              ) : null}
+              {canShowHidden ? (
+                <Button variant="secondary" size="small" onClick={() => setShowHidden(!showHidden)}>
+                  {showHidden
+                    ? t('data:hide_hidden_fields')
+                    : t('data:show_hidden_fields', { count: fields.filter((field) => field?.hidden).length })}
+                </Button>
+              ) : null}
+              {displayedFields.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  aria-pressed={showRaw}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowRaw(!showRaw);
+                  }}
+                >
+                  {showRaw ? t('data:show_formatted_values') : t('data:show_raw_values')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </div>

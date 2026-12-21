@@ -1,7 +1,8 @@
 import type { DataModelField } from '@app-builder/models/data-model';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DataFieldValue } from './DataField';
+import { DataField, DataFieldValue } from './DataField';
+import { DataVisualisationProvider } from './datafield-context';
 
 vi.mock('@app-builder/utils/format', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app-builder/utils/format')>();
@@ -79,9 +80,9 @@ describe('DataFieldValue', () => {
     expect(container.textContent).toBe('data:no');
   });
 
-  it('renders a boolean as a read-only switch by default', () => {
+  it('renders a boolean as a read-only checkbox by default', () => {
     render(<DataFieldValue field={{ ...field, dataType: 'Bool' }} value={true} />);
-    const toggle = screen.getByRole('switch');
+    const toggle = screen.getByRole('checkbox');
     expect(toggle.getAttribute('aria-checked')).toBe('true');
     expect(toggle.hasAttribute('disabled')).toBe(true);
   });
@@ -89,5 +90,28 @@ describe('DataFieldValue', () => {
   it('renders a country with its name', () => {
     const { container } = render(<DataFieldValue field={{ ...field, semanticType: 'country' }} value="FR" />);
     expect(container.textContent).toContain('France');
+  });
+});
+
+describe('DataField', () => {
+  it('shows the value as ingested in raw mode, whitespace included', () => {
+    const { container } = render(
+      <DataVisualisationProvider
+        value={{
+          currency: undefined,
+          country: undefined,
+          preset: undefined,
+          options: undefined,
+          table: undefined,
+          raw: true,
+        }}
+      >
+        <DataField
+          field={{ ...field, dataType: 'Timestamp', semanticType: 'timestamp' }}
+          value=" 2026-12-21T10:00:00.123Z "
+        />
+      </DataVisualisationProvider>,
+    );
+    expect(container.querySelector('#field')?.textContent).toBe(' 2026-12-21T10:00:00.123Z ');
   });
 });

@@ -13,6 +13,8 @@ type DataVisualisationContext = {
   preset: POSSIBLE_PRESET;
   options: DataVisualisationOptions | undefined;
   table: TableModel | undefined;
+  /** Show the values as ingested, without formatting. */
+  raw?: boolean;
 };
 
 const DataVisualisationContext = createContext<DataVisualisationContext>({
@@ -32,6 +34,10 @@ export function useCurrency() {
 
 export function useOptions() {
   return useContext(DataVisualisationContext).options;
+}
+
+export function useRawValues() {
+  return useContext(DataVisualisationContext).raw === true;
 }
 
 // Per-field context — set by DataField, consumed by render functions
