@@ -149,7 +149,7 @@ export function CasesList({
           };
 
           return (
-            <div className="relative flex items-center ps-md">
+            <div className="relative flex items-center gap-xs ps-md">
               {selectable ? (
                 <div
                   className={cn(
@@ -165,6 +165,7 @@ export function CasesList({
                 </div>
               ) : null}
               <CaseStatusBadgeV2 status={row.original.status} variant="icon-only" />
+              {row.original.sarStatus ? <SarStatusBadge status={row.original.sarStatus} /> : null}
             </div>
           );
         },
@@ -240,34 +241,6 @@ export function CasesList({
               renderStatus('wand', 'green', t(`cases:case.review_level.${reviewLevel}`)),
             )
             .otherwise(() => '-');
-        },
-      }),
-      columnHelper.accessor('sarStatus', {
-        id: 'sar',
-        header: t('cases:inbox.heading.sar'),
-        size: 64,
-        minSize: 64,
-        enableSorting: false,
-        enableResizing: false,
-        cell: ({ getValue }) => {
-          const sarStatus = getValue();
-          if (!sarStatus) return null;
-          const label = t(`cases:inbox.tooltip.sar_${sarStatus}`);
-          return (
-            <Tooltip.Default content={label}>
-              <div
-                role="img"
-                aria-label={label}
-                className={cn('flex items-center justify-center size-8 rounded-sm', {
-                  'bg-yellow-background-light text-yellow-primary': sarStatus === 'pending',
-                  'bg-green-background-light text-green-primary': sarStatus === 'filed',
-                  'bg-red-background-light text-red-primary': sarStatus === 'cancelled',
-                })}
-              >
-                <Icon icon={sarStatusIcon[sarStatus]} className="size-5 shrink-0" />
-              </div>
-            </Tooltip.Default>
-          );
         },
       }),
       columnHelper.accessor('createdAt', {
@@ -395,5 +368,26 @@ export function CasesList({
         />
       </StickyComponent>
     </div>
+  );
+}
+
+function SarStatusBadge({ status }: { status: CaseSarStatus }) {
+  const { t } = useTranslation(['cases']);
+  const label = t(`cases:inbox.tooltip.sar_${status}`);
+
+  return (
+    <Tooltip.Default content={label}>
+      <div
+        role="img"
+        aria-label={label}
+        className={cn('flex items-center justify-center size-8 rounded-sm', {
+          'bg-yellow-background-light text-yellow-primary': status === 'pending',
+          'bg-green-background-light text-green-primary': status === 'filed',
+          'bg-red-background-light text-red-primary': status === 'cancelled',
+        })}
+      >
+        <Icon icon={sarStatusIcon[status]} className="size-5 shrink-0" />
+      </div>
+    </Tooltip.Default>
   );
 }
