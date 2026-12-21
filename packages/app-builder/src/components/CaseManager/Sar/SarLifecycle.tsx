@@ -118,7 +118,10 @@ export function SarHistory({
                               })}
                       </span>
                       {summary.receiptReference ? (
-                        <span className="text-grey-secondary font-mono text-xs">{summary.receiptReference}</span>
+                        <span className="text-grey-secondary font-mono text-xs">
+                          {' • '}
+                          {summary.receiptReference}
+                        </span>
                       ) : null}
                       {summary.complementOfId ? (
                         <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />

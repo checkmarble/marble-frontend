@@ -677,6 +677,20 @@ function SarDraftEditor({
       setPendingFocus(null);
     };
 
+    // Radix restarts an opening collapsible's animation a render later, cancelling the first one:
+    // wait until none is left, or the scroll lands short.
+    const focusOnceOpen = (target: HTMLElement, element: HTMLElement | null, control: HTMLElement | null) => {
+      if (cancelled) return;
+      const opening = openingAnimationsAround(target);
+      if (opening.length === 0) {
+        focusTarget(element, control);
+        return;
+      }
+      void Promise.allSettled(opening.map((animation) => animation.finished)).then(() =>
+        focusOnceOpen(target, element, control),
+      );
+    };
+
     // Radix mounts an opened collapsible's content a render later, then slides it open: scrolling earlier lands short.
     const attempt = () => {
       if (cancelled) return;
@@ -688,14 +702,8 @@ function SarDraftEditor({
         frame = requestAnimationFrame(attempt);
         return;
       }
-      const opening = target ? openingAnimationsAround(target) : [];
-      if (opening.length === 0) {
-        focusTarget(element, control);
-        return;
-      }
-      void Promise.allSettled(opening.map((animation) => animation.finished)).then(() => {
-        if (!cancelled) focusTarget(element, control);
-      });
+      if (target) focusOnceOpen(target, element, control);
+      else focusTarget(element, control);
     };
     attempt();
 
