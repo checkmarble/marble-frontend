@@ -16,7 +16,7 @@ import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Tag } from 'ui-design-system';
+import { Button, Card, Switch, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { ExpandableText } from './SarExpandableText';
 import { SarGenerateBlockers } from './SarGenerateBlockers';
@@ -292,11 +292,15 @@ export function DraftBriefingCard({
   schema,
   defaultOpen = true,
   onJumpToField,
+  toReviewOnly,
+  onToReviewOnlyChange,
 }: {
   sar: Sar;
   schema: SarSchema | undefined;
   defaultOpen?: boolean;
   onJumpToField: (path: string) => void;
+  toReviewOnly: boolean;
+  onToReviewOnlyChange: (only: boolean) => void;
 }) {
   const { t } = useTranslation(['sar']);
   const runAction = useSarAction();
@@ -396,6 +400,10 @@ export function DraftBriefingCard({
           </Button>
         ) : null}
       </div>
+      <label className="flex items-center gap-xs text-grey-primary">
+        <Switch checked={toReviewOnly} onCheckedChange={onToReviewOnlyChange} />
+        {t('sar:draft.to_review_filter')}
+      </label>
       {activeLowPath && activeLowLabel ? (
         <div className="border-grey-border bg-surface-card flex flex-col gap-1.5 rounded-md border px-2.5 py-2">
           <div className="flex items-center justify-between gap-xs">

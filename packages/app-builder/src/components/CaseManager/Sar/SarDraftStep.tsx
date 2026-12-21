@@ -49,6 +49,17 @@ import { SarGenerationStatus } from './SarGenerationStatus';
 import { SarLeaveGuard, SarSaveStatusIndicator } from './SarSaveStatus';
 import { SarStructuredContext } from './SarStructuredContext';
 
+/** Filtering or collapsing would unmount a field editor holding unsaved text: refuse and say why. */
+export function useCanHideSarFields(sarId: string): () => boolean {
+  const { t } = useTranslation(['sar']);
+  const client = useQueryClient();
+  return useCallback(() => {
+    if (!hasDirtySarFields(client, sarId)) return true;
+    toast.error(t('sar:save.blocked_by_unsaved'), { id: `sar-edit-${sarId}` });
+    return false;
+  }, [client, sarId, t]);
+}
+
 type DraftStepProps = {
   sar: Sar;
   tab: SarDraftTab;
@@ -57,6 +68,8 @@ type DraftStepProps = {
   onExported: () => void;
   onFixQuestion: (questionId: string) => void;
   onFocusField: (path: string) => void;
+  toReviewOnly: boolean;
+  onToReviewOnlyChange: (only: boolean) => void;
   jobId: string | null;
   onReviewJobStarted: (jobId: string) => void;
   pendingFieldJump: { path: string; nonce: number } | null;
@@ -71,6 +84,8 @@ export function SarDraftStep({
   onExported,
   onFixQuestion,
   onFocusField,
+  toReviewOnly,
+  onToReviewOnlyChange,
   jobId,
   onReviewJobStarted,
   pendingFieldJump,
@@ -90,6 +105,8 @@ export function SarDraftStep({
       onExported={onExported}
       onFixQuestion={onFixQuestion}
       onFocusField={onFocusField}
+      toReviewOnly={toReviewOnly}
+      onToReviewOnlyChange={onToReviewOnlyChange}
       jobId={jobId}
       onReviewJobStarted={onReviewJobStarted}
       pendingFieldJump={pendingFieldJump}
@@ -107,6 +124,8 @@ function SarDraftStepReady({
   onExported,
   onFixQuestion,
   onFocusField,
+  toReviewOnly,
+  onToReviewOnlyChange,
   jobId,
   onReviewJobStarted,
   pendingFieldJump,
@@ -246,6 +265,8 @@ function SarDraftStepReady({
             draft={draft}
             shown={!showContext}
             onFocusField={onFocusField}
+            toReviewOnly={toReviewOnly}
+            onToReviewOnlyChange={onToReviewOnlyChange}
             pendingJump={
               !showContext && effectiveJump && !(narrative && isContextPath(effectiveJump.path)) ? effectiveJump : null
             }
@@ -522,6 +543,8 @@ function SarDraftEditor({
   draft,
   shown,
   onFocusField,
+  toReviewOnly,
+  onToReviewOnlyChange,
   pendingJump,
   onJumpHandled,
 }: {
@@ -530,13 +553,14 @@ function SarDraftEditor({
   draft: SarDraft;
   shown: boolean;
   onFocusField: (path: string) => void;
+  toReviewOnly: boolean;
+  onToReviewOnlyChange: (only: boolean) => void;
   pendingJump: { path: string; nonce: number } | null;
   onJumpHandled: () => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const readOnly = isSarDraftReadOnly(sar);
   const client = useQueryClient();
-  const [toReviewOnly, setToReviewOnly] = useState(false);
   const [issueFilter, setIssueFilter] = useState<SarDraftIssueFilter>('all');
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => client.getQueryData<SarDraftViewState>(viewKey(sar.id))?.collapsed ?? defaultCollapsedSections(draft),
@@ -576,15 +600,7 @@ function SarDraftEditor({
   const fieldIssuesByPath = useMemo(() => collectFieldIssues(draft), [draft]);
   const findItems = useMemo(() => buildDraftFindItems(draft, schema), [draft, schema]);
 
-  const canHideFields = useCallback(() => {
-    if (!hasDirtySarFields(client, sar.id)) return true;
-    toast.error(t('sar:save.blocked_by_unsaved'), { id: `sar-edit-${sar.id}` });
-    return false;
-  }, [client, sar.id, t]);
-
-  const changeReviewFilter = (only: boolean) => {
-    if (!only || canHideFields()) setToReviewOnly(only);
-  };
+  const canHideFields = useCanHideSarFields(sar.id);
 
   const setNodeOpen = useCallback(
     (path: string, open: boolean) => {
@@ -636,13 +652,13 @@ function SarDraftEditor({
     (path: string) => {
       const target = resolveDraftJumpTarget(allFields, schema, path);
       const targetIssues = fieldIssuesByPath.get(target.fieldPath) ?? [];
-      if (toReviewOnly && !target.field?.toReview) setToReviewOnly(false);
+      if (toReviewOnly && !target.field?.toReview) onToReviewOnlyChange(false);
       if (issueFilter !== 'all' && !matchesFieldIssueFilter(targetIssues, issueFilter)) setIssueFilter('all');
       openAncestors(target.fieldPath);
       if (target.field) setActiveField(target.field.path);
       setPendingFocus({ path: target.fieldPath, controlId: target.controlId, mode: 'jump' });
     },
-    [allFields, fieldIssuesByPath, issueFilter, openAncestors, schema, toReviewOnly],
+    [allFields, fieldIssuesByPath, issueFilter, onToReviewOnlyChange, openAncestors, schema, toReviewOnly],
   );
 
   useEffect(() => {
@@ -1027,7 +1043,7 @@ function SarDraftEditor({
         enabled: !!visibleActive,
       },
       { hotkey: 'Shift+A', action: clearSelection, enabled: selected.length > 0 },
-      { hotkey: 'T', action: () => changeReviewFilter(!toReviewOnly) },
+      { hotkey: 'T', action: () => onToReviewOnlyChange(!toReviewOnly) },
       { hotkey: { key: '/' }, action: () => document.getElementById(SAR_DRAFT_FIND_ID)?.focus() },
     ],
     shown,
@@ -1050,7 +1066,7 @@ function SarDraftEditor({
           onAcceptSelection={() => void acceptSelection()}
           onClearSelection={clearSelection}
           toReviewOnly={toReviewOnly}
-          onToReviewOnlyChange={changeReviewFilter}
+          onToReviewOnlyChange={onToReviewOnlyChange}
           issueFilter={issueFilter}
           onToggleIssueFilter={handleToggleIssueFilter}
           highConfidenceCount={highConfidence.length}
