@@ -557,7 +557,8 @@ export type SarTransition = {
   action: SarAction;
   from: SarStatus;
   to: SarStatus;
-  actorId: string;
+  /** Null when the user who made the transition was deleted. */
+  actorId: string | null;
   createdAt: string;
   note: string | null;
   exportId: string | null;

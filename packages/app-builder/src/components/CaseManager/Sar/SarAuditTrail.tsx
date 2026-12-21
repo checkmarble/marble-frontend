@@ -7,10 +7,10 @@ import {
   type SarAuditFilter,
   type SarAuditKind,
   sarAuditStepSummaries,
-} from '@app-builder/models/sar-agent';
+} from '@app-builder/models/sar-case-agent';
 import { sarPathLabel } from '@app-builder/models/sar-draft';
 import { type SarSchema } from '@app-builder/models/sar-schema';
-import { useSarAuditTrailQuery } from '@app-builder/queries/sar/agent';
+import { useSarAuditTrailQuery } from '@app-builder/queries/sar/case-agent';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { exhaustiveUnionList } from '@app-builder/utils/types';
 import { type ParseKeys } from 'i18next';

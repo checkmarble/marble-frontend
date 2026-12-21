@@ -1,4 +1,5 @@
 import { type CaseClient, type CaseStatus } from '@app-builder/models/cases';
+import { getObjectName } from '@app-builder/models/data-model';
 import { useDataModel } from '@app-builder/services/data/data-model';
 import { fromSUUIDtoUUID } from '@app-builder/utils/short-uuid';
 import { Link, useMatch } from '@tanstack/react-router';
@@ -6,9 +7,7 @@ import { type FeatureAccessLevelDto } from 'marble-api/generated/feature-access-
 import { useTranslation } from 'react-i18next';
 import { Button, Tabs, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { getObjectName, ManageClientsPanel } from './ManageClientsPanel';
-
-export { getObjectName } from './ManageClientsPanel';
+import { ManageClientsPanel } from './ManageClientsPanel';
 
 type PivotTabsProps = {
   clients: CaseClient[];

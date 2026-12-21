@@ -6,7 +6,7 @@ import {
   type SarQuestion,
   sarObjectKey,
 } from '@app-builder/models/sar';
-import { sarPrefillBriefing } from '@app-builder/models/sar-agent';
+import { sarPrefillBriefing } from '@app-builder/models/sar-case-agent';
 import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
 import { useStartSarPrefillMutation } from '@app-builder/queries/sar/generate';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';

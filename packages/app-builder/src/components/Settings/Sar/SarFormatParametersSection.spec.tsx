@@ -1,12 +1,10 @@
 import { adaptSarFormatParameters } from '@app-builder/models/sar';
-import settingsIncompleteDto from '@app-builder/models/sar-fixtures/settings.incomplete.json';
-import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
+import { settingsIncompleteDto, specDto } from '@app-builder/models/sar-fixtures';
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { getSarFormatParametersFn, getSarSchemaFn, putSarFormatParametersFn } from '@app-builder/server-fns/sar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
-import { type SarFormatSettingsDto, type SarSpecDto } from 'marble-api';
 import toast, { Toaster } from 'react-hot-toast';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SarFormatParametersSection } from './SarFormatParametersSection';
@@ -39,9 +37,9 @@ afterEach(() => {
 });
 
 it('tracks a required error with the field value and skips the success toast when a filled one is cleared', async () => {
-  const dto = settingsIncompleteDto as SarFormatSettingsDto;
+  const dto = settingsIncompleteDto;
   const { 'organisme.libelle': _libelle, ...values } = dto.values;
-  vi.mocked(getSarSchemaFn).mockResolvedValue(adaptSarSchema(specDto as SarSpecDto));
+  vi.mocked(getSarSchemaFn).mockResolvedValue(adaptSarSchema(specDto));
   vi.mocked(getSarFormatParametersFn).mockResolvedValue(adaptSarFormatParameters(dto));
   vi.mocked(putSarFormatParametersFn).mockResolvedValue({
     formatParameters: adaptSarFormatParameters({

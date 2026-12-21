@@ -35,21 +35,19 @@ import { useSarNavigation } from './useSarNavigation';
 export type SarTabSearch = { step: SarStep; tab?: SarDraftTab; sar?: string } & SarInputsPlace;
 
 type SarTabProps = {
-  caseId: string;
   dataModel: DataModel;
   search: SarTabSearch;
   onSearchChange: (search: SarTabSearch) => void;
   onGoToCase: () => void;
   canEditFormatParameters: boolean;
-  caseDetail?: CaseDetail;
+  caseDetail: CaseDetail;
   caseClients?: CaseClient[];
-  inboxName?: string;
+  inboxName: string;
   /** Refreshes the case (header, list entry, timeline) after a SAR transition. */
   onCaseChanged?: () => void;
 };
 
 export function SarTab({
-  caseId,
   dataModel,
   search,
   onSearchChange,
@@ -62,7 +60,7 @@ export function SarTab({
 }: SarTabProps) {
   const { t } = useTranslation(['sar', 'common']);
   const { lifecycle } = useSarCapabilities();
-  const caseSarsQuery = useCaseSarsQuery(caseId);
+  const caseSarsQuery = useCaseSarsQuery(caseDetail.id);
 
   if (caseSarsQuery.isPending) return <SarSkeleton />;
   if (caseSarsQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
@@ -130,17 +128,13 @@ export function SarTab({
             <p className="text-grey-secondary text-s">
               {history.length > 0 ? t('sar:history.no_current') : t('sar:empty')}
             </p>
-            {caseDetail ? (
-              <CreateSarPopover
-                caseId={caseId}
-                caseName={caseDetail.name}
-                inboxName={inboxName ?? ''}
-                onCreated={() => {
-                  onSearchChange({ step: 'inputs' });
-                  onCaseChanged?.();
-                }}
-              />
-            ) : null}
+            <CreateSarPopover
+              targetCase={{ id: caseDetail.id, name: caseDetail.name, inboxName }}
+              onCreated={() => {
+                onSearchChange({ step: 'inputs' });
+                onCaseChanged?.();
+              }}
+            />
           </div>
         ) : null}
         {workspace}
@@ -180,7 +174,7 @@ function SarWorkspace({
   canEditFormatParameters,
   caseDetail,
   caseClients,
-}: Omit<SarTabProps, 'caseId' | 'inboxName' | 'onCaseChanged'> & {
+}: Omit<SarTabProps, 'inboxName' | 'onCaseChanged'> & {
   sarId: string;
   hasCurrentSar: boolean;
   onComplementCreated: (created: Sar) => void;

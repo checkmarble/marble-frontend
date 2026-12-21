@@ -1,4 +1,4 @@
-import { CaseEventType } from '@app-builder/models/cases';
+import { CaseEventType, SAR_DECLARATION_EVENT_TYPES } from '@app-builder/models/cases';
 
 export const CASE_EVENT_CATEGORIES = ['case_review_action', 'case_assignation', 'sar_related', 'others'] as const;
 
@@ -22,12 +22,7 @@ export const CASE_EVENT_CATEGORY_TO_EVENTS_MAPPING = {
     'sar_deleted',
     'sar_status_changed',
     'sar_file_uploaded',
-    'sar_declaration_created',
-    'sar_declaration_sent_for_review',
-    'sar_declaration_recalled',
-    'sar_declaration_sent_back',
-    'sar_declaration_filed',
-    'sar_declaration_cancelled',
+    ...SAR_DECLARATION_EVENT_TYPES,
   ],
   case_review_action: [
     'comment_added',

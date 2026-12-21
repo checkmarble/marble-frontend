@@ -1,6 +1,6 @@
-import { type SarFactSchemaDto, type SarSpecDto } from 'marble-api';
+import { type SarFactSchemaDto } from 'marble-api';
 import { describe, expect, it } from 'vitest';
-import specDto from './sar-fixtures/spec.tracfin.json';
+import { factSchemaDto, specDto } from './sar-fixtures';
 import {
   adaptSarFactSchema,
   adaptSarSchema,
@@ -10,7 +10,7 @@ import {
   type SarSchemaNode,
 } from './sar-schema';
 
-const schema = adaptSarSchema(specDto as SarSpecDto);
+const schema = adaptSarSchema(specDto);
 
 function nodeAt(template: string): SarSchemaNode {
   const found = schema.nodes[template];
@@ -295,6 +295,49 @@ describe('adaptSarFactSchema', () => {
       minLength: 2,
       maxLength: 200,
     });
+  });
+});
+
+describe('Fact schema parity with the format spec', () => {
+  // `fact-schema.tracfin.json` is `json.Marshal(core.BuildSchema(spec))` from marble-backend for TRACFIN 1.4.0, the
+  // body of `GET /sar-formats/{format_key}/fact-schema`. Regenerate it whenever the backend schema changes.
+  const facts = adaptSarFactSchema(factSchemaDto);
+  // The Fact schema gives a relation category only the category codes; the format spec lists every TLP code there.
+  const categoryOnly = (template: string) => template.endsWith('.typeRelation[].categorieRelation');
+
+  const shape = (field: SarSchemaField, withCodes: boolean) => ({
+    template: field.template,
+    type: field.type,
+    repeatable: field.repeatable,
+    required: field.required,
+    maxItems: field.maxItems,
+    maxLength: field.maxLength,
+    refTargets: field.refTargets,
+    otherPrecision: field.otherPrecision,
+    precisionOf: field.precisionOf,
+    unknown: field.codeList?.unknown?.code ?? null,
+    codes: withCodes ? (field.codeList?.codes.map((c) => c.code) ?? null) : undefined,
+    otherCodes: withCodes ? (field.codeList?.otherCodes ?? null) : undefined,
+  });
+
+  it('keeps the sections, their order and every field of the format', () => {
+    expect(facts.formatKey).toBe(schema.formatKey);
+    expect(facts.sections.map((s) => s.template)).toEqual(schema.sections.map((s) => s.template));
+    expect(facts.fields.map((f) => f.template)).toEqual(schema.fields.map((f) => f.template));
+  });
+
+  it('keeps repeats, types, references, constraints, Code lists and the Unknown and Other precision rules', () => {
+    const fromFacts = facts.fields.map((f) => shape(f, !categoryOnly(f.template)));
+    const fromSpec = schema.fields.map((f) => shape(f, !categoryOnly(f.template)));
+    expect(fromFacts).toEqual(fromSpec);
+  });
+
+  it('narrows a relation category to the category codes', () => {
+    const relationCategories = facts.fields.filter((f) => categoryOnly(f.template));
+    expect(relationCategories).toHaveLength(9);
+    for (const field of relationCategories) {
+      expect(field.codeList?.codes.map((c) => c.code)).toEqual(['TLP54', 'TLP53', 'TLP57', 'TLP52', 'TLP55', 'TLP56']);
+    }
   });
 });
 

@@ -41,70 +41,49 @@ function useGuardSarPendingWrites(sar: Sar) {
   };
 }
 
-export function useGenerateSarMutation(sar: Sar) {
-  const generateSar = useServerFn(generateSarFn);
+/** Starts a job once pending writes are flushed and the SAR is not locked, then settles the job write. */
+function useStartSarJobMutation<TVariables = void>(
+  sar: Sar,
+  action: string,
+  start: (variables: TVariables) => Promise<{ job: SarJob } | SarRefusal | undefined>,
+) {
   const guard = useGuardSarPendingWrites(sar);
   const settle = useSettleSarJobWrite(sar);
   return useMutation({
-    mutationKey: ['sar', 'generate', sar.id],
-    mutationFn: async () => {
+    mutationKey: ['sar', action, sar.id],
+    mutationFn: async (variables: TVariables) => {
       if (!(await guard())) return null;
-      return settle(await generateSar({ data: { sarId: sar.id } }));
+      return settle(await start(variables));
     },
   });
+}
+
+export function useGenerateSarMutation(sar: Sar) {
+  const generateSar = useServerFn(generateSarFn);
+  return useStartSarJobMutation(sar, 'generate', () => generateSar({ data: { sarId: sar.id } }));
 }
 
 export function useGenerateSarAnalysisMutation(sar: Sar) {
   const generateSarAnalysis = useServerFn(generateSarAnalysisFn);
-  const guard = useGuardSarPendingWrites(sar);
-  const settle = useSettleSarJobWrite(sar);
-  return useMutation({
-    mutationKey: ['sar', 'generate-analysis', sar.id],
-    mutationFn: async ({ overwrite }: { overwrite: boolean }) => {
-      if (!(await guard())) return null;
-      return settle(await generateSarAnalysis({ data: { sarId: sar.id, overwrite } }));
-    },
-  });
+  return useStartSarJobMutation(sar, 'generate-analysis', ({ overwrite }: { overwrite: boolean }) =>
+    generateSarAnalysis({ data: { sarId: sar.id, overwrite } }),
+  );
 }
 
 export function useResumeSarJobMutation(sar: Sar) {
   const resumeSarJob = useServerFn(resumeSarJobFn);
-  const guard = useGuardSarPendingWrites(sar);
-  const settle = useSettleSarJobWrite(sar);
-  return useMutation({
-    mutationKey: ['sar', 'resume-job', sar.id],
-    mutationFn: async (jobId: string) => {
-      if (!(await guard())) return null;
-      return settle(await resumeSarJob({ data: { jobId } }));
-    },
-  });
+  return useStartSarJobMutation(sar, 'resume-job', (jobId: string) => resumeSarJob({ data: { jobId } }));
 }
 
 export function useStartSarReviewCheckMutation(sar: Sar) {
   const startSarReviewCheck = useServerFn(startSarReviewCheckFn);
-  const guard = useGuardSarPendingWrites(sar);
-  const settle = useSettleSarJobWrite(sar);
-  return useMutation({
-    mutationKey: ['sar', 'review-check', sar.id],
-    mutationFn: async () => {
-      if (!(await guard())) return null;
-      return settle(await startSarReviewCheck({ data: { sarId: sar.id } }));
-    },
-  });
+  return useStartSarJobMutation(sar, 'review-check', () => startSarReviewCheck({ data: { sarId: sar.id } }));
 }
 
 /** The standalone pre-fill suggests Inputs and raises early Questions; the Inputs stay browsable while it runs. */
 export function useStartSarPrefillMutation(sar: Sar) {
   const startSarPrefill = useServerFn(startSarPrefillFn);
-  const guard = useGuardSarPendingWrites(sar);
-  const settle = useSettleSarJobWrite(sar);
-  return useMutation({
-    mutationKey: ['sar', 'prefill', sar.id],
-    mutationFn: async () => {
-      if (!(await guard())) return null;
-      return settle(await startSarPrefill({ data: { sarId: sar.id } }));
-    },
-  });
+  return useStartSarJobMutation(sar, 'prefill', () => startSarPrefill({ data: { sarId: sar.id } }));
 }
 
 /** Stopping keeps what the job already wrote; the SAR and its Inputs are refetched to show it. */
