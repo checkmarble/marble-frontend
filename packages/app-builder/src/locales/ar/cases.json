@@ -344,6 +344,7 @@
   "inbox.tooltip.created": "تاريخ الإنشاء: {{date}}",
   "inbox.tooltip.decision": "",
   "inbox.tooltip.due": "الاستحقاق: {{date}}",
+  "inbox.tooltip.sar_cancelled": "تقرير اشتباه مُلغى",
   "inbox.tooltip.sar_filed": "تقرير اشتباه مُودَع",
   "inbox.tooltip.sar_pending": "تقرير اشتباه قيد الإعداد",
   "include_snoozed": "تضمين المؤجّلة",

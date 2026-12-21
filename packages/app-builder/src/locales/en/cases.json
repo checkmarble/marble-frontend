@@ -344,6 +344,7 @@
   "inbox.tooltip.created": "Created: {{date}}",
   "inbox.tooltip.decision": "Case with alerts",
   "inbox.tooltip.due": "Due: {{date}}",
+  "inbox.tooltip.sar_cancelled": "SAR cancelled",
   "inbox.tooltip.sar_filed": "SAR filed",
   "inbox.tooltip.sar_pending": "SAR in progress",
   "include_snoozed": "Include snoozed",
