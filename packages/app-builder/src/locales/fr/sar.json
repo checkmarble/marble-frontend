@@ -208,6 +208,7 @@
   "draft.structured_context.composed_counter": "Total : {{length}} / {{max}} caractères",
   "draft.structured_context.dismiss_proposal": "Garder l'actuel",
   "draft.structured_context.help": "Vérifiez l'Analyse et les Actions indépendamment. Le serveur compose la sortie du régulateur.",
+  "draft.structured_context.help_analysis_only": "Vérifiez l'Analyse. Le serveur compose la sortie du régulateur.",
   "draft.structured_context.over_limit": "La longueur combinée ({{length}}) dépasse la limite du format de {{max}} caractères.",
   "draft.structured_context.proposal_title": "Proposition du Case Agent · {{section}}",
   "draft.structured_context.revise": "Réviser avec le Case Agent",

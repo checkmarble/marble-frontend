@@ -2714,6 +2714,35 @@ describe('MAR-2547: Documents, Structured context and Complement', () => {
     ).toBe(true);
   });
 
+  it('shows Analysis only when the format has no Actions section', async () => {
+    const sarWithoutActions: Sar = {
+      ...draft,
+      status: 'pending',
+      structuredContext: {
+        analysis: {
+          text: 'Analysis only',
+          draftText: null,
+          origin: 'manual',
+          reviewed: true,
+          humanValue: true,
+          maxLength: 23000,
+          updatedAt: null,
+        },
+        actions: null,
+        composedMaxLength: 23000,
+        composedLength: 13,
+        rewriteSupported: false,
+      },
+    };
+    renderTab({ sar: sarWithoutActions, step: 'draft', tab: 'context', capabilities: BLOCK2_ON });
+
+    const analysisBox = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    expect(analysisBox.value).toBe('Analysis only');
+    expect(screen.queryByRole('textbox', { name: 'common:actions' })).toBeNull();
+    expect(screen.getByText('sar:draft.structured_context.help_analysis_only')).toBeTruthy();
+    expect(screen.getByText('sar:draft.structured_context.composed_counter:13,23000')).toBeTruthy();
+  });
+
   it('edits, saves, accepts and rewrites Analysis and Actions independently and respects read-only', async () => {
     const section = (text: string, maxLength: number) => ({
       text,
@@ -2792,7 +2821,7 @@ describe('MAR-2547: Documents, Structured context and Complement', () => {
       structuredContext: {
         ...afterAnalysis.structuredContext!,
         actions: {
-          ...afterAnalysis.structuredContext!.actions,
+          ...afterAnalysis.structuredContext!.actions!,
           text: 'Account restricted and RFI issued.',
           origin: 'manual',
           humanValue: true,

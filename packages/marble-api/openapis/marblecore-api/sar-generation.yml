@@ -3228,7 +3228,10 @@ components:
         analysis:
           $ref: '#/components/schemas/SarStructuredContextSectionDto'
         actions:
-          $ref: '#/components/schemas/SarStructuredContextSectionDto'
+          description: Null when the format has no Actions section; the analyst then writes the Analysis only.
+          nullable: true
+          allOf:
+            - $ref: '#/components/schemas/SarStructuredContextSectionDto'
         composed_max_length:
           type: integer
           nullable: true

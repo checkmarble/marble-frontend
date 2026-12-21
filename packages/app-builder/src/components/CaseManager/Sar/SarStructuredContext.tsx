@@ -155,7 +155,8 @@ function TwoSectionStructuredContext({
   const legacyAnalysis =
     (sar.inputText.trim() ? sar.inputText : sar.values[field.template]?.value) || sar.narrativeDraft;
   const savedAnalysis = structuredContext.analysis.text || legacyAnalysis;
-  const savedActions = structuredContext.actions.text;
+  const actionsSection = structuredContext.actions;
+  const savedActions = actionsSection?.text ?? '';
   const [lengths, setLengths] = useState<{ analysis: number | null; actions: number | null }>({
     analysis: null,
     actions: null,
@@ -176,7 +177,9 @@ function TwoSectionStructuredContext({
     <section className="flex flex-col gap-lg p-md">
       <div className="flex flex-wrap items-center justify-between gap-sm">
         <Callout color="purple" icon="lightbulb" className="flex-1">
-          {t('sar:draft.structured_context.help')}
+          {actionsSection
+            ? t('sar:draft.structured_context.help')
+            : t('sar:draft.structured_context.help_analysis_only')}
         </Callout>
         {composedMax !== null ? (
           <Tag color={composedOverLimit ? 'red' : 'grey'} size="small">
@@ -203,17 +206,19 @@ function TwoSectionStructuredContext({
         onLengthChange={(len) => setLengths((prev) => ({ ...prev, analysis: len }))}
       />
 
-      <StructuredContextSectionEditor
-        sar={sar}
-        sectionKey="actions"
-        inputId="sar-actions"
-        title={t('common:actions')}
-        hint={t('sar:draft.structured_context.actions_hint')}
-        section={structuredContext.actions}
-        saved={savedActions}
-        rewriteSupported={structuredContext.rewriteSupported}
-        onLengthChange={(len) => setLengths((prev) => ({ ...prev, actions: len }))}
-      />
+      {actionsSection ? (
+        <StructuredContextSectionEditor
+          sar={sar}
+          sectionKey="actions"
+          inputId="sar-actions"
+          title={t('common:actions')}
+          hint={t('sar:draft.structured_context.actions_hint')}
+          section={actionsSection}
+          saved={savedActions}
+          rewriteSupported={structuredContext.rewriteSupported}
+          onLengthChange={(len) => setLengths((prev) => ({ ...prev, actions: len }))}
+        />
+      ) : null}
 
       <SarIssueCallouts issues={generalIssues} />
     </section>
