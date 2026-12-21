@@ -16,7 +16,6 @@ import cc from 'currency-codes';
 import parsePhoneNumber from 'libphonenumber-js/min';
 import { type ComponentType, Fragment, lazy, ReactNode, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isNonNullish } from 'remeda';
 import { match, P } from 'ts-pattern';
 import { Checkbox, cn, formatCountryName } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -34,7 +33,6 @@ import {
   useFieldMetaData,
   useFieldValue,
   useOptions,
-  useRawValues,
 } from './datafield-context';
 
 const MapView = lazy(() => import('./MapView').then((m) => ({ default: m.MapView })));
@@ -45,12 +43,13 @@ const subClassName = 'grid gap-xs px-xs py-2xs border border-grey-border bg-grey
 
 type DataFieldProps = {
   field?: DataModelField;
-  value?: string | number | boolean;
+  /** The value as ingested; non-primitive values render as empty unless `raw` is set. */
+  value?: unknown;
   linkedTo?: string;
   metaData?: MetadataType;
   currency?: string;
-  /** The value as ingested, shown in raw mode. */
-  rawValue?: unknown;
+  /** Show the value as ingested, without formatting. */
+  raw?: boolean;
 };
 
 const FIELD_TYPE_COMPONENTS: Record<VALID_DATA_TYPE, ComponentType> = {
@@ -102,9 +101,9 @@ function RenderFieldComponent({
   );
 }
 
-export function DataField({ field, value, linkedTo, metaData, currency, rawValue = value }: DataFieldProps) {
+export function DataField({ field, value: ingested, linkedTo, metaData, currency, raw = false }: DataFieldProps) {
   const options = useOptions();
-  const raw = useRawValues();
+  const value = toPrimitive(ingested);
   const fieldType = adaptFieldType(
     field?.dataType,
     field?.name,
@@ -128,15 +127,7 @@ export function DataField({ field, value, linkedTo, metaData, currency, rawValue
           {field?.name}
         </label>
         <div id={field?.id} className="min-w-0">
-          {raw ? (
-            <RawValue value={rawValue} />
-          ) : !isNonNullish(value) ? (
-            <EmptyValue />
-          ) : linkedTo ? (
-            <LinkToValue value={`${value}`} linkedTo={linkedTo} />
-          ) : (
-            <FieldRenderer />
-          )}
+          {raw ? <RawValue value={ingested} /> : <FormattedValue linkedTo={linkedTo} />}
         </div>
       </div>
     </DataFieldProvider>
@@ -144,7 +135,12 @@ export function DataField({ field, value, linkedTo, metaData, currency, rawValue
 }
 
 /** The value of a field without its label, for layouts that bring their own (a table cell). */
-export function DataFieldValue({ field, value, currency }: Pick<DataFieldProps, 'field' | 'value' | 'currency'>) {
+export function DataFieldValue({
+  field,
+  value: ingested,
+  currency,
+}: Pick<DataFieldProps, 'field' | 'value' | 'currency'>) {
+  const value = toPrimitive(ingested);
   const fieldType = adaptFieldType(
     field?.dataType,
     field?.name,
@@ -160,7 +156,7 @@ export function DataFieldValue({ field, value, currency }: Pick<DataFieldProps, 
 
   return (
     <DataFieldProvider value={contextValue}>
-      {isNonNullish(value) ? <FieldRenderer /> : <EmptyValue />}
+      {value === undefined ? <EmptyValue /> : <FieldRenderer />}
     </DataFieldProvider>
   );
 }
@@ -273,17 +269,28 @@ function useBooleanValue(): boolean | undefined {
   return typeof value === 'boolean' ? value : value === 'true';
 }
 
-function EmptyValue({ className }: { className?: string }) {
-  return <span className={className}>{'-'}</span>;
+function FormattedValue({ linkedTo }: { linkedTo?: string }) {
+  const value = useFieldValue();
+  if (value === undefined) return <EmptyValue />;
+  if (linkedTo) return <LinkToValue value={`${value}`} linkedTo={linkedTo} />;
+  return <FieldRenderer />;
+}
+
+function toPrimitive(value: unknown): string | number | boolean | undefined {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
+}
+
+function EmptyValue() {
+  return <span>{'-'}</span>;
 }
 
 /** The value as ingested: no formatting, whitespace kept and highlighted so leading or trailing spaces show. */
 function RawValue({ value }: { value: unknown }) {
   if (value === undefined) return <EmptyValue />;
-  if (value === null || value === '')
-    return <span className="text-grey-secondary font-mono">{value === null ? 'null' : '""'}</span>;
+  if (value === null) return <span className="text-grey-secondary font-mono">null</span>;
+  if (value === '') return <span className="text-grey-secondary font-mono">""</span>;
   return (
-    <span className="bg-grey-background-light font-mono whitespace-pre-wrap [overflow-wrap:anywhere]">
+    <span className="bg-grey-background-light font-mono whitespace-pre-wrap">
       {typeof value === 'object' ? JSON.stringify(value) : String(value)}
     </span>
   );
@@ -294,7 +301,7 @@ function CopyableValue({ value, children }: { value: string; children?: ReactNod
   const getCopyToClipboardProps = useGetCopyToClipboard();
   return (
     <span className="group/copy inline-flex max-w-full items-baseline gap-2xs">
-      <span className="min-w-0 [overflow-wrap:anywhere]">{children ?? value}</span>
+      <span className="min-w-0 wrap-anywhere">{children ?? value}</span>
       <button
         type="button"
         className="text-grey-secondary hover:text-grey-primary shrink-0 self-center opacity-0 group-hover/copy:opacity-100 focus-visible:opacity-100"
@@ -462,31 +469,34 @@ function StringFree() {
   return <span>{value}</span>;
 }
 
-function DateBirthdate() {
-  const value = useStringValue();
+function useFormatBirthdate() {
   const formatDateTime = useFormatDateTime();
   const language = useFormatLanguage();
+  return (value: string) => {
+    const date = new Date(value);
+    return { date: formatDateTime(date, { dateStyle: 'short', fullYear: true }), age: formatAge(date, language) };
+  };
+}
+
+function DateBirthdate() {
+  const value = useStringValue();
+  const formatBirthdate = useFormatBirthdate();
   if (!value) return <EmptyValue />;
-  const date = new Date(value);
+  const { date, age } = formatBirthdate(value);
   return (
     <span>
-      {formatDateTime(date, { dateStyle: 'short', fullYear: true })}
-      <span className="text-grey-secondary">{` (${formatAge(date, language)})`}</span>
+      {date}
+      <span className="text-grey-secondary">{` (${age})`}</span>
     </span>
   );
 }
 
 export function DateBirthdateComponent({ value, compact = false }: { value: string; compact?: boolean }) {
-  const formatDateTime = useFormatDateTime();
-  const language = useFormatLanguage();
-  const date = new Date(value);
-  const age = formatAge(date, language);
+  const { date, age } = useFormatBirthdate()(value);
   return (
     <span className="inline-flex items-center gap-xs">
       <span className="text-grey-secondary text-xs">{age}</span>
-      <span className={codeClassName(`text-sm ${compact ? 'py-0' : ''}`)}>
-        {formatDateTime(date, { dateStyle: 'short', fullYear: true })}
-      </span>
+      <span className={codeClassName(`text-sm ${compact ? 'py-0' : ''}`)}>{date}</span>
     </span>
   );
 }
@@ -745,7 +755,7 @@ function ExpandButton({ isOpen, onClick, children }: { isOpen: boolean; onClick:
     <button
       type="button"
       aria-expanded={isOpen}
-      className="hover:text-purple-primary inline-flex w-fit cursor-pointer items-baseline gap-2xs text-start [overflow-wrap:anywhere]"
+      className="hover:text-purple-primary inline-flex w-fit cursor-pointer items-baseline gap-2xs text-start wrap-anywhere"
       onClick={onClick}
     >
       <span>{children}</span>

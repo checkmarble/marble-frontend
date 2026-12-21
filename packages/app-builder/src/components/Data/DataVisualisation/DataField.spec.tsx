@@ -2,7 +2,6 @@ import type { DataModelField } from '@app-builder/models/data-model';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DataField, DataFieldValue } from './DataField';
-import { DataVisualisationProvider } from './datafield-context';
 
 vi.mock('@app-builder/utils/format', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@app-builder/utils/format')>();
@@ -96,21 +95,11 @@ describe('DataFieldValue', () => {
 describe('DataField', () => {
   it('shows the value as ingested in raw mode, whitespace included', () => {
     const { container } = render(
-      <DataVisualisationProvider
-        value={{
-          currency: undefined,
-          country: undefined,
-          preset: undefined,
-          options: undefined,
-          table: undefined,
-          raw: true,
-        }}
-      >
-        <DataField
-          field={{ ...field, dataType: 'Timestamp', semanticType: 'timestamp' }}
-          value=" 2026-12-21T10:00:00.123Z "
-        />
-      </DataVisualisationProvider>,
+      <DataField
+        raw
+        field={{ ...field, dataType: 'Timestamp', semanticType: 'timestamp' }}
+        value=" 2026-12-21T10:00:00.123Z "
+      />,
     );
     expect(container.querySelector('#field')?.textContent).toBe(' 2026-12-21T10:00:00.123Z ');
   });
