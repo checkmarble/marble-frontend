@@ -344,6 +344,7 @@
   "inbox.tooltip.created": "Créé : {{date}}",
   "inbox.tooltip.decision": "",
   "inbox.tooltip.due": "Échéance : {{date}}",
+  "inbox.tooltip.sar_cancelled": "SAR annulée",
   "inbox.tooltip.sar_filed": "SAR transmise",
   "inbox.tooltip.sar_pending": "SAR en cours",
   "include_snoozed": "Inclure les investigations en attente",

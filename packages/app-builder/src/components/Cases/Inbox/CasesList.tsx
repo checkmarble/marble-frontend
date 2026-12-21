@@ -2,7 +2,7 @@ import { CaseDueDateUrgencyTag } from '@app-builder/components/Cases/CaseDueDate
 import { TagPreview } from '@app-builder/components/Tags/TagPreview';
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import { SelectionProps } from '@app-builder/hooks/useTanstackTableListSelection';
-import { Case } from '@app-builder/models/cases';
+import { Case, CaseSarStatus } from '@app-builder/models/cases';
 import { useOrganizationTags } from '@app-builder/services/organization/organization-tags';
 import { isUnsetTimestamp } from '@app-builder/utils/datetime';
 import { formatDateRelative, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
@@ -14,7 +14,7 @@ import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import type { MarbleTableFeatures } from 'ui-design-system';
 import { Checkbox, cn, StickyComponent, Table, Tag, TagProps, Tooltip, useTable } from 'ui-design-system';
-import { Icon } from 'ui-icons';
+import { Icon, type IconName } from 'ui-icons';
 import { CaseStatusBadgeV2 } from '../CaseStatus';
 import { AssignedContributors } from './AssignedContributors';
 import { PaginationRow, SuccessCasesQuery } from './PaginationRow';
@@ -31,6 +31,12 @@ type CasesListProps = {
 } & SelectionProps<Case>;
 
 const columnHelper = createColumnHelper<MarbleTableFeatures, Case>();
+
+const sarStatusIcon: Record<CaseSarStatus, IconName> = {
+  pending: 'status-pending',
+  filed: 'tick',
+  cancelled: 'cross',
+};
 
 export function CasesList({
   sorting,
@@ -255,9 +261,10 @@ export function CasesList({
                 className={cn('flex items-center justify-center size-8 rounded-sm', {
                   'bg-yellow-background-light text-yellow-primary': sarStatus === 'pending',
                   'bg-green-background-light text-green-primary': sarStatus === 'filed',
+                  'bg-red-background-light text-red-primary': sarStatus === 'cancelled',
                 })}
               >
-                <Icon icon={sarStatus === 'pending' ? 'status-pending' : 'tick'} className="size-5 shrink-0" />
+                <Icon icon={sarStatusIcon[sarStatus]} className="size-5 shrink-0" />
               </div>
             </Tooltip.Default>
           );
