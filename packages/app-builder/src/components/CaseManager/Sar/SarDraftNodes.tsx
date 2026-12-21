@@ -1,4 +1,4 @@
-import { type SarIssue, type SarTodo, type SarValue, sarFormatFamily } from '@app-builder/models/sar';
+import { type SarIssue, type SarValue, sarFormatFamily } from '@app-builder/models/sar';
 import {
   hasSarDraftToReview,
   isSarValueReviewable,
@@ -12,43 +12,32 @@ import {
   sarItemHasToReview,
   sarItemLabel,
   sarPathFromTemplate,
-  sarPathLabel,
-  sarRefSelectOptions,
   sarValueStatus,
 } from '@app-builder/models/sar-draft';
 import { type SarCodeList } from '@app-builder/models/sar-schema';
 import { type ParseKeys } from 'i18next';
-import { Fragment, type ReactNode, useMemo, useRef, useState } from 'react';
+import { Fragment, type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, cn, Input, Separator, Tag, type TagProps, Typo } from 'ui-design-system';
+import { Button, cn, Separator, Tag, type TagProps, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarCollapsible, useSarStickyScrollMargin } from './SarCollapsible';
-import {
-  type SarDraftIssueFilter,
-  sarDraftDomId,
-  sarDraftInputDomId,
-  sarDraftPrecisionDomId,
-  useSarDraft,
-} from './SarDraftContext';
-import { SarFieldInput, SarMultiCodeInput } from './SarFieldInput';
+import { type SarDraftIssueFilter, sarDraftDomId, sarDraftInputDomId, useSarDraft } from './SarDraftContext';
+import { confidenceKey, IssueList, TodoList, ValueDetails } from './SarDraftRowDetails';
+import { AcceptRejectButtons, PrecisionInput, RowEditor } from './SarDraftRowEditor';
+import { SarMultiCodeInput } from './SarFieldInput';
+import { matchesFieldIssueFilter } from './sarDraftReview';
 import { useSarEditGuard } from './useSarEditGuard';
-
-function matchesIssueFilter(issues: SarIssue[], filter: SarDraftIssueFilter): boolean {
-  if (filter === 'all') return true;
-  if (filter === 'blocking') return issues.some((issue) => issue.severity === 'blocking');
-  return issues.some((issue) => issue.severity === 'warning');
-}
 
 function rowMatchesFilter(row: SarDraftRow, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
   if (toReviewOnly && !row.toReview) return false;
-  return matchesIssueFilter(row.issues, issueFilter);
+  return matchesFieldIssueFilter(row.issues, issueFilter);
 }
 
 function itemMatchesFilter(item: SarDraftItem, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
   if (toReviewOnly && !sarItemHasToReview(item)) return false;
   if (issueFilter === 'all') return true;
   return (
-    matchesIssueFilter(item.issues, issueFilter) ||
+    matchesFieldIssueFilter(item.issues, issueFilter) ||
     item.children.some((child) => nodeMatchesFilter(child, toReviewOnly, issueFilter))
   );
 }
@@ -56,8 +45,8 @@ function itemMatchesFilter(item: SarDraftItem, toReviewOnly: boolean, issueFilte
 function nodeMatchesFilter(node: SarDraftNode, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
   if (toReviewOnly && !hasSarDraftToReview(node)) return false;
   if (issueFilter === 'all') return true;
-  if (matchesIssueFilter(node.issues, issueFilter)) return true;
-  if (node.kind === 'field') return node.rows.some((row) => matchesIssueFilter(row.issues, issueFilter));
+  if (matchesFieldIssueFilter(node.issues, issueFilter)) return true;
+  if (node.kind === 'field') return node.rows.some((row) => matchesFieldIssueFilter(row.issues, issueFilter));
   if (node.kind === 'group') return node.children.some((child) => nodeMatchesFilter(child, toReviewOnly, issueFilter));
   return node.items.some((item) => itemMatchesFilter(item, toReviewOnly, issueFilter));
 }
@@ -262,20 +251,6 @@ const statusTag = {
   cleared: { key: 'sar:draft.status.cleared', color: 'grey' },
   empty: null,
 } as const satisfies Record<SarValueStatus, { key: ParseKeys<['sar']>; color: TagProps['color'] } | null>;
-
-const confidenceKey = {
-  high: 'sar:draft.confidence.high',
-  medium: 'sar:draft.confidence.medium',
-  low: 'sar:draft.confidence.low',
-} as const satisfies Record<NonNullable<SarValue['confidence']>, ParseKeys<['sar']>>;
-
-const originKey = {
-  llm: 'sar:draft.origin.llm',
-  mapping: 'sar:draft.origin.mapping',
-  org_setting: 'sar:draft.origin.org_setting',
-  computed: 'sar:draft.origin.computed',
-  manual: 'sar:draft.origin.manual',
-} as const satisfies Record<SarValue['origin'], ParseKeys<['sar']>>;
 
 function SarDraftRowView({ row }: { row: SarDraftRow }) {
   const { t } = useTranslation(['sar']);
@@ -616,392 +591,4 @@ function StatusTag({ status, value }: { status: SarValueStatus; value: SarValue 
       {t(tag.key)}
     </Tag>
   ) : null;
-}
-
-/** Accept, or reject: clearing a value, or removing the values of a multi-select. */
-function AcceptRejectButtons({
-  paths,
-  label,
-  rejectsByRemoving = false,
-}: {
-  paths: string[];
-  label: string;
-  rejectsByRemoving?: boolean;
-}) {
-  const { t } = useTranslation(['sar']);
-  const draft = useSarDraft();
-  return (
-    <>
-      <Button variant="primary" size="small" onClick={() => void draft.accept(paths)}>
-        <Icon icon="tick" className="size-4" />
-        {t('sar:draft.value.accept')}
-      </Button>
-      <Button
-        variant="secondary"
-        mode="icon"
-        size="small"
-        aria-label={t('sar:draft.value.reject', { label })}
-        onClick={() => {
-          void (rejectsByRemoving ? draft.removeValues(paths) : draft.reject(paths));
-        }}
-      >
-        <Icon icon="cross" className="size-4" />
-      </Button>
-    </>
-  );
-}
-
-function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
-  const { t } = useTranslation(['sar']);
-  const { schema, sar, write, jumpTo, preview, resetCounts, dropFailedWrites } = useSarDraft();
-  const { field, precision } = row;
-  const current = row.value?.value ?? '';
-  // A refusal reloads the SAR before the write resolves: roll back to that, not to this render.
-  const currentRef = useRef(current);
-  currentRef.current = current;
-  const ownPaths = precision ? [row.path, precision.path] : [row.path];
-  const resetCount = resetCounts.get(row.path) ?? 0;
-
-  const [prevCurrent, setPrevCurrent] = useState(current);
-  const [prevResetCount, setPrevResetCount] = useState(resetCount);
-  const [text, setText] = useState(current);
-  const [code, setCode] = useState(current);
-
-  if (resetCount !== prevResetCount) {
-    setPrevResetCount(resetCount);
-    setPrevCurrent(current);
-    setText(current);
-    setCode(current);
-  } else if (current !== prevCurrent) {
-    setPrevCurrent(current);
-    if (text === prevCurrent) setText(current);
-    if (code === prevCurrent) setCode(current);
-  }
-
-  const otherCodes = field.codeList?.otherCodes ?? [];
-  const needsPrecision = precision !== null && otherCodes.includes(code);
-  const refItemLabel = field.refTargets.length > 0 && current ? sarItemLabel(schema, sar, current) : null;
-  const badDate = field.type === 'date' && text !== '' && !SAR_DATE_PATTERN.test(text);
-  const choosesOnChange = field.codeList !== null || field.type === 'boolean' || field.type === 'ref';
-
-  const hasPendingText = !choosesOnChange && text !== current;
-  const hasPendingOtherCode = needsPrecision && code !== current;
-  useSarEditGuard(hasPendingText || hasPendingOtherCode);
-
-  const commitChoice = (next: string) => {
-    setCode(next);
-    if (precision && otherCodes.includes(next)) return; // waits for its precision
-    const writes = [{ path: row.path, value: next }];
-    // A repeatable field shares its precision with its other values, which may still need it.
-    if (precision && !field.repeatable && (precision.value?.value ?? '') !== '') {
-      writes.push({ path: precision.path, value: '' });
-    }
-    if (next === current && writes.length === 1) {
-      dropFailedWrites(ownPaths);
-      return;
-    }
-    void write(writes).then((ok) => {
-      if (!ok) setCode((shown) => (shown === next ? currentRef.current : shown));
-    });
-  };
-
-  return (
-    <div className="flex flex-col gap-xs">
-      <div className="flex items-center gap-xs">
-        <div className="min-w-0 flex-1">
-          <SarFieldInput
-            id={sarDraftInputDomId(row.path)}
-            size="medium"
-            field={field}
-            value={choosesOnChange ? code : text}
-            invalid={badDate || row.issues.some((i) => i.severity === 'blocking')}
-            disabled={!editable}
-            placeholder={field.required ? t('sar:field.missing_placeholder') : undefined}
-            refOptions={field.type === 'ref' ? sarRefSelectOptions(schema, sar, field.refTargets) : undefined}
-            onChange={choosesOnChange ? commitChoice : setText}
-            onCommit={() => {
-              if (text === current) dropFailedWrites([row.path]);
-              else if (!badDate) void write([{ path: row.path, value: text }]);
-            }}
-          />
-        </div>
-        {badDate ? (
-          <Tag color="red" size="small">
-            {t('sar:draft.value.date_format')}
-          </Tag>
-        ) : null}
-        {refItemLabel ? (
-          <>
-            <Button
-              variant="secondary"
-              mode="icon"
-              size="small"
-              aria-label={t('sar:draft.reference.go_to', { label: refItemLabel })}
-              onClick={() => jumpTo(current)}
-            >
-              <Icon icon="arrow-right" className="size-4" />
-            </Button>
-            {(sar.itemSources[current] ?? []).slice(0, 1).map((source) => (
-              <Button
-                key={`${source.table}/${source.objectId}`}
-                variant="secondary"
-                mode="icon"
-                size="small"
-                aria-label={t('sar:draft.reference.preview', { label: refItemLabel })}
-                onClick={() => preview(source)}
-              >
-                <Icon icon="eye" className="size-4" />
-              </Button>
-            ))}
-          </>
-        ) : null}
-      </div>
-      {needsPrecision && precision ? (
-        <PrecisionInput
-          precision={precision}
-          editable={editable}
-          hasPendingCode={hasPendingOtherCode}
-          onSave={(precisionText) =>
-            write([
-              { path: row.path, value: code },
-              { path: precision.path, value: precisionText },
-            ])
-          }
-        />
-      ) : null}
-    </div>
-  );
-}
-
-const SAR_DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
-
-function PrecisionInput({
-  precision,
-  editable,
-  hasPendingCode = false,
-  onSave,
-}: {
-  precision: NonNullable<SarDraftRow['precision']>;
-  editable: boolean;
-  hasPendingCode?: boolean;
-  onSave: (text: string) => Promise<boolean>;
-}) {
-  const { t } = useTranslation(['sar']);
-  const { resetCounts } = useSarDraft();
-  const serverText = precision.value?.value ?? '';
-  const resetCount = resetCounts.get(precision.path) ?? 0;
-
-  const [prevServerText, setPrevServerText] = useState(serverText);
-  const [prevResetCount, setPrevResetCount] = useState(resetCount);
-  const [text, setText] = useState(serverText);
-  const [saving, setSaving] = useState(false);
-
-  if (resetCount !== prevResetCount) {
-    setPrevResetCount(resetCount);
-    setPrevServerText(serverText);
-    setText(serverText);
-  } else if (serverText !== prevServerText) {
-    setPrevServerText(serverText);
-    if (text === prevServerText) setText(serverText);
-  }
-
-  const empty = text.trim() === '';
-  const dirty = text !== serverText || hasPendingCode;
-  useSarEditGuard(dirty, { flush: () => (empty ? Promise.resolve('incomplete') : onSave(text)) });
-
-  const handleSave = () => {
-    if (!editable || empty || saving) return;
-    setSaving(true);
-    void onSave(text).finally(() => setSaving(false));
-  };
-  const reviewable = isSarValueReviewable(precision.value);
-
-  return (
-    <div className="flex flex-col gap-xs">
-      <div className="flex flex-wrap items-end gap-sm">
-        <label className="flex min-w-0 flex-1 flex-col gap-xs text-xs">
-          <span>{t('sar:draft.precision.label', { label: precision.field.label })}</span>
-          <Input
-            id={sarDraftPrecisionDomId(precision.path)}
-            size="medium"
-            aria-required
-            aria-invalid={empty}
-            borderColor={empty ? 'redfigma-47' : 'greyfigma-90'}
-            value={text}
-            disabled={!editable || saving}
-            maxLength={precision.field.maxLength ?? undefined}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSave();
-            }}
-          />
-        </label>
-        {editable && reviewable && !dirty ? (
-          <AcceptRejectButtons paths={[precision.path]} label={precision.field.label} />
-        ) : (
-          <Button variant="primary" size="small" disabled={!editable || empty || saving} onClick={handleSave}>
-            {t('sar:draft.precision.save')}
-          </Button>
-        )}
-      </div>
-      {empty ? <span className="text-xs text-red-primary">{t('sar:draft.precision.required')}</span> : null}
-    </div>
-  );
-}
-
-function ValueDetails({ value }: { value: SarValue }) {
-  const { t } = useTranslation(['sar']);
-  return (
-    <dl className="bg-grey-background-light grid grid-cols-[auto_1fr] gap-x-md gap-y-xs rounded-md p-sm text-xs">
-      <dt className="text-grey-secondary">{t('sar:draft.details.origin')}</dt>
-      <dd>{t(originKey[value.origin])}</dd>
-      {value.confidence ? (
-        <>
-          <dt className="text-grey-secondary">{t('sar:draft.details.confidence')}</dt>
-          <dd>{t(confidenceKey[value.confidence])}</dd>
-        </>
-      ) : null}
-      {value.justification ? (
-        <>
-          <dt className="text-grey-secondary">{t('sar:draft.details.justification')}</dt>
-          <dd>{value.justification}</dd>
-        </>
-      ) : null}
-      {value.sources.length > 0 ? (
-        <>
-          <dt className="text-grey-secondary">{t('sar:draft.details.sources')}</dt>
-          <dd>
-            <ul className="flex flex-col">
-              {value.sources.map((s) => (
-                <li key={`${s.table}/${s.objectId}/${s.field}`}>
-                  {t('sar:draft.details.source', {
-                    table: s.table,
-                    id: s.objectId,
-                    field: s.field,
-                    raw: s.rawValue,
-                  })}
-                </li>
-              ))}
-            </ul>
-          </dd>
-        </>
-      ) : null}
-      {value.computation ? (
-        <>
-          <dt className="text-grey-secondary">{t('sar:draft.details.computation')}</dt>
-          <dd>{value.computation.name}</dd>
-        </>
-      ) : null}
-    </dl>
-  );
-}
-
-function IssueList({ issues, editAt = [] }: { issues: SarIssue[]; editAt?: string[] }) {
-  const { t } = useTranslation(['sar']);
-  const { schema, sar, jumpTo } = useSarDraft();
-  if (issues.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-xs">
-      {issues.map((issue) => (
-        <li
-          key={`${issue.path}/${issue.code}`}
-          className={cn('text-xs', issue.severity === 'blocking' ? 'text-red-primary' : 'text-orange-primary')}
-        >
-          <span className="font-medium">
-            {issue.severity === 'blocking' ? t('sar:draft.issue.blocking') : t('sar:draft.issue.warning')}
-          </span>{' '}
-          {issue.message}
-          {editAt.length > 0 ? (
-            <span className="ms-xs inline-flex flex-wrap items-center gap-x-xs">
-              <span className="text-grey-secondary">{t('sar:draft.issue.edit_in')}</span>
-              {editAt.map((path) => {
-                const label = sarPathLabel(schema, sar, path);
-                return (
-                  <button
-                    key={path}
-                    type="button"
-                    className="font-medium text-purple-primary hover:underline"
-                    aria-label={t('sar:draft.reference.go_to', { label })}
-                    onClick={() => jumpTo(path)}
-                  >
-                    {label}
-                  </button>
-                );
-              })}
-            </span>
-          ) : null}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-function TodoList({ todos }: { todos: SarTodo[] }) {
-  if (todos.length === 0) return null;
-  return (
-    <ul className="flex flex-col gap-xs">
-      {todos.map((todo) =>
-        todo.questionId !== null ? (
-          <QuestionCard key={todo.questionId} todo={todo} questionId={todo.questionId} />
-        ) : (
-          <li key={`${todo.kind}/${todo.message}`} className="text-xs text-purple-primary">
-            {todo.message}
-          </li>
-        ),
-      )}
-    </ul>
-  );
-}
-
-/** A Case Agent Question, answered by choosing one of its ready-made options. */
-function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string }) {
-  const { t } = useTranslation(['sar']);
-  const { questions, readOnly, chooseOption } = useSarDraft();
-  const [choosing, setChoosing] = useState(false);
-  const question = questions.get(questionId);
-  const blocking = question?.blocking ?? todo.severity === 'blocking';
-
-  return (
-    <li
-      aria-label={t('sar:draft.question.label')}
-      data-sar-question
-      className="border-purple-primary bg-purple-background-light flex flex-col gap-sm rounded-md border p-sm"
-    >
-      <div className="flex items-center gap-xs">
-        <Tag color="purple" size="small">
-          <Icon icon="helpcenter" className="size-3.5" />
-          {t('sar:draft.question.label')}
-        </Tag>
-        {blocking ? (
-          <Tag color="red" size="small">
-            {t('sar:draft.question.blocking')}
-          </Tag>
-        ) : null}
-      </div>
-      <p className="text-s">{question?.text ?? todo.message}</p>
-      {question && question.options.length > 0 ? (
-        <div className="flex flex-wrap gap-xs">
-          {question.options.map((option, index) => (
-            <Button
-              key={option.label}
-              variant="primary"
-              appearance="stroked"
-              size="small"
-              disabled={readOnly || choosing}
-              className="max-w-full min-w-0"
-              title={option.label}
-              aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
-              data-sar-question-option
-              onClick={() => {
-                setChoosing(true);
-                void chooseOption(questionId, index).finally(() => setChoosing(false));
-              }}
-            >
-              <span className="truncate">{option.label}</span>
-            </Button>
-          ))}
-        </div>
-      ) : null}
-    </li>
-  );
 }

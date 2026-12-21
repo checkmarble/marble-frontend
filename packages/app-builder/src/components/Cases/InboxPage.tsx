@@ -44,6 +44,8 @@ type InboxPageProps = {
   inboxEditorRoles: string[];
   canViewNavigationTabs: boolean;
   canOpenScreeningReview: boolean;
+  /** The SAR status column belongs to SAR generation, so only its organizations see it. */
+  showSarStatus: boolean;
   query: string;
   limit: number;
   order: 'ASC' | 'DESC';
@@ -59,6 +61,7 @@ export const InboxPage = ({
   inboxEditorRoles,
   canViewNavigationTabs,
   canOpenScreeningReview,
+  showSarStatus,
   query,
   limit,
   order,
@@ -257,6 +260,7 @@ export const InboxPage = ({
                   currentPage={currentPage}
                   setCurrentPage={setCurrentPage}
                   fromInboxId={inboxId}
+                  showSarStatus={showSarStatus}
                   selectable
                   selectionProps={selectionProps}
                   tableProps={tableProps}

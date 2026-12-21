@@ -38,6 +38,7 @@ import { CollapsibleClientCommentForm } from './ClientComments';
 import { getGraphEligibleClients } from './graph-pivots';
 import { CommentContext } from './hooks/comment-context';
 import { KycEnrichmentPanel } from './KycEnrichment/KycEnrichmentPanel';
+import { type SarTargetCase } from './Sar/CreateSarPopover';
 import { SarCreateAction, SarTabLink } from './Sar/SarCaseNavigation';
 
 type CaseManagerPageLayoutProps = {
@@ -46,8 +47,8 @@ type CaseManagerPageLayoutProps = {
   caseClients: CaseClient[];
   dataModel: DataModel;
   dataModelPermissions: DataModelPermissions;
-  sarAvailable: boolean;
-  inboxName: string;
+  /** The case Create SAR is offered for; null when the organization has no SAR generation. */
+  sarTargetCase: SarTargetCase | null;
   children: ReactNode;
 };
 
@@ -58,8 +59,7 @@ export function CaseManagerPageLayout({
   caseClients,
   dataModel,
   dataModelPermissions,
-  sarAvailable,
-  inboxName,
+  sarTargetCase,
 }: CaseManagerPageLayoutProps) {
   const { t } = useTranslation(['cases']);
   const [sarReportModalOpen, setSarReportModalOpen] = useState(false);
@@ -187,11 +187,11 @@ export function CaseManagerPageLayout({
                   </Link>
                 </Tabs.Link>
               )}
-              {sarAvailable ? <SarTabLink caseId={caseDetail.id} /> : null}
+              {sarTargetCase ? <SarTabLink caseId={caseDetail.id} /> : null}
             </Tabs.Nav>
             <ActionBar>
-              {sarAvailable ? (
-                <SarCreateAction caseId={caseDetail.id} caseName={caseDetail.name} inboxName={inboxName} />
+              {sarTargetCase ? (
+                <SarCreateAction targetCase={sarTargetCase} />
               ) : isSarCompleted && hasSarFile && sarReport ? (
                 <SarReportDownload variant="action" caseId={caseDetail.id} reportId={sarReport.id} />
               ) : (

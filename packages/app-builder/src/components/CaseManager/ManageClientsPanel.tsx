@@ -319,8 +319,6 @@ function ObjectRiskLevel({ objectType, objectId }: { objectType: string; objectI
   return <RiskLevelBadge riskLevel={riskLevel} maxRiskLevel={maxRiskLevel} />;
 }
 
-export { getObjectName };
-
 const OBJECT_ID_SEARCH_DEBOUNCE_MS = 500;
 
 function AddClientToCase({

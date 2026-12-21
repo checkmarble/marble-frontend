@@ -42,7 +42,7 @@ import {
   adaptSarMessage,
   type SarAuditEvent,
   type SarMessage,
-} from '@app-builder/models/sar-agent';
+} from '@app-builder/models/sar-case-agent';
 import { adaptSarDocuments, type SarDocumentsState, type SarDocumentUpdate } from '@app-builder/models/sar-documents';
 import { adaptSarFactSchema, adaptSarSchema, type SarSchema } from '@app-builder/models/sar-schema';
 import { getServerEnv } from '@app-builder/utils/environment';

@@ -1,4 +1,3 @@
-import { type SarDeclarationDto, type SarFormatSettingsDto, type SarJobDto, type SarSpecDto } from 'marble-api';
 import { describe, expect, it } from 'vitest';
 import {
   adaptSar,
@@ -8,6 +7,7 @@ import {
   adaptSarStructuredContext,
   adaptSarStructuredContextProposal,
   adaptSarSummary,
+  adaptSarTransition,
   caseSars,
   generateDraftBlockers,
   isSarJobStuck,
@@ -36,27 +36,23 @@ import {
   sarItemLabel,
   sarValueStatus,
 } from './sar-draft';
-import draftDto from './sar-fixtures/declaration.draft.json';
-import jobFailedDto from './sar-fixtures/job.failed.json';
-import jobRunningDto from './sar-fixtures/job.running.json';
-import settingsIncompleteDto from './sar-fixtures/settings.incomplete.json';
-import specDto from './sar-fixtures/spec.tracfin.json';
+import { draftDto, jobFailedDto, jobRunningDto, settingsIncompleteDto, specDto } from './sar-fixtures';
 import { buildSarRecap } from './sar-recap';
 import { adaptSarSchema } from './sar-schema';
 
 describe('isSarJobStuck', () => {
   it('flags a running job without activity as stuck, never a failed one', () => {
-    const running = adaptSarJob(jobRunningDto as SarJobDto);
+    const running = adaptSarJob(jobRunningDto);
     const lastActivity = Date.parse(running.lastActivityAt);
     expect(isSarJobStuck(running, lastActivity + SAR_JOB_STUCK_AFTER_MS - 1)).toBe(false);
     expect(isSarJobStuck(running, lastActivity + SAR_JOB_STUCK_AFTER_MS + 1)).toBe(true);
-    const failed = adaptSarJob(jobFailedDto as SarJobDto);
+    const failed = adaptSarJob(jobFailedDto);
     expect(isSarJobStuck(failed, Date.parse(failed.lastActivityAt) + 2 * SAR_JOB_STUCK_AFTER_MS)).toBe(false);
   });
 });
 
 describe('generateDraftBlockers', () => {
-  const incomplete = adaptSarFormatParameters(settingsIncompleteDto as SarFormatSettingsDto);
+  const incomplete = adaptSarFormatParameters(settingsIncompleteDto);
   const complete = { ...incomplete, complete: true };
 
   it.each([
@@ -110,11 +106,11 @@ describe('adaptSarInputMappings', () => {
   });
 });
 
-const tracfinSchema = adaptSarSchema(specDto as SarSpecDto);
+const tracfinSchema = adaptSarSchema(specDto);
 
 describe('groupSarExportBlockers', () => {
   it('groups blocking issues and open blocking questions by draft section and deduplicates', () => {
-    const sar = adaptSar(draftDto as SarDeclarationDto);
+    const sar = adaptSar(draftDto);
     const draft = buildSarDraft(tracfinSchema, sar);
     const groups = groupSarExportBlockers({
       draft,
@@ -157,7 +153,7 @@ describe('groupSarExportBlockers', () => {
 });
 
 describe('sarDraftFieldPosition', () => {
-  const fields = sarDraftReviewFields(buildSarDraft(tracfinSchema, adaptSar(draftDto as SarDeclarationDto)));
+  const fields = sarDraftReviewFields(buildSarDraft(tracfinSchema, adaptSar(draftDto)));
 
   it('places a path at its field, and a container at its first field, in draft order', () => {
     const birthPlace = sarDraftFieldPosition(fields, 'personnes.pp[pp-1].etatCivil.lieuNaissance');
@@ -172,7 +168,7 @@ describe('sarDraftFieldPosition', () => {
 
 describe('groupSarExportBlockers with an export refusal', () => {
   it('lists an open blocking Question once, not again as its question_open refusal issue', () => {
-    const sar = { ...adaptSar(draftDto as SarDeclarationDto), issues: [], todos: [] };
+    const sar = { ...adaptSar(draftDto), issues: [], todos: [] };
     const draft = buildSarDraft(tracfinSchema, sar);
     const path = 'personnes.pp[pp-1].etatCivil.lieuNaissance';
     const blockers = groupSarExportBlockers({
@@ -204,7 +200,7 @@ describe('groupSarExportBlockers with an export refusal', () => {
 });
 
 describe('SAR declaration contract', () => {
-  const dto = draftDto as SarDeclarationDto;
+  const dto = draftDto;
 
   it('distinguishes mappings from AI suggestions and counts confirmed human values', () => {
     const sar = adaptSar({
@@ -324,6 +320,21 @@ describe('sarSendBackComment', () => {
     expect(sarSendBackComment({ status: 'pending' }, [sendBack])).toBe(sendBack);
     expect(sarSendBackComment({ status: 'pending' }, [sendBack, recall])).toBeNull();
     expect(sarSendBackComment({ status: 'in_review' }, [sendBack])).toBeNull();
+  });
+});
+
+describe('adaptSarTransition', () => {
+  it('keeps a transition whose user was deleted, without an actor', () => {
+    const transition = adaptSarTransition({
+      id: 'transition-1',
+      action: 'cancel',
+      from_status: 'pending',
+      to_status: 'cancelled',
+      actor_id: null,
+      created_at: '2026-12-10T09:00:00Z',
+      note: 'Duplicate',
+    });
+    expect(transition).toMatchObject({ actorId: null, note: 'Duplicate' });
   });
 });
 

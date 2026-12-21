@@ -1,5 +1,5 @@
 import { type Sar } from '@app-builder/models/sar';
-import { type SarMessage } from '@app-builder/models/sar-agent';
+import { type SarMessage } from '@app-builder/models/sar-case-agent';
 import { type SarSuggestionUpdate } from '@app-builder/server/sar';
 import {
   decideSarMessageActionFn,

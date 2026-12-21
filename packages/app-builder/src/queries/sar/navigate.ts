@@ -10,9 +10,10 @@ export function useSarNavigateQuery(sarId: string, from: SarObjectRef, link: str
     queryKey: [...sarInputsQueryKey(sarId), 'navigate', from.table, from.objectId, link],
     queryFn: ({ pageParam }) =>
       navigateSar({
-        data: { sarId, table: from.table, objectId: from.objectId, link, cursor: pageParam ?? undefined },
+        data: { sarId, table: from.table, objectId: from.objectId, link, cursor: pageParam || undefined },
       }),
-    initialPageParam: null as string | null,
-    getNextPageParam: (lastPage) => lastPage?.nextCursor ?? null,
+    // The empty cursor reads the first page.
+    initialPageParam: '',
+    getNextPageParam: (lastPage) => lastPage?.nextCursor || undefined,
   });
 }

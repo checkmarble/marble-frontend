@@ -144,6 +144,17 @@ export const adaptCase = (dto: CaseDto): Case => ({
 //
 
 export type CaseEventType = CaseEventDto['event_type'];
+
+/** The SAR (SAR generation) state changes; separate from the Legacy SAR report events. */
+export const SAR_DECLARATION_EVENT_TYPES = [
+  'sar_declaration_created',
+  'sar_declaration_sent_for_review',
+  'sar_declaration_recalled',
+  'sar_declaration_sent_back',
+  'sar_declaration_filed',
+  'sar_declaration_cancelled',
+] as const satisfies readonly CaseEventType[];
+
 const caseEventTypes = exhaustiveUnionList<CaseEventType>()([
   'case_created',
   'status_updated',
@@ -163,12 +174,7 @@ const caseEventTypes = exhaustiveUnionList<CaseEventType>()([
   'sar_deleted',
   'sar_status_changed',
   'sar_file_uploaded',
-  'sar_declaration_created',
-  'sar_declaration_sent_for_review',
-  'sar_declaration_recalled',
-  'sar_declaration_sent_back',
-  'sar_declaration_filed',
-  'sar_declaration_cancelled',
+  ...SAR_DECLARATION_EVENT_TYPES,
   'entity_annotated',
   'entity_added',
   'entity_removed',
@@ -275,15 +281,7 @@ export interface SarFileUploadedEvent extends CaseEventBase<'sar_file_uploaded'>
 }
 
 /** A SAR (SAR generation) changed state; separate from the Legacy SAR report events above. */
-export type SarDeclarationEventType = Extract<
-  CaseEventType,
-  | 'sar_declaration_created'
-  | 'sar_declaration_sent_for_review'
-  | 'sar_declaration_recalled'
-  | 'sar_declaration_sent_back'
-  | 'sar_declaration_filed'
-  | 'sar_declaration_cancelled'
->;
+type SarDeclarationEventType = (typeof SAR_DECLARATION_EVENT_TYPES)[number];
 
 export interface SarDeclarationEvent extends CaseEventBase<SarDeclarationEventType> {
   userId?: string;
@@ -486,14 +484,7 @@ async function adaptCaseEventDto(caseEventDto: CaseEventDto, marbleCoreApiClient
     }))
     .with(
       {
-        event_type: P.union(
-          'sar_declaration_created',
-          'sar_declaration_sent_for_review',
-          'sar_declaration_recalled',
-          'sar_declaration_sent_back',
-          'sar_declaration_filed',
-          'sar_declaration_cancelled',
-        ),
+        event_type: P.union(...SAR_DECLARATION_EVENT_TYPES),
       },
       async (dto) => ({
         ...baseEvent,

@@ -1439,7 +1439,8 @@ export type SarTransitionDto = {
     action: SarDeclarationActionDto;
     from_status: SarDeclarationStatusDto;
     to_status: SarDeclarationStatusDto;
-    actor_id: string;
+    /** Null when the user who made the transition was deleted. */
+    actor_id: string | null;
     created_at: string;
     /** The note sent for review, the comment sent back, or the cancel reason. */
     note?: string;

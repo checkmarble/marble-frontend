@@ -1,21 +1,11 @@
 import { casesI18n } from '@app-builder/components';
 import { EventTime } from '@app-builder/components/Cases/Events/Time';
-import { type SarDeclarationEvent, type SarDeclarationEventType } from '@app-builder/models/cases';
+import { type SarDeclarationEvent } from '@app-builder/models/cases';
 import { useOrganizationUsers } from '@app-builder/services/organization/organization-users';
 import { getFullName } from '@app-builder/services/user';
-import { type ParseKeys } from 'i18next';
 import { useMemo } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Icon } from 'ui-icons';
-
-const sarDeclarationEventKey = {
-  sar_declaration_created: 'case_detail.history.event_detail.sar_declaration_created',
-  sar_declaration_sent_for_review: 'case_detail.history.event_detail.sar_declaration_sent_for_review',
-  sar_declaration_recalled: 'case_detail.history.event_detail.sar_declaration_recalled',
-  sar_declaration_sent_back: 'case_detail.history.event_detail.sar_declaration_sent_back',
-  sar_declaration_filed: 'case_detail.history.event_detail.sar_declaration_filed',
-  sar_declaration_cancelled: 'case_detail.history.event_detail.sar_declaration_cancelled',
-} as const satisfies Record<SarDeclarationEventType, ParseKeys<'cases'>>;
 
 export const SarDeclarationTransitionedDetail = ({ event }: { event: SarDeclarationEvent }) => {
   const { getOrgUserById } = useOrganizationUsers();
@@ -31,7 +21,7 @@ export const SarDeclarationTransitionedDetail = ({ event }: { event: SarDeclarat
         <span className="text-grey-primary inline-flex h-full items-center whitespace-pre text-xs">
           <Trans
             t={t}
-            i18nKey={sarDeclarationEventKey[event.eventType]}
+            i18nKey={`case_detail.history.event_detail.${event.eventType}`}
             components={{ Actor: <span className="font-bold capitalize" /> }}
             values={{
               actor: user

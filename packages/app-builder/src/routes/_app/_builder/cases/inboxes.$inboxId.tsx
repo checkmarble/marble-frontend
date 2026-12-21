@@ -4,6 +4,7 @@ import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { DEFAULT_CASE_PAGINATION_SIZE } from '@app-builder/models/cases';
 import { getInboxEditorRoles } from '@app-builder/models/user';
 import { listInboxesWithCaseCount } from '@app-builder/server/inboxes';
+import { hasSarGenerationEntitlement } from '@app-builder/services/entitlements';
 import { canOpenScreeningReview } from '@app-builder/services/navigation-access';
 import { canAccessInboxesSettings, canListUsers } from '@app-builder/services/permissions';
 import { getPreferencesCookie } from '@app-builder/utils/preferences-cookies/preferences-cookie-read.server';
@@ -55,6 +56,7 @@ const casesInboxesLoader = createServerFn()
       inboxEditorRoles: getInboxEditorRoles(customRoles),
       canViewNavigationTabs,
       canOpenScreeningReview: canOpenScreeningReview(user, entitlements),
+      sarAvailable: hasSarGenerationEntitlement(entitlements),
       query: query.q,
       limit: query.limit,
       order: query.order,
@@ -78,6 +80,7 @@ function CasesInboxesPage() {
     inboxEditorRoles,
     canViewNavigationTabs,
     canOpenScreeningReview,
+    sarAvailable,
     query,
     limit,
     order,
@@ -109,6 +112,7 @@ function CasesInboxesPage() {
       inboxEditorRoles={inboxEditorRoles}
       canViewNavigationTabs={canViewNavigationTabs}
       canOpenScreeningReview={canOpenScreeningReview}
+      showSarStatus={sarAvailable}
       query={query}
       limit={limit}
       order={order}

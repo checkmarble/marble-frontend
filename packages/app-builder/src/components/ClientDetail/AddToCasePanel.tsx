@@ -1,5 +1,6 @@
 import { AddToCasePanel as SharedAddToCasePanel } from '@app-builder/components/Cases/AddToCasePanel';
 import { RiskLevelBadge } from '@app-builder/components/UserScoring/RiskLevelBadge';
+import { getObjectName } from '@app-builder/models/data-model';
 import { isMaxRiskLevelInRange, type MaxRiskLevel } from '@app-builder/models/scoring';
 import { useAddObjectsToCaseMutation } from '@app-builder/queries/cases/add-objects-to-case';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
@@ -10,7 +11,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMatch } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Icon } from 'ui-icons';
-import { getObjectName } from '../CaseManager/PivotTabs';
 import { subEntityIcon } from '../Graph/GraphComponents';
 import { createGraphTypeHelpers } from '../Graph/lib/data-model-map';
 import { Spinner } from '../Spinner';

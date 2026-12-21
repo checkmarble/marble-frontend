@@ -1,6 +1,5 @@
 import { adaptSar, type Sar } from '@app-builder/models/sar';
-import draftDto from '@app-builder/models/sar-fixtures/declaration.draft.json';
-import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
+import { draftDto, specDto } from '@app-builder/models/sar-fixtures';
 import { adaptSarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
 import { updateSarStructuredContextFn } from '@app-builder/server-fns/sar';
@@ -17,7 +16,6 @@ import {
 } from '@tanstack/react-router';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
-import { type SarDeclarationDto, type SarSpecDto } from 'marble-api';
 import { type ReactNode } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
@@ -40,8 +38,8 @@ vi.mock('react-i18next', () => ({
 }));
 mockResizeObserver();
 
-const baseDraft = adaptSar(draftDto as SarDeclarationDto);
-const schema = adaptSarSchema(specDto as SarSpecDto);
+const baseDraft = adaptSar(draftDto);
+const schema = adaptSarSchema(specDto);
 const narrativeField = sarInputTextField(schema)!;
 
 function renderWithRouter(sarComponent: () => ReactNode, url = '/cases/s/case-1/sar?step=draft&tab=context') {

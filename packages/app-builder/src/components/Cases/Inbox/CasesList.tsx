@@ -21,6 +21,7 @@ import { PaginationRow, SuccessCasesQuery } from './PaginationRow';
 
 type CasesListProps = {
   fromInboxId: string;
+  showSarStatus: boolean;
   casesQuery: SuccessCasesQuery;
   sorting: 'ASC' | 'DESC';
   onSortingChange: (sort: 'ASC' | 'DESC') => void;
@@ -47,6 +48,7 @@ export function CasesList({
   currentPage,
   setCurrentPage,
   fromInboxId,
+  showSarStatus,
   selectable,
   selectionProps,
   tableProps,
@@ -165,7 +167,7 @@ export function CasesList({
                 </div>
               ) : null}
               <CaseStatusBadgeV2 status={row.original.status} variant="icon-only" />
-              {row.original.sarStatus ? <SarStatusBadge status={row.original.sarStatus} /> : null}
+              {showSarStatus && row.original.sarStatus ? <SarStatusBadge status={row.original.sarStatus} /> : null}
             </div>
           );
         },
@@ -318,7 +320,7 @@ export function CasesList({
         ),
       }),
     ],
-    [t, selectable, formatDateTime, language, orgTags],
+    [t, selectable, showSarStatus, formatDateTime, language, orgTags],
   );
 
   const { table, getBodyProps, rows, getContainerProps } = useTable({

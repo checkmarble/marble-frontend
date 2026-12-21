@@ -6,33 +6,23 @@ import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { Tabs } from 'ui-design-system';
-import { CreateSarPopover } from './CreateSarPopover';
+import { CreateSarPopover, type SarTargetCase } from './CreateSarPopover';
 import { sarStatusLabelKey } from './SarLifecycle';
 import { useSarNavigation } from './useSarNavigation';
 
 /** Create SAR, offered while the case has no current SAR: never over a Pending or In review one. */
-export function SarCreateAction({
-  caseId,
-  caseName,
-  inboxName,
-}: {
-  caseId: string;
-  caseName: string;
-  inboxName: string;
-}) {
+export function SarCreateAction({ targetCase }: { targetCase: SarTargetCase }) {
   const navigate = useNavigate();
-  const caseSarsQuery = useCaseSarsQuery(caseId);
+  const caseSarsQuery = useCaseSarsQuery(targetCase.id);
 
   if (caseSarsQuery.isPending || caseSarsQuery.isError || caseSarsQuery.data.current) return null;
   return (
     <CreateSarPopover
-      caseId={caseId}
-      caseName={caseName}
-      inboxName={inboxName}
+      targetCase={targetCase}
       onCreated={() =>
         navigate({
           to: '/cases/s/$caseId/sar',
-          params: { caseId: fromUUIDtoSUUID(caseId) },
+          params: { caseId: fromUUIDtoSUUID(targetCase.id) },
           search: { step: 'inputs' },
         })
       }

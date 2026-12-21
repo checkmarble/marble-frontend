@@ -32,7 +32,6 @@ function RouteComponent() {
 
   return (
     <SarTab
-      caseId={caseDetail.id}
       caseDetail={caseDetail}
       caseClients={caseClients}
       dataModel={dataModel}

@@ -14,17 +14,19 @@ import {
   type SarStep,
   type SarSummary,
 } from '@app-builder/models/sar';
-import { type SarAuditEvent } from '@app-builder/models/sar-agent';
+import { type SarAuditEvent } from '@app-builder/models/sar-case-agent';
 import { type SarDocumentsState } from '@app-builder/models/sar-documents';
-import candidatesDto from '@app-builder/models/sar-fixtures/candidates.json';
-import draftDto from '@app-builder/models/sar-fixtures/declaration.draft.json';
-import freshDto from '@app-builder/models/sar-fixtures/declaration.fresh.json';
-import generatingDto from '@app-builder/models/sar-fixtures/declaration.generating.json';
-import jobRunningDto from '@app-builder/models/sar-fixtures/job.running.json';
-import jobStartedDto from '@app-builder/models/sar-fixtures/job.started.json';
-import selectionDto from '@app-builder/models/sar-fixtures/selection.json';
-import settingsCompleteDto from '@app-builder/models/sar-fixtures/settings.complete.json';
-import specDto from '@app-builder/models/sar-fixtures/spec.tracfin.json';
+import {
+  candidatesDto,
+  draftDto,
+  freshDto,
+  generatingDto,
+  jobRunningDto,
+  jobStartedDto,
+  selectionDto,
+  settingsCompleteDto,
+  specDto,
+} from '@app-builder/models/sar-fixtures';
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { getObjectDetailsFn } from '@app-builder/server-fns/data';
 import {
@@ -86,14 +88,6 @@ import {
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
-import {
-  type SarCandidateDto,
-  type SarDeclarationDto,
-  type SarFormatSettingsDto,
-  type SarJobDto,
-  type SarSelectedObjectDto,
-  type SarSpecDto,
-} from 'marble-api';
 import { useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import { Temporal } from 'temporal-polyfill';
@@ -169,12 +163,12 @@ vi.mock('react-i18next', () => ({
 }));
 mockResizeObserver();
 
-const fresh = adaptSar(freshDto as SarDeclarationDto);
+const fresh = adaptSar(freshDto);
 const analysed: Sar = { ...fresh, inputText: 'Funds moved through accounts opened the same week.' };
-const generating = adaptSar(generatingDto as SarDeclarationDto);
-const draft = adaptSar(draftDto as SarDeclarationDto);
-const selection = (selectionDto as SarSelectedObjectDto[]).map(adaptSarSelectedObject);
-const schema = adaptSarSchema(specDto as SarSpecDto);
+const generating = adaptSar(generatingDto);
+const draft = adaptSar(draftDto);
+const selection = selectionDto.map(adaptSarSelectedObject);
+const schema = adaptSarSchema(specDto);
 const tracfin = {
   key: 'tracfin:FR:1.4.0',
   family: 'tracfin',
@@ -366,7 +360,7 @@ beforeEach(() => {
       amount: { required: false, template: 'transaction.amount', order: 0 },
     },
   });
-  vi.mocked(getObjectDetailsFn).mockResolvedValue({ data: {} } as never);
+  vi.mocked(getObjectDetailsFn).mockResolvedValue({ data: {} });
   vi.mocked(listSarQuestionsFn).mockResolvedValue([
     {
       id: NATIONALITY_QUESTION,
@@ -382,11 +376,9 @@ beforeEach(() => {
   vi.mocked(listSarExportsFn).mockResolvedValue([]);
   vi.mocked(getSarExportContentFn).mockResolvedValue('');
   vi.mocked(listSarTransitionsFn).mockResolvedValue([]);
-  vi.mocked(listSarCandidatesFn).mockResolvedValue((candidatesDto as SarCandidateDto[]).map(adaptSarCandidate));
+  vi.mocked(listSarCandidatesFn).mockResolvedValue(candidatesDto.map(adaptSarCandidate));
   vi.mocked(getSarSchemaFn).mockResolvedValue(schema);
-  vi.mocked(getSarFormatParametersFn).mockResolvedValue(
-    adaptSarFormatParameters(settingsCompleteDto as SarFormatSettingsDto),
-  );
+  vi.mocked(getSarFormatParametersFn).mockResolvedValue(adaptSarFormatParameters(settingsCompleteDto));
   vi.mocked(listSarFormatsFn).mockResolvedValue([tracfin]);
 });
 afterEach(() => {
@@ -400,7 +392,7 @@ function renderTab({
   sar = fresh,
   selected = selection,
   canEditFormatParameters = true,
-  caseDetail,
+  caseDetail = { ...sampleCaseDetail, id: fresh.caseId },
   caseClients,
   capabilities = SAR_CAPABILITIES_OFF,
   summaries,
@@ -425,7 +417,6 @@ function renderTab({
     return (
       <>
         <SarTab
-          caseId={fresh.caseId}
           caseDetail={caseDetail}
           caseClients={caseClients}
           dataModel={dataModel}
@@ -469,7 +460,7 @@ describe('SAR creation', () => {
         <Tabs.Nav>
           <SarTabLink caseId={fresh.caseId} />
         </Tabs.Nav>
-        <SarCreateAction caseId={fresh.caseId} caseName="Case 1010" inboxName="PEP Sanctions" />
+        <SarCreateAction targetCase={{ id: fresh.caseId, name: 'Case 1010', inboxName: 'PEP Sanctions' }} />
       </QueryClientProvider>,
     );
     fireEvent.click(await screen.findByRole('button', { name: 'sar:create.button' }));
@@ -490,7 +481,7 @@ describe('SAR creation', () => {
 
 describe('SAR generation', () => {
   it('shows the server error on a failed generation and offers Resume', async () => {
-    const job = { ...adaptSarJob(jobRunningDto as SarJobDto), status: 'failed' as const, lastError: 'Task timed out' };
+    const job = { ...adaptSarJob(jobRunningDto), status: 'failed' as const, lastError: 'Task timed out' };
     vi.mocked(getSarJobFn).mockResolvedValue(job);
     renderTab({
       step: 'draft',
@@ -507,8 +498,8 @@ describe('SAR generation', () => {
 
   it('generates the draft from the objects and the analysis, and shows its progress', async () => {
     vi.setSystemTime(new Date(jobRunningDto.updated_at));
-    vi.mocked(generateSarFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto as SarJobDto) });
-    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
+    vi.mocked(generateSarFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto) });
+    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto));
     renderTab({ sar: analysed });
 
     const generate = (await screen.findAllByRole<HTMLButtonElement>('button', { name: /sar:inputs.generate/ }))[0]!;
@@ -524,7 +515,7 @@ describe('SAR generation', () => {
   });
 
   it('resumes a stalled job and refreshes the draft even after leaving the progress view', async () => {
-    const job = adaptSarJob(jobRunningDto as SarJobDto);
+    const job = adaptSarJob(jobRunningDto);
     vi.setSystemTime(new Date(Date.parse(job.lastActivityAt) + 360_000));
     vi.mocked(getSarJobFn).mockResolvedValue(job);
     vi.mocked(resumeSarJobFn).mockResolvedValue({ job: { ...job, lastActivityAt: new Date().toISOString() } });
@@ -673,7 +664,7 @@ describe('SAR inputs', () => {
   });
 
   it('requires the analysis before the draft and lets the Case Agent draft it from the Inputs', async () => {
-    vi.mocked(generateSarAnalysisFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto as SarJobDto) });
+    vi.mocked(generateSarAnalysisFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto) });
     renderTab();
     expect((await screen.findAllByText('sar:inputs.blockers.analysis_empty')).length).toBeGreaterThan(0);
     for (const button of screen.getAllByRole<HTMLButtonElement>('button', { name: /sar:inputs.generate/ })) {
@@ -688,7 +679,7 @@ describe('SAR inputs', () => {
   });
 
   it("asks before replacing the analysis the Case Agent drafted, and never replaces the analyst's", async () => {
-    vi.mocked(generateSarAnalysisFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto as SarJobDto) });
+    vi.mocked(generateSarAnalysisFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto) });
     renderTab({ sar: { ...fresh, narrativeDraft: 'Drafted by the Case Agent.' } });
     const redraft = await screen.findByRole<HTMLButtonElement>('button', { name: 'sar:inputs.analysis.redraft' });
     await waitFor(() => expect(redraft.disabled).toBe(false));
@@ -753,7 +744,7 @@ describe('SAR inputs', () => {
         .map((checkbox) => checkbox.getAttribute('aria-label')?.split(':').at(-1));
     expect(rowIds()).toEqual(['tx-1003', 'tx-1001', 'tx-1002']);
 
-    const candidates = (candidatesDto as SarCandidateDto[]).map(adaptSarCandidate);
+    const candidates = candidatesDto.map(adaptSarCandidate);
     vi.mocked(listSarCandidatesFn).mockResolvedValue([...candidates].reverse());
     vi.mocked(getSarSelectionFn).mockResolvedValue(
       selection.filter((entry) => entry.table === 'transactions' && entry.objectId === 'tx-1002'),
@@ -851,7 +842,7 @@ describe('SAR inputs', () => {
   });
 
   it('lists a table without objects only when a candidate carries a link to it, without probing navigate', async () => {
-    const candidates = (candidatesDto as SarCandidateDto[]).map(adaptSarCandidate);
+    const candidates = candidatesDto.map(adaptSarCandidate);
     vi.mocked(listSarCandidatesFn).mockResolvedValue(
       candidates.map((candidate) =>
         candidate.objectId === 'cl-42'
@@ -1529,7 +1520,7 @@ describe('Draft & edit', () => {
   });
 
   it('keeps the draft read-only while a job runs', async () => {
-    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
+    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto));
     renderTab({ sar: generating, step: 'draft' });
     expect(await screen.findByText('sar:draft.read_only')).toBeTruthy();
     const lieu = within(await findRow(LIEU_NAISSANCE)).getByRole<HTMLInputElement>('textbox');
@@ -1822,7 +1813,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       }),
     );
     await waitFor(() => expect(within(reopened).queryByRole('article', { name: blockingQuestion.text })).toBeNull());
-    expect((within(rowOf(LIEU_NAISSANCE)).getByRole('textbox') as HTMLInputElement).value).toBe('Marseille');
+    expect(within(rowOf(LIEU_NAISSANCE)).getByRole<HTMLInputElement>('textbox').value).toBe('Marseille');
 
     // Choosing a ready-made option updates the SAR and refreshes the main page; non-scalar targets hide free-text input.
     const optionalCard = within(reopened).getByRole('article', { name: optionalQuestion.text });
@@ -1865,7 +1856,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
 
   it('runs an optional Re-check job, shows its progress, and surfaces its findings as Questions', async () => {
     const runningReviewJob = adaptSarJob({
-      ...(jobRunningDto as SarJobDto),
+      ...jobRunningDto,
       id: REVIEW_JOB_ID,
       kind: 'review',
       status: 'running',
@@ -1873,7 +1864,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       total: 3,
     });
     const doneReviewJob = adaptSarJob({
-      ...(jobRunningDto as SarJobDto),
+      ...jobRunningDto,
       id: REVIEW_JOB_ID,
       kind: 'review',
       status: 'done',
@@ -2101,7 +2092,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     cleanup();
 
     // A7 · Live task checklist in the side panel while a generation job runs.
-    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto as SarJobDto));
+    vi.mocked(getSarJobFn).mockResolvedValue(adaptSarJob(jobRunningDto));
     renderTab({ sar: generating, step: 'draft' });
     const workingPanel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
     expect(await within(workingPanel).findByText('sar:panel.agent.working.title')).toBeTruthy();
@@ -3273,7 +3264,7 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     objects: [{ table: 'transactions', objectId: 'tx-1003' }],
   };
   const withSuggestion = (state: 'suggested' | 'excluded') =>
-    (candidatesDto as SarCandidateDto[])
+    candidatesDto
       .map(adaptSarCandidate)
       .map((candidate) =>
         candidate.objectId === 'tx-1003'
@@ -3283,7 +3274,7 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
 
   it('pre-fills before the first Draft, briefs blocking first, lets the analyst exclude a suggestion, and blocks Generate on an open blocking Question', async () => {
     vi.mocked(startSarPrefillFn).mockResolvedValue({
-      job: { ...adaptSarJob(jobStartedDto as SarJobDto), id: PREFILL_JOB_ID, kind: 'prefill' },
+      job: { ...adaptSarJob(jobStartedDto), id: PREFILL_JOB_ID, kind: 'prefill' },
     });
     renderTab({ sar: fresh, capabilities: on({ prefill: true }) });
     const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
@@ -3322,12 +3313,12 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
 
   it('stops a running job and, with full Question Undo, reopens the answered Question in one write', async () => {
     vi.mocked(getSarJobFn).mockResolvedValue({
-      ...adaptSarJob(jobRunningDto as SarJobDto),
+      ...adaptSarJob(jobRunningDto),
       id: PREFILL_JOB_ID,
       kind: 'prefill',
     });
     vi.mocked(cancelSarJobFn).mockResolvedValue({
-      job: { ...adaptSarJob(jobRunningDto as SarJobDto), id: PREFILL_JOB_ID, kind: 'prefill', status: 'failed' },
+      job: { ...adaptSarJob(jobRunningDto), id: PREFILL_JOB_ID, kind: 'prefill', status: 'failed' },
     });
     renderTab({
       sar: {
