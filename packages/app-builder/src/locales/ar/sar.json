@@ -248,6 +248,7 @@
   "draft.structured_context.composed_counter": "الإجمالي: {{length}} / {{max}} حرفًا",
   "draft.structured_context.dismiss_proposal": "الإبقاء على النص الحالي",
   "draft.structured_context.help": "راجع التحليل والإجراءات بشكل مستقل. يقوم الخادم بتركيب مخرج الجهة التنظيمية.",
+  "draft.structured_context.help_analysis_only": "راجع التحليل. يقوم الخادم بتركيب مخرج الجهة التنظيمية.",
   "draft.structured_context.over_limit": "الطول المجمع ({{length}}) يتجاوز حد التنسيق البالغ {{max}} حرفًا.",
   "draft.structured_context.proposal_title": "اقتراح Case Agent · {{section}}",
   "draft.structured_context.revise": "مراجعة مع Case Agent",

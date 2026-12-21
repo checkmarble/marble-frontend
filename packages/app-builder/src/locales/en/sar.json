@@ -208,6 +208,7 @@
   "draft.structured_context.composed_counter": "Total: {{length}} / {{max}} characters",
   "draft.structured_context.dismiss_proposal": "Keep current",
   "draft.structured_context.help": "Review Analysis and Actions independently. The server composes the regulator output.",
+  "draft.structured_context.help_analysis_only": "Review the Analysis. The server composes the regulator output.",
   "draft.structured_context.over_limit": "Combined length ({{length}}) exceeds the format limit of {{max}} characters.",
   "draft.structured_context.proposal_title": "Case Agent proposal · {{section}}",
   "draft.structured_context.revise": "Revise with Case Agent",

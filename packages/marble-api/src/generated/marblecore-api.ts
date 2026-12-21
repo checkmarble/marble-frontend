@@ -1174,7 +1174,8 @@ export type SarStructuredContextSectionDto = {
 };
 export type SarStructuredContextDto = {
     analysis: SarStructuredContextSectionDto;
-    actions: SarStructuredContextSectionDto;
+    /** Null when the format has no Actions section; the analyst then writes the Analysis only. */
+    actions: (SarStructuredContextSectionDto) | null;
     composed_max_length?: number | null;
     composed_length?: number | null;
     rewrite_supported?: boolean;

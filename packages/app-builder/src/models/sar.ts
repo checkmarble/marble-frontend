@@ -323,7 +323,8 @@ export type SarStructuredContextSection = {
 
 export type SarStructuredContext = {
   analysis: SarStructuredContextSection;
-  actions: SarStructuredContextSection;
+  /** Null when the format has no Actions section. */
+  actions: SarStructuredContextSection | null;
   composedMaxLength: number | null;
   composedLength: number | null;
   rewriteSupported: boolean;
@@ -350,7 +351,7 @@ function adaptSarStructuredContextSection(dto: SarStructuredContextSectionDto): 
 export function adaptSarStructuredContext(dto: SarStructuredContextDto): SarStructuredContext {
   return {
     analysis: adaptSarStructuredContextSection(dto.analysis),
-    actions: adaptSarStructuredContextSection(dto.actions),
+    actions: dto.actions ? adaptSarStructuredContextSection(dto.actions) : null,
     composedMaxLength: dto.composed_max_length ?? null,
     composedLength: dto.composed_length ?? null,
     rewriteSupported: dto.rewrite_supported ?? false,
