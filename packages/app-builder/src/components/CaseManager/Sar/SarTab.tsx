@@ -21,7 +21,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, Card, cn, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { CreateSarPopover } from './CreateSarPopover';
-import { SarDraftStep } from './SarDraftStep';
+import { SarDraftStep, useCanHideSarFields } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 import { SarCancelAction, SarComplementTag, SarHistory, SarStateBanner, SarStatusTag } from './SarLifecycle';
 import { SarReviewStep } from './SarReviewStep';
@@ -197,6 +197,15 @@ function SarWorkspace({
   const { jobId, activeJobId, setReviewJobId } = useTrackSarJob(sarQuery.data);
   const [helpOpen, setHelpOpen] = useState(false);
   const [panelActionRequest, setPanelActionRequest] = useState(0);
+  // Shared by the draft toolbar and the side panel's briefing card.
+  const [toReviewOnly, setToReviewOnly] = useState(false);
+  const canHideFields = useCanHideSarFields(sarId);
+  const changeToReviewOnly = useCallback(
+    (only: boolean) => {
+      if (!only || canHideFields()) setToReviewOnly(only);
+    },
+    [canHideFields],
+  );
   const rootRef = useRef<HTMLDivElement>(null);
 
   // Keep the current draft tab: the draft step picks Facts or Context from the target path.
@@ -327,6 +336,8 @@ function SarWorkspace({
                   onExported={() => onSearchChange({ step: 'review' })}
                   onFixQuestion={handleFixQuestion}
                   onFocusField={setFocusedFieldPath}
+                  toReviewOnly={toReviewOnly}
+                  onToReviewOnlyChange={changeToReviewOnly}
                   jobId={jobId}
                   onReviewJobStarted={setReviewJobId}
                   pendingFieldJump={pendingFieldJump}
@@ -366,6 +377,8 @@ function SarWorkspace({
               onTriggerReviewAction={() => setPanelActionRequest((count) => count + 1)}
               hasCurrentSar={hasCurrentSar}
               onComplementCreated={onComplementCreated}
+              toReviewOnly={toReviewOnly}
+              onToReviewOnlyChange={changeToReviewOnly}
             />
           ) : null}
         </div>

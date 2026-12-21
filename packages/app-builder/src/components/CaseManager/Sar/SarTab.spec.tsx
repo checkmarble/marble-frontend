@@ -1577,6 +1577,25 @@ describe('Draft & edit', () => {
       'false',
     );
   });
+
+  it('toggles "To review" from the briefing card in the side panel', async () => {
+    renderTab({ sar: draft, step: 'draft' });
+    await findRow(NOM_NAISSANCE);
+    const panel = await screen.findByRole('complementary', { name: 'sar:panel.label' });
+    fireEvent.click(await within(panel).findByText('sar:panel.agent.briefing.title'));
+    const panelSwitch = within(panel).getByRole('switch', { name: /sar:draft.to_review_filter/ });
+    const toolbarSwitch = screen
+      .getAllByRole('switch', { name: /sar:draft.to_review_filter/ })
+      .find((element) => !panel.contains(element));
+
+    fireEvent.click(panelSwitch);
+    await waitFor(() => expect(document.getElementById(`sar-node-${NOM_NAISSANCE}`)).toBeNull());
+    expect(toolbarSwitch?.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(toolbarSwitch!);
+    expect(await findRow(NOM_NAISSANCE)).toBeTruthy();
+    expect(panelSwitch.getAttribute('aria-checked')).toBe('false');
+  });
 });
 
 const BLOCKING_QUESTION = '5a700000-0000-4000-8000-000000000099';
