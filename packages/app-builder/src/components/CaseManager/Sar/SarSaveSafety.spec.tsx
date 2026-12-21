@@ -196,7 +196,7 @@ describe('SAR edit safety and save progress', () => {
       structuredContext: {
         ...structuredDraft.structuredContext!,
         actions: {
-          ...structuredDraft.structuredContext!.actions,
+          ...structuredDraft.structuredContext!.actions!,
           text: 'Frozen account',
           origin: 'manual',
           humanValue: true,
