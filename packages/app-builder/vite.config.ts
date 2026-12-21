@@ -60,7 +60,8 @@ const plugins = [
                 },
               },
               sourcemaps: {
-                filesToDeleteAfterUpload: ['./build/**/*.map'],
+                // Removes every source map from the build output and hides the `sourceMappingURL` comments.
+                delete: true,
               },
               // Source-map upload is non-fatal by default; rethrow so a failed
               // upload fails the (CI-only) release build instead of passing silently.
