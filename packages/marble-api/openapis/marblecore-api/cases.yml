@@ -1201,6 +1201,10 @@ components:
         due_at:
           type: string
           format: date-time
+        sar_status:
+          type: string
+          enum: ["pending", "filed"]
+          description: Pending while a SAR is pending or in review, else filed once a SAR was filed. Absent when the case has neither.
     CaseEntityRefDto:
       type: object
       required:

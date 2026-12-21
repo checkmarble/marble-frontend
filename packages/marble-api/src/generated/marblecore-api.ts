@@ -149,6 +149,8 @@ export type CaseDto = {
     assigned_to?: string;
     "type": "decision" | "continuous_screening";
     due_at?: string;
+    /** Pending while a SAR is pending or in review, else filed once a SAR was filed. Absent when the case has neither. */
+    sar_status?: "pending" | "filed";
 };
 export type Error = {
     code: number;
