@@ -71,6 +71,7 @@ import { getFixedT } from '@app-builder/services/i18n/i18next.server';
 import { canReadAuditLogs, canReadUser } from '@app-builder/services/permissions';
 
 import { FORBIDDEN, UNPROCESSABLE_ENTITY } from '@app-builder/utils/http/http-status-codes';
+import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { redirect } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
@@ -613,7 +614,7 @@ export const createWebhookFn = createServerFn({ method: 'POST' })
     try {
       const { webhook: webhookDto } = await context.api.createWebhook(adaptWebhookRegisterBodyDto(data));
       const webhook = adaptWebhookWithSecret(webhookDto);
-      throw redirect({ to: '/settings/webhooks/$webhookId', params: { webhookId: webhook.id } });
+      throw redirect({ to: '/settings/webhooks/$webhookId', params: { webhookId: fromUUIDtoSUUID(webhook.id) } });
     } catch (error) {
       if (error instanceof Response || (error as { _isRedirect?: boolean })._isRedirect) throw error;
       throw new Error(await webhookErrorMessage(error));

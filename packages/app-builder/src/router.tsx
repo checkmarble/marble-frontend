@@ -82,7 +82,6 @@ declare module '@tanstack/react-router' {
   interface StaticDataRouteOption {
     BreadCrumbs?: FunctionComponent<BreadCrumbProps<never>>[];
     alignment?: 'reverse' | 'default';
-    hideTabs?: boolean;
     showCreateRulesetButton?: boolean;
   }
 }
