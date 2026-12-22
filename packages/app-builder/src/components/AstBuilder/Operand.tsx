@@ -1,5 +1,6 @@
 import { type AstNode, type DataType, type EnumValue } from '@app-builder/models';
 import { type KnownOperandAstNode } from '@app-builder/models/astNode/builder-ast-node';
+import { type ReactNode } from 'react';
 
 import { EditionAstBuilderOperand } from './edition/EditionOperand';
 import { type EnrichedMenuOption } from './edition/helpers';
@@ -21,6 +22,8 @@ export type AstBuilderOperandProps = AstBuilderBaseProps<KnownOperandAstNode> & 
   excludeFields?: string[];
   coerceDataType?: DataType[];
   returnValue?: string;
+  /** Extra content at the bottom of the operand's info card. */
+  infosExtra?: ReactNode;
   validationStatus?: AstBuilderValidationStatus;
 };
 

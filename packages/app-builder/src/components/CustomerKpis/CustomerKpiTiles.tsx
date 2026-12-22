@@ -3,12 +3,12 @@ import { useCustomerAggregatesQuery } from '@app-builder/queries/customer-aggreg
 import { canEditCustomerKpi } from '@app-builder/services/permissions';
 import { useFormatLanguage } from '@app-builder/utils/format';
 import { type CustomerAggregateDto } from 'marble-api';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import { Button, cn, Popover } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { formatMetric, formatPercentageChange, getAggregateMetrics } from './CustomerKpis';
+import { CustomerKpiExploreButton, formatMetric, formatPercentageChange, getAggregateMetrics } from './CustomerKpis';
 import { CustomerKpisConfigurationPopover } from './CustomerKpisConfigurationPopover';
 
 type CustomerKpiTilesProps = {
@@ -49,7 +49,7 @@ export function CustomerKpiTiles({ currentUser, objectId, objectType }: Customer
         </Button>
       </div>
     ))
-    .with({ isSuccess: true }, ({ data }) => (
+    .with({ isSuccess: true }, ({ data, dataUpdatedAt }) => (
       <Popover.Root
         open={open}
         onOpenChange={(nextOpen) => {
@@ -64,6 +64,9 @@ export function CustomerKpiTiles({ currentUser, objectId, objectType }: Customer
                 key={aggregate.id}
                 currentUser={currentUser}
                 aggregate={aggregate}
+                objectId={objectId}
+                objectType={objectType}
+                computedAt={dataUpdatedAt}
                 language={language}
                 onEdit={() => {
                   setEditingAggregate(aggregate);
@@ -103,9 +106,9 @@ type CustomerKpiTileProps = {
   aggregate: CustomerAggregateDto;
   language: string;
   onEdit: () => void;
-};
+} & Omit<ComponentProps<typeof CustomerKpiExploreButton>, 'aggregate' | 'className'>;
 
-function CustomerKpiTile({ currentUser, aggregate, language, onEdit }: CustomerKpiTileProps) {
+function CustomerKpiTile({ currentUser, aggregate, language, onEdit, ...exploreProps }: CustomerKpiTileProps) {
   const { t } = useTranslation(['common', 'client360']);
   const metrics = getAggregateMetrics(aggregate.results);
 
@@ -129,6 +132,7 @@ function CustomerKpiTile({ currentUser, aggregate, language, onEdit }: CustomerK
       ) : (
         <span className="text-small text-grey-secondary">{t('client360:customer_kpis.status.unavailable')}</span>
       )}
+      <CustomerKpiExploreButton aggregate={aggregate} className="self-start" {...exploreProps} />
     </div>
   );
 }
