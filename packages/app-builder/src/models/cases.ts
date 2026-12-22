@@ -29,7 +29,7 @@ import {
   type TagEntityAnnotationDto,
   type UpdateCaseBodyDto,
 } from 'marble-api';
-import { match } from 'ts-pattern';
+import { match, P } from 'ts-pattern';
 import { adaptContinuousScreening, ContinuousScreening } from './continuous-screening';
 import {
   adaptClientObjectDetail,
@@ -116,7 +116,10 @@ export interface Case {
   snoozedUntil?: string;
   assignedTo?: string;
   dueAt?: string;
+  sarStatus?: CaseSarStatus;
 }
+
+export type CaseSarStatus = NonNullable<CaseDto['sar_status']>;
 
 export const adaptCase = (dto: CaseDto): Case => ({
   id: dto.id,
@@ -133,6 +136,7 @@ export const adaptCase = (dto: CaseDto): Case => ({
   snoozedUntil: dto.snoozed_until,
   assignedTo: dto.assigned_to,
   dueAt: dto.due_at,
+  sarStatus: dto.sar_status,
 });
 
 //
@@ -140,6 +144,14 @@ export const adaptCase = (dto: CaseDto): Case => ({
 //
 
 export type CaseEventType = CaseEventDto['event_type'];
+
+/** The SAR (SAR generation) state changes; separate from the Legacy SAR report events. */
+export const SAR_DECLARATION_EVENT_TYPES = [
+  'sar_declaration_created',
+  'sar_declaration_filed',
+  'sar_declaration_cancelled',
+] as const satisfies readonly CaseEventType[];
+
 const caseEventTypes = exhaustiveUnionList<CaseEventType>()([
   'case_created',
   'status_updated',
@@ -159,6 +171,7 @@ const caseEventTypes = exhaustiveUnionList<CaseEventType>()([
   'sar_deleted',
   'sar_status_changed',
   'sar_file_uploaded',
+  ...SAR_DECLARATION_EVENT_TYPES,
   'entity_annotated',
   'entity_added',
   'entity_removed',
@@ -264,6 +277,15 @@ export interface SarFileUploadedEvent extends CaseEventBase<'sar_file_uploaded'>
   filename: string;
 }
 
+/** A SAR (SAR generation) changed state; separate from the Legacy SAR report events above. */
+type SarDeclarationEventType = (typeof SAR_DECLARATION_EVENT_TYPES)[number];
+
+export interface SarDeclarationEvent extends CaseEventBase<SarDeclarationEventType> {
+  userId?: string;
+  sarId: string;
+  detail: string | null;
+}
+
 export interface EntityAnnotatedEvent extends CaseEventBase<'entity_annotated'> {
   userId?: string;
   annotation: TagEntityAnnotationDto | CommentEntityAnnotationDto | FileEntityAnnotationDto;
@@ -326,6 +348,7 @@ export type CaseEvent =
   | SarDeletedEvent
   | SarStatusChangedEvent
   | SarFileUploadedEvent
+  | SarDeclarationEvent
   | EntityAnnotatedEvent
   | CaseEntityAddedEvent
   | CaseEntityRemovedEvent
@@ -456,6 +479,18 @@ async function adaptCaseEventDto(caseEventDto: CaseEventDto, marbleCoreApiClient
       sarId: dto.resource_id,
       filename: dto.new_value,
     }))
+    .with(
+      {
+        event_type: P.union(...SAR_DECLARATION_EVENT_TYPES),
+      },
+      async (dto) => ({
+        ...baseEvent,
+        eventType: dto.event_type,
+        userId: dto.user_id,
+        sarId: dto.resource_id,
+        detail: dto.new_value || null,
+      }),
+    )
     .with({ event_type: 'entity_added' }, async (dto) => ({
       ...baseEvent,
       eventType: dto.event_type,

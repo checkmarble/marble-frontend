@@ -46,10 +46,20 @@ async function createScenarioAndGoToRules(page: import('@playwright/test').Page)
   return scenarioName;
 }
 
+// Right after the client-side navigation to Rules, the "Add" dropdown can re-render and
+// swallow the first click, leaving the menu closed: retry until its "Add a Rule" item shows.
+async function openAddRule(page: import('@playwright/test').Page): Promise<void> {
+  const addARule = page.getByRole('button', { name: 'Add a Rule' });
+  await expect(async () => {
+    if (!(await addARule.isVisible())) await page.getByRole('button', { name: 'Add' }).click();
+    await expect(addARule).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 15_000 });
+  await addARule.click();
+}
+
 // Adds a rule to the current rules edit page and saves it, ending on the rule detail page.
 async function addRule(page: import('@playwright/test').Page, title: string, close: boolean): Promise<void> {
-  await page.getByRole('button', { name: 'Add' }).click();
-  await page.getByRole('button', { name: 'Add a Rule' }).click();
+  await openAddRule(page);
   await page.getByPlaceholder('Rule title...').fill(title);
   await page.getByRole('button', { name: 'Group', exact: true }).click();
   await page.getByRole('button', { name: 'Select an operand...' }).first().click();
@@ -110,8 +120,7 @@ test('Create a simple scenario', async ({ page }) => {
   await page.getByRole('button', { name: 'Save' }).click();
   await expect(page.getByText('Saved successfully')).toBeVisible({ timeout: 10_000 });
   await page.getByRole('link', { name: 'Rules' }).click();
-  await page.getByRole('button', { name: 'Add' }).click();
-  await page.getByRole('button', { name: 'Add a Rule' }).click();
+  await openAddRule(page);
 
   await page.getByPlaceholder('Rule title...').fill('New rule');
   await page.getByRole('button', { name: 'Group', exact: true }).click();

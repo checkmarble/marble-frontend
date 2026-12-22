@@ -3,6 +3,7 @@ import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { DEFAULT_CASE_PAGINATION_SIZE } from '@app-builder/models/cases';
 import { getInboxEditorRoles } from '@app-builder/models/user';
+import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listInboxesWithCaseCount } from '@app-builder/server/inboxes';
 import { canOpenScreeningReview } from '@app-builder/services/navigation-access';
 import { canAccessInboxesSettings, canListUsers } from '@app-builder/services/permissions';
@@ -32,10 +33,11 @@ const casesInboxesLoader = createServerFn()
   .handler(async function casesInboxesLoader({ context, data: { params, query } }) {
     const request = getRequest();
     const { user, entitlements } = context;
-    const [inboxes, customRoles] = await Promise.all([
+    const [inboxes, customRoles, featureFlags] = await Promise.all([
       listInboxesWithCaseCount(context.api),
       // The custom roles API is feature-flagged and answers 404 when disabled
       canListUsers(user) ? context.api.listCustomRoles().catch(() => []) : [],
+      getOrganizationFeatureFlags(context.api),
     ]);
     const canViewNavigationTabs = canAccessInboxesSettings(user, inboxes);
 
@@ -55,6 +57,7 @@ const casesInboxesLoader = createServerFn()
       inboxEditorRoles: getInboxEditorRoles(customRoles),
       canViewNavigationTabs,
       canOpenScreeningReview: canOpenScreeningReview(user, entitlements),
+      sarAvailable: featureFlags.SAR_GENERATION,
       query: query.q,
       limit: query.limit,
       order: query.order,
@@ -78,6 +81,7 @@ function CasesInboxesPage() {
     inboxEditorRoles,
     canViewNavigationTabs,
     canOpenScreeningReview,
+    sarAvailable,
     query,
     limit,
     order,
@@ -109,6 +113,7 @@ function CasesInboxesPage() {
       inboxEditorRoles={inboxEditorRoles}
       canViewNavigationTabs={canViewNavigationTabs}
       canOpenScreeningReview={canOpenScreeningReview}
+      showSarStatus={sarAvailable}
       query={query}
       limit={limit}
       order={order}

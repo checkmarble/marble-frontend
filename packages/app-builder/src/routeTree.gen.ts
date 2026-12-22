@@ -65,6 +65,7 @@ import { Route as AppBuilderSettingsAuditLogsRouteImport } from './routes/_app/_
 import { Route as AppBuilderSettingsInboxesRouteImport } from './routes/_app/_builder/settings/inboxes'
 import { Route as AppBuilderSettingsIpWhitelistingRouteImport } from './routes/_app/_builder/settings/ip-whitelisting'
 import { Route as AppBuilderSettingsRolesRouteImport } from './routes/_app/_builder/settings/roles'
+import { Route as AppBuilderSettingsSarRouteImport } from './routes/_app/_builder/settings/sar'
 import { Route as AppBuilderSettingsScenariosRouteImport } from './routes/_app/_builder/settings/scenarios'
 import { Route as AppBuilderSettingsScreeningProvidersRouteImport } from './routes/_app/_builder/settings/screening-providers'
 import { Route as AppBuilderSettingsSessionsRouteImport } from './routes/_app/_builder/settings/sessions'
@@ -97,6 +98,8 @@ import { Route as AppBuilderSettingsAnalyticsFiltersRouteImport } from './routes
 import { Route as AppBuilderSettingsWebhooksWebhookIdRouteImport } from './routes/_app/_builder/settings/webhooks_.$webhookId'
 import { Route as AppBuilderUserScoringRecordTypeVersionRouteImport } from './routes/_app/_builder/user-scoring/$recordType.$version'
 import { Route as RessourcesAnnotationsDownloadFileAnnotationIdFileIdRouteImport } from './routes/ressources/annotations/download-file.$annotationId.$fileId'
+import { Route as RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRouteImport } from './routes/ressources/sar/acknowledgment.$sarId.$acknowledgmentId'
+import { Route as RessourcesSarExportSarIdExportIdRouteImport } from './routes/ressources/sar/export.$sarId.$exportId'
 import { Route as RessourcesScreeningsDownloadScreeningIdFileIdRouteImport } from './routes/ressources/screenings/download.$screeningId.$fileId'
 import { Route as AppBuilderCasesCaseIdDDecisionIdRouteImport } from './routes/_app/_builder/cases/$caseId/d/$decisionId'
 import { Route as AppBuilderCasesDetailSCaseIdRouteImport } from './routes/_app/_builder/cases/_detail/s.$caseId'
@@ -114,6 +117,7 @@ import { Route as AppBuilderCasesDetailSCaseIdIndexRouteImport } from './routes/
 import { Route as AppBuilderCasesDetailSCaseIdClientsRouteImport } from './routes/_app/_builder/cases/_detail/s.$caseId/clients'
 import { Route as AppBuilderCasesDetailSCaseIdLinksRouteImport } from './routes/_app/_builder/cases/_detail/s.$caseId/links'
 import { Route as AppBuilderCasesDetailSCaseIdPrincipalRouteImport } from './routes/_app/_builder/cases/_detail/s.$caseId/principal'
+import { Route as AppBuilderCasesDetailSCaseIdSarRouteImport } from './routes/_app/_builder/cases/_detail/s.$caseId/sar'
 import { Route as AppBuilderDetectionScenariosScenarioIdIIterationIdRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/i/$iterationId'
 import { Route as AppBuilderDetectionScenariosScenarioIdTestRunIndexRouteImport } from './routes/_app/_builder/detection/scenarios/$scenarioId/test-run/index'
 import { Route as AppBuilderCasesCaseIdDDecisionIdScreeningsScreeningIdRouteImport } from './routes/_app/_builder/cases/$caseId/d/$decisionId/screenings/$screeningId'
@@ -428,6 +432,11 @@ const AppBuilderSettingsRolesRoute = AppBuilderSettingsRolesRouteImport.update({
   path: '/roles',
   getParentRoute: () => AppBuilderSettingsRoute,
 } as any)
+const AppBuilderSettingsSarRoute = AppBuilderSettingsSarRouteImport.update({
+  id: '/sar',
+  path: '/sar',
+  getParentRoute: () => AppBuilderSettingsRoute,
+} as any)
 const AppBuilderSettingsScenariosRoute =
   AppBuilderSettingsScenariosRouteImport.update({
     id: '/scenarios',
@@ -617,6 +626,18 @@ const RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute =
     path: '/ressources/annotations/download-file/$annotationId/$fileId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute =
+  RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRouteImport.update({
+    id: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId',
+    path: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const RessourcesSarExportSarIdExportIdRoute =
+  RessourcesSarExportSarIdExportIdRouteImport.update({
+    id: '/ressources/sar/export/$sarId/$exportId',
+    path: '/ressources/sar/export/$sarId/$exportId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const RessourcesScreeningsDownloadScreeningIdFileIdRoute =
   RessourcesScreeningsDownloadScreeningIdFileIdRouteImport.update({
     id: '/ressources/screenings/download/$screeningId/$fileId',
@@ -717,6 +738,12 @@ const AppBuilderCasesDetailSCaseIdPrincipalRoute =
   AppBuilderCasesDetailSCaseIdPrincipalRouteImport.update({
     id: '/principal',
     path: '/principal',
+    getParentRoute: () => AppBuilderCasesDetailSCaseIdRoute,
+  } as any)
+const AppBuilderCasesDetailSCaseIdSarRoute =
+  AppBuilderCasesDetailSCaseIdSarRouteImport.update({
+    id: '/sar',
+    path: '/sar',
     getParentRoute: () => AppBuilderCasesDetailSCaseIdRoute,
   } as any)
 const AppBuilderDetectionScenariosScenarioIdIIterationIdRoute =
@@ -879,6 +906,7 @@ export interface FileRoutesByFullPath {
   '/settings/inboxes': typeof AppBuilderSettingsInboxesRoute
   '/settings/ip-whitelisting': typeof AppBuilderSettingsIpWhitelistingRoute
   '/settings/roles': typeof AppBuilderSettingsRolesRoute
+  '/settings/sar': typeof AppBuilderSettingsSarRoute
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
@@ -911,6 +939,8 @@ export interface FileRoutesByFullPath {
   '/settings/webhooks/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
+  '/ressources/sar/export/$sarId/$exportId': typeof RessourcesSarExportSarIdExportIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   '/cases/$caseId/': typeof AppBuilderCasesCaseIdIndexRoute
   '/cases/inboxes/': typeof AppBuilderCasesInboxesIndexRoute
@@ -933,6 +963,7 @@ export interface FileRoutesByFullPath {
   '/cases/s/$caseId/clients': typeof AppBuilderCasesDetailSCaseIdClientsRouteWithChildren
   '/cases/s/$caseId/links': typeof AppBuilderCasesDetailSCaseIdLinksRouteWithChildren
   '/cases/s/$caseId/principal': typeof AppBuilderCasesDetailSCaseIdPrincipalRoute
+  '/cases/s/$caseId/sar': typeof AppBuilderCasesDetailSCaseIdSarRoute
   '/detection/scenarios/$scenarioId/i/$iterationId': typeof AppBuilderDetectionScenariosScenarioIdIIterationIdRouteWithChildren
   '/cases/m/$caseId/': typeof AppBuilderCasesDetailMCaseIdIndexRoute
   '/cases/s/$caseId/': typeof AppBuilderCasesDetailSCaseIdIndexRoute
@@ -984,6 +1015,7 @@ export interface FileRoutesByTo {
   '/settings/inboxes': typeof AppBuilderSettingsInboxesRoute
   '/settings/ip-whitelisting': typeof AppBuilderSettingsIpWhitelistingRoute
   '/settings/roles': typeof AppBuilderSettingsRolesRoute
+  '/settings/sar': typeof AppBuilderSettingsSarRoute
   '/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
   '/settings/sessions': typeof AppBuilderSettingsSessionsRoute
@@ -1014,6 +1046,8 @@ export interface FileRoutesByTo {
   '/settings/webhooks/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
+  '/ressources/sar/export/$sarId/$exportId': typeof RessourcesSarExportSarIdExportIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   '/cases/$caseId': typeof AppBuilderCasesCaseIdIndexRoute
   '/cases/inboxes': typeof AppBuilderCasesInboxesIndexRoute
@@ -1032,6 +1066,7 @@ export interface FileRoutesByTo {
   '/detection/scenarios/$scenarioId': typeof AppBuilderDetectionScenariosScenarioIdIndexRoute
   '/cases/$caseId/d/$decisionId/screenings': typeof AppBuilderCasesCaseIdDDecisionIdScreeningsRouteWithChildren
   '/cases/s/$caseId/principal': typeof AppBuilderCasesDetailSCaseIdPrincipalRoute
+  '/cases/s/$caseId/sar': typeof AppBuilderCasesDetailSCaseIdSarRoute
   '/detection/scenarios/$scenarioId/i/$iterationId': typeof AppBuilderDetectionScenariosScenarioIdIIterationIdEditViewIndexRoute
   '/cases/m/$caseId': typeof AppBuilderCasesDetailMCaseIdIndexRoute
   '/cases/s/$caseId': typeof AppBuilderCasesDetailSCaseIdIndexRoute
@@ -1099,6 +1134,7 @@ export interface FileRoutesById {
   '/_app/_builder/settings/inboxes': typeof AppBuilderSettingsInboxesRoute
   '/_app/_builder/settings/ip-whitelisting': typeof AppBuilderSettingsIpWhitelistingRoute
   '/_app/_builder/settings/roles': typeof AppBuilderSettingsRolesRoute
+  '/_app/_builder/settings/sar': typeof AppBuilderSettingsSarRoute
   '/_app/_builder/settings/scenarios': typeof AppBuilderSettingsScenariosRoute
   '/_app/_builder/settings/screening-providers': typeof AppBuilderSettingsScreeningProvidersRoute
   '/_app/_builder/settings/sessions': typeof AppBuilderSettingsSessionsRoute
@@ -1131,6 +1167,8 @@ export interface FileRoutesById {
   '/_app/_builder/settings/webhooks_/$webhookId': typeof AppBuilderSettingsWebhooksWebhookIdRoute
   '/_app/_builder/user-scoring/$recordType/$version': typeof AppBuilderUserScoringRecordTypeVersionRoute
   '/ressources/annotations/download-file/$annotationId/$fileId': typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
+  '/ressources/sar/export/$sarId/$exportId': typeof RessourcesSarExportSarIdExportIdRoute
   '/ressources/screenings/download/$screeningId/$fileId': typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   '/_app/_builder/cases/$caseId/': typeof AppBuilderCasesCaseIdIndexRoute
   '/_app/_builder/cases/inboxes/': typeof AppBuilderCasesInboxesIndexRoute
@@ -1153,6 +1191,7 @@ export interface FileRoutesById {
   '/_app/_builder/cases/_detail/s/$caseId/clients': typeof AppBuilderCasesDetailSCaseIdClientsRouteWithChildren
   '/_app/_builder/cases/_detail/s/$caseId/links': typeof AppBuilderCasesDetailSCaseIdLinksRouteWithChildren
   '/_app/_builder/cases/_detail/s/$caseId/principal': typeof AppBuilderCasesDetailSCaseIdPrincipalRoute
+  '/_app/_builder/cases/_detail/s/$caseId/sar': typeof AppBuilderCasesDetailSCaseIdSarRoute
   '/_app/_builder/detection/scenarios/$scenarioId/i/$iterationId': typeof AppBuilderDetectionScenariosScenarioIdIIterationIdRouteWithChildren
   '/_app/_builder/cases/_detail/m/$caseId/': typeof AppBuilderCasesDetailMCaseIdIndexRoute
   '/_app/_builder/cases/_detail/s/$caseId/': typeof AppBuilderCasesDetailSCaseIdIndexRoute
@@ -1220,6 +1259,7 @@ export interface FileRouteTypes {
     | '/settings/inboxes'
     | '/settings/ip-whitelisting'
     | '/settings/roles'
+    | '/settings/sar'
     | '/settings/scenarios'
     | '/settings/screening-providers'
     | '/settings/sessions'
@@ -1252,6 +1292,8 @@ export interface FileRouteTypes {
     | '/settings/webhooks/$webhookId'
     | '/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
+    | '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+    | '/ressources/sar/export/$sarId/$exportId'
     | '/ressources/screenings/download/$screeningId/$fileId'
     | '/cases/$caseId/'
     | '/cases/inboxes/'
@@ -1274,6 +1316,7 @@ export interface FileRouteTypes {
     | '/cases/s/$caseId/clients'
     | '/cases/s/$caseId/links'
     | '/cases/s/$caseId/principal'
+    | '/cases/s/$caseId/sar'
     | '/detection/scenarios/$scenarioId/i/$iterationId'
     | '/cases/m/$caseId/'
     | '/cases/s/$caseId/'
@@ -1325,6 +1368,7 @@ export interface FileRouteTypes {
     | '/settings/inboxes'
     | '/settings/ip-whitelisting'
     | '/settings/roles'
+    | '/settings/sar'
     | '/settings/scenarios'
     | '/settings/screening-providers'
     | '/settings/sessions'
@@ -1355,6 +1399,8 @@ export interface FileRouteTypes {
     | '/settings/webhooks/$webhookId'
     | '/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
+    | '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+    | '/ressources/sar/export/$sarId/$exportId'
     | '/ressources/screenings/download/$screeningId/$fileId'
     | '/cases/$caseId'
     | '/cases/inboxes'
@@ -1373,6 +1419,7 @@ export interface FileRouteTypes {
     | '/detection/scenarios/$scenarioId'
     | '/cases/$caseId/d/$decisionId/screenings'
     | '/cases/s/$caseId/principal'
+    | '/cases/s/$caseId/sar'
     | '/detection/scenarios/$scenarioId/i/$iterationId'
     | '/cases/m/$caseId'
     | '/cases/s/$caseId'
@@ -1439,6 +1486,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/settings/inboxes'
     | '/_app/_builder/settings/ip-whitelisting'
     | '/_app/_builder/settings/roles'
+    | '/_app/_builder/settings/sar'
     | '/_app/_builder/settings/scenarios'
     | '/_app/_builder/settings/screening-providers'
     | '/_app/_builder/settings/sessions'
@@ -1471,6 +1519,8 @@ export interface FileRouteTypes {
     | '/_app/_builder/settings/webhooks_/$webhookId'
     | '/_app/_builder/user-scoring/$recordType/$version'
     | '/ressources/annotations/download-file/$annotationId/$fileId'
+    | '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+    | '/ressources/sar/export/$sarId/$exportId'
     | '/ressources/screenings/download/$screeningId/$fileId'
     | '/_app/_builder/cases/$caseId/'
     | '/_app/_builder/cases/inboxes/'
@@ -1493,6 +1543,7 @@ export interface FileRouteTypes {
     | '/_app/_builder/cases/_detail/s/$caseId/clients'
     | '/_app/_builder/cases/_detail/s/$caseId/links'
     | '/_app/_builder/cases/_detail/s/$caseId/principal'
+    | '/_app/_builder/cases/_detail/s/$caseId/sar'
     | '/_app/_builder/detection/scenarios/$scenarioId/i/$iterationId'
     | '/_app/_builder/cases/_detail/m/$caseId/'
     | '/_app/_builder/cases/_detail/s/$caseId/'
@@ -1529,6 +1580,8 @@ export interface RootRouteChildren {
   RessourcesCasesNextUnassignedCaseIdRoute: typeof RessourcesCasesNextUnassignedCaseIdRoute
   RessourcesListsDownloadCsvFileListIdRoute: typeof RessourcesListsDownloadCsvFileListIdRoute
   RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute: typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute
+  RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute: typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute
+  RessourcesSarExportSarIdExportIdRoute: typeof RessourcesSarExportSarIdExportIdRoute
   RessourcesScreeningsDownloadScreeningIdFileIdRoute: typeof RessourcesScreeningsDownloadScreeningIdFileIdRoute
   RessourcesCasesSarDownloadCaseIdReportIdRoute: typeof RessourcesCasesSarDownloadCaseIdReportIdRoute
 }
@@ -1927,6 +1980,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppBuilderSettingsRolesRouteImport
       parentRoute: typeof AppBuilderSettingsRoute
     }
+    '/_app/_builder/settings/sar': {
+      id: '/_app/_builder/settings/sar'
+      path: '/sar'
+      fullPath: '/settings/sar'
+      preLoaderRoute: typeof AppBuilderSettingsSarRouteImport
+      parentRoute: typeof AppBuilderSettingsRoute
+    }
     '/_app/_builder/settings/scenarios': {
       id: '/_app/_builder/settings/scenarios'
       path: '/scenarios'
@@ -2151,6 +2211,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RessourcesAnnotationsDownloadFileAnnotationIdFileIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId': {
+      id: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+      path: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+      fullPath: '/ressources/sar/acknowledgment/$sarId/$acknowledgmentId'
+      preLoaderRoute: typeof RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/ressources/sar/export/$sarId/$exportId': {
+      id: '/ressources/sar/export/$sarId/$exportId'
+      path: '/ressources/sar/export/$sarId/$exportId'
+      fullPath: '/ressources/sar/export/$sarId/$exportId'
+      preLoaderRoute: typeof RessourcesSarExportSarIdExportIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/ressources/screenings/download/$screeningId/$fileId': {
       id: '/ressources/screenings/download/$screeningId/$fileId'
       path: '/ressources/screenings/download/$screeningId/$fileId'
@@ -2268,6 +2342,13 @@ declare module '@tanstack/react-router' {
       path: '/principal'
       fullPath: '/cases/s/$caseId/principal'
       preLoaderRoute: typeof AppBuilderCasesDetailSCaseIdPrincipalRouteImport
+      parentRoute: typeof AppBuilderCasesDetailSCaseIdRoute
+    }
+    '/_app/_builder/cases/_detail/s/$caseId/sar': {
+      id: '/_app/_builder/cases/_detail/s/$caseId/sar'
+      path: '/sar'
+      fullPath: '/cases/s/$caseId/sar'
+      preLoaderRoute: typeof AppBuilderCasesDetailSCaseIdSarRouteImport
       parentRoute: typeof AppBuilderCasesDetailSCaseIdRoute
     }
     '/_app/_builder/detection/scenarios/$scenarioId/i/$iterationId': {
@@ -2527,6 +2608,7 @@ interface AppBuilderCasesDetailSCaseIdRouteChildren {
   AppBuilderCasesDetailSCaseIdClientsRoute: typeof AppBuilderCasesDetailSCaseIdClientsRouteWithChildren
   AppBuilderCasesDetailSCaseIdLinksRoute: typeof AppBuilderCasesDetailSCaseIdLinksRouteWithChildren
   AppBuilderCasesDetailSCaseIdPrincipalRoute: typeof AppBuilderCasesDetailSCaseIdPrincipalRoute
+  AppBuilderCasesDetailSCaseIdSarRoute: typeof AppBuilderCasesDetailSCaseIdSarRoute
   AppBuilderCasesDetailSCaseIdIndexRoute: typeof AppBuilderCasesDetailSCaseIdIndexRoute
 }
 
@@ -2538,6 +2620,7 @@ const AppBuilderCasesDetailSCaseIdRouteChildren: AppBuilderCasesDetailSCaseIdRou
       AppBuilderCasesDetailSCaseIdLinksRouteWithChildren,
     AppBuilderCasesDetailSCaseIdPrincipalRoute:
       AppBuilderCasesDetailSCaseIdPrincipalRoute,
+    AppBuilderCasesDetailSCaseIdSarRoute: AppBuilderCasesDetailSCaseIdSarRoute,
     AppBuilderCasesDetailSCaseIdIndexRoute:
       AppBuilderCasesDetailSCaseIdIndexRoute,
   }
@@ -2863,6 +2946,7 @@ interface AppBuilderSettingsRouteChildren {
   AppBuilderSettingsInboxesRoute: typeof AppBuilderSettingsInboxesRoute
   AppBuilderSettingsIpWhitelistingRoute: typeof AppBuilderSettingsIpWhitelistingRoute
   AppBuilderSettingsRolesRoute: typeof AppBuilderSettingsRolesRoute
+  AppBuilderSettingsSarRoute: typeof AppBuilderSettingsSarRoute
   AppBuilderSettingsScenariosRoute: typeof AppBuilderSettingsScenariosRoute
   AppBuilderSettingsScreeningProvidersRoute: typeof AppBuilderSettingsScreeningProvidersRoute
   AppBuilderSettingsSessionsRoute: typeof AppBuilderSettingsSessionsRoute
@@ -2881,6 +2965,7 @@ const AppBuilderSettingsRouteChildren: AppBuilderSettingsRouteChildren = {
   AppBuilderSettingsInboxesRoute: AppBuilderSettingsInboxesRoute,
   AppBuilderSettingsIpWhitelistingRoute: AppBuilderSettingsIpWhitelistingRoute,
   AppBuilderSettingsRolesRoute: AppBuilderSettingsRolesRoute,
+  AppBuilderSettingsSarRoute: AppBuilderSettingsSarRoute,
   AppBuilderSettingsScenariosRoute: AppBuilderSettingsScenariosRoute,
   AppBuilderSettingsScreeningProvidersRoute:
     AppBuilderSettingsScreeningProvidersRoute,
@@ -3000,6 +3085,9 @@ const rootRouteChildren: RootRouteChildren = {
     RessourcesListsDownloadCsvFileListIdRoute,
   RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute:
     RessourcesAnnotationsDownloadFileAnnotationIdFileIdRoute,
+  RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute:
+    RessourcesSarAcknowledgmentSarIdAcknowledgmentIdRoute,
+  RessourcesSarExportSarIdExportIdRoute: RessourcesSarExportSarIdExportIdRoute,
   RessourcesScreeningsDownloadScreeningIdFileIdRoute:
     RessourcesScreeningsDownloadScreeningIdFileIdRoute,
   RessourcesCasesSarDownloadCaseIdReportIdRoute:

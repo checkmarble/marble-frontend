@@ -1,4 +1,5 @@
 import { type FeatureAccesses } from '@app-builder/models/feature-access';
+import { type FeatureFlags } from '@app-builder/models/feature-flags';
 import { type CurrentUser } from '@app-builder/models/user';
 import {
   hasAnalyticsEntitlement,
@@ -15,6 +16,7 @@ import {
   canReadLists,
   canReadScenarios,
   canReviewContinuousScreeningHit,
+  canUpdateOrganization,
 } from '@app-builder/services/permissions';
 
 // Pages gated by both a role permission and a licence: the navigation and the page's redirect share these.
@@ -26,6 +28,9 @@ export const canOpenScreeningReview = (user: CurrentUser, entitlements: FeatureA
 
 export const canOpenScreeningSearch = (user: CurrentUser, entitlements: FeatureAccesses) =>
   canFreeformScreeningSearch(user) && hasScreeningSearchEntitlement(entitlements);
+
+export const canEditSarSettings = (user: CurrentUser, featureFlags: FeatureFlags) =>
+  canUpdateOrganization(user) && featureFlags.SAR_GENERATION;
 
 type DetectionPage = '/detection/scenarios' | '/detection/lists' | '/detection/analytics' | '/detection/decisions';
 

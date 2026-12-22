@@ -8,6 +8,7 @@ import { DataModelExplorerProvider } from '@app-builder/components/DataModelExpl
 import { pageLayoutGutter } from '@app-builder/components/Page/page-layout';
 import { DataModel } from '@app-builder/models';
 import { type CaseClient, CaseDetail, getCaseClients, PivotObject } from '@app-builder/models/cases';
+import { getObjectName } from '@app-builder/models/data-model';
 import { FeatureAccesses } from '@app-builder/models/feature-access';
 import { Inbox } from '@app-builder/models/inbox';
 import { editTagsPayloadSchema, useEditTagsMutation } from '@app-builder/queries/cases/edit-tags';
@@ -32,7 +33,6 @@ import { CaseInvestigation } from './CaseInvestigation/CaseInvestigation';
 import { EscalateCaseButton } from './EscalateCaseButton';
 import { ManageClientsPanel } from './ManageClientsPanel';
 import { NavigationOptions } from './NavigationOptions';
-import { getObjectName } from './PivotTabs';
 import { CaseSnoozePanel } from './SnoozePanel/CaseSnoozePanel';
 import { UserScoreBadge } from './UserScore/UserScoreBadge';
 

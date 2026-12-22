@@ -1201,6 +1201,10 @@ components:
         due_at:
           type: string
           format: date-time
+        sar_status:
+          type: string
+          enum: ["pending", "filed", "cancelled"]
+          description: Pending while a SAR is pending, else filed once a SAR was filed, else cancelled when every SAR was cancelled. Absent when the case has no SAR.
     CaseEntityRefDto:
       type: object
       required:
@@ -1521,6 +1525,9 @@ components:
           sar_deleted: "#/components/schemas/SarDeletedEventDto"
           sar_status_changed: "#/components/schemas/SarStatusChangedEventDto"
           sar_file_uploaded: "#/components/schemas/SarFileUploadedEventDto"
+          sar_declaration_created: "#/components/schemas/SarDeclarationCreatedEventDto"
+          sar_declaration_filed: "#/components/schemas/SarDeclarationFiledEventDto"
+          sar_declaration_cancelled: "#/components/schemas/SarDeclarationCancelledEventDto"
           entity_annotated: "#/components/schemas/EntityAnnotatedEventDto"
           entity_added: "#/components/schemas/CaseEntityAddedEventDto"
           entity_removed: "#/components/schemas/CaseEntityRemovedEventDto"
@@ -1754,6 +1761,40 @@ components:
               description: ID of the suspicious activity report the file was uploaded to
               type: string
               format: uuid
+    SarDeclarationEventFieldsDto:
+      description: Proposed in MAR-2545. Fields shared by the `sar_declaration_*` case events, separate from the Legacy SAR report events.
+      type: object
+      required:
+        - resource_type
+        - resource_id
+      properties:
+        new_value:
+          type: string
+        user_id:
+          type: string
+          format: uuid
+        resource_type:
+          description: Should be `sar_declaration`
+          type: string
+        resource_id:
+          description: ID of the SAR
+          type: string
+          format: uuid
+    SarDeclarationCreatedEventDto:
+      description: A SAR was created; new_value is its format key
+      allOf:
+        - $ref: "#/components/schemas/CaseEventDto"
+        - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"
+    SarDeclarationFiledEventDto:
+      description: A SAR was filed; new_value is the receipt reference
+      allOf:
+        - $ref: "#/components/schemas/CaseEventDto"
+        - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"
+    SarDeclarationCancelledEventDto:
+      description: A SAR was cancelled; new_value is the reason
+      allOf:
+        - $ref: "#/components/schemas/CaseEventDto"
+        - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"
     EntityAnnotatedEventDto:
       allOf:
         - $ref: "#/components/schemas/CaseEventDto"

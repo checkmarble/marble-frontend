@@ -2,7 +2,7 @@ import { CaseDueDateUrgencyTag } from '@app-builder/components/Cases/CaseDueDate
 import { TagPreview } from '@app-builder/components/Tags/TagPreview';
 import { MY_INBOX_ID } from '@app-builder/constants/inboxes';
 import { SelectionProps } from '@app-builder/hooks/useTanstackTableListSelection';
-import { Case } from '@app-builder/models/cases';
+import { Case, CaseSarStatus } from '@app-builder/models/cases';
 import { useOrganizationTags } from '@app-builder/services/organization/organization-tags';
 import { isUnsetTimestamp } from '@app-builder/utils/datetime';
 import { formatDateRelative, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
@@ -14,13 +14,14 @@ import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 import type { MarbleTableFeatures } from 'ui-design-system';
 import { Checkbox, cn, StickyComponent, Table, Tag, TagProps, Tooltip, useTable } from 'ui-design-system';
-import { Icon } from 'ui-icons';
+import { Icon, type IconName } from 'ui-icons';
 import { CaseStatusBadgeV2 } from '../CaseStatus';
 import { AssignedContributors } from './AssignedContributors';
 import { PaginationRow, SuccessCasesQuery } from './PaginationRow';
 
 type CasesListProps = {
   fromInboxId: string;
+  showSarStatus: boolean;
   casesQuery: SuccessCasesQuery;
   sorting: 'ASC' | 'DESC';
   onSortingChange: (sort: 'ASC' | 'DESC') => void;
@@ -32,6 +33,12 @@ type CasesListProps = {
 
 const columnHelper = createColumnHelper<MarbleTableFeatures, Case>();
 
+const sarStatusIcon: Record<CaseSarStatus, IconName> = {
+  pending: 'status-pending',
+  filed: 'tick',
+  cancelled: 'cross',
+};
+
 export function CasesList({
   sorting,
   onSortingChange,
@@ -41,6 +48,7 @@ export function CasesList({
   currentPage,
   setCurrentPage,
   fromInboxId,
+  showSarStatus,
   selectable,
   selectionProps,
   tableProps,
@@ -143,7 +151,7 @@ export function CasesList({
           };
 
           return (
-            <div className="relative flex items-center ps-md">
+            <div className="relative flex items-center gap-xs ps-md">
               {selectable ? (
                 <div
                   className={cn(
@@ -159,6 +167,7 @@ export function CasesList({
                 </div>
               ) : null}
               <CaseStatusBadgeV2 status={row.original.status} variant="icon-only" />
+              {showSarStatus && row.original.sarStatus ? <SarStatusBadge status={row.original.sarStatus} /> : null}
             </div>
           );
         },
@@ -311,7 +320,7 @@ export function CasesList({
         ),
       }),
     ],
-    [t, selectable, formatDateTime, language, orgTags],
+    [t, selectable, showSarStatus, formatDateTime, language, orgTags],
   );
 
   const { table, getBodyProps, rows, getContainerProps } = useTable({
@@ -361,5 +370,26 @@ export function CasesList({
         />
       </StickyComponent>
     </div>
+  );
+}
+
+function SarStatusBadge({ status }: { status: CaseSarStatus }) {
+  const { t } = useTranslation(['cases']);
+  const label = t(`cases:inbox.tooltip.sar_${status}`);
+
+  return (
+    <Tooltip.Default content={label}>
+      <div
+        role="img"
+        aria-label={label}
+        className={cn('flex items-center justify-center size-8 rounded-sm', {
+          'bg-yellow-background-light text-yellow-primary': status === 'pending',
+          'bg-green-background-light text-green-primary': status === 'filed',
+          'bg-red-background-light text-red-primary': status === 'cancelled',
+        })}
+      >
+        <Icon icon={sarStatusIcon[status]} className="size-5 shrink-0" />
+      </div>
+    </Tooltip.Default>
   );
 }
