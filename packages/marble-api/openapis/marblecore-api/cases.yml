@@ -1204,7 +1204,7 @@ components:
         sar_status:
           type: string
           enum: ["pending", "filed", "cancelled"]
-          description: Pending while a SAR is pending or in review, else filed once a SAR was filed, else cancelled when every SAR was cancelled. Absent when the case has no SAR.
+          description: Pending while a SAR is pending, else filed once a SAR was filed, else cancelled when every SAR was cancelled. Absent when the case has no SAR.
     CaseEntityRefDto:
       type: object
       required:
@@ -1526,9 +1526,6 @@ components:
           sar_status_changed: "#/components/schemas/SarStatusChangedEventDto"
           sar_file_uploaded: "#/components/schemas/SarFileUploadedEventDto"
           sar_declaration_created: "#/components/schemas/SarDeclarationCreatedEventDto"
-          sar_declaration_sent_for_review: "#/components/schemas/SarDeclarationSentForReviewEventDto"
-          sar_declaration_recalled: "#/components/schemas/SarDeclarationRecalledEventDto"
-          sar_declaration_sent_back: "#/components/schemas/SarDeclarationSentBackEventDto"
           sar_declaration_filed: "#/components/schemas/SarDeclarationFiledEventDto"
           sar_declaration_cancelled: "#/components/schemas/SarDeclarationCancelledEventDto"
           entity_annotated: "#/components/schemas/EntityAnnotatedEventDto"
@@ -1785,21 +1782,6 @@ components:
           format: uuid
     SarDeclarationCreatedEventDto:
       description: A SAR was created; new_value is its format key
-      allOf:
-        - $ref: "#/components/schemas/CaseEventDto"
-        - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"
-    SarDeclarationSentForReviewEventDto:
-      description: A SAR was sent for review; new_value is the optional note
-      allOf:
-        - $ref: "#/components/schemas/CaseEventDto"
-        - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"
-    SarDeclarationRecalledEventDto:
-      description: A SAR was recalled to Pending
-      allOf:
-        - $ref: "#/components/schemas/CaseEventDto"
-        - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"
-    SarDeclarationSentBackEventDto:
-      description: A SAR was sent back to Pending; new_value is the comment
       allOf:
         - $ref: "#/components/schemas/CaseEventDto"
         - $ref: "#/components/schemas/SarDeclarationEventFieldsDto"

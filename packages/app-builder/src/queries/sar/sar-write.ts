@@ -12,7 +12,6 @@ import { flushPendingSarWrites } from './save-state';
 
 export const SarCaseChangeContext = createContext<((transitioned?: Sar) => void) | undefined>(undefined);
 export const sarExportsQueryKey = (sarId: string) => ['sar', 'exports', sarId] as const;
-export const sarTransitionsQueryKey = (sarId: string) => ['sar', 'transitions', sarId] as const;
 export const sarDocumentsQueryKey = (sarId: string) => ['sar', 'documents', sarId] as const;
 
 export function useRefreshSarCase({ id, caseId }: Pick<Sar, 'id' | 'caseId'>) {
@@ -24,7 +23,6 @@ export function useRefreshSarCase({ id, caseId }: Pick<Sar, 'id' | 'caseId'>) {
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: sarQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: caseSarsQueryKey(caseId) }),
-        queryClient.invalidateQueries({ queryKey: sarTransitionsQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: sarExportsQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: sarDocumentsQueryKey(id) }),
         queryClient.invalidateQueries({ queryKey: ['cases'] }),

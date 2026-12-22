@@ -4,12 +4,7 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarExport, sarFilingBlockers, sarFormatFamily } from '@app-builder/models/sar';
 import { formatDocumentSize } from '@app-builder/models/sar-documents';
 import { sarExportDownloadUrl, useSarExportContentQuery } from '@app-builder/queries/sar/exports';
-import {
-  canDraftSarComplement,
-  sarComingSoon,
-  sarPrimaryActionLabelKey,
-  useSarCapabilities,
-} from '@app-builder/services/sar-capabilities';
+import { canDraftSarComplement, sarComingSoon, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useEffect, useId, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
@@ -20,7 +15,7 @@ import { SarCollapsible } from './SarCollapsible';
 import { SarDocumentsTab } from './SarDocumentsTab';
 import { SarExportRecap } from './SarExportRecap';
 import { SarFileAction, SarFiledArtifacts, sarFilingBlockerKey } from './SarFiling';
-import { SarDraftComplementAction, SarNoteAction, SarRecallAction } from './SarLifecycle';
+import { SarDraftComplementAction } from './SarLifecycle';
 import { SarDownloadLink, SarRegenerateExportCallout, useSarReviewReadiness } from './SarShared';
 import { SarXsdCheckPanel, SarXsdCheckSummary } from './SarXsdCheck';
 
@@ -34,7 +29,6 @@ type SarReviewStepProps = {
 };
 
 type ReviewView = 'report' | 'documents' | 'download';
-type ReviewDialog = 'file' | 'send_for_review' | 'send_back' | null;
 
 function toReviewView(
   value: string,
@@ -65,7 +59,7 @@ export function SarReviewStep({
     exporting,
     documentsInvalidated,
     linkedDocumentsCount,
-    actions: { canFile, canSendForReview, canSendBack, canRecall, primary },
+    canFile,
     latestFilingBlockers,
   } = useSarReviewReadiness(sar);
 
@@ -77,32 +71,23 @@ export function SarReviewStep({
   const [view, setView] = useState<ReviewView>(
     showRecap && sar.status !== 'filed' ? 'report' : showDocuments && sar.status !== 'filed' ? 'documents' : 'download',
   );
-  const [openDialog, setOpenDialog] = useState<ReviewDialog>(null);
+  const [fileOpen, setFileOpen] = useState(false);
 
   const frozenDocuments = documentsQuery.data?.documents.filter((doc) => doc.selected);
   const canComplement = Boolean(onComplementCreated) && canDraftSarComplement(sar, capabilities, hasCurrentSar);
   const soon = sarComingSoon(sar, capabilities);
   const soonNoteId = useId();
-  const soonNote =
-    soon.validation && soon.filing
-      ? 'sar:soon.review_actions'
-      : soon.filing
-        ? 'sar:soon.filing'
-        : soon.validation
-          ? 'sar:soon.validation'
-          : null;
 
   const filingBlockers = historical
     ? sarFilingBlockers({ sar, selected: activeExport, latest, documentsInvalidated })
     : latestFilingBlockers;
   const fileBlocked = exporting || filingBlockers.length > 0;
-  const primaryEnabled = !exporting && primary !== null && (primary !== 'file' || filingBlockers.length === 0);
 
   useShortcuts([
     {
       hotkey: 'Mod+Enter',
-      action: () => setOpenDialog(primary),
-      enabled: primaryEnabled,
+      action: () => setFileOpen(true),
+      enabled: canFile && !fileBlocked,
     },
   ]);
 
@@ -114,14 +99,10 @@ export function SarReviewStep({
   useEffect(() => {
     if (panelActionRequest === handledPanelRequestRef.current) return;
     handledPanelRequestRef.current = panelActionRequest;
-    if (exporting) return;
-    if (primary === 'file' && latest && !latestFilingBlocked) {
-      setSelectedExportId(latest.id);
-      setOpenDialog('file');
-    } else if (primary === 'send_for_review') {
-      setOpenDialog('send_for_review');
-    }
-  }, [exporting, latest, latestFilingBlocked, panelActionRequest, primary]);
+    if (exporting || !canFile || !latest || latestFilingBlocked) return;
+    setSelectedExportId(latest.id);
+    setFileOpen(true);
+  }, [canFile, exporting, latest, latestFilingBlocked, panelActionRequest]);
 
   const showTabs = showRecap || showDocuments;
   const resetSelectedExport = () => setSelectedExportId(null);
@@ -221,42 +202,18 @@ export function SarReviewStep({
           {t('sar:review.back')}
         </Button>
         <div className="flex flex-wrap items-center gap-sm">
-          {soonNote ? (
-            <span id={soonNoteId} className="text-xs text-grey-secondary">
-              {t(soonNote)}
-            </span>
-          ) : null}
-          {soon.validation ? (
-            <Button variant="secondary" disabled aria-describedby={soonNoteId}>
-              {t('sar:actions.send_for_review')}
-            </Button>
-          ) : null}
           {soon.filing ? (
-            <Button variant="primary" disabled aria-describedby={soonNoteId}>
-              {t('sar:filing.mark_as_filed')}
-            </Button>
+            <>
+              <span id={soonNoteId} className="text-xs text-grey-secondary">
+                {t('sar:soon.filing')}
+              </span>
+              <Button variant="primary" disabled aria-describedby={soonNoteId}>
+                {t('sar:filing.mark_as_filed')}
+              </Button>
+            </>
           ) : null}
           {canComplement && onComplementCreated ? (
             <SarDraftComplementAction sar={sar} onCreated={onComplementCreated} />
-          ) : null}
-          {canRecall ? <SarRecallAction sar={sar} /> : null}
-          {canSendBack ? (
-            <SarNoteAction
-              sar={sar}
-              action="send_back"
-              open={openDialog === 'send_back'}
-              onOpenChange={(open) => setOpenDialog(open ? 'send_back' : null)}
-            />
-          ) : null}
-          {canSendForReview ? (
-            <SarNoteAction
-              sar={sar}
-              action="send_for_review"
-              disabled={exporting}
-              open={openDialog === 'send_for_review'}
-              onOpenChange={(open) => setOpenDialog(open ? 'send_for_review' : null)}
-              primary={primary === 'send_for_review'}
-            />
           ) : null}
           {canFile ? (
             <SarFileAction
@@ -264,9 +221,9 @@ export function SarReviewStep({
               sar={sar}
               selected={activeExport}
               blocked={fileBlocked}
-              label={t(sarPrimaryActionLabelKey('file'))}
-              open={openDialog === 'file'}
-              onOpenChange={(open) => setOpenDialog(open ? 'file' : null)}
+              label={t('sar:filing.mark_as_filed')}
+              open={fileOpen}
+              onOpenChange={setFileOpen}
             />
           ) : null}
         </div>

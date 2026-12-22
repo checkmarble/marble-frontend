@@ -11,14 +11,11 @@ import {
   type SarErrorDto,
   type SarExportDto,
   type SarExportSnapshotDto,
-  type SarFactNodeDto,
-  type SarFactSchemaDto,
   type SarFormatDto,
   type SarFormatSettingsDto,
   type SarGenerationStateDto,
   type SarIssueDto,
   type SarJobDto,
-  type SarMappingsDto,
   type SarNavigateResponseDto,
   type SarQuestionDto,
   type SarReachedFromDto,
@@ -29,7 +26,6 @@ import {
   type SarStructuredContextSectionKeyDto,
   type SarSuggestionDto,
   type SarTodoDto,
-  type SarTransitionDto,
   type SarValueAlternativeDto,
   type SarValueDto,
   type SarXsdCheckDto,
@@ -271,22 +267,11 @@ export function adaptSarExport(dto: SarExportDto): SarExport {
 
 type SarJobStatus = SarJobDto['status'];
 
-/** Pending and In review are current, Filed and Cancelled are history (MAR-2545, proposed). */
+/** Pending is current, Filed and Cancelled are history. */
 export type SarStatus = SarDeclarationStatusDto;
 
 type SarAction = SarDeclarationActionDto;
-const SAR_ACTIONS = exhaustiveUnionList<SarAction>()([
-  'send_for_review',
-  'recall',
-  'send_back',
-  'file',
-  'cancel',
-  'draft_complement',
-]);
-
-function isCurrentSarStatus(status: SarStatus): boolean {
-  return status === 'pending' || status === 'in_review';
-}
+const SAR_ACTIONS = exhaustiveUnionList<SarAction>()(['file', 'cancel', 'draft_complement']);
 
 export const SAR_ACKNOWLEDGMENT_MAX_BYTES = 20 * 1024 * 1024;
 
@@ -300,7 +285,6 @@ type SarFiling = {
   exportId: string;
   receiptReference: string;
   filedAt: string;
-  filedBy: string;
   acknowledgment: SarAcknowledgment | null;
   documents: SarExportDocument[];
   /** Each is set only when the backend recorded it: the frontend never assumes a timeline event, download or reminder. */
@@ -457,7 +441,6 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
           exportId: dto.filing.export_id,
           receiptReference: dto.filing.receipt_reference,
           filedAt: dto.filing.filed_at,
-          filedBy: dto.filing.filed_by,
           acknowledgment: dto.filing.acknowledgment ? adaptSarAcknowledgment(dto.filing.acknowledgment) : null,
           documents: (dto.filing.documents ?? []).map(adaptSarExportDocument),
           caseEventId: dto.filing.case_event_id ?? null,
@@ -543,45 +526,12 @@ function newestCreated(summaries: SarSummary[]): SarSummary | null {
 
 type CaseSars = { current: SarSummary | null; history: SarSummary[] };
 
-/** With states on, only a Pending or In review SAR is current; without them, the newest SAR, as before states. */
+/** With states on, only a Pending SAR is current; without them, the newest SAR, as before states. */
 export function caseSars(summaries: SarSummary[], { lifecycle }: { lifecycle: boolean }): CaseSars {
   if (!lifecycle) return { current: newestCreated(summaries), history: [] };
-  const current = newestCreated(summaries.filter((s) => isCurrentSarStatus(s.status ?? 'pending')));
+  const current = newestCreated(summaries.filter((s) => !isSarLocked(s)));
   const history = summaries.filter((s) => s.status === 'filed' || s.status === 'cancelled').sort(byCreatedAtDesc);
   return { current, history };
-}
-
-export type SarTransition = {
-  id: string;
-  action: SarAction;
-  from: SarStatus;
-  to: SarStatus;
-  /** Null when the user who made the transition was deleted. */
-  actorId: string | null;
-  createdAt: string;
-  note: string | null;
-  exportId: string | null;
-};
-
-export function adaptSarTransition(dto: SarTransitionDto): SarTransition {
-  return {
-    id: dto.id,
-    action: dto.action,
-    from: dto.from_status,
-    to: dto.to_status,
-    actorId: dto.actor_id,
-    createdAt: dto.created_at,
-    note: dto.note?.trim() || null,
-    exportId: dto.export_id ?? null,
-  };
-}
-
-/** The validator's comment to show the analyst: only while the SAR is back in Pending from a send back. */
-export function sarSendBackComment(sar: Pick<Sar, 'status'>, transitions: SarTransition[]): SarTransition | null {
-  if (sar.status !== 'pending') return null;
-  // The API lists transitions oldest first, which also settles transitions made in the same instant.
-  const last = transitions.at(-1);
-  return last?.action === 'send_back' ? last : null;
 }
 
 /** Why an export cannot be filed. An export whose XSD check is missing is not blocked, but never shown as passed. */
@@ -636,7 +586,7 @@ export type SarCandidate = SarObjectRef & {
   data: SarObjectData;
   links: SarLink[];
   selected: boolean;
-  contextOnly: boolean;
+  autoAdded: boolean;
   reachedFrom: SarReachedFrom | null;
   /** Set when the pre-fill suggested the object: why, and whether the analyst included or excluded it. */
   suggestion?: SarSuggestion | null;
@@ -652,7 +602,7 @@ export function adaptSarCandidate(dto: SarCandidateDto): SarCandidate {
     data: dto.data ?? {},
     links: (dto.links ?? []).map((l) => ({ name: l.name, kind: l.kind, targetTable: l.target_table })),
     selected: dto.selected,
-    contextOnly: dto.context_only,
+    autoAdded: dto.auto_added,
     reachedFrom: adaptSarReachedFrom(dto.reached_from),
     suggestion: dto.suggestion
       ? {
@@ -674,7 +624,7 @@ export type SarSelectedObject = SarObjectRef & {
   snapshot: SarObjectData;
   origin: SarSelectedObjectDto['origin'];
   reachedFrom: SarReachedFrom | null;
-  contextOnly: boolean;
+  autoAdded: boolean;
 };
 
 export function adaptSarSelectedObject(dto: SarSelectedObjectDto): SarSelectedObject {
@@ -684,7 +634,7 @@ export function adaptSarSelectedObject(dto: SarSelectedObjectDto): SarSelectedOb
     snapshot: dto.snapshot ?? {},
     origin: dto.origin,
     reachedFrom: adaptSarReachedFrom(dto.reached_from),
-    contextOnly: dto.context_only,
+    autoAdded: dto.auto_added,
   };
 }
 
@@ -695,46 +645,6 @@ export function sarObjectKey({ table, objectId }: SarObjectRef): string {
 /** The Draft & edit sub-tabs: the facts, and the Structured context. */
 export const SAR_DRAFT_TABS = ['facts', 'context'] as const;
 export type SarDraftTab = (typeof SAR_DRAFT_TABS)[number];
-
-/** Where a data-model field lands in the SAR: its fact, whether the format requires it, and its rank in SAR order. */
-export type SarFieldTarget = { template: string; required: boolean; order: number };
-
-/** Per data-model table, its mapped fields by field name. A field missing here is context only. */
-export type SarInputMappings = Record<string, Record<string, SarFieldTarget>>;
-
-/**
- * Match the organization's field mappings to a format's facts, in SAR order. A fact is required when the format
- * requires it and every group above it is required or backed by a selected object. A fact reached twice keeps its first
- * rank and is required only if both places require it.
- */
-export function adaptSarInputMappings(mappings: SarMappingsDto, schema: SarFactSchemaDto): SarInputMappings {
-  const targets = new Map<string, SarFieldTarget>();
-  function visit(nodes: SarFactNodeDto[], requiredGroup: boolean) {
-    for (const node of nodes) {
-      if (node.kind === 'group') {
-        visit(node.children ?? [], node.object_backed === true || (requiredGroup && node.min > 0));
-      } else if (node.item_kind && node.fact_path) {
-        const key = `${node.item_kind}/${node.fact_path}`;
-        const required = requiredGroup && node.required === true;
-        const previous = targets.get(key);
-        if (previous) previous.required &&= required;
-        else targets.set(key, { template: node.template, required, order: targets.size });
-      }
-    }
-  }
-  visit(schema.sections, true);
-  return Object.fromEntries(
-    mappings.tables.map((table) => [
-      table.table,
-      Object.fromEntries(
-        table.fields.flatMap((field) => {
-          const target = targets.get(`${field.item_kind}/${field.fact_path}`);
-          return target ? [[field.field, target] as const] : [];
-        }),
-      ),
-    ]),
-  );
-}
 
 export type SarLinkSource = { from: SarObjectRef; link: string };
 
@@ -836,6 +746,7 @@ export function sarAnalysisAuthor(sar: Sar): SarAnalysisAuthor {
 }
 
 export type GenerateDraftBlocker =
+  | { reason: 'ai_unavailable' }
   | { reason: 'nothing_selected' }
   | { reason: 'analysis_empty' }
   | { reason: 'format_parameters_incomplete' }
@@ -843,19 +754,23 @@ export type GenerateDraftBlocker =
 
 /**
  * Format parameters that could not be read do not block: the backend checks them again on generate. Blocking Questions
- * raised by the pre-fill block; optional checks can stay open.
+ * raised by the pre-fill block; optional checks can stay open. Without the Case Agent nothing can be generated, so that
+ * reason stands alone.
  */
 export function generateDraftBlockers({
   selectionCount,
   formatParameters,
   blockingQuestions = 0,
   analysisEmpty = false,
+  aiAvailable = true,
 }: {
   selectionCount: number;
   formatParameters: SarFormatParameters | null;
   blockingQuestions?: number;
   analysisEmpty?: boolean;
+  aiAvailable?: boolean;
 }): GenerateDraftBlocker[] {
+  if (!aiAvailable) return [{ reason: 'ai_unavailable' }];
   const blockers: GenerateDraftBlocker[] = [];
   if (selectionCount === 0) blockers.push({ reason: 'nothing_selected' });
   if (analysisEmpty) blockers.push({ reason: 'analysis_empty' });

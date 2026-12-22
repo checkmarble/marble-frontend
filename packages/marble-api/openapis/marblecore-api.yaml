@@ -167,8 +167,6 @@ paths:
 
   # SAR GENERATION
 
-  /sar-data-model-mappings:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-data-model-mappings
   /sar-formats/{formatKey}/schema:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-formats~1{formatKey}~1schema
   /sar-formats:
@@ -197,8 +195,6 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1navigate
   /sar-declarations/{declarationId}/selection:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1selection
-  /sar-declarations/{declarationId}/field-suggestions:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1field-suggestions
   /sar-declarations/{declarationId}/generate:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1generate
   /sar-generation-jobs/{jobId}:
@@ -215,12 +211,6 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1answer
   /sar-questions/{questionId}/dismiss:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-questions~1{questionId}~1dismiss
-  /sar-declarations/{declarationId}/send-for-review:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1send-for-review
-  /sar-declarations/{declarationId}/recall:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1recall
-  /sar-declarations/{declarationId}/send-back:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1send-back
   /sar-declarations/{declarationId}/file:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1file
   /sar-declarations/{declarationId}/cancel:

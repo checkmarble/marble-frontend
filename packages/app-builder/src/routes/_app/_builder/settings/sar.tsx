@@ -2,6 +2,7 @@ import { Page } from '@app-builder/components';
 import { SarFormatParametersSection } from '@app-builder/components/Settings/Sar/SarFormatParametersSection';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { sarFormatLabel } from '@app-builder/models/sar';
+import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { listSarFormats } from '@app-builder/server/sar';
 import { canEditSarSettings } from '@app-builder/services/navigation-access';
 import { createFileRoute, redirect } from '@tanstack/react-router';
@@ -10,7 +11,8 @@ import { createServerFn } from '@tanstack/react-start';
 const sarSettingsLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function sarSettingsLoader({ context }) {
-    if (!canEditSarSettings(context.user, context.entitlements)) throw redirect({ to: '/app-router' });
+    const featureFlags = await getOrganizationFeatureFlags(context.api);
+    if (!canEditSarSettings(context.user, featureFlags)) throw redirect({ to: '/app-router' });
 
     const formats = (await listSarFormats(context.api)).filter((f) => f.status !== 'retired');
     // Format parameters are per family: render them with the schema of its active format.

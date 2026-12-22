@@ -6,14 +6,9 @@ import {
   type SarSummary,
   sarComplementReceiptReference,
   sarFormatFamily,
-  sarSendBackComment,
 } from '@app-builder/models/sar';
 import { useCreateSarMutation } from '@app-builder/queries/sar/create-sar';
-import {
-  type SarTransitionInput,
-  useSarTransitionsQuery,
-  useTransitionSarMutation,
-} from '@app-builder/queries/sar/lifecycle';
+import { useTransitionSarMutation } from '@app-builder/queries/sar/lifecycle';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { formatDateTimeWithoutPresets, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
@@ -25,14 +20,12 @@ import { Icon } from 'ui-icons';
 
 export const sarStatusLabelKey = {
   pending: 'sar:status.pending',
-  in_review: 'sar:status.in_review',
   filed: 'sar:status.filed',
   cancelled: 'sar:status.cancelled',
 } as const satisfies Record<SarStatus, ParseKeys<['sar']>>;
 
 const sarStatusColor = {
   pending: 'purple',
-  in_review: 'orange',
   filed: 'green',
   cancelled: 'grey',
 } as const satisfies Record<SarStatus, TagProps['color']>;
@@ -162,38 +155,9 @@ export function SarHistory({
 
 export function SarStateBanner({ sar }: { sar: Sar }) {
   const { t } = useTranslation(['sar']);
-  const { lifecycle } = useSarCapabilities();
   const formatDateTime = useFormatDateTime();
   const formatSarDate = useFormatSarDate();
-  // The lock follows the SAR's data, so its banner shows even with the switch off; the comment needs the history.
-  const transitionsQuery = useSarTransitionsQuery(sar.id, { enabled: lifecycle && sar.status === 'pending' });
 
-  const sentBack = sarSendBackComment(sar, transitionsQuery.data ?? []);
-  if (sentBack) {
-    return (
-      <Callout color="orange" icon="arrow-left" iconColor="orange" bordered align="start" role="status">
-        <div className="flex flex-col gap-xs">
-          <span className="font-medium">
-            {t('sar:state.sent_back', {
-              date: formatDateTime(sentBack.createdAt, { dateStyle: 'medium', timeStyle: 'short' }),
-            })}
-          </span>
-          {sentBack.note ? (
-            <p dir="auto" className="whitespace-pre-wrap break-words">
-              {sentBack.note}
-            </p>
-          ) : null}
-        </div>
-      </Callout>
-    );
-  }
-  if (sar.status === 'in_review') {
-    return (
-      <Callout color="orange" icon="lock" iconColor="orange" bordered role="status">
-        {t('sar:state.in_review')}
-      </Callout>
-    );
-  }
   if (sar.status === 'filed') {
     return (
       <Callout color="purple" icon="lock" iconColor="purple" bordered role="status">
@@ -228,70 +192,23 @@ export function SarStateBanner({ sar }: { sar: Sar }) {
   return null;
 }
 
-type NoteAction = Extract<SarTransitionInput['action'], 'send_for_review' | 'send_back' | 'cancel'>;
-
-const noteDialogKeys = {
-  send_for_review: {
-    button: 'sar:actions.send_for_review',
-    title: 'sar:actions.send_for_review_title',
-    description: 'sar:actions.send_for_review_description',
-    label: 'sar:actions.note_label',
-    submit: 'sar:actions.send_for_review',
-  },
-  send_back: {
-    button: 'sar:actions.send_back',
-    title: 'sar:actions.send_back_title',
-    description: 'sar:actions.send_back_description',
-    label: 'sar:actions.comment_label',
-    submit: 'sar:actions.send_back',
-  },
-  cancel: {
-    button: 'sar:actions.cancel',
-    title: 'sar:actions.cancel_title',
-    description: 'sar:actions.cancel_description',
-    label: 'sar:actions.reason_label',
-    submit: 'sar:actions.cancel',
-  },
-} as const satisfies Record<NoteAction, Record<string, ParseKeys<['sar']>>>;
-
-const NOTE_REQUIRED: Record<NoteAction, boolean> = { send_for_review: false, send_back: true, cancel: true };
-
-function input(action: NoteAction, text: string): SarTransitionInput {
-  const note = text.trim();
-  if (action === 'send_back') return { action, comment: note };
-  if (action === 'cancel') return { action, reason: note };
-  return note ? { action, note } : { action };
-}
-
-export function SarNoteAction({
-  sar,
-  action,
-  disabled = false,
-  open,
-  onOpenChange,
-  primary = false,
-}: {
-  sar: Sar;
-  action: NoteAction;
-  disabled?: boolean;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  primary?: boolean;
-}) {
+export function SarCancelAction({ sar }: { sar: Sar }) {
   const { t } = useTranslation(['sar', 'common']);
+  const { lifecycle } = useSarCapabilities();
   const runAction = useSarAction();
-  const keys = noteDialogKeys[action];
-  const [text, setText] = useState('');
-  const textId = useId();
+  const [open, setOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const reasonId = useId();
   const transition = useTransitionSarMutation(sar);
-  const missing = NOTE_REQUIRED[action] && text.trim() === '';
+  const missing = reason.trim() === '';
+  if (!lifecycle || !isSarActionAllowed(sar, 'cancel')) return null;
 
   async function submit() {
-    if (missing || disabled || transition.isPending) return;
-    const done = await runAction(() => transition.mutateAsync(input(action, text)));
+    if (missing || transition.isPending) return;
+    const done = await runAction(() => transition.mutateAsync({ action: 'cancel', reason: reason.trim() }));
     if (done) {
-      setText('');
-      onOpenChange(false);
+      setReason('');
+      setOpen(false);
     }
   }
 
@@ -300,21 +217,15 @@ export function SarNoteAction({
       open={open}
       onOpenChange={(next) => {
         if (transition.isPending) return;
-        if (!next) setText('');
-        onOpenChange(next);
+        if (!next) setReason('');
+        setOpen(next);
       }}
     >
       <Modal.Trigger asChild>
-        <Button
-          disabled={disabled}
-          variant={primary ? 'primary' : 'secondary'}
-          aria-keyshortcuts={primary ? 'Meta+Enter Control+Enter' : undefined}
-        >
-          {t(keys.button)}
-        </Button>
+        <Button variant="secondary">{t('sar:actions.cancel')}</Button>
       </Modal.Trigger>
       <Modal.Content>
-        <Modal.Title>{t(keys.title)}</Modal.Title>
+        <Modal.Title>{t('sar:actions.cancel_title')}</Modal.Title>
         <form
           onSubmit={(event) => {
             event.preventDefault();
@@ -322,27 +233,26 @@ export function SarNoteAction({
           }}
         >
           <div className="flex flex-col gap-sm p-lg text-s">
-            <p className="text-grey-secondary">{t(keys.description)}</p>
-            <label htmlFor={textId} className="font-medium">
-              {t(keys.label)}
-              {NOTE_REQUIRED[action] ? null : <span className="text-grey-secondary"> {t('sar:actions.optional')}</span>}
+            <p className="text-grey-secondary">{t('sar:actions.cancel_description')}</p>
+            <label htmlFor={reasonId} className="font-medium">
+              {t('sar:actions.reason_label')}
             </label>
             <TextArea
-              id={textId}
+              id={reasonId}
               rows={4}
               maxLength={2000}
-              value={text}
-              required={NOTE_REQUIRED[action]}
-              onChange={(event) => setText(event.target.value)}
+              value={reason}
+              required
+              onChange={(event) => setReason(event.target.value)}
             />
           </div>
           <Modal.Footer>
             <Modal.FooterButton isCloseButton label={t('common:cancel')} />
             <Modal.FooterButton
               type="submit"
-              variant={action === 'cancel' ? 'destructive' : 'primary'}
-              label={t(keys.submit)}
-              disabled={missing || disabled || transition.isPending}
+              variant="destructive"
+              label={t('sar:actions.cancel')}
+              disabled={missing || transition.isPending}
               isLoading={transition.isPending}
             />
           </Modal.Footer>
@@ -350,29 +260,6 @@ export function SarNoteAction({
       </Modal.Content>
     </Modal.Root>
   );
-}
-
-export function SarRecallAction({ sar }: { sar: Sar }) {
-  const { t } = useTranslation(['sar']);
-  const runAction = useSarAction();
-  const transition = useTransitionSarMutation(sar);
-  return (
-    <Button
-      variant="secondary"
-      disabled={transition.isPending}
-      onClick={() => void runAction(() => transition.mutateAsync({ action: 'recall' }))}
-    >
-      <Icon icon="arrow-left" className="size-4 rtl:-scale-x-100" aria-hidden />
-      {t('sar:actions.recall')}
-    </Button>
-  );
-}
-
-export function SarCancelAction({ sar }: { sar: Sar }) {
-  const { lifecycle } = useSarCapabilities();
-  const [open, setOpen] = useState(false);
-  if (!lifecycle || !isSarActionAllowed(sar, 'cancel')) return null;
-  return <SarNoteAction sar={sar} action="cancel" open={open} onOpenChange={setOpen} />;
 }
 
 export function SarComplementTag({ sar }: { sar: Pick<Sar, 'complementOfId' | 'complementOfReceiptReference'> }) {

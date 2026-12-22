@@ -172,7 +172,6 @@ export const confidenceKey = {
 
 const originKey = {
   llm: 'sar:draft.origin.llm',
-  mapping: 'sar:draft.origin.mapping',
   org_setting: 'sar:draft.origin.org_setting',
   computed: 'sar:draft.origin.computed',
   manual: 'sar:draft.origin.manual',
