@@ -1,7 +1,8 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { type FeatureAccesses } from '@app-builder/models/feature-access';
-import { SAR_ACKNOWLEDGMENT_MAX_BYTES } from '@app-builder/models/sar';
-import { SAR_CASE_DOCUMENT_MAX_BYTES } from '@app-builder/models/sar-documents';
+import { SAR_ACKNOWLEDGMENT_MAX_BYTES, SAR_STRUCTURED_CONTEXT_SECTIONS } from '@app-builder/models/sar';
+import { SAR_ACTION_DECISIONS, SAR_SUGGESTION_UPDATE_STATES } from '@app-builder/models/sar-case-agent';
+import { SAR_CASE_DOCUMENT_MAX_BYTES, SAR_DOCUMENT_DELIVERY_MODES } from '@app-builder/models/sar-documents';
 import {
   addSarItem,
   answerSarQuestion,
@@ -399,7 +400,7 @@ const sarDocumentIdentitySchema = z.object({
 const sarDocumentUpdateSchema = z.object({
   caseFileId: z.uuid(),
   selected: z.boolean(),
-  deliveryMode: z.enum(['embedded_xml', 'zip_package', 'listed_only']).nullable().optional(),
+  deliveryMode: z.enum(SAR_DOCUMENT_DELIVERY_MODES).nullable().optional(),
   attachmentType: z.string().max(100).nullable().optional(),
   label: z.string().max(200).nullable().optional(),
   identityDetails: sarDocumentIdentitySchema.nullable().optional(),
@@ -451,7 +452,7 @@ export const uploadSarCaseDocumentFn = createServerFn({ method: 'POST' })
     });
   });
 
-const sarStructuredContextSectionSchema = z.enum(['analysis', 'actions']);
+const sarStructuredContextSectionSchema = z.enum(SAR_STRUCTURED_CONTEXT_SECTIONS);
 
 export const updateSarStructuredContextFn = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
@@ -501,7 +502,7 @@ export const updateSarSuggestionsFn = createServerFn({ method: 'POST' })
   .validator(
     sarWriteSchema.extend({
       updates: z
-        .array(objectRefSchema.extend({ state: z.enum(['suggested', 'excluded']) }))
+        .array(objectRefSchema.extend({ state: z.enum(SAR_SUGGESTION_UPDATE_STATES) }))
         .min(1)
         .max(100),
     }),
@@ -557,7 +558,7 @@ export const decideSarMessageActionFn = createServerFn({ method: 'POST' })
     sarWriteSchema.extend({
       messageId: z.uuid(),
       actionId: z.string().min(1).max(200),
-      decision: z.enum(['accept', 'refuse']),
+      decision: z.enum(SAR_ACTION_DECISIONS),
     }),
   )
   .handler(async ({ context, data }) => {

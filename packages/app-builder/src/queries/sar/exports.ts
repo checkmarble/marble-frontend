@@ -20,9 +20,15 @@ function sortExportsNewestFirst(exports: SarExport[]): SarExport[] {
 
 export function useSarExportsQuery(sarId: string) {
   const listSarExports = useServerFn(listSarExportsFn);
+  const queryClient = useQueryClient();
   return useQuery({
     queryKey: sarExportsQueryKey(sarId),
-    queryFn: async () => sortExportsNewestFirst(await listSarExports({ data: { sarId } })),
+    queryFn: async () => {
+      const exports = await listSarExports({ data: { sarId } });
+      // Typed as always set, but useServerFn resolves with undefined on a redirect.
+      if (!exports) return queryClient.getQueryData<SarExport[]>(sarExportsQueryKey(sarId)) ?? [];
+      return sortExportsNewestFirst(exports);
+    },
   });
 }
 

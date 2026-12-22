@@ -1,11 +1,14 @@
 import { Callout } from '@app-builder/components/Callout';
 import { type SarXsdCheck } from '@app-builder/models/sar';
+import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useTranslation } from 'react-i18next';
 import { Button, Tag } from 'ui-design-system';
 
 /** Passed or failed as the backend says; a missing result reads "Not checked", never "Passed". */
 export function SarXsdCheckSummary({ check }: { check: SarXsdCheck | null }) {
   const { t } = useTranslation(['sar']);
+  const { exportChecks } = useSarCapabilities();
+  if (!exportChecks) return null;
   if (!check) {
     return (
       <Tag color="grey" size="small" data-xsd="unchecked">

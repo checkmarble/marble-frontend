@@ -10,6 +10,7 @@ import { useTranslation } from 'react-i18next';
 import { useSarDraftWrite } from './draft';
 import { sarQueryKey } from './sar';
 import { isSarRefusal, toastSarRefusal } from './sar-write';
+import { settleSarWrites } from './save-state';
 
 export function sarStructuredContextWriteKey(section: SarStructuredContextSectionKey): string {
   return `structured-context:${section}`;
@@ -57,6 +58,7 @@ export function useRewriteSarStructuredContextMutation(sar: Sar) {
       section: SarStructuredContextSectionKey;
       instructions?: string;
     }): Promise<SarStructuredContextProposal | null> => {
+      await settleSarWrites(queryClient, sar.id);
       const current = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
       const result = await rewriteSection({
         data: {

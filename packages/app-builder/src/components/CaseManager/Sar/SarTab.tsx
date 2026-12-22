@@ -25,6 +25,7 @@ import { SarDraftStep, useCanHideSarFields } from './SarDraftStep';
 import { type SarInputsPlace, SarInputsStep } from './SarInputsStep';
 import { SarCancelAction, SarComplementTag, SarHistory, SarStateBanner, SarStatusTag } from './SarLifecycle';
 import { SarReviewStep } from './SarReviewStep';
+import { SarLeaveGuard } from './SarSaveStatus';
 import { sarStepLabelKey } from './SarShared';
 import { SarShortcutHelp } from './SarShortcutHelp';
 import { SarSidePanel, type SarSidePanelTab } from './SarSidePanel';
@@ -277,6 +278,7 @@ function SarWorkspace({
   const sar = sarQuery.data;
   return (
     <InputsProvider sar={sar} onGenerated={() => onSearchChange({ step: 'draft' })}>
+      <SarLeaveGuard sarId={sar.id} />
       <div ref={rootRef} className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
         <div
           className={cn(

@@ -310,6 +310,10 @@ type SarFiling = {
 };
 
 export type SarStructuredContextSectionKey = SarStructuredContextSectionKeyDto;
+export const SAR_STRUCTURED_CONTEXT_SECTIONS = exhaustiveUnionList<SarStructuredContextSectionKey>()([
+  'analysis',
+  'actions',
+]);
 
 export type SarStructuredContextSection = {
   text: string;
