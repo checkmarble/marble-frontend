@@ -15,11 +15,11 @@ import { useSarInputs } from './useSarInputs';
 
 export function SarInputsAnalysis({ sar }: { sar: Sar }) {
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
-  const field = schemaQuery.data ? sarInputTextField(schemaQuery.data) : null;
-  if (!field) return null;
+  // A format without an analyst field has no Analysis to write.
+  if (!schemaQuery.data || !sarInputTextField(schemaQuery.data)) return null;
   return (
     <section className="border-grey-border flex flex-col gap-sm border-t pt-md">
-      <SarAnalysisEditor sar={sar} field={field} actions={<DraftAnalysisAction sar={sar} />} />
+      <SarAnalysisEditor sar={sar} actions={<DraftAnalysisAction sar={sar} />} />
       <AnalysisJobStatus sar={sar} />
     </section>
   );

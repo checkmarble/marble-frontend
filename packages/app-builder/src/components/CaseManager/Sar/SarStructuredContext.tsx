@@ -2,38 +2,26 @@ import { Callout } from '@app-builder/components/Callout';
 import {
   type Sar,
   type SarIssue,
-  type SarStructuredContext as SarStructuredContextData,
   type SarStructuredContextProposal,
   type SarStructuredContextSection,
   type SarStructuredContextSectionKey,
   sarAnalysisText,
 } from '@app-builder/models/sar';
-import { isSarDraftReadOnly, sarValueStatus } from '@app-builder/models/sar-draft';
+import { isSarDraftReadOnly } from '@app-builder/models/sar-draft';
 import { type SarSchemaField } from '@app-builder/models/sar-schema';
-import { useMarkSarReviewedMutation } from '@app-builder/queries/sar/draft';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
-import { clearSarFailedWrite, SAR_INPUT_TEXT_WRITE_KEY } from '@app-builder/queries/sar/save-state';
+import { clearSarFailedWrite } from '@app-builder/queries/sar/save-state';
 import {
   sarStructuredContextWriteKey,
   useRewriteSarStructuredContextMutation,
   useUpdateSarStructuredContextMutation,
 } from '@app-builder/queries/sar/structured-context';
-import { useUpdateSarInputTextMutation } from '@app-builder/queries/sar/update-input-text';
-import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tag, type TagProps } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { useSarEditGuard } from './useSarEditGuard';
-
-export function SarStructuredContext({ sar, field }: { sar: Sar; field: SarSchemaField }) {
-  const { structuredContext: enabled } = useSarCapabilities();
-  if (enabled && sar.structuredContext) {
-    return <TwoSectionStructuredContext sar={sar} field={field} structuredContext={sar.structuredContext} />;
-  }
-  return <SingleAnalysisFallback sar={sar} field={field} />;
-}
 
 function SarIssueCallouts({ issues }: { issues: SarIssue[] }) {
   return (
@@ -51,110 +39,27 @@ function SarIssueCallouts({ issues }: { issues: SarIssue[] }) {
   );
 }
 
-export function SarAnalysisEditor({ sar, field, actions }: { sar: Sar; field: SarSchemaField; actions: ReactNode }) {
+export function SarAnalysisEditor({ sar, actions }: { sar: Sar; actions: ReactNode }) {
   const { t } = useTranslation(['sar']);
-  const { structuredContext: enabled } = useSarCapabilities();
-  if (enabled && sar.structuredContext) {
-    return (
-      <StructuredContextSectionEditor
-        sar={sar}
-        sectionKey="analysis"
-        inputId="sar-inputs-analysis"
-        title={t('sar:draft.analysis')}
-        hint={t('sar:inputs.analysis.hint')}
-        section={sar.structuredContext.analysis}
-        saved={sarAnalysisText(sar)}
-        rewriteSupported={sar.structuredContext.rewriteSupported}
-        actions={actions}
-      />
-    );
-  }
   return (
-    <SingleAnalysisSection
+    <StructuredContextSectionEditor
       sar={sar}
-      field={field}
+      sectionKey="analysis"
       inputId="sar-inputs-analysis"
+      title={t('sar:draft.analysis')}
       hint={t('sar:inputs.analysis.hint')}
+      section={sar.structuredContext.analysis}
+      saved={sarAnalysisText(sar)}
+      rewriteSupported={sar.structuredContext.rewriteSupported}
       actions={actions}
     />
   );
 }
 
-function SingleAnalysisFallback({ sar, field }: { sar: Sar; field: SarSchemaField }) {
-  const { t } = useTranslation(['sar']);
-  return (
-    <section className="flex flex-col gap-md p-md">
-      <Callout color="purple" icon="lightbulb">
-        {t('sar:draft.context_help')}
-      </Callout>
-      <SingleAnalysisSection sar={sar} field={field} inputId="sar-summary" />
-    </section>
-  );
-}
-
-function SingleAnalysisSection({
-  sar,
-  field,
-  inputId,
-  hint,
-  actions,
-}: {
-  sar: Sar;
-  field: SarSchemaField;
-  inputId: string;
-  hint?: string;
-  actions?: ReactNode;
-}) {
-  const { t } = useTranslation(['sar']);
-  const save = useUpdateSarInputTextMutation(sar);
-  const accept = useMarkSarReviewedMutation(sar);
-  const value = sar.values[field.template];
-  const saved = (sar.inputText.trim() ? sar.inputText : value?.value) || sar.narrativeDraft;
-  const status = sar.inputText.trim() ? 'human' : sarValueStatus(value ?? null);
-  const tag: { color: TagProps['color']; label: string } | null =
-    status === 'human'
-      ? { color: 'grey', label: t('sar:draft.status.human') }
-      : status === 'accepted'
-        ? { color: 'green', label: t('sar:draft.status.accepted') }
-        : saved
-          ? { color: 'purple', label: t('sar:draft.by_case_agent') }
-          : null;
-
-  return (
-    <ContextTextSection
-      sar={sar}
-      inputId={inputId}
-      title={t('sar:draft.analysis')}
-      hint={hint}
-      rows={14}
-      saved={saved}
-      maxLength={field.maxLength}
-      writeKey={SAR_INPUT_TEXT_WRITE_KEY}
-      tag={tag}
-      canAccept={status === 'case_agent'}
-      saving={save.isPending}
-      busy={save.isPending || accept.isPending}
-      issues={sar.issues.filter((issue) => issue.path === field.template)}
-      onSave={(next) => save.mutateAsync(next)}
-      onAccept={() => accept.mutateAsync([field.template])}
-      headerExtra={actions}
-    />
-  );
-}
-
-function TwoSectionStructuredContext({
-  sar,
-  field,
-  structuredContext,
-}: {
-  sar: Sar;
-  field: SarSchemaField;
-  structuredContext: SarStructuredContextData;
-}) {
+export function SarStructuredContext({ sar, field }: { sar: Sar; field: SarSchemaField }) {
   const { t } = useTranslation(['sar', 'common']);
-  const legacyAnalysis =
-    (sar.inputText.trim() ? sar.inputText : sar.values[field.template]?.value) || sar.narrativeDraft;
-  const savedAnalysis = structuredContext.analysis.text || legacyAnalysis;
+  const { structuredContext } = sar;
+  const savedAnalysis = structuredContext.analysis.text;
   const actionsSection = structuredContext.actions;
   const savedActions = actionsSection?.text ?? '';
   const [lengths, setLengths] = useState<{ analysis: number | null; actions: number | null }>({
@@ -267,14 +172,13 @@ function StructuredContextSectionEditor({
   const readOnly = isSarDraftReadOnly(sar);
   const busy = readOnly || update.isPending;
   const writeKey = sarStructuredContextWriteKey(sectionKey);
-  const tag: { color: TagProps['color']; label: string } | null =
-    section.origin === 'manual'
+  const tag: { color: TagProps['color']; label: string } | null = !saved
+    ? null
+    : section.origin === 'manual'
       ? { color: 'grey', label: t('sar:draft.status.human') }
       : section.reviewed
         ? { color: 'green', label: t('sar:draft.status.accepted') }
-        : saved
-          ? { color: 'purple', label: t('sar:draft.by_case_agent') }
-          : null;
+        : { color: 'purple', label: t('sar:draft.by_case_agent') };
 
   async function handleRewrite() {
     if (readOnly || rewrite.isPending) return;

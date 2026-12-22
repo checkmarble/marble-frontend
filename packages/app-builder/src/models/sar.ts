@@ -321,7 +321,7 @@ export type SarStructuredContextSection = {
   updatedAt: string | null;
 };
 
-export type SarStructuredContext = {
+type SarStructuredContext = {
   analysis: SarStructuredContextSection;
   /** Null when the format has no Actions section. */
   actions: SarStructuredContextSection | null;
@@ -373,9 +373,6 @@ export type Sar = {
   caseId: string;
   formatKey: string;
   version: number;
-  inputText: string;
-  narrativeDraft: string;
-  extraInfo: string;
   exportsCount: number;
   lastExportAt: string | null;
   activeJobId: string | null;
@@ -395,7 +392,7 @@ export type Sar = {
   filing: SarFiling | null;
   cancelledAt: string | null;
   cancelReason: string | null;
-  structuredContext: SarStructuredContext | null;
+  structuredContext: SarStructuredContext;
   linkedDocumentsCount: number | null;
   complementOfId: string | null;
   complementOfReceiptReference: string | null;
@@ -438,9 +435,6 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
     caseId: dto.case_id,
     formatKey: dto.format_key,
     version: dto.version,
-    inputText: dto.analysis,
-    narrativeDraft: dto.narrative_draft ?? '',
-    extraInfo: dto.extra_info,
     exportsCount: dto.exports_count,
     lastExportAt: dto.last_export_at,
     activeJobId: dto.active_job_id,
@@ -469,7 +463,7 @@ export function adaptSar(dto: SarDeclarationDto): Sar {
       : null,
     cancelledAt: dto.cancelled_at ?? null,
     cancelReason: dto.cancel_reason ?? null,
-    structuredContext: dto.structured_context ? adaptSarStructuredContext(dto.structured_context) : null,
+    structuredContext: adaptSarStructuredContext(dto.structured_context),
     linkedDocumentsCount: dto.linked_documents_count ?? null,
     complementOfId: dto.complement_of ?? null,
     complementOfReceiptReference: dto.complement_of_receipt_reference ?? null,
@@ -825,10 +819,8 @@ export function adaptSarRefusal(dto: SarErrorDto): SarRefusal | null {
   return { error: code, ...(message ? { message } : {}), issues: (dto.details?.issues ?? []).map(adaptSarIssue) };
 }
 
-/** The Analysis every draft step reads, as the backend resolves it: Structured context first, then legacy fields. */
 export function sarAnalysisText(sar: Sar): string {
-  if (sar.structuredContext) return sar.structuredContext.analysis.text;
-  return sar.inputText.trim() ? sar.inputText : sar.narrativeDraft;
+  return sar.structuredContext.analysis.text;
 }
 
 /** Who wrote the Analysis: the Case Agent replaces its own text once confirmed, never the analyst's. */
@@ -836,8 +828,7 @@ type SarAnalysisAuthor = 'none' | 'case_agent' | 'analyst';
 
 export function sarAnalysisAuthor(sar: Sar): SarAnalysisAuthor {
   if (!sarAnalysisText(sar).trim()) return 'none';
-  if (sar.structuredContext) return sar.structuredContext.analysis.origin === 'manual' ? 'analyst' : 'case_agent';
-  return sar.inputText.trim() ? 'analyst' : 'case_agent';
+  return sar.structuredContext.analysis.origin === 'manual' ? 'analyst' : 'case_agent';
 }
 
 export type GenerateDraftBlocker =

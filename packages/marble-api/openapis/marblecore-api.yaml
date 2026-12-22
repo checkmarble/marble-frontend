@@ -191,8 +191,6 @@ paths:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1exports
   /sar-declarations/{declarationId}/exports/{exportId}/download:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1exports~1{exportId}~1download
-  /sar-declarations/{declarationId}/analysis:
-    $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1analysis
   /sar-declarations/{declarationId}/candidates:
     $ref: ./marblecore-api/sar-generation.yml#/~1sar-declarations~1{declarationId}~1candidates
   /sar-declarations/{declarationId}/navigate:

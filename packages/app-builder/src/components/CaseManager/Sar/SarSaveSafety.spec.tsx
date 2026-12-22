@@ -25,7 +25,6 @@ import { SarStructuredContext } from './SarStructuredContext';
 vi.mock('@app-builder/server-fns/sar', () => ({
   markSarReviewedFn: vi.fn(),
   rewriteSarStructuredContextSectionFn: vi.fn(),
-  updateSarInputTextFn: vi.fn(),
   updateSarStructuredContextFn: vi.fn(),
 }));
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
@@ -207,7 +206,7 @@ describe('SAR edit safety and save progress', () => {
 
     const { queryClient } = renderWithRouter(
       () => (
-        <SarCapabilitiesContext value={{ ...SAR_CAPABILITIES, structuredContext: true }}>
+        <SarCapabilitiesContext value={SAR_CAPABILITIES}>
           <SarLeaveGuard sarId={structuredDraft.id} />
           <SarStructuredContext sar={structuredDraft} field={narrativeField} />
         </SarCapabilitiesContext>
