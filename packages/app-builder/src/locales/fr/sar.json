@@ -142,7 +142,6 @@
   "draft.confidence.low": "Faible",
   "draft.confidence.medium": "Moyenne",
   "draft.context": "Contexte structuré",
-  "draft.context_help": "Vérifiez l’analyse rédigée par le Case Agent à partir des données sélectionnées dans le dossier. Acceptez-la, ou modifiez-la et enregistrez votre version.",
   "draft.counter": "{{length}} caractères",
   "draft.counter_max": "{{length}} / {{max}} caractères",
   "draft.description.show_less": "Voir moins",

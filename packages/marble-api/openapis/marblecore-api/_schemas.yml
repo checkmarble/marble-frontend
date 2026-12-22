@@ -285,8 +285,6 @@ SarMarkReviewedBodyDto:
   $ref: sar-generation.yml#/components/schemas/SarMarkReviewedBodyDto
 SarVersionBodyDto:
   $ref: sar-generation.yml#/components/schemas/SarVersionBodyDto
-SarUpdateAnalysisBodyDto:
-  $ref: sar-generation.yml#/components/schemas/SarUpdateAnalysisBodyDto
 SarChooseOptionBodyDto:
   $ref: sar-generation.yml#/components/schemas/SarChooseOptionBodyDto
 SarAnswerQuestionBodyDto:

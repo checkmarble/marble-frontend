@@ -178,7 +178,6 @@
   "draft.confidence.low": "منخفضة",
   "draft.confidence.medium": "متوسطة",
   "draft.context": "السياق المنظّم",
-  "draft.context_help": "راجع التحليل الذي صاغه وكيل الحالة استنادًا إلى بيانات الحالة المحددة. اقبله، أو عدّله واحفظ نسختك.",
   "draft.counter": "{{length}} حرفًا",
   "draft.counter_max": "{{length}} / {{max}} حرفًا",
   "draft.description.show_less": "عرض أقل",

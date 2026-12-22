@@ -44,7 +44,6 @@ import {
   undoSarQuestion,
   updateSarDocuments,
   updateSarFields,
-  updateSarInputText,
   updateSarSelection,
   updateSarStructuredContext,
   updateSarSuggestions,
@@ -135,21 +134,6 @@ export const getSarFn = createServerFn({ method: 'GET' })
   .handler(async ({ context, data }) => {
     assertSarAvailable(context.entitlements);
     return getSar(context.api, data.sarId);
-  });
-
-export const updateSarInputTextFn = createServerFn({ method: 'POST' })
-  .middleware([authMiddleware])
-  .validator(
-    z.object({
-      sarId: z.uuid(),
-      version: z.number().int().min(1),
-      inputText: z.string(),
-      extraInfo: z.string().max(10000),
-    }),
-  )
-  .handler(async ({ context, data }) => {
-    assertSarAvailable(context.entitlements);
-    return withSarRefusal(async () => ({ sar: await updateSarInputText(context.api, data) }));
   });
 
 export const listSarCandidatesFn = createServerFn({ method: 'GET' })

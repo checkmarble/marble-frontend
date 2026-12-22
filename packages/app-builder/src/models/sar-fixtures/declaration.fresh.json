@@ -4,8 +4,21 @@
   "format_key": "tracfin:FR:1.4.0",
   "format_status": "active",
   "version": 1,
-  "analysis": "",
-  "extra_info": "",
+  "structured_context": {
+    "analysis": {
+      "text": "",
+      "draft_text": null,
+      "origin": "manual",
+      "reviewed": false,
+      "human_value": true,
+      "max_length": 23000,
+      "updated_at": null
+    },
+    "actions": null,
+    "composed_max_length": 23000,
+    "composed_length": 0,
+    "rewrite_supported": false
+  },
   "exports_count": 0,
   "last_export_at": null,
   "active_job_id": null,
