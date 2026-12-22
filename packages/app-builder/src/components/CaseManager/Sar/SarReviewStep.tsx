@@ -293,7 +293,6 @@ function SarDownloadView({
   onExported: () => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
-  const { exportChecks } = useSarCapabilities();
   const formatDateTime = useFormatDateTime();
   const [xmlOpen, setXmlOpen] = useState(false);
   const [copiedExportId, setCopiedExportId] = useState<string | null>(null);
@@ -351,7 +350,7 @@ function SarDownloadView({
                 {t('sar:review.historical')}
               </Tag>
             ) : null}
-            {exportChecks ? <SarXsdCheckSummary check={activeExport.xsdCheck} /> : null}
+            <SarXsdCheckSummary check={activeExport.xsdCheck} />
           </>
         }
         headerActions={
@@ -446,7 +445,7 @@ function SarDownloadView({
                       {t('sar:review.exports.latest')}
                     </Tag>
                   ) : null}
-                  {exportChecks ? <SarXsdCheckSummary check={item.xsdCheck} /> : null}
+                  <SarXsdCheckSummary check={item.xsdCheck} />
                 </button>
                 <SarDownloadLink
                   href={sarExportDownloadUrl(sar.id, item.id)}

@@ -95,7 +95,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SarCreateAction, SarTabLink } from './SarCaseNavigation';
 import { SarTab, type SarTabSearch } from './SarTab';
 
-const { navigate } = vi.hoisted(() => ({ navigate: vi.fn() }));
+type BlockerOptions = {
+  enableBeforeUnload: () => boolean;
+  shouldBlockFn: (args: { current: unknown; next: unknown }) => Promise<boolean>;
+};
+const { navigate, leaveGuard } = vi.hoisted(() => ({
+  navigate: vi.fn(),
+  leaveGuard: { options: null as BlockerOptions | null },
+}));
 
 vi.mock('@app-builder/server-fns/sar', () => ({
   addSarItemFn: vi.fn(),
@@ -148,7 +155,10 @@ vi.mock('@app-builder/server-fns/data', () => ({ getObjectDetailsFn: vi.fn() }))
 vi.mock('@tanstack/react-start', () => ({ useServerFn: (fn: unknown) => fn }));
 vi.mock('@tanstack/react-router', () => ({
   isRedirect: () => false,
-  useBlocker: () => ({ status: 'idle' }),
+  useBlocker: (options: BlockerOptions) => {
+    leaveGuard.options = options;
+    return { status: 'idle' };
+  },
   Link: ({ children, to }: { children: React.ReactNode; to: string }) => <a href={to}>{children}</a>,
   useNavigate: () => navigate,
 }));
@@ -669,6 +679,71 @@ describe('SAR inputs', () => {
     expect(generateButtons().every((button) => button.disabled)).toBe(true);
     second.resolve({ sar: { ...analysed, version: fresh.version + 2 } });
     await waitFor(() => expect(generateButtons().every((button) => !button.disabled)).toBe(true));
+  });
+
+  it('saves the analysis on blur, after a running selection write and with its version, and unlocks Generate', async () => {
+    const selecting = Promise.withResolvers<{ sar: Sar }>();
+    const saving = Promise.withResolvers<{ sar: Sar }>();
+    vi.mocked(updateSarSelectionFn).mockReturnValueOnce(selecting.promise);
+    vi.mocked(updateSarStructuredContextFn).mockReturnValueOnce(saving.promise);
+    renderTab();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1003' }));
+    await waitFor(() => expect(updateSarSelectionFn).toHaveBeenCalledTimes(1));
+
+    const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    fireEvent.change(input, { target: { value: 'First analysis' } });
+    fireEvent.blur(input);
+    fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
+    expect(updateSarStructuredContextFn).not.toHaveBeenCalled();
+
+    const selected = { ...fresh, version: fresh.version + 1 };
+    selecting.resolve({ sar: selected });
+    await waitFor(() =>
+      expect(updateSarStructuredContextFn).toHaveBeenCalledWith({
+        data: { sarId: fresh.id, version: selected.version, section: 'analysis', text: 'First analysis' },
+      }),
+    );
+    expect(input.disabled).toBe(false);
+    saving.resolve({ sar: { ...withAnalysis(selected, 'First analysis'), version: selected.version + 1 } });
+    await waitFor(() => {
+      for (const button of screen.getAllByRole<HTMLButtonElement>('button', { name: /sar:inputs.generate/ })) {
+        expect(button.disabled).toBe(false);
+      }
+    });
+    expect(updateSarStructuredContextFn).toHaveBeenCalledTimes(1);
+  });
+
+  it('guards an unsaved analysis in the Inputs against a reload and a step change', async () => {
+    renderTab();
+    const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    const at = (step: SarStep) => ({ pathname: '/sar', search: { step } });
+    expect(leaveGuard.options?.enableBeforeUnload()).toBe(false);
+    fireEvent.change(input, { target: { value: 'Not saved yet' } });
+    expect(leaveGuard.options?.enableBeforeUnload()).toBe(true);
+    expect(await leaveGuard.options?.shouldBlockFn({ current: at('inputs'), next: at('draft') })).toBe(true);
+    expect(await leaveGuard.options?.shouldBlockFn({ current: at('inputs'), next: at('inputs') })).toBe(false);
+  });
+
+  it('keeps and sends the saved text typed back while a blur save runs', async () => {
+    const saving = Promise.withResolvers<{ sar: Sar }>();
+    vi.mocked(updateSarStructuredContextFn)
+      .mockReturnValueOnce(saving.promise)
+      .mockReturnValueOnce(new Promise(() => undefined));
+    renderTab({ sar: analysed });
+    const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    const original = input.value;
+    fireEvent.change(input, { target: { value: 'Changed' } });
+    fireEvent.blur(input);
+    fireEvent.change(input, { target: { value: original } });
+    fireEvent.blur(input);
+    const changed = { ...withAnalysis(analysed, 'Changed'), version: analysed.version + 1 };
+    saving.resolve({ sar: changed });
+    await waitFor(() =>
+      expect(updateSarStructuredContextFn).toHaveBeenLastCalledWith({
+        data: { sarId: fresh.id, version: changed.version, section: 'analysis', text: original },
+      }),
+    );
+    expect(input.value).toBe(original);
   });
 
   it('requires the analysis before the draft and lets the Case Agent draft it from the Inputs', async () => {
@@ -1202,6 +1277,11 @@ describe('Draft & edit', () => {
       }),
     );
     expect(await within(rowOf(LIEU_NAISSANCE)).findByText('sar:draft.status.human')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'sar:draft.back' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'sar:draft.back' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: /sar:steps.draft/ }));
+    await findRow(LIEU_NAISSANCE);
 
     const undone = written(edited, { [LIEU_NAISSANCE]: { value: 'Lyon', origin: 'manual' } });
     vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({ sar: undone });
@@ -2416,6 +2496,21 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     expect(await screen.findByText("Element 'montant' is not a valid decimal.")).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'sar:export.blocked.fix' })).toBeNull();
   });
+
+  it.each([true, false])(
+    'shows XSD results outside the Download view only with exportChecks (%s)',
+    async (exportChecks) => {
+      const current: Sar = { ...exported, status: 'pending', allowedActions: ['file', 'cancel'] };
+      renderTab({ sar: current, step: 'review', capabilities: { ...ALL_ON, validation: false, exportChecks } });
+      const fileButton = () =>
+        reviewFooter().getByRole<HTMLButtonElement>('button', { name: 'sar:filing.mark_as_filed' });
+      await waitFor(() => expect(fileButton().disabled).toBe(false));
+      expect(screen.queryByText('sar:panel.review.xsd_passed') !== null).toBe(exportChecks);
+      fireEvent.click(fileButton());
+      const dialog = await screen.findByRole('dialog');
+      expect(dialog.querySelector('[data-xsd]') !== null).toBe(exportChecks);
+    },
+  );
 
   it('files without an acknowledgment of receipt, which is optional', async () => {
     const current: Sar = { ...exported, status: 'pending', allowedActions: ['file', 'cancel'] };

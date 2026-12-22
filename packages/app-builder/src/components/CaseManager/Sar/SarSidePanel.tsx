@@ -542,7 +542,7 @@ function ReviewReadinessPanelCard({ sar, onTriggerReviewAction }: { sar: Sar; on
     (issue) => issue.severity === 'warning' && !(capabilities.warningTriage && issue.ignored),
   ).length;
   const { humanCount } = sarConfidenceSummary(sar);
-  const xsdCheck = latest && latest.version === sar.version ? latest.xsdCheck : null;
+  const xsdCheck = capabilities.exportChecks && latest?.version === sar.version ? latest.xsdCheck : null;
   const actionLabel = primary ? t(sarPrimaryActionLabelKey(primary)) : null;
 
   return (

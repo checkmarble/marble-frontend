@@ -14,7 +14,8 @@ export function useSarQuery(sarId: string) {
     queryFn: async () => {
       const fetched = await getSar({ data: { sarId } });
       // Read the cache after the fetch: a write may have landed a newer SAR meanwhile.
-      return newestSar(queryClient.getQueryData<Sar>(sarQueryKey(sarId)), fetched);
+      const cached = queryClient.getQueryData<Sar>(sarQueryKey(sarId));
+      return fetched ? newestSar(cached, fetched) : (cached ?? fetched);
     },
   });
 }
