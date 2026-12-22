@@ -1,9 +1,30 @@
 import { Page } from '@app-builder/components';
-import { createFileRoute } from '@tanstack/react-router';
+import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
+import { getLandingPage } from '@app-builder/server/landing-page';
+import * as Sentry from '@sentry/tanstackstart-react';
+import { createFileRoute, isRedirect, redirect } from '@tanstack/react-router';
+import { createServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
 import { Icon } from 'ui-icons';
 
+// Sends the user back to a section once one opens to them (e.g. after an admin grants access).
+const lostLoader = createServerFn()
+  .middleware([authMiddleware])
+  .handler(async function lostLoader({ context }) {
+    const { user, api, entitlements } = context;
+    let landingPage: Awaited<ReturnType<typeof getLandingPage>> = null;
+    try {
+      landingPage = await getLandingPage(api, user, entitlements);
+    } catch (error) {
+      if (isRedirect(error)) throw error;
+      // The page stays the fallback: a failed lookup shows it rather than an error.
+      Sentry.captureException(error);
+    }
+    if (landingPage) throw redirect({ to: landingPage });
+  });
+
 export const Route = createFileRoute('/_app/_builder/lost')({
+  loader: () => lostLoader(),
   component: Lost,
 });
 

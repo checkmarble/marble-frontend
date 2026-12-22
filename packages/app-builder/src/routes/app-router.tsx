@@ -2,9 +2,8 @@ import { ErrorComponent } from '@app-builder/components';
 import { authI18n } from '@app-builder/components/Auth/auth-i18n';
 import { ForbiddenCard } from '@app-builder/components/ForbiddenPage';
 import { isForbiddenError } from '@app-builder/models/http-errors';
-import { getDataModel } from '@app-builder/server/data-model';
+import { getLandingPage } from '@app-builder/server/landing-page';
 import { logoutFn } from '@app-builder/server-fns/auth';
-import { getNavigationAccess } from '@app-builder/services/navigation-access';
 import { segment } from '@app-builder/services/segment';
 import { FORBIDDEN } from '@app-builder/utils/http/http-status-codes';
 import * as Sentry from '@sentry/tanstackstart-react';
@@ -19,16 +18,7 @@ const appRouterLoader = createServerFn()
   .middleware([authMiddleware])
   .handler(async function appRouterLoader({ context }) {
     const { user, api, entitlements } = context;
-    const navigation = getNavigationAccess(user, entitlements);
-
-    if (navigation.data && (await getDataModel(api)).length === 0) {
-      throw redirect({ to: '/data/list' });
-    }
-    if (navigation.detection && navigation.firstDetectionPage) throw redirect({ to: navigation.firstDetectionPage });
-    if (navigation.cases) throw redirect({ to: '/cases' });
-    if (navigation.data) throw redirect({ to: '/data' });
-    if (navigation.clientDetail) throw redirect({ to: '/client-detail' });
-    throw redirect({ to: '/lost' });
+    throw redirect({ to: (await getLandingPage(api, user, entitlements)) ?? '/lost' });
   });
 
 export const Route = createFileRoute('/app-router')({
