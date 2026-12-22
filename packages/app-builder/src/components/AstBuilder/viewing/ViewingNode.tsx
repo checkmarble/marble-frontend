@@ -8,10 +8,11 @@ import {
 import { type FlatAstValidation } from '@app-builder/server-fns/scenarios';
 import { useFormatLanguage } from '@app-builder/utils/format';
 import { NodeTypeError } from '@ast-builder/styles/NodeTypeError';
-import { memo, type PropsWithChildren } from 'react';
+import { memo, type PropsWithChildren, useContext } from 'react';
 import { useTranslation } from 'react-i18next';
 import { match } from 'ts-pattern';
 
+import { OperandInfosExtraContext } from '../Provider';
 import { formatReturnValue } from './helpers';
 import { ViewingAstBuilderOperand } from './ViewingOperand';
 import { ViewingOperator } from './ViewingOperator';
@@ -24,6 +25,7 @@ export const ViewingAstBuilderNode = memo(function ViewingAstBuilderNode(props: 
 }) {
   const { t } = useTranslation(['common', 'scenarios']);
   const language = useFormatLanguage();
+  const operandInfosExtra = useContext(OperandInfosExtraContext);
 
   const children = match(props.node)
     .when(isMainAstBinaryNode, (node) => {
@@ -91,6 +93,7 @@ export const ViewingAstBuilderNode = memo(function ViewingAstBuilderNode(props: 
           node={node}
           validationStatus={hasDirectError ? 'error' : 'valid'}
           returnValue={returnValue}
+          infosExtra={operandInfosExtra(node.id)}
         />
       );
     })

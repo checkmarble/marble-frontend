@@ -139,6 +139,7 @@ describe('getRuleAggregateExploration', () => {
   it('maps the real "Large amount" aggregate to the account transactions', () => {
     expect(ruleAggregates(fixture.largeAmount)).toEqual([
       {
+        nodeId: expect.any(String),
         label: 'max amount of past card transaction in last 30 days',
         observed: 289,
         exploration: {
@@ -241,6 +242,30 @@ describe('getRuleAggregateExploration on synthetic formulas', () => {
     expect(result?.exploration?.filters.filter((f) => f.fieldName === 'transaction_at')).toEqual([
       { fieldName: 'transaction_at', operator: '<=', values: [bound] },
       ...(capped ? [{ fieldName: 'transaction_at', operator: '<=', values: [fixture.decisionCreatedAt] }] : []),
+    ]);
+  });
+
+  it('gives each aggregate of a rule its own node and rows', () => {
+    const formula = adaptAstNode({
+      name: 'And',
+      children: [gt(aggregate('count', 'COUNT'), { constant: 1 }), gt(aggregate('sum', 'SUM'), { constant: 10 })],
+    });
+    const byAccount = (account: string, value: number) => ({
+      ...ev(value),
+      named_children: { filters: ev([{ FieldName: 'account_id', Operator: '=', Value: account }]) },
+    });
+    const evaluation = adaptNodeEvaluation(
+      ev(true, [ev(true, [byAccount('acc_1', 3), ev(1)]), ev(true, [byAccount('acc_2', 50), ev(10)])]),
+    );
+    const results = getRuleAggregateExploration({
+      formula,
+      evaluation,
+      dataModel,
+      decisionCreatedAt: fixture.decisionCreatedAt,
+    });
+    expect(results.map((r) => [r.nodeId, r.exploration?.sourceValue])).toEqual([
+      [formula.children[0]?.children[0]?.id, 'acc_1'],
+      [formula.children[1]?.children[0]?.id, 'acc_2'],
     ]);
   });
 

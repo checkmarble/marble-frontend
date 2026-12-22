@@ -165,6 +165,7 @@ export function DecisionPanel({
                               ruleExecution={ruleExecution}
                               rules={scenarioIterationRules.data.rules}
                               isIterationArchived={scenarioIterationRules.data.archived}
+                              explore={{ dataModel, decisionCreatedAt: decision.createdAt }}
                             />
                           ) : null}
                         </RuleExecutionContent>

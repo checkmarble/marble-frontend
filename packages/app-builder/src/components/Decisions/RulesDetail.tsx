@@ -1,15 +1,20 @@
 import { decisionsI18n, Paper } from '@app-builder/components';
-import { type AstNode } from '@app-builder/models';
+import { type AstNode, type DataModel } from '@app-builder/models';
+import { type AggregateExploration, getRuleAggregateExploration } from '@app-builder/models/aggregate-exploration';
 import { type RuleExecution } from '@app-builder/models/decision';
+import { getOperatorName } from '@app-builder/models/get-operator-name';
 import { NewNodeEvaluation, type NodeEvaluation } from '@app-builder/models/node-evaluation';
 import { type ScenarioIterationRule } from '@app-builder/models/scenario/iteration-rule';
 import { generateFlatEvaluation } from '@app-builder/server-fns/scenarios';
 import { formatNumber, useFormatLanguage } from '@app-builder/utils/format';
 import * as React from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Collapsible, Switch } from 'ui-design-system';
+import { Button, Collapsible, Switch } from 'ui-design-system';
+import { Icon } from 'ui-icons';
 
 import { AstBuilder } from '../AstBuilder';
+import { OperandInfosExtraContext } from '../AstBuilder/Provider';
+import { DataModelExplorerContext, getExplorationNavigation } from '../DataModelExplorer/Provider';
 import {
   RuleExecutionCollapsible,
   RuleExecutionContent,
@@ -18,16 +23,21 @@ import {
   RulesExecutionsContainer,
 } from './RulesExecutions/RulesExecutions';
 
+/** What a rule detail needs to link each aggregate to its rows; render under a DataModelExplorerProvider. */
+type RuleAggregateExplore = { dataModel: DataModel; decisionCreatedAt: string };
+
 export function RulesDetail({
   scenarioId,
   ruleExecutions,
   rules,
   isIterationArchived = false,
+  explore,
 }: {
   scenarioId: string;
   ruleExecutions: RuleExecution[];
   rules: ScenarioIterationRule[];
   isIterationArchived?: boolean;
+  explore?: RuleAggregateExplore;
 }) {
   const { t } = useTranslation(decisionsI18n);
 
@@ -47,6 +57,7 @@ export function RulesDetail({
                     ruleExecution={ruleExecution}
                     rules={rules}
                     isIterationArchived={isIterationArchived}
+                    explore={explore}
                   />
                 </RuleExecutionContent>
               </RuleExecutionCollapsible>
@@ -63,11 +74,13 @@ export function RuleExecutionDetail({
   ruleExecution,
   rules,
   isIterationArchived = false,
+  explore,
 }: {
   scenarioId: string;
   ruleExecution: RuleExecution;
   rules: ScenarioIterationRule[];
   isIterationArchived?: boolean;
+  explore?: RuleAggregateExplore;
 }) {
   const { t } = useTranslation(decisionsI18n);
   const language = useFormatLanguage();
@@ -135,6 +148,7 @@ export function RuleExecutionDetail({
         formula={currentRule.formula}
         evaluation={ruleExecution.evaluation}
         showValues={showValues}
+        explore={explore}
       />
     </>
   );
@@ -160,12 +174,15 @@ function RuleFormula({
   formula,
   evaluation,
   showValues,
+  explore,
 }: {
   scenarioId: string;
   formula: AstNode;
   evaluation?: NodeEvaluation;
   showValues: boolean;
+  explore?: RuleAggregateExplore;
 }) {
+  const { t } = useTranslation(['common', 'scenarios']);
   const validation = React.useMemo(
     () => ({
       errors: [],
@@ -173,11 +190,59 @@ function RuleFormula({
     }),
     [formula, evaluation],
   );
+  // Each aggregate the rule counted gets its own link, so rules with several aggregates are covered.
+  const dataModel = explore?.dataModel;
+  const decisionCreatedAt = explore?.decisionCreatedAt;
+  const explorations = React.useMemo(() => {
+    if (!dataModel || !decisionCreatedAt || !evaluation) return new Map<string, AggregateExploration>();
+    const aggregates = getRuleAggregateExploration({
+      formula,
+      evaluation,
+      dataModel,
+      decisionCreatedAt,
+      aggregatorName: (aggregator) => getOperatorName(t, aggregator),
+    });
+    return new Map(aggregates.flatMap((a) => (a.exploration ? [[a.nodeId, a.exploration] as const] : [])));
+  }, [dataModel, decisionCreatedAt, formula, evaluation, t]);
+  const infosExtra = React.useCallback(
+    (nodeId: string) => {
+      const exploration = explorations.get(nodeId);
+      return exploration ? <SeeAggregateRows exploration={exploration} /> : null;
+    },
+    [explorations],
+  );
+
   return (
     <Paper.Container className="bg-surface-card @container">
       <AstBuilder.Provider scenarioId={scenarioId} mode="view" showValues={showValues}>
-        <AstBuilder.Root node={formula} validation={validation} />
+        <OperandInfosExtraContext.Provider value={infosExtra}>
+          <AstBuilder.Root node={formula} validation={validation} />
+        </OperandInfosExtraContext.Provider>
       </AstBuilder.Provider>
     </Paper.Container>
+  );
+}
+
+function SeeAggregateRows({ exploration }: { exploration: AggregateExploration }) {
+  const { t } = useTranslation(['cases']);
+  const { startNavigation } = DataModelExplorerContext.useValue();
+  const tableName = exploration.option.targetTableName;
+  return (
+    <Button
+      variant="primary"
+      appearance="stroked"
+      size="small"
+      className="w-fit"
+      onClick={() =>
+        startNavigation(
+          ...getExplorationNavigation(exploration, t('cases:data_explorer.origin.rule', { label: exploration.label })),
+        )
+      }
+    >
+      {exploration.rowCount !== null
+        ? t('cases:case_detail.alerts.see_table_count', { tableName, rowCount: exploration.rowCount })
+        : t('cases:case_detail.alerts.see_table', { tableName })}
+      <Icon icon="eye" className="size-4" />
+    </Button>
   );
 }

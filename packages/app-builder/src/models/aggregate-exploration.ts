@@ -27,6 +27,8 @@ export type AggregateExploration = {
 };
 
 export type RuleAggregate = {
+  /** Id of the aggregation node in the rule formula. */
+  nodeId: string;
   label: string;
   observed: ConstantType;
   threshold?: ConstantType;
@@ -273,6 +275,7 @@ export function getRuleAggregateExploration({
       const otherNode = isComparisonOperand ? parent.node.children[1 - index] : undefined;
       const other = isComparisonOperand ? parent.ev.children[1 - index]?.returnValue : undefined;
       aggregates.push({
+        nodeId: node.id,
         label,
         observed: ev.returnValue.isOmitted ? null : ev.returnValue.value,
         ...(isComparisonOperand && otherNode && isConstant(otherNode) && other && !other.isOmitted

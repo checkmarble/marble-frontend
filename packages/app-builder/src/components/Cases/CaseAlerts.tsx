@@ -19,7 +19,6 @@ import * as R from 'remeda';
 import { match } from 'ts-pattern';
 import { Button, Card, cn, Panel, Tag, tagClassName } from 'ui-design-system';
 import { Icon } from 'ui-icons';
-import { DataModelExplorerContext, getExplorationNavigation } from '../DataModelExplorer/Provider';
 import { FormatData } from '../FormatData';
 import { ScreeningHitsPanel } from '../Screenings/ScreeningPanel/ScreeningHitsPanel';
 import { Spinner } from '../Spinner';
@@ -362,8 +361,6 @@ const RuleMatch = ({
   const { t } = useTranslation(casesI18n);
   const language = useFormatLanguage();
   const { formatValue } = useFormatConstant();
-  const { startNavigation } = DataModelExplorerContext.useValue();
-  const exploration = aggregate?.exploration;
   const { observed, threshold } = aggregate ?? {};
   const delta =
     typeof observed === 'number' && typeof threshold === 'number' && threshold !== 0
@@ -377,29 +374,6 @@ const RuleMatch = ({
         <Tag size="xs" color="grey" className="shrink-0">
           {t('cases:case_detail.alerts.rule_triggered')}
         </Tag>
-        {exploration ? (
-          <Button
-            variant="primary"
-            appearance="stroked"
-            size="small"
-            className="ms-auto shrink-0"
-            onClick={() =>
-              startNavigation(
-                ...getExplorationNavigation(
-                  exploration,
-                  t('cases:data_explorer.origin.rule', { label: exploration.label }),
-                ),
-              )
-            }
-          >
-            {exploration.rowCount !== null
-              ? t('cases:case_detail.alerts.see_table_count', {
-                  tableName: exploration.option.targetTableName,
-                  rowCount: exploration.rowCount,
-                })
-              : t('cases:case_detail.alerts.see_table', { tableName: exploration.option.targetTableName })}
-          </Button>
-        ) : null}
       </div>
       {status === 'loading' ? (
         <div className="bg-grey-background-light flex items-center rounded-lg p-sm">
