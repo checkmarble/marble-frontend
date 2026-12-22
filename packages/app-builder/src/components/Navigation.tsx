@@ -1,5 +1,5 @@
 import { useOrganizationChange } from '@app-builder/contexts/OrganizationChangeContext';
-import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
+import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { Link } from '@tanstack/react-router';
 import { cva } from 'class-variance-authority';
 import { type Namespace, type ParseKeys } from 'i18next';
@@ -91,18 +91,17 @@ const sidebarChevronClassName =
 const COMBO_BOX_THRESHOLD = 10;
 
 export function OrganizationSwitcher() {
-  const { org, organizations } = useOrganizationDetails();
+  const { user, organizations } = useBuilderLayoutData();
   const { t } = useTranslation('navigation');
   const { changeOrganizationId, isSwitching } = useOrganizationChange();
   const [menuOpen, setMenuOpen] = useState(false);
 
+  const org = organizations.find(({ id }) => id === user.organizationId);
   if (!org) return null;
-  const userOrg = organizations.find((o) => o.id === org.id);
-  if (!userOrg) return null;
 
   const orgWords = org.name.split(' ');
-  const isStaging = userOrg.environment === 'staging';
-  const environmentLabel = t(`organization.${userOrg.environment}`);
+  const isStaging = org.environment === 'staging';
+  const environmentLabel = t(`organization.${org.environment}`);
 
   const handleChangeOrganizationId = (organizationId: string) => {
     if (isSwitching || organizationId === org.id) return;

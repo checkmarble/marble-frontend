@@ -38,6 +38,13 @@ export function isForbiddenHttpError(error: unknown): error is Oazapfts.HttpErro
   return isHttpError(error) && error.status === FORBIDDEN;
 }
 
+export function fallbackOnForbidden<T>(fallback: T): (error: unknown) => T {
+  return (error) => {
+    if (isForbiddenHttpError(error)) return fallback;
+    throw error;
+  };
+}
+
 export function isRequestTimeoutHttpError(error: unknown): error is Oazapfts.HttpError {
   return isHttpError(error) && error.status === REQUEST_TIMEOUT;
 }

@@ -10,13 +10,8 @@ export function UnavailableBanner() {
   const { query: unavailabilityQuery } = useUnavailabilitySettings();
 
   const [isOpen, setIsOpen] = useState(true);
-  if (
-    !isOpen ||
-    unavailabilityQuery?.isPending ||
-    (unavailabilityQuery?.isSuccess && unavailabilityQuery.data?.until === null)
-  ) {
-    return null;
-  }
+  const until = unavailabilityQuery.data?.until;
+  if (!isOpen || !until) return null;
 
   return (
     <div className="fixed z-10 bottom-0 start-0 flex justify-between w-full p-sm border-t bg-red-hover border-grey-border shadow-sticky-top">
@@ -27,7 +22,7 @@ export function UnavailableBanner() {
           </span>
           <span className="font-semibold text-grey-white">
             {t('unavailableBanner.caption', {
-              date: formatDate(unavailabilityQuery.data?.until!, 'dd/MM/yyyy', {
+              date: formatDate(until, 'dd/MM/yyyy', {
                 locale: fr,
               }),
             })}

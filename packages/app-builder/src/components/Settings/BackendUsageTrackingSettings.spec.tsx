@@ -16,9 +16,9 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@app-builder/contexts/AppConfigContext', () => ({
   AppConfigContext: { useValue: () => ({ isManagedMarble: mocks.isManagedMarble }) },
 }));
-vi.mock('@app-builder/services/organization/organization-detail', () => ({
-  useOrganizationDetails: () => ({
-    currentUser: { roles: mocks.roles, permissions: { canUpdateOrganization: mocks.canUpdateOrganization } },
+vi.mock('@app-builder/hooks/routes-layout-data', () => ({
+  useBuilderLayoutData: () => ({
+    user: { roles: mocks.roles, permissions: { canUpdateOrganization: mocks.canUpdateOrganization } },
   }),
 }));
 vi.mock('@app-builder/server-fns/usage-tracking', () => ({
