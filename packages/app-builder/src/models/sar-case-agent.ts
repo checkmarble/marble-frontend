@@ -1,4 +1,11 @@
-import { type SarAuditEventDto, type SarMessageDto, type SarProposedActionDto } from 'marble-api';
+import { exhaustiveUnionList } from '@app-builder/utils/types';
+import {
+  type SarAuditEventDto,
+  type SarDecideMessageActionBodyDto,
+  type SarMessageDto,
+  type SarProposedActionDto,
+  type SarSuggestionUpdateDto,
+} from 'marble-api';
 import {
   adaptSarCitation,
   type SarCandidate,
@@ -9,6 +16,15 @@ import {
   type SarStructuredContextSectionKey,
   sarObjectKey,
 } from './sar';
+
+export const SAR_SUGGESTION_UPDATE_STATES = exhaustiveUnionList<SarSuggestionUpdateDto['state']>()([
+  'suggested',
+  'excluded',
+]);
+export const SAR_ACTION_DECISIONS = exhaustiveUnionList<SarDecideMessageActionBodyDto['decision']>()([
+  'accept',
+  'refuse',
+]);
 
 type SarProposedChange = { path: string; from: string | null; to: string; replacesHumanValue: boolean };
 

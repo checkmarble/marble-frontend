@@ -4,6 +4,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { sarQueryKey } from './sar';
 import { useSettleSarWrite } from './sar-write';
+import { sarDraftWriteScopeId } from './save-state';
 import { sarInputsQueryKey } from './selection';
 
 export const sarUpdateSelectionMutationKey = (sarId: string) => ['sar', 'update-selection', sarId] as const;
@@ -14,6 +15,7 @@ export function useUpdateSarSelectionMutation(sar: Sar) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: sarUpdateSelectionMutationKey(sar.id),
+    scope: { id: sarDraftWriteScopeId(sar.id) },
     mutationFn: async (change: SarSelectionChange) => {
       const cached = queryClient.getQueryData<Sar>(sarQueryKey(sar.id));
       const version = Math.max(sar.version, cached?.version ?? 0);

@@ -157,6 +157,8 @@ function StructuredContextSectionEditor({
   const queryClient = useQueryClient();
   const runAction = useSarAction();
   const update = useUpdateSarStructuredContextMutation(sar);
+  // Apart from the text saves: a blur starts one, and must not disable the control being clicked.
+  const decide = useUpdateSarStructuredContextMutation(sar);
   const rewrite = useRewriteSarStructuredContextMutation(sar);
   const [proposal, setProposal] = useState<SarStructuredContextProposal | null>(null);
   const [resetVersion, setResetVersion] = useState(0);
@@ -170,7 +172,7 @@ function StructuredContextSectionEditor({
   }, [sar.id]);
 
   const readOnly = isSarDraftReadOnly(sar);
-  const busy = readOnly || update.isPending;
+  const busy = readOnly || decide.isPending;
   const writeKey = sarStructuredContextWriteKey(sectionKey);
   const tag: { color: TagProps['color']; label: string } | null = !saved
     ? null
@@ -188,7 +190,7 @@ function StructuredContextSectionEditor({
 
   async function handleApplyProposal() {
     if (!proposal || busy) return;
-    const updated = await runAction(() => update.mutateAsync({ section: sectionKey, text: proposal.proposedText }));
+    const updated = await runAction(() => decide.mutateAsync({ section: sectionKey, text: proposal.proposedText }));
     if (!updated) return;
     setProposal(null);
     setResetVersion((v) => v + 1);
@@ -210,14 +212,10 @@ function StructuredContextSectionEditor({
       tag={tag}
       canAccept={!readOnly && section.origin === 'llm' && !section.reviewed && saved.trim() !== ''}
       saving={update.isPending}
-      busy={update.isPending}
+      busy={decide.isPending}
       issues={sar.issues.filter((issue) => issue.path === `structured_context.${sectionKey}`)}
-      onSave={async (next) => {
-        const updated = await update.mutateAsync({ section: sectionKey, text: next });
-        if (updated) onLengthChange?.(null);
-        return updated;
-      }}
-      onAccept={() => update.mutateAsync({ section: sectionKey, accept: true })}
+      onSave={(next) => update.mutateAsync({ section: sectionKey, text: next })}
+      onAccept={() => decide.mutateAsync({ section: sectionKey, accept: true })}
       onLengthChange={onLengthChange}
       headerExtra={
         <>
@@ -328,8 +326,15 @@ function ContextTextSection({
   const { t } = useTranslation(['sar', 'common']);
   const queryClient = useQueryClient();
   const runAction = useSarAction();
-  const [edit, setEdit] = useState<string | null>(null);
+  const [edit, setEditState] = useState<string | null>(null);
+  const latestEdit = useRef<string | null>(null);
+  const saveInFlight = useRef<{ text: string; result: Promise<boolean> } | null>(null);
   const prevResetRef = useRef({ sarId: sar.id, resetVersion });
+
+  function setEdit(next: string | null) {
+    latestEdit.current = next;
+    setEditState(next);
+  }
 
   useEffect(() => {
     if (prevResetRef.current.sarId !== sar.id || prevResetRef.current.resetVersion !== resetVersion) {
@@ -343,12 +348,26 @@ function ContextTextSection({
   const isDirty = !readOnly && edit !== null && edit !== saved;
   const disabled = readOnly || busy;
 
-  async function saveDraft(): Promise<boolean> {
-    if (readOnly || edit === null || edit === saved) return true;
-    const currentEdit = edit;
-    const updated = await runAction(() => onSave(currentEdit));
+  function saveDraft(): Promise<boolean> {
+    const next = latestEdit.current;
+    if (readOnly || next === null) return Promise.resolve(true);
+    if (saveInFlight.current?.text === next) return saveInFlight.current.result;
+    // Back to the saved text while another one is being saved: it must be sent again.
+    if (next === saved && !saveInFlight.current) return Promise.resolve(true);
+    const result = sendDraft(next).finally(() => {
+      if (saveInFlight.current?.result === result) saveInFlight.current = null;
+    });
+    saveInFlight.current = { text: next, result };
+    return result;
+  }
+
+  async function sendDraft(next: string): Promise<boolean> {
+    const updated = await runAction(() => onSave(next));
     if (!updated) return false;
-    setEdit((latest) => (latest === currentEdit ? null : latest));
+    if (latestEdit.current === next) {
+      setEdit(null);
+      onLengthChange?.(null);
+    }
     return true;
   }
 
@@ -371,7 +390,7 @@ function ContextTextSection({
             <Button
               size="small"
               variant="primary"
-              disabled={disabled}
+              disabled={disabled || saving}
               aria-busy={saving || undefined}
               onClick={() => void saveDraft()}
             >
@@ -402,6 +421,7 @@ function ContextTextSection({
             onLengthChange?.(next.length);
             if (next === saved) clearSarFailedWrite(queryClient, sar.id, writeKey);
           }}
+          onBlur={() => void saveDraft()}
         />
         <span className="absolute end-md bottom-sm text-xs text-grey-secondary">
           {maxLength

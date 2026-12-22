@@ -43,7 +43,7 @@ import { SarDraftNodeView } from './SarDraftNodes';
 import { DraftToolbar, SAR_DRAFT_FIND_ID } from './SarDraftToolbar';
 import { SarExportBlockedCard } from './SarExportBlockedCard';
 import { SarGenerationStatus } from './SarGenerationStatus';
-import { SarLeaveGuard, SarSaveStatusIndicator } from './SarSaveStatus';
+import { SarSaveStatusIndicator } from './SarSaveStatus';
 import { SarStructuredContext } from './SarStructuredContext';
 import {
   buildDraftFindItems,
@@ -59,6 +59,7 @@ import {
   type SarDraftViewState,
   viewKey,
 } from './sarDraftReview';
+import { useSarUndoHistory } from './useSarUndoHistory';
 
 /** Filtering or collapsing would unmount a field editor holding unsaved text: refuse and say why. */
 export function useCanHideSarFields(sarId: string): () => boolean {
@@ -246,7 +247,6 @@ function SarDraftStepReady({
 
   return (
     <div data-sar-draft className="flex min-h-0 flex-1 flex-col">
-      <SarLeaveGuard sarId={sar.id} />
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
         <div className="flex flex-col gap-md px-md pt-md">
           {narrative ? (
@@ -360,7 +360,7 @@ function SarDraftEditor({
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(
     () => client.getQueryData<SarDraftViewState>(viewKey(sar.id))?.collapsed ?? defaultCollapsedSections(draft),
   );
-  const [history, setHistory] = useState<ReadonlyMap<string, string>>(new Map());
+  const [history, setHistory] = useSarUndoHistory(sar.id);
   const [resetCounts, setResetCounts] = useState<ReadonlyMap<string, number>>(new Map());
   const [previewed, setPreviewed] = useState<SarObjectRef | null>(null);
   const [pendingFocus, setPendingFocus] = useState<{ path: string; controlId?: string; mode: 'jump' | 'field' } | null>(

@@ -73,7 +73,7 @@ The state of a SAR waiting for a validator. The validator files it or sends it b
 _Avoid_: In validation, waiting
 
 **Filed**:
-The state of a SAR the regulator has received, recorded with the regulator's receipt reference, the filing date and its acknowledgment of receipt. A Filed SAR is frozen as the version that was sent.
+The state of a SAR the regulator has received, recorded with the regulator's receipt reference, the filing date and, when the analyst uploads it, the acknowledgment of receipt. A Filed SAR is frozen as the version that was sent.
 _Avoid_: Sent, submitted, completed, done
 
 **Cancelled**:
@@ -119,7 +119,7 @@ _Avoid_: narrative, exposé des faits, analyse
 The second step of a SAR: the Case Agent writes the draft from the inputs, then the analyst reviews and corrects it.
 
 **Review & file**:
-The third step of a SAR: the analyst reads the generated file and its check against the format's schema, gives confidence ratings, and sends the SAR for validation or records that it was filed.
+The third step of a SAR: the analyst reads the generated file and its check against the format's schema, then sends the SAR for validation or records that it was filed.
 _Avoid_: Validate & file
 
 **Draft**:
@@ -137,10 +137,6 @@ One slot of a format, such as TRACFIN's `dateNaissance`, filled from a fact or t
 
 **AI confidence**:
 How sure the Case Agent is of a value it wrote.
-
-**Confidence rating**:
-How sure a person is of one section of a SAR (High, Medium or Low), given at Review & file. A validator's rating sits next to the analyst's.
-_Avoid_: Confidence index, AI confidence (for this meaning)
 
 **Case Agent**:
 Marble's AI assistant, which drafts the SAR and asks the analyst questions it cannot answer from the case.
