@@ -13,7 +13,6 @@ import { SarRegenerateExportCallout } from './SarShared';
 
 const provenanceKey = {
   case_agent: 'sar:draft.status.case_agent',
-  mapped: 'sar:draft.status.mapped',
   accepted: 'sar:draft.status.accepted',
   human: 'sar:draft.status.human',
   from_settings: 'sar:draft.status.from_settings',
@@ -24,7 +23,6 @@ const provenanceKey = {
 
 const provenanceColor = {
   case_agent: 'purple',
-  mapped: 'blue',
   accepted: 'green',
   human: 'green',
   from_settings: 'grey',

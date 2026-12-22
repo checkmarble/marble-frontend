@@ -1,9 +1,9 @@
 import { type FeatureAccesses } from '@app-builder/models/feature-access';
+import { type FeatureFlags } from '@app-builder/models/feature-flags';
 import { type CurrentUser } from '@app-builder/models/user';
 import {
   hasAnalyticsEntitlement,
   hasContinuousScreeningEntitlement,
-  hasSarGenerationEntitlement,
   hasScreeningSearchEntitlement,
 } from '@app-builder/services/entitlements';
 import {
@@ -29,8 +29,8 @@ export const canOpenScreeningReview = (user: CurrentUser, entitlements: FeatureA
 export const canOpenScreeningSearch = (user: CurrentUser, entitlements: FeatureAccesses) =>
   canFreeformScreeningSearch(user) && hasScreeningSearchEntitlement(entitlements);
 
-export const canEditSarSettings = (user: CurrentUser, entitlements: FeatureAccesses) =>
-  canUpdateOrganization(user) && hasSarGenerationEntitlement(entitlements);
+export const canEditSarSettings = (user: CurrentUser, featureFlags: FeatureFlags) =>
+  canUpdateOrganization(user) && featureFlags.SAR_GENERATION;
 
 type DetectionPage = '/detection/scenarios' | '/detection/lists' | '/detection/analytics' | '/detection/decisions';
 

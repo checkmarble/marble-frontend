@@ -157,7 +157,7 @@ describe('SAR edit safety and save progress', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(router.state.location.pathname).toBe('/cases/s/case-1/sar');
 
-    queryClient.setQueryData(sarQueryKey(baseDraft.id), { ...baseDraft, status: 'in_review' });
+    queryClient.setQueryData(sarQueryKey(baseDraft.id), { ...baseDraft, status: 'filed' });
     expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
     fireEvent.click(screen.getByRole('button', { name: 'Go to Inputs' }));
     await waitFor(() => expect(router.state.location.search).toEqual({ step: 'inputs' }));

@@ -1,5 +1,5 @@
 import {
-  isSarValueReviewable,
+  isSarValueUnreviewed,
   type SarDraftRow,
   sarItemLabel,
   sarRefSelectOptions,
@@ -175,7 +175,7 @@ export function PrecisionInput({
     setSaving(true);
     void onSave(text).finally(() => setSaving(false));
   };
-  const reviewable = isSarValueReviewable(precision.value);
+  const reviewable = isSarValueUnreviewed(precision.value);
 
   return (
     <div className="flex flex-col gap-xs">

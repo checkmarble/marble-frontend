@@ -30,7 +30,7 @@ export const hasNameRecognitionEntitlement = (entitlements: FeatureAccesses) =>
 
 export const hasUserScoringEntitlement = (entitlements: FeatureAccesses) => isEntitled(entitlements.userScoring);
 
-export const hasSarGenerationEntitlement = (entitlements: FeatureAccesses) => isEntitled(entitlements.caseAiAssist);
+export const hasCaseAiAssistEntitlement = (entitlements: FeatureAccesses) => isEntitled(entitlements.caseAiAssist);
 
 export const hasGraphExplorationEntitlement = (entitlements: FeatureAccesses) =>
   isEntitled(entitlements.graphExploration);

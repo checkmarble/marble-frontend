@@ -40,7 +40,10 @@ export function useSarInputs() {
 
 // One controller per workspace. The stepper, table and Case Agent all see the same
 // optimistic choices. The query cache holds only confirmed data.
-export function useSarInputsController(sar: Sar, onGenerated: () => void) {
+export function useSarInputsController(
+  sar: Sar,
+  { aiAvailable, onGenerated }: { aiAvailable: boolean; onGenerated: () => void },
+) {
   const { t } = useTranslation(['sar', 'common']);
   const client = useQueryClient();
   const selectionQuery = useSarSelectionQuery(sar.id);
@@ -72,7 +75,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
     else rows.delete(key);
   }
   const selection = [...rows.values()];
-  const declaredCount = selection.filter((item) => !item.contextOnly).length;
+  const declaredCount = selection.filter((item) => !item.autoAdded).length;
   const blockingQuestions =
     sar.generation === null
       ? (questionsQuery.data ?? []).filter((question) => question.status === 'open' && question.blocking).length
@@ -82,6 +85,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
     formatParameters: settings.data ?? null,
     blockingQuestions,
     analysisEmpty: !sarAnalysisText(sar).trim(),
+    aiAvailable,
   });
   const canGenerate =
     !frozen &&
@@ -152,7 +156,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
           ? null
           : {
               ...ref,
-              contextOnly: false,
+              autoAdded: false,
               origin: current?.origin ?? 'ingested',
               snapshot: snapshot ?? current?.snapshot ?? {},
               reachedFrom: reachedFrom ?? current?.reachedFrom ?? null,
@@ -164,6 +168,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
   }
 
   return {
+    aiAvailable,
     canGenerate,
     startGeneration,
     blockers,
@@ -176,7 +181,7 @@ export function useSarInputsController(sar: Sar, onGenerated: () => void) {
     selectionError: selectionQuery.isError,
     contextTruncated,
     declaredCount,
-    contextOnlyCount: selection.length - declaredCount,
+    autoAddedCount: selection.length - declaredCount,
     tableCount: new Set(selection.map((item) => item.table)).size,
     toggleSelected,
   };

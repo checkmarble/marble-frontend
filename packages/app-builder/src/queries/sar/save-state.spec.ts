@@ -32,7 +32,7 @@ describe('SAR save state', () => {
       async (client: QueryClient) => {
         await expect(write(client, 'fields:analysis', 'throws')).rejects.toThrow();
         expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(1);
-        client.setQueryData(sarQueryKey(SAR_ID), { status: 'in_review' });
+        client.setQueryData(sarQueryKey(SAR_ID), { status: 'filed' });
         expect(getSarSaveSnapshot(client, SAR_ID).failedCount).toBe(0);
         await expect(write(client, 'fields:late', 'throws')).rejects.toThrow();
       },

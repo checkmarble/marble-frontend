@@ -24,7 +24,7 @@ export const Route = createFileRoute('/_app/_builder/cases/_detail/s/$caseId/sar
 });
 
 function RouteComponent() {
-  const { caseDetail, caseClients, dataModel, canEditSarFormatParameters } = Route.useRouteContext();
+  const { caseDetail, caseClients, dataModel, canEditSarFormatParameters, sarAiAvailable } = Route.useRouteContext();
   const search = Route.useSearch();
   const navigate = Route.useNavigate();
   const router = useRouter();
@@ -40,6 +40,7 @@ function RouteComponent() {
       onSearchChange={(next: SarTabSearch) => navigate({ search: next, resetScroll: false })}
       onGoToCase={() => navigate({ to: '../principal' })}
       canEditFormatParameters={canEditSarFormatParameters}
+      aiAvailable={sarAiAvailable}
       inboxName={inbox.name}
       onCaseChanged={() => void router.invalidate()}
     />

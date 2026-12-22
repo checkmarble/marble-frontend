@@ -200,13 +200,13 @@ function LinkedObjects({
         <ul className="flex flex-col gap-xs">
           {objects.map((object) => {
             const existing = selectedByKey.get(sarObjectKey(object));
-            const alreadyDeclared = existing !== undefined && !existing.contextOnly;
+            const alreadyDeclared = existing !== undefined && !existing.autoAdded;
             return (
               <ObjectRow
                 key={sarObjectKey(object)}
                 object={object}
                 data={object.data}
-                tag={existing?.contextOnly ? t('sar:inputs.table.context') : undefined}
+                tag={existing?.autoAdded ? t('sar:inputs.table.context') : undefined}
                 onAdd={alreadyDeclared ? null : () => onAdd(object, reachedFrom, object.data)}
               />
             );

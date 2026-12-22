@@ -61,16 +61,12 @@ The inbox an inbox's cases go to when escalated. An inbox without one cannot esc
 ## Suspicious activity reports
 
 **SAR**:
-A suspicious activity report that an analyst prepares from a case, in one format, to send to a financial intelligence unit. A case has at most one Pending or In review SAR.
+A suspicious activity report that an analyst prepares from a case, in one format, to send to a financial intelligence unit. A case has at most one Pending SAR.
 _Avoid_: SAR report, declaration, report
 
 **Pending**:
-The state of a SAR being prepared, from its creation until it is sent for validation or filed.
+The state of a SAR being prepared, from its creation until it is filed or cancelled.
 _Avoid_: Draft (as a state), in progress, open
-
-**In review**:
-The state of a SAR waiting for a validator. The validator files it or sends it back to Pending.
-_Avoid_: In validation, waiting
 
 **Filed**:
 The state of a SAR the regulator has received, recorded with the regulator's receipt reference, the filing date and, when the analyst uploads it, the acknowledgment of receipt. A Filed SAR is frozen as the version that was sent.
@@ -85,7 +81,7 @@ A SAR that adds to a Filed SAR of the same case and refers to it by its receipt 
 _Avoid_: Amendment, correction, follow-up
 
 **Legacy SAR report**:
-The older, manual SAR feature, which SAR generation replaces. Organizations with the Case Agent see "Create SAR" in its place.
+The older, manual SAR feature, which SAR generation replaces. Organizations with the `SAR_GENERATION` feature flag see "Create SAR" in its place.
 _Avoid_: SAR
 
 **Format**:
@@ -103,9 +99,9 @@ _Avoid_: mapping, related objects
 **Pivot**:
 The object a case is about, usually a customer or an account. The Inputs offer it as a candidate and label it.
 
-**Context-only object**:
-An object the Case Agent reads to write the draft but that is not reported in the SAR, such as an object linked to a selected one. The analyst can move it into the report or remove it.
-_Avoid_: hidden object, background object
+**Auto-added object**:
+An object linked to a selected one, which the system adds for the Case Agent to read when it writes the draft, but that is not reported in the SAR. The analyst sees it labelled "Context only". The analyst can move it into the report or remove it.
+_Avoid_: context-only object, hidden object, background object
 
 **Input text**:
 The analyst's free-text account of what they saw and what the customer said, which today's Case Agent copies into the narrative. It is temporary: the Structured context replaces it.
@@ -119,7 +115,7 @@ _Avoid_: narrative, exposé des faits, analyse
 The second step of a SAR: the Case Agent writes the draft from the inputs, then the analyst reviews and corrects it.
 
 **Review & file**:
-The third step of a SAR: the analyst reads the generated file and its check against the format's schema, then sends the SAR for validation or records that it was filed.
+The third step of a SAR: the analyst reads the generated file and its check against the format's schema, then records that the SAR was filed.
 _Avoid_: Validate & file
 
 **Draft**:

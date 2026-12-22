@@ -65,14 +65,7 @@ export function CaseEventDetail({
     .with({ eventType: 'sar_file_uploaded' }, (e) => <SarFileUploadedDetail event={e} />)
     .with(
       {
-        eventType: P.union(
-          'sar_declaration_created',
-          'sar_declaration_sent_for_review',
-          'sar_declaration_recalled',
-          'sar_declaration_sent_back',
-          'sar_declaration_filed',
-          'sar_declaration_cancelled',
-        ),
+        eventType: P.union('sar_declaration_created', 'sar_declaration_filed', 'sar_declaration_cancelled'),
       },
       (e) => <SarDeclarationTransitionedDetail event={e} />,
     )

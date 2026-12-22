@@ -109,7 +109,7 @@ export function getSettingsAccess(
     },
     sar: {
       icon: 'case-manager',
-      settings: [...(canEditSarSettings(user, entitlements) ? [{ title: 'sar', to: '/settings/sar' }] : [])],
+      settings: [...(canEditSarSettings(user, featureFlags) ? [{ title: 'sar', to: '/settings/sar' }] : [])],
     },
   };
 

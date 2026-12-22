@@ -44,7 +44,6 @@ import {
   getSarExportSnapshotFn,
   getSarFn,
   getSarFormatParametersFn,
-  getSarInputMappingsFn,
   getSarJobFn,
   getSarSchemaFn,
   getSarSelectionFn,
@@ -57,7 +56,6 @@ import {
   listSarFormatsFn,
   listSarMessagesFn,
   listSarQuestionsFn,
-  listSarTransitionsFn,
   markSarReviewedFn,
   navigateSarFn,
   postSarMessageFn,
@@ -119,7 +117,6 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   getSarExportSnapshotFn: vi.fn(),
   getSarFn: vi.fn(),
   getSarFormatParametersFn: vi.fn(),
-  getSarInputMappingsFn: vi.fn(),
   getSarJobFn: vi.fn(),
   getSarSchemaFn: vi.fn(),
   getSarSelectionFn: vi.fn(),
@@ -132,7 +129,6 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   listSarFormatsFn: vi.fn(),
   listSarMessagesFn: vi.fn(),
   listSarQuestionsFn: vi.fn(),
-  listSarTransitionsFn: vi.fn(),
   markSarReviewedFn: vi.fn(),
   navigateSarFn: vi.fn(),
   postSarMessageFn: vi.fn(),
@@ -308,7 +304,6 @@ function makeFiledSar(
       exportId: EXPORT_NEW_ID,
       receiptReference: 'ERMES-2026-001',
       filedAt: '2026-12-14',
-      filedBy: 'user-1',
       acknowledgment: null,
       documents: [],
       ...filing,
@@ -366,13 +361,6 @@ beforeEach(() => {
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
   }));
-  vi.mocked(getSarInputMappingsFn).mockResolvedValue({
-    accounts: { iban: { required: true, template: 'account.iban', order: 0 } },
-    transactions: {
-      date: { required: true, template: 'transaction.date', order: 1 },
-      amount: { required: false, template: 'transaction.amount', order: 0 },
-    },
-  });
   vi.mocked(getObjectDetailsFn).mockResolvedValue({ data: {} });
   vi.mocked(listSarQuestionsFn).mockResolvedValue([
     {
@@ -388,7 +376,6 @@ beforeEach(() => {
   ]);
   vi.mocked(listSarExportsFn).mockResolvedValue([]);
   vi.mocked(getSarExportContentFn).mockResolvedValue('');
-  vi.mocked(listSarTransitionsFn).mockResolvedValue([]);
   vi.mocked(listSarCandidatesFn).mockResolvedValue(candidatesDto.map(adaptSarCandidate));
   vi.mocked(getSarSchemaFn).mockResolvedValue(schema);
   vi.mocked(getSarFormatParametersFn).mockResolvedValue(adaptSarFormatParameters(settingsCompleteDto));
@@ -405,6 +392,7 @@ function renderTab({
   sar = fresh,
   selected = selection,
   canEditFormatParameters = true,
+  aiAvailable = true,
   caseDetail = { ...sampleCaseDetail, id: fresh.caseId },
   caseClients,
   capabilities = SAR_CAPABILITIES_OFF,
@@ -415,6 +403,7 @@ function renderTab({
   sar?: Sar | null;
   selected?: SarSelectedObject[];
   canEditFormatParameters?: boolean;
+  aiAvailable?: boolean;
   caseDetail?: CaseDetail;
   caseClients?: CaseClient[];
   capabilities?: SarCapabilities;
@@ -440,6 +429,7 @@ function renderTab({
           }}
           onGoToCase={onGoToCase}
           canEditFormatParameters={canEditFormatParameters}
+          aiAvailable={aiAvailable}
           inboxName="PEP Sanctions"
           onCaseChanged={onCaseChanged}
         />
@@ -781,6 +771,23 @@ describe('SAR inputs', () => {
     expect(screen.getByText('sar:inputs.analysis.analyst_written')).toBeTruthy();
   });
 
+  it('keeps the SAR visible without the Case Agent, but disables every generation and says why', async () => {
+    renderTab({ sar: analysed, aiAvailable: false });
+    const generate = await screen.findAllByRole<HTMLButtonElement>('button', { name: 'sar:inputs.generate' });
+    expect(generate).toHaveLength(2);
+    expect(generate.every((button) => button.disabled)).toBe(true);
+    expect(screen.getAllByText('sar:refusal.sar_ai_unavailable')).toHaveLength(2);
+    expect(
+      (await screen.findByRole<HTMLButtonElement>('button', { name: /sar:inputs\.analysis\.(re)?draft/ })).disabled,
+    ).toBe(true);
+    fireEvent.keyDown(document, { key: 'Enter', code: 'Enter', ...MOD });
+    expect(generateSarFn).not.toHaveBeenCalled();
+
+    cleanup();
+    renderTab({ sar: draft, step: 'draft', aiAvailable: false });
+    expect((await screen.findByRole<HTMLButtonElement>('button', { name: 'sar:recheck.button' })).disabled).toBe(true);
+  });
+
   it('shows table tabs and selects candidate objects directly in the table', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
     renderTab();
@@ -846,7 +853,7 @@ describe('SAR inputs', () => {
   it('filters table rows between All, Declared, and Context', async () => {
     renderTab({
       selected: selection.map((entry) =>
-        entry.table === 'transactions' && entry.objectId === 'tx-1004' ? { ...entry, contextOnly: true } : entry,
+        entry.table === 'transactions' && entry.objectId === 'tx-1004' ? { ...entry, autoAdded: true } : entry,
       ),
     });
     await screen.findByRole('button', { name: 'tx-1001' });
@@ -870,19 +877,18 @@ describe('SAR inputs', () => {
     expect(screen.queryByRole('button', { name: 'tx-1003' })).toBeNull();
   });
 
-  it('orders object fields by report mappings and formats their values', async () => {
+  it('lists the object fields in the order of the data model and formats their values', async () => {
     renderTab({ table: 'transactions' });
     fireEvent.click(await screen.findByRole('button', { name: 'tx-1002' }));
     expect(await fieldsOf('transactions', 'tx-1002')).toEqual([
+      'object_id',
       'date',
       'amount',
-      'object_id',
       'currency',
       'account_id',
     ]);
     expect(screen.getByText('9,800.00')).toBeTruthy();
     expect(screen.queryByText('2026-03-03')).toBeNull();
-    expect(screen.getByText('transaction.amount')).toBeTruthy();
   });
 
   it('labels the pivot in the object table', async () => {
@@ -920,7 +926,7 @@ describe('SAR inputs', () => {
       table: 'accounts',
       object: 'acc-7',
     });
-    expect(await fieldsOf('accounts', 'acc-7')).toEqual(['iban', 'object_id', 'client_id']);
+    expect(await fieldsOf('accounts', 'acc-7')).toEqual(['object_id', 'iban', 'client_id']);
     expect(screen.getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' })).toBeTruthy();
   });
 
@@ -953,7 +959,7 @@ describe('SAR inputs', () => {
           data: { object_id: 'acc-9', iban: 'FR7600000000000000000000009' },
           links: [],
           selected: false,
-          contextOnly: false,
+          autoAdded: false,
           reachedFrom: null,
         },
       ],
@@ -1087,9 +1093,9 @@ const NOM_NAISSANCE = 'personnes.pp[pp-1].etatCivil.nomNaissance';
 const NATIONALITY_QUESTION = '5a700000-0000-4000-8000-000000000008';
 
 describe('Draft & edit', () => {
-  it('reviews a large high-confidence set in versioned batches, excluding mapped values', async () => {
+  it('reviews a large high-confidence set in versioned batches, excluding values from settings', async () => {
     const source = draft.values[LIEU_NAISSANCE]!;
-    const values: Sar['values'] = { mapped: { ...source, origin: 'mapping', confidence: null } };
+    const values: Sar['values'] = { setting: { ...source, origin: 'org_setting', confidence: null } };
     const paths = Array.from({ length: 501 }, (_, index) => `personnes.pp[${index}].etatCivil.lieuNaissance`);
     for (const path of paths) values[path] = { ...source, origin: 'llm', reviewed: false, confidence: 'high' };
     const large = { ...draft, values };
@@ -2289,7 +2295,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
 });
 
 describe('SAR life cycle, with its proposed contract switched on', () => {
-  const ALL_ON = on({ lifecycle: true, exportRecap: true, exportChecks: true, manualFiling: true, validation: true });
+  const ALL_ON = on({ lifecycle: true, exportRecap: true, exportChecks: true, manualFiling: true });
   const passed = makeExport(EXPORT_NEW_ID, draft.version);
   const failed = makeExport(EXPORT_OLD_ID, draft.version - 1, {
     status: 'failed',
@@ -2316,7 +2322,6 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
       {
         receiptReference: 'TRF-2026-0042',
         filedAt: '2026-12-11',
-        filedBy: 'validator',
         acknowledgment: { id: '5a700000-0000-4000-8000-000000000301', fileName: 'ar.pdf', size: 1200, createdAt: '' },
       },
     );
@@ -2406,18 +2411,12 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     expect(screen.queryByText('sar:save.error')).toBeNull();
   });
 
-  it('files only an eligible export, reuses the uploaded proof on retry, and adapts controls in review', async () => {
+  it('files only an eligible export, and reuses the uploaded proof on retry', async () => {
     const current: Sar = { ...exported, status: 'pending', allowedActions: ['file', 'cancel'] };
     const onCaseChanged = vi.fn();
-    renderTab({ sar: current, step: 'review', capabilities: { ...ALL_ON, validation: false }, onCaseChanged });
+    renderTab({ sar: current, step: 'review', capabilities: ALL_ON, onCaseChanged });
 
     expect(await screen.findByRole('link', { name: 'sar:tab_state:sar:status.pending,3,3' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'sar:actions.send_back' })).toBeNull();
-    expect(
-      screen
-        .getByRole('button', { name: 'sar:actions.send_for_review', description: 'sar:soon.validation' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
     expect(await screen.findByRole('region', { name: 'sar:recap.persons' })).toBeTruthy();
     expect(screen.getByText(`sar:recap.source:${draft.version}`)).toBeTruthy();
     expect(screen.getByText('sar:xsd.passed_hint')).toBeTruthy();
@@ -2457,7 +2456,6 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     const filedSar = makeFiledSar(current, {
       receiptReference: 'TRF-1',
       filedAt: Temporal.Now.plainDateISO().toString(),
-      filedBy: 'analyst',
       acknowledgment,
     });
     vi.mocked(listCaseSarsFn).mockResolvedValue([summaryOf(filedSar)]);
@@ -2481,27 +2479,13 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
       },
     });
     expect(onCaseChanged).toHaveBeenCalled();
-
-    // Validator view on In review: shows Send back + Mark as filed and hides Fix on locked XSD errors.
-    cleanup();
-    const inReview: Sar = { ...exported, status: 'in_review', allowedActions: ['send_back', 'file', 'cancel'] };
-    renderTab({ sar: inReview, step: 'review', capabilities: ALL_ON });
-    expect(await screen.findByRole('link', { name: 'sar:tab_state:sar:status.in_review,3,3' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'sar:actions.send_back' })).toBeTruthy();
-    expect(reviewFooter().getByRole('button', { name: 'sar:filing.mark_as_filed' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('tab', { name: 'sar:review.tabs.download' }));
-    fireEvent.click(
-      within(await screen.findByRole('region', { name: 'sar:review.exports.title' })).getAllByRole('button')[1]!,
-    );
-    expect(await screen.findByText("Element 'montant' is not a valid decimal.")).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'sar:export.blocked.fix' })).toBeNull();
   });
 
   it.each([true, false])(
     'shows XSD results outside the Download view only with exportChecks (%s)',
     async (exportChecks) => {
       const current: Sar = { ...exported, status: 'pending', allowedActions: ['file', 'cancel'] };
-      renderTab({ sar: current, step: 'review', capabilities: { ...ALL_ON, validation: false, exportChecks } });
+      renderTab({ sar: current, step: 'review', capabilities: { ...ALL_ON, exportChecks } });
       const fileButton = () =>
         reviewFooter().getByRole<HTMLButtonElement>('button', { name: 'sar:filing.mark_as_filed' });
       await waitFor(() => expect(fileButton().disabled).toBe(false));
@@ -2514,7 +2498,7 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
 
   it('files without an acknowledgment of receipt, which is optional', async () => {
     const current: Sar = { ...exported, status: 'pending', allowedActions: ['file', 'cancel'] };
-    renderTab({ sar: current, step: 'review', capabilities: { ...ALL_ON, validation: false } });
+    renderTab({ sar: current, step: 'review', capabilities: ALL_ON });
 
     fireEvent.click(await screen.findByRole('tab', { name: 'sar:review.tabs.download' }));
     await screen.findByRole('region', { name: 'sar:review.exports.title' });
@@ -2536,7 +2520,6 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     const filedSar = makeFiledSar(current, {
       receiptReference: 'TRF-2',
       filedAt: Temporal.Now.plainDateISO().toString(),
-      filedBy: 'analyst',
       acknowledgment: null,
     });
     vi.mocked(listCaseSarsFn).mockResolvedValue([summaryOf(filedSar)]);
@@ -2559,74 +2542,22 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     expect(within(artifacts).queryByRole('link', { name: 'sar:filing.download_acknowledgment' })).toBeNull();
   });
 
-  it("shows the validator's comment back in Pending, sends for review with Mod+Enter, recalls, and respects default switches", async () => {
-    const pending: Sar = { ...exported, status: 'pending', allowedActions: ['send_for_review', 'cancel'] };
-    vi.mocked(listSarTransitionsFn).mockResolvedValue([
-      {
-        id: 't1',
-        action: 'send_for_review',
-        from: 'pending',
-        to: 'in_review',
-        actorId: 'analyst',
-        createdAt: '2026-12-08T09:00:00Z',
-        note: null,
-        exportId: null,
-      },
-      {
-        id: 't2',
-        action: 'send_back',
-        from: 'in_review',
-        to: 'pending',
-        actorId: 'validator',
-        createdAt: '2026-12-09T09:00:00Z',
-        note: 'Add the IBAN of the second account.',
-        exportId: null,
-      },
-    ]);
-    renderTab({ sar: pending, step: 'review', capabilities: { ...ALL_ON, manualFiling: false, exportRecap: false } });
-
-    expect(await screen.findByText('Add the IBAN of the second account.')).toBeTruthy();
-    expect(
-      screen
-        .getByRole('button', { name: 'sar:filing.mark_as_filed', description: 'sar:soon.filing' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
-    await waitFor(() => reviewFooter().getByRole('button', { name: 'sar:actions.send_for_review' }));
-    fireEvent.keyDown(document, { key: 'Enter', code: 'Enter', ...MOD });
-    const dialog = await screen.findByRole('dialog');
-    fireEvent.change(within(dialog).getByRole('textbox'), { target: { value: 'IBAN added.' } });
-
-    const inReview: Sar = { ...pending, status: 'in_review', allowedActions: ['recall'] };
-    vi.mocked(transitionSarFn).mockResolvedValue({ sar: inReview });
-    vi.mocked(getSarFn).mockResolvedValue(inReview);
-    fireEvent.click(within(dialog).getByRole('button', { name: 'sar:actions.send_for_review' }));
-    await waitFor(() =>
-      expect(transitionSarFn).toHaveBeenCalledWith({
-        data: { action: 'send_for_review', note: 'IBAN added.', sarId: draft.id, version: draft.version },
-      }),
-    );
-    fireEvent.click(await screen.findByRole('button', { name: /sar:actions.recall/ }));
-    await waitFor(() =>
-      expect(transitionSarFn).toHaveBeenLastCalledWith({
-        data: { action: 'recall', sarId: draft.id, version: draft.version },
-      }),
-    );
+  it('announces filing as coming soon while its switch is off, and offers it with the shipped switches', async () => {
+    const pending: Sar = { ...exported, status: 'pending', allowedActions: ['file', 'cancel'] };
+    renderTab({ sar: pending, step: 'review', capabilities: { ...ALL_ON, manualFiling: false } });
+    const soon = await screen.findByRole('button', {
+      name: 'sar:filing.mark_as_filed',
+      description: 'sar:soon.filing',
+    });
+    expect(soon.hasAttribute('disabled')).toBe(true);
 
     cleanup();
-    // Shipped switches: Mark as filed is live, Send for review still coming soon.
-    renderTab({
-      sar: { ...pending, allowedActions: ['file', 'cancel'] },
-      step: 'review',
-      capabilities: SAR_CAPABILITIES,
-    });
+    renderTab({ sar: pending, step: 'review', capabilities: SAR_CAPABILITIES });
     await screen.findByRole('tab', { name: 'sar:review.tabs.report' });
-    expect(
-      screen
-        .getByRole('button', { name: 'sar:actions.send_for_review', description: 'sar:soon.validation' })
-        .hasAttribute('disabled'),
-    ).toBe(true);
     expect(screen.queryByRole('button', { name: 'sar:filing.mark_as_filed', description: /sar:soon/ })).toBeNull();
     expect(screen.getAllByRole('button', { name: 'sar:filing.mark_as_filed' }).length).toBeGreaterThan(0);
+    // The backend does not serve supporting documents yet.
+    expect(screen.queryByRole('tab', { name: /common:documents/ })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'sar:review.tabs.download' }));
     expect(await screen.findByText('sar:soon.export_checks')).toBeTruthy();
     expect(screen.queryByText(/sar:xsd\./)).toBeNull();
@@ -2639,7 +2570,6 @@ describe('MAR-2547: Documents, Structured context and Complement', () => {
     exportRecap: true,
     exportChecks: true,
     manualFiling: true,
-    validation: true,
     documents: true,
     complement: true,
   });
@@ -2950,7 +2880,8 @@ describe('MAR-2547: Documents, Structured context and Complement', () => {
 
     cleanup();
     renderTab({
-      sar: { ...afterApply, status: 'in_review' },
+      sar: { ...afterApply, status: 'filed' },
+      summaries: [summaryOf(draft)],
       step: 'draft',
       tab: 'context',
       capabilities: BLOCK2_ON,
@@ -3619,7 +3550,8 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     cleanup();
 
     renderTab({
-      sar: { ...draft, status: 'in_review' },
+      sar: { ...draft, status: 'filed' },
+      summaries: [summaryOf(draft)],
       step: 'draft',
       capabilities: on({ chat: true, lifecycle: true }),
     });

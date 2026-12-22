@@ -8,7 +8,7 @@ import {
   useSarExportsQuery,
 } from '@app-builder/queries/sar/exports';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
-import { sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { canFileSar, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useIsMutating } from '@tanstack/react-query';
 import { type ParseKeys } from 'i18next';
 import { type ReactNode, useState } from 'react';
@@ -186,7 +186,6 @@ export function useSarReviewReadiness(sar: Sar) {
   const exportsQuery = useSarExportsQuery(sar.id);
   const documentsQuery = useSarDocumentsQuery(sar.id, { enabled: capabilities.documents });
   const exporting = useIsMutating({ mutationKey: sarCreateExportMutationKey(sar.id) }) > 0;
-  const actions = sarReviewActions(sar, capabilities);
 
   const exports = exportsQuery.data ?? [];
   const latest = exports[0] ?? null;
@@ -204,7 +203,7 @@ export function useSarReviewReadiness(sar: Sar) {
     exporting,
     documentsInvalidated,
     linkedDocumentsCount,
-    actions,
+    canFile: canFileSar(sar, capabilities),
     latestFilingBlockers,
   };
 }

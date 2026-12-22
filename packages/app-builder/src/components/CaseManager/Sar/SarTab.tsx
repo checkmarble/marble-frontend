@@ -41,6 +41,8 @@ type SarTabProps = {
   onSearchChange: (search: SarTabSearch) => void;
   onGoToCase: () => void;
   canEditFormatParameters: boolean;
+  /** The organization has the Case Agent: without it the SAR stays usable, but nothing can be generated. */
+  aiAvailable: boolean;
   caseDetail: CaseDetail;
   caseClients?: CaseClient[];
   inboxName: string;
@@ -54,6 +56,7 @@ export function SarTab({
   onSearchChange,
   onGoToCase,
   canEditFormatParameters,
+  aiAvailable,
   caseDetail,
   caseClients,
   inboxName,
@@ -97,6 +100,7 @@ export function SarTab({
         onSearchChange={changeSearch}
         onGoToCase={onGoToCase}
         canEditFormatParameters={canEditFormatParameters}
+        aiAvailable={aiAvailable}
         caseDetail={caseDetail}
         caseClients={caseClients}
       />
@@ -173,6 +177,7 @@ function SarWorkspace({
   onSearchChange,
   onGoToCase,
   canEditFormatParameters,
+  aiAvailable,
   caseDetail,
   caseClients,
 }: Omit<SarTabProps, 'inboxName' | 'onCaseChanged'> & {
@@ -277,7 +282,7 @@ function SarWorkspace({
   if (sarQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
   const sar = sarQuery.data;
   return (
-    <InputsProvider sar={sar} onGenerated={() => onSearchChange({ step: 'draft' })}>
+    <InputsProvider sar={sar} aiAvailable={aiAvailable} onGenerated={() => onSearchChange({ step: 'draft' })}>
       <SarLeaveGuard sarId={sar.id} />
       <div ref={rootRef} className="@container/sar flex min-h-0 min-w-0 flex-1 flex-col">
         <div
@@ -386,14 +391,16 @@ function SarWorkspace({
 
 function InputsProvider({
   sar,
+  aiAvailable,
   onGenerated,
   children,
 }: {
   sar: Sar;
+  aiAvailable: boolean;
   onGenerated: () => void;
   children: React.ReactNode;
 }) {
-  const inputs = useSarInputsController(sar, onGenerated);
+  const inputs = useSarInputsController(sar, { aiAvailable, onGenerated });
   return <SarInputsContext.Provider value={inputs}>{children}</SarInputsContext.Provider>;
 }
 
@@ -433,7 +440,7 @@ function SidePanelToggle({ sar, onOpen }: { sar: Sar; onOpen: () => void }) {
 
 function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onStepChange: (step: SarStep) => void }) {
   const { t } = useTranslation(['sar']);
-  const { declaredCount, contextOnlyCount, selectionLoading, selectionError } = useSarInputs();
+  const { declaredCount, autoAddedCount, selectionLoading, selectionError } = useSarInputs();
   return (
     <nav aria-label={t('sar:steps.label')}>
       <ol className="flex flex-wrap items-center gap-sm text-s">
@@ -471,7 +478,7 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
                     <span className="text-2xs font-normal text-grey-secondary">
                       {t('sar:steps.declared', {
                         declared: declaredCount,
-                        contextCount: contextOnlyCount,
+                        contextCount: autoAddedCount,
                       })}
                     </span>
                   ) : null}

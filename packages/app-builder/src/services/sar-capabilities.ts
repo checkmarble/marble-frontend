@@ -17,11 +17,6 @@ export type SarCapabilities = {
    * reference, filing date and acknowledgment of receipt. Marble sends nothing. Needs `lifecycle`.
    */
   manualFiling: boolean;
-  /**
-   * Validation: an analyst sends for review or recalls, a validator files or sends back. Off by default until the role
-   * (`SAR_VALIDATE` is only a proposal) and its configuration are agreed. Needs `lifecycle`.
-   */
-  validation: boolean;
   /** Review & file Documents tab, attachment Facts, format limits and frozen download list. */
   documents: boolean;
   /** Draft a pre-filled Complement from a Filed SAR when no current SAR exists. Needs `lifecycle`. */
@@ -49,7 +44,6 @@ export const SAR_CAPABILITIES_OFF: SarCapabilities = {
   exportRecap: false,
   exportChecks: false,
   manualFiling: false,
-  validation: false,
   documents: false,
   complement: false,
   prefill: false,
@@ -66,8 +60,8 @@ export const SAR_CAPABILITIES: SarCapabilities = {
   exportRecap: true,
   exportChecks: false,
   manualFiling: true,
-  validation: false,
-  documents: true,
+  // Off until the backend serves them again: MAR-2545 ships without supporting documents and Complements.
+  documents: false,
   complement: false,
   // Off until the backend serves `POST /sar-declarations/{id}/pre-fill`.
   prefill: false,
@@ -84,25 +78,8 @@ export function useSarCapabilities(): SarCapabilities {
   return useContext(SarCapabilitiesContext);
 }
 
-export function sarReviewActions(sar: Sar, capabilities: SarCapabilities) {
-  const { lifecycle, validation, manualFiling } = capabilities;
-  const canFile =
-    lifecycle && manualFiling && (sar.status !== 'in_review' || validation) && isSarActionAllowed(sar, 'file');
-  const canSendForReview = lifecycle && validation && isSarActionAllowed(sar, 'send_for_review');
-  const primary: 'file' | 'send_for_review' | null = canFile ? 'file' : canSendForReview ? 'send_for_review' : null;
-  return {
-    canFile,
-    canSendForReview,
-    canSendBack: lifecycle && validation && isSarActionAllowed(sar, 'send_back'),
-    canRecall: lifecycle && validation && isSarActionAllowed(sar, 'recall'),
-    primary,
-  };
-}
-
-export function sarPrimaryActionLabelKey(primary: 'file' | 'send_for_review') {
-  return primary === 'send_for_review'
-    ? ('sar:actions.send_for_review' as const)
-    : ('sar:filing.mark_as_filed' as const);
+export function canFileSar(sar: Sar, { lifecycle, manualFiling }: SarCapabilities): boolean {
+  return lifecycle && manualFiling && isSarActionAllowed(sar, 'file');
 }
 
 export function canDraftSarComplement(
@@ -124,6 +101,5 @@ export function sarComingSoon(sar: Pick<Sar, 'status'>, capabilities: SarCapabil
   return {
     exportChecks: soon && !capabilities.exportChecks,
     filing: soon && !capabilities.manualFiling,
-    validation: soon && !capabilities.validation,
   };
 }

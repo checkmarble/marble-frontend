@@ -148,9 +148,6 @@ export type CaseEventType = CaseEventDto['event_type'];
 /** The SAR (SAR generation) state changes; separate from the Legacy SAR report events. */
 export const SAR_DECLARATION_EVENT_TYPES = [
   'sar_declaration_created',
-  'sar_declaration_sent_for_review',
-  'sar_declaration_recalled',
-  'sar_declaration_sent_back',
   'sar_declaration_filed',
   'sar_declaration_cancelled',
 ] as const satisfies readonly CaseEventType[];

@@ -83,3 +83,28 @@ describe('settings gated by permission rather than the ADMIN role', () => {
     ).toHaveLength(1);
   });
 });
+
+describe('SAR settings access', () => {
+  it('follows the SAR_GENERATION flag, not the Case Agent entitlement', () => {
+    const user = adaptCurrentUser({
+      credentials: {
+        organization_id: 'org',
+        actor_identity: {},
+        roles: ['custom'],
+        permissions: ['ORGANIZATIONS_UPDATE'],
+        used_second_factor: false,
+      },
+    });
+    const sarSettings = (caseAiAssist: 'allowed' | 'restricted', SAR_GENERATION: boolean) =>
+      getSettingsAccess(
+        user,
+        { ...emptyFeatureAccesses(), caseAiAssist },
+        { isManagedMarble: false } as AppConfig,
+        [],
+        { ...noFeatureFlags, SAR_GENERATION },
+      ).sar.settings;
+
+    expect(sarSettings('restricted', true)).toEqual([{ title: 'sar', to: '/settings/sar' }]);
+    expect(sarSettings('allowed', false)).toEqual([]);
+  });
+});

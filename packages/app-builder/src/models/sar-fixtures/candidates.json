@@ -25,7 +25,6 @@
     ],
     "selected": false,
     "auto_added": false,
-    "context_only": false,
     "reached_from": null
   },
   {
@@ -54,7 +53,6 @@
     ],
     "selected": true,
     "auto_added": false,
-    "context_only": false,
     "reached_from": null
   },
   {
@@ -83,7 +81,6 @@
     ],
     "selected": true,
     "auto_added": false,
-    "context_only": false,
     "reached_from": null
   },
   {
@@ -106,8 +103,7 @@
       }
     ],
     "selected": true,
-    "auto_added": true,
-    "context_only": false,
+    "auto_added": false,
     "reached_from": {
       "table": "accounts",
       "object_id": "acc-7",
@@ -134,7 +130,6 @@
     ],
     "selected": true,
     "auto_added": false,
-    "context_only": false,
     "reached_from": null
   }
 ]

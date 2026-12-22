@@ -20,6 +20,7 @@ export function SarGenerateBlockers({
           <Icon icon="warning" className="size-3.5 shrink-0 text-orange-primary" aria-hidden />
           <span>
             {match(blocker)
+              .with({ reason: 'ai_unavailable' }, () => t('sar:refusal.sar_ai_unavailable'))
               .with({ reason: 'nothing_selected' }, () => t('sar:inputs.blockers.nothing_selected'))
               .with({ reason: 'analysis_empty' }, () => t('sar:inputs.blockers.analysis_empty'))
               .with({ reason: 'format_parameters_incomplete' }, () =>

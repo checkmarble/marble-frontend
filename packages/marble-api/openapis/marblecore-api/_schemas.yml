@@ -141,12 +141,6 @@ SarFileUploadedEventDto:
   $ref: cases.yml#/components/schemas/SarFileUploadedEventDto
 SarDeclarationCreatedEventDto:
   $ref: cases.yml#/components/schemas/SarDeclarationCreatedEventDto
-SarDeclarationSentForReviewEventDto:
-  $ref: cases.yml#/components/schemas/SarDeclarationSentForReviewEventDto
-SarDeclarationRecalledEventDto:
-  $ref: cases.yml#/components/schemas/SarDeclarationRecalledEventDto
-SarDeclarationSentBackEventDto:
-  $ref: cases.yml#/components/schemas/SarDeclarationSentBackEventDto
 SarDeclarationFiledEventDto:
   $ref: cases.yml#/components/schemas/SarDeclarationFiledEventDto
 SarDeclarationCancelledEventDto:
@@ -225,8 +219,6 @@ SarFormatStatusDto:
   $ref: sar-generation.yml#/components/schemas/SarFormatStatusDto
 SarFormatDto:
   $ref: sar-generation.yml#/components/schemas/SarFormatDto
-SarMappingsDto:
-  $ref: sar-generation.yml#/components/schemas/SarMappingsDto
 SarFactSchemaDto:
   $ref: sar-generation.yml#/components/schemas/SarFactSchemaDto
 SarFactNodeDto:
@@ -329,10 +321,6 @@ SarFilingDto:
   $ref: sar-generation.yml#/components/schemas/SarFilingDto
 SarTransitionDto:
   $ref: sar-generation.yml#/components/schemas/SarTransitionDto
-SarSendForReviewBodyDto:
-  $ref: sar-generation.yml#/components/schemas/SarSendForReviewBodyDto
-SarSendBackBodyDto:
-  $ref: sar-generation.yml#/components/schemas/SarSendBackBodyDto
 SarCancelBodyDto:
   $ref: sar-generation.yml#/components/schemas/SarCancelBodyDto
 SarFileBodyDto:

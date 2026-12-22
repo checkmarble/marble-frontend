@@ -1,6 +1,5 @@
 import { type SarIssue } from '@app-builder/models/sar';
 import {
-  isSarValueReviewable,
   isSarValueUnreviewed,
   type SarDraft,
   type SarDraftReviewField,
@@ -47,11 +46,11 @@ export function normalizeSearch(value: string): string {
 }
 
 export function isReviewableRow(row: SarDraft['rows'][number]): boolean {
-  return isSarValueReviewable(row.value);
+  return isSarValueUnreviewed(row.value);
 }
 
 export function reviewablePrecisionOf(row: SarDraft['rows'][number]): string[] {
-  return row.precision?.field.editable && isSarValueReviewable(row.precision.value) ? [row.precision.path] : [];
+  return row.precision?.field.editable && isSarValueUnreviewed(row.precision.value) ? [row.precision.path] : [];
 }
 
 export function isHighConfidenceSuggestion(value: SarDraft['rows'][number]['value']): boolean {

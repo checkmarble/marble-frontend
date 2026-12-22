@@ -2,12 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   adaptSar,
   adaptSarFormatParameters,
-  adaptSarInputMappings,
   adaptSarJob,
   adaptSarStructuredContext,
   adaptSarStructuredContextProposal,
   adaptSarSummary,
-  adaptSarTransition,
   caseSars,
   generateDraftBlockers,
   isSarJobStuck,
@@ -15,10 +13,8 @@ import {
   SAR_JOB_STUCK_AFTER_MS,
   type SarExport,
   type SarSummary,
-  type SarTransition,
   sarComplementReceiptReference,
   sarFilingBlockers,
-  sarSendBackComment,
 } from './sar';
 import {
   adaptSarDocuments,
@@ -34,7 +30,6 @@ import {
   sarDraftFieldPosition,
   sarDraftReviewFields,
   sarItemLabel,
-  sarValueStatus,
 } from './sar-draft';
 import { draftDto, jobFailedDto, jobRunningDto, settingsIncompleteDto, specDto } from './sar-fixtures';
 import { buildSarRecap } from './sar-recap';
@@ -63,46 +58,16 @@ describe('generateDraftBlockers', () => {
     const blockers = generateDraftBlockers({ selectionCount, formatParameters });
     expect(blockers.map((b) => b.reason)).toEqual(reasons);
   });
-});
 
-describe('adaptSarInputMappings', () => {
-  it('ranks mapped fields in SAR order, required only under required groups, and drops unmapped facts', () => {
-    const fact = (template: string, fact_path: string, required: boolean) =>
-      ({ kind: 'fact', template, min: 0, required, item_kind: 'account', fact_path }) as const;
-    const mappings = adaptSarInputMappings(
-      {
-        tables: [
-          {
-            table: 'accounts',
-            item_kind: 'account',
-            fields: [
-              { field: 'iban', item_kind: 'account', fact_path: 'iban' },
-              { field: 'label', item_kind: 'account', fact_path: 'label' },
-              { field: 'bic', item_kind: 'account', fact_path: 'bic' },
-              { field: 'unknown', item_kind: 'account', fact_path: 'missing' },
-            ],
-          },
-        ],
-      },
-      {
-        sections: [
-          { kind: 'group', template: 'compte', min: 1, children: [fact('compte.iban', 'iban', true)] },
-          {
-            kind: 'group',
-            template: 'autres',
-            min: 0,
-            children: [fact('autres.label', 'label', true), fact('autres.bic', 'bic', false)],
-          },
-        ],
-      },
-    );
-    expect(mappings).toEqual({
-      accounts: {
-        iban: { template: 'compte.iban', required: true, order: 0 },
-        label: { template: 'autres.label', required: false, order: 1 },
-        bic: { template: 'autres.bic', required: false, order: 2 },
-      },
-    });
+  it('gives the missing Case Agent as the only reason', () => {
+    expect(
+      generateDraftBlockers({
+        selectionCount: 0,
+        formatParameters: incomplete,
+        analysisEmpty: true,
+        aiAvailable: false,
+      }),
+    ).toEqual([{ reason: 'ai_unavailable' }]);
   });
 });
 
@@ -202,20 +167,18 @@ describe('groupSarExportBlockers with an export refusal', () => {
 describe('SAR declaration contract', () => {
   const dto = draftDto;
 
-  it('distinguishes mappings from AI suggestions and counts confirmed human values', () => {
+  it('counts a value the analyst confirmed as human', () => {
     const sar = adaptSar({
       ...dto,
       context_truncated: true,
       document: {
         ...dto.document,
         values: {
-          mapped: { origin: 'mapping', value: 'Lyon', sources: [], reviewed: false, cleared: false },
           confirmed: { origin: 'llm', value: 'Paris', sources: [], reviewed: true, cleared: false, human_value: true },
         },
       },
     });
     expect(sar.contextTruncated).toBe(true);
-    expect(sarValueStatus(sar.values['mapped'] ?? null)).toBe('mapped');
     expect(sarConfidenceSummary(sar)).toEqual({ low: [], medium: [], high: [], humanCount: 1 });
   });
 
@@ -276,20 +239,20 @@ describe('caseSars', () => {
     });
   const filed = summary('filed', '2026-12-03', 'filed');
   const cancelled = summary('cancelled', '2026-12-01', 'cancelled');
-  const inReview = summary('in-review', '2026-11-20', 'in_review');
+  const pending = summary('pending', '2026-11-20', 'pending');
 
-  it('keeps a Pending or In review SAR current, even under a newer filed one, and lists the rest newest first', () => {
+  it('keeps a Pending SAR current, even under a newer filed one, and lists the rest newest first', () => {
     expect(filed).toMatchObject({ receiptReference: 'R-1', filedAt: '2026-12-03' });
     expect(cancelled.cancelledAt).toBe('2026-12-01');
-    expect(caseSars([cancelled, inReview, filed], { lifecycle: true })).toEqual({
-      current: inReview,
+    expect(caseSars([cancelled, pending, filed], { lifecycle: true })).toEqual({
+      current: pending,
       history: [filed, cancelled],
     });
     expect(caseSars([cancelled, filed], { lifecycle: true })).toEqual({ current: null, history: [filed, cancelled] });
     // A SAR without a state behaves as Pending, and the switch off keeps the newest SAR whatever its state.
-    const stateless = { ...inReview, status: null };
+    const stateless = { ...pending, status: null };
     expect(caseSars([stateless, filed], { lifecycle: true }).current).toBe(stateless);
-    expect(caseSars([inReview, filed], { lifecycle: false })).toEqual({ current: filed, history: [] });
+    expect(caseSars([pending, filed], { lifecycle: false })).toEqual({ current: filed, history: [] });
   });
 
   it('orders by creation instant, whatever the offset or fractional seconds', () => {
@@ -299,42 +262,6 @@ describe('caseSars', () => {
     const whole = summary('whole', '2026-12-10T09:00:00Z', 'pending');
     const later = summary('later', '2026-12-10T09:00:00.5Z', 'pending');
     expect(caseSars([later, whole], { lifecycle: true }).current).toBe(later);
-  });
-});
-
-describe('sarSendBackComment', () => {
-  const transition = (action: SarTransition['action'], createdAt: string): SarTransition => ({
-    id: `${action}-${createdAt}`,
-    action,
-    from: 'in_review',
-    to: 'pending',
-    actorId: 'user',
-    createdAt,
-    note: action === 'send_back' ? 'Add the counterparty' : null,
-    exportId: null,
-  });
-
-  it('shows the send back only while it is the last transition of a Pending SAR', () => {
-    const sendBack = transition('send_back', '2026-12-10T09:00:00Z');
-    const recall = transition('recall', '2026-12-10T09:00:00.5Z');
-    expect(sarSendBackComment({ status: 'pending' }, [sendBack])).toBe(sendBack);
-    expect(sarSendBackComment({ status: 'pending' }, [sendBack, recall])).toBeNull();
-    expect(sarSendBackComment({ status: 'in_review' }, [sendBack])).toBeNull();
-  });
-});
-
-describe('adaptSarTransition', () => {
-  it('keeps a transition whose user was deleted, without an actor', () => {
-    const transition = adaptSarTransition({
-      id: 'transition-1',
-      action: 'cancel',
-      from_status: 'pending',
-      to_status: 'cancelled',
-      actor_id: null,
-      created_at: '2026-12-10T09:00:00Z',
-      note: 'Duplicate',
-    });
-    expect(transition).toMatchObject({ actorId: null, note: 'Duplicate' });
   });
 });
 

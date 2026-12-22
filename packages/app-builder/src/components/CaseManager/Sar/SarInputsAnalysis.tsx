@@ -29,14 +29,15 @@ function DraftAnalysisAction({ sar }: { sar: Sar }) {
   const { t } = useTranslation(['sar', 'common']);
   const runAction = useSarAction();
   const generate = useGenerateSarAnalysisMutation(sar);
-  const { selection, selectionPending, frozen } = useSarInputs();
+  const { aiAvailable, selection, selectionPending, frozen } = useSarInputs();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const hintId = useId();
   // Once the draft is generated, the Analysis belongs to Draft & edit.
   if (sar.generation !== null || isSarLocked(sar)) return null;
 
   const author = sarAnalysisAuthor(sar);
-  const disabled = frozen || generate.isPending || selectionPending || selection.length === 0 || author === 'analyst';
+  const disabled =
+    !aiAvailable || frozen || generate.isPending || selectionPending || selection.length === 0 || author === 'analyst';
 
   async function start(overwrite: boolean) {
     await runAction(() => generate.mutateAsync({ overwrite }));
@@ -54,6 +55,7 @@ function DraftAnalysisAction({ sar }: { sar: Sar }) {
         size="small"
         variant="secondary"
         disabled={disabled}
+        title={aiAvailable ? undefined : t('sar:refusal.sar_ai_unavailable')}
         aria-busy={generate.isPending || undefined}
         aria-describedby={author === 'analyst' ? hintId : undefined}
         onClick={() => (author === 'case_agent' ? setConfirmOpen(true) : void start(false))}

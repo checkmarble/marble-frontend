@@ -56,7 +56,7 @@
       - $ref: '#/components/parameters/formatKey'
     responses:
       '200':
-        description: The facts and their mapping targets
+        description: The facts
         content:
           application/json:
             schema:
@@ -67,25 +67,6 @@
         $ref: 'components.yml#/responses/403'
       '404':
         $ref: '#/components/responses/SarError'
-
-/sar-data-model-mappings:
-  get:
-    tags: [SAR generation]
-    summary: Get the organization's effective SAR table and field mappings
-    operationId: getSarDataModelMappings
-    security:
-      - bearerAuth: []
-    responses:
-      '200':
-        description: The effective mappings
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SarMappingsDto'
-      '401':
-        $ref: 'components.yml#/responses/401'
-      '403':
-        $ref: 'components.yml#/responses/403'
 
 /sar-format-settings/{family}:
   get:
@@ -579,36 +560,6 @@
       '409':
         $ref: '#/components/responses/SarError'
 
-/sar-declarations/{declarationId}/field-suggestions:
-  get:
-    tags:
-      - SAR generation
-    summary: List the values the data-model mappings suggest for the fields of a SAR declaration
-    description: >-
-      Values read through the organization's data-model mappings in the frozen snapshots of the selection, offered as
-      possible answers for the fields of the declaration's items. Nothing is written. For a repeatable field, path is the
-      list the value would be added to.
-    operationId: listSarFieldSuggestions
-    security:
-      - bearerAuth: []
-    parameters:
-      - $ref: '#/components/parameters/declarationId'
-    responses:
-      '200':
-        description: The suggested values
-        content:
-          application/json:
-            schema:
-              type: array
-              items:
-                $ref: '#/components/schemas/SarFieldSuggestionDto'
-      '401':
-        $ref: 'components.yml#/responses/401'
-      '403':
-        $ref: 'components.yml#/responses/403'
-      '404':
-        $ref: '#/components/responses/SarError'
-
 /sar-declarations/{declarationId}/generate:
   post:
     tags:
@@ -841,111 +792,6 @@
       '409':
         $ref: '#/components/responses/SarError'
 
-/sar-declarations/{declarationId}/send-for-review:
-  post:
-    tags:
-      - SAR generation
-    summary: Send a Pending SAR to a validator
-    description: Moves a Pending SAR to In review and records an optional note for the validator. A stale version is refused.
-    operationId: sendSarForReview
-    security:
-      - bearerAuth: []
-    parameters:
-      - $ref: '#/components/parameters/declarationId'
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/SarSendForReviewBodyDto'
-    responses:
-      '200':
-        description: The declaration in its new state
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SarDeclarationDto'
-      '400':
-        $ref: '#/components/responses/SarError'
-      '401':
-        $ref: 'components.yml#/responses/401'
-      '403':
-        $ref: 'components.yml#/responses/403'
-      '404':
-        $ref: '#/components/responses/SarError'
-      '409':
-        $ref: '#/components/responses/SarError'
-
-/sar-declarations/{declarationId}/recall:
-  post:
-    tags:
-      - SAR generation
-    summary: Recall an In review SAR to Pending
-    description: Returns an In review SAR to Pending so preparation can continue. A stale version is refused.
-    operationId: recallSar
-    security:
-      - bearerAuth: []
-    parameters:
-      - $ref: '#/components/parameters/declarationId'
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/SarVersionBodyDto'
-    responses:
-      '200':
-        description: The declaration in its new state
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SarDeclarationDto'
-      '400':
-        $ref: '#/components/responses/SarError'
-      '401':
-        $ref: 'components.yml#/responses/401'
-      '403':
-        $ref: 'components.yml#/responses/403'
-      '404':
-        $ref: '#/components/responses/SarError'
-      '409':
-        $ref: '#/components/responses/SarError'
-
-/sar-declarations/{declarationId}/send-back:
-  post:
-    tags:
-      - SAR generation
-    summary: Send an In review SAR back to Pending with a comment
-    description: Returns an In review SAR to Pending with a comment explaining what to change. A stale version is refused.
-    operationId: sendSarBack
-    security:
-      - bearerAuth: []
-    parameters:
-      - $ref: '#/components/parameters/declarationId'
-    requestBody:
-      required: true
-      content:
-        application/json:
-          schema:
-            $ref: '#/components/schemas/SarSendBackBodyDto'
-    responses:
-      '200':
-        description: The declaration in its new state
-        content:
-          application/json:
-            schema:
-              $ref: '#/components/schemas/SarDeclarationDto'
-      '400':
-        $ref: '#/components/responses/SarError'
-      '401':
-        $ref: 'components.yml#/responses/401'
-      '403':
-        $ref: 'components.yml#/responses/403'
-      '404':
-        $ref: '#/components/responses/SarError'
-      '409':
-        $ref: '#/components/responses/SarError'
-
 /sar-declarations/{declarationId}/file:
   post:
     tags:
@@ -987,9 +833,9 @@
   post:
     tags:
       - SAR generation
-    summary: Cancel a Pending or In review SAR with a reason
+    summary: Cancel a Pending SAR with a reason
     description: >-
-      Drops a Pending or In review SAR before filing and keeps it in the case history with the given reason. A stale
+      Drops a Pending SAR before filing and keeps it in the case history with the given reason. A stale
       version is refused.
     operationId: cancelSar
     security:
@@ -1256,7 +1102,7 @@
     summary: Ask the Case Agent to draft the Analysis section of Structured context
     description: >-
       Starts an analysis job. The Case Agent drafts the Analysis from the case data alone: the case context, the
-      declared and context-only objects, and the extra information. When the job is done, the text is in
+      declared and auto-added objects, and the extra information. When the job is done, the text is in
       structured_context.analysis (origin llm, not reviewed) and the draft generation reads it. An Analysis the analyst
       wrote is never replaced (409 sar_analysis_human_written); one the Case Agent drafted is replaced only with
       overwrite (409 sar_analysis_overwrite_unconfirmed otherwise).
@@ -1728,27 +1574,6 @@ components:
         status:
           $ref: '#/components/schemas/SarFormatStatusDto'
 
-    SarMappingsDto:
-      type: object
-      required: [tables]
-      properties:
-        tables:
-          type: array
-          items:
-            type: object
-            required: [table, item_kind, fields]
-            properties:
-              table: { type: string }
-              item_kind: { type: string, nullable: true }
-              fields:
-                type: array
-                items:
-                  type: object
-                  required: [field, item_kind, fact_path]
-                  properties:
-                    field: { type: string }
-                    item_kind: { type: string }
-                    fact_path: { type: string }
     SarFactSchemaDto:
       type: object
       description: The format as generic Facts in report order (core.BuildSchema). Values stay addressed by concrete Format paths; a node's template is the path with every item key emptied to `[]`.
@@ -1790,7 +1615,6 @@ components:
           nullable: true
           description: Null when unbounded.
         items_editable: { type: boolean }
-        object_backed: { type: boolean }
         type:
           type: string
           enum: [string, date, decimal, integer, boolean, code, reference]
@@ -1811,9 +1635,6 @@ components:
           items:
             type: string
         ref_or_text: { type: boolean }
-        mappable: { type: boolean }
-        fact_path: { type: string }
-        item_kind: { type: string }
         children:
           type: array
           items:
@@ -2035,19 +1856,6 @@ components:
         raw_value:
           type: string
 
-    SarFieldSuggestionDto:
-      type: object
-      description: A value the data-model mappings read for a field, offered to the analyst as a possible answer.
-      required: [path, value, source]
-      properties:
-        path:
-          type: string
-          description: The field the value is for or, for a repeatable field, the list it would be added to.
-        value:
-          type: string
-        source:
-          $ref: '#/components/schemas/SarSourceRefDto'
-
     SarComputationDto:
       type: object
       required: [name, inputs]
@@ -2067,7 +1875,7 @@ components:
           type: string
         origin:
           type: string
-          enum: [llm, org_setting, computed, manual, mapping]
+          enum: [llm, org_setting, computed, manual]
         human_value:
           type: boolean
           description: The value was entered or confirmed by a person.
@@ -2252,14 +2060,6 @@ components:
           description: The state transitions the current user may make now.
           items:
             $ref: '#/components/schemas/SarDeclarationActionDto'
-        submitted_at:
-          type: string
-          format: date-time
-          nullable: true
-        submitted_by:
-          type: string
-          format: uuid
-          nullable: true
         filing:
           nullable: true
           allOf:
@@ -2267,10 +2067,6 @@ components:
         cancelled_at:
           type: string
           format: date-time
-          nullable: true
-        cancelled_by:
-          type: string
-          format: uuid
           nullable: true
         cancel_reason:
           type: string
@@ -2491,7 +2287,7 @@ components:
 
     SarCandidateDto:
       type: object
-      required: [table, object_id, reason, data, links, selected, context_only, reached_from]
+      required: [table, object_id, reason, data, links, selected, auto_added, reached_from]
       properties:
         table:
           type: string
@@ -2511,7 +2307,7 @@ components:
             $ref: '#/components/schemas/SarLinkOptionDto'
         selected:
           type: boolean
-        context_only:
+        auto_added:
           type: boolean
         reached_from:
           nullable: true
@@ -2572,7 +2368,7 @@ components:
 
     SarSelectedObjectDto:
       type: object
-      required: [table, object_id, snapshot, origin, reached_from, context_only, created_at]
+      required: [table, object_id, snapshot, origin, reached_from, auto_added, created_at]
       properties:
         table:
           type: string
@@ -2589,7 +2385,7 @@ components:
           nullable: true
           allOf:
             - $ref: '#/components/schemas/SarReachedFromDto'
-        context_only:
+        auto_added:
           type: boolean
         created_at:
           type: string
@@ -2755,12 +2551,12 @@ components:
 
     SarDeclarationStatusDto:
       type: string
-      description: Pending and In review are current. Filed and Cancelled stay in the case history.
-      enum: [pending, in_review, filed, cancelled]
+      description: Pending is current. Filed and Cancelled stay in the case history.
+      enum: [pending, filed, cancelled]
 
     SarDeclarationActionDto:
       type: string
-      enum: [send_for_review, recall, send_back, file, cancel, draft_complement]
+      enum: [file, cancel, draft_complement]
 
     SarAcknowledgmentDto:
       type: object
@@ -2781,7 +2577,7 @@ components:
 
     SarFilingDto:
       type: object
-      required: [export_id, receipt_reference, filed_at, filed_by, acknowledgment]
+      required: [export_id, receipt_reference, filed_at, acknowledgment]
       properties:
         export_id:
           type: string
@@ -2792,12 +2588,6 @@ components:
           type: string
           format: date
           description: The date the regulator received the SAR.
-        filed_by:
-          type: string
-          format: uuid
-        recorded_at:
-          type: string
-          format: date-time
         acknowledgment:
           nullable: true
           allOf:
@@ -2843,31 +2633,10 @@ components:
           format: date-time
         note:
           type: string
-          description: The note sent for review, the comment sent back, or the cancel reason.
+          description: The cancel reason.
         export_id:
           type: string
           format: uuid
-
-    SarSendForReviewBodyDto:
-      type: object
-      required: [version]
-      properties:
-        version:
-          type: integer
-        note:
-          type: string
-          maxLength: 2000
-
-    SarSendBackBodyDto:
-      type: object
-      required: [version, comment]
-      properties:
-        version:
-          type: integer
-        comment:
-          type: string
-          minLength: 1
-          maxLength: 2000
 
     SarCancelBodyDto:
       type: object

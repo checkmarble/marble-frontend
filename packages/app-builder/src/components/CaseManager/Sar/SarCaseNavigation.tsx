@@ -10,7 +10,7 @@ import { CreateSarPopover, type SarTargetCase } from './CreateSarPopover';
 import { sarStatusLabelKey } from './SarLifecycle';
 import { useSarNavigation } from './useSarNavigation';
 
-/** Create SAR, offered while the case has no current SAR: never over a Pending or In review one. */
+/** Create SAR, offered while the case has no current SAR: never over a Pending one. */
 export function SarCreateAction({ targetCase }: { targetCase: SarTargetCase }) {
   const navigate = useNavigate();
   const caseSarsQuery = useCaseSarsQuery(targetCase.id);
