@@ -4,8 +4,21 @@
   "format_key": "tracfin:FR:1.4.0",
   "format_status": "active",
   "version": 8,
-  "analysis": "Le client a reçu deux virements de la société Beta SARL (19 300 EUR) aussitôt retransférés vers la société Gamma SAS, sans rapport avec son activité déclarée de salarié.",
-  "extra_info": "",
+  "structured_context": {
+    "analysis": {
+      "text": "Le client a reçu deux virements de la société Beta SARL (19 300 EUR) aussitôt retransférés vers la société Gamma SAS, sans rapport avec son activité déclarée de salarié.",
+      "draft_text": null,
+      "origin": "manual",
+      "reviewed": true,
+      "human_value": true,
+      "max_length": 23000,
+      "updated_at": null
+    },
+    "actions": null,
+    "composed_max_length": 23000,
+    "composed_length": 169,
+    "rewrite_supported": false
+  },
   "exports_count": 0,
   "last_export_at": null,
   "active_job_id": null,

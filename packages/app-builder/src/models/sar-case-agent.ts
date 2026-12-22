@@ -64,13 +64,8 @@ export function adaptSarMessage(dto: SarMessageDto): SarMessage {
   };
 }
 
-/** A proposal can be decided only while it is still proposed; one that edits Structured context also needs its switch. */
-export function isSarProposalActionable(
-  action: Pick<SarProposedAction, 'status' | 'kind'>,
-  { structuredContext }: { structuredContext: boolean },
-): boolean {
-  if (action.status !== 'proposed') return false;
-  return action.kind !== 'update_structured_context' || structuredContext;
+export function isSarProposalActionable(action: Pick<SarProposedAction, 'status'>): boolean {
+  return action.status === 'proposed';
 }
 
 export type SarAuditActor = SarAuditEventDto['actor'];

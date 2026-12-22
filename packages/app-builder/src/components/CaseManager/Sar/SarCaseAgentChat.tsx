@@ -9,7 +9,6 @@ import {
   useSarMessagesQuery,
 } from '@app-builder/queries/sar/case-agent';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
-import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { type ParseKeys } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -259,10 +258,9 @@ function ProposalCard({
 }) {
   const { t } = useTranslation(['sar']);
   const runAction = useSarAction();
-  const { structuredContext } = useSarCapabilities();
   const decide = useDecideSarMessageActionMutation(sar);
   const [confirming, setConfirming] = useState(false);
-  const actionable = isSarProposalActionable(action, { structuredContext }) && !isSarLocked(sar);
+  const actionable = isSarProposalActionable(action) && !isSarLocked(sar);
   const replacesHuman = action.changes.some((change) => change.replacesHumanValue);
 
   const handleDecide = async (decision: 'accept' | 'refuse') => {

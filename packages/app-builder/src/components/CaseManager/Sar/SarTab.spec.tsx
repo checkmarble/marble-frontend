@@ -70,7 +70,6 @@ import {
   undoSarQuestionFn,
   updateSarDocumentsFn,
   updateSarFieldsFn,
-  updateSarInputTextFn,
   updateSarSelectionFn,
   updateSarStructuredContextFn,
   updateSarSuggestionsFn,
@@ -139,7 +138,6 @@ vi.mock('@app-builder/server-fns/sar', () => ({
   undoSarQuestionFn: vi.fn(),
   updateSarDocumentsFn: vi.fn(),
   updateSarFieldsFn: vi.fn(),
-  updateSarInputTextFn: vi.fn(),
   updateSarSelectionFn: vi.fn(),
   updateSarStructuredContextFn: vi.fn(),
   updateSarSuggestionsFn: vi.fn(),
@@ -164,7 +162,12 @@ vi.mock('react-i18next', () => ({
 mockResizeObserver();
 
 const fresh = adaptSar(freshDto);
-const analysed: Sar = { ...fresh, inputText: 'Funds moved through accounts opened the same week.' };
+function withAnalysis(sar: Sar, text: string, origin: 'manual' | 'llm' = 'manual'): Sar {
+  const manual = origin === 'manual';
+  const analysis = { ...sar.structuredContext.analysis, text, origin, reviewed: manual, humanValue: manual };
+  return { ...sar, structuredContext: { ...sar.structuredContext, analysis } };
+}
+const analysed = withAnalysis(fresh, 'Funds moved through accounts opened the same week.');
 const generating = adaptSar(generatingDto);
 const draft = adaptSar(draftDto);
 const selection = selectionDto.map(adaptSarSelectedObject);
@@ -508,7 +511,7 @@ describe('SAR generation', () => {
     fireEvent.click(generate);
 
     await waitFor(() => expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'draft' }));
-    expect(updateSarInputTextFn).not.toHaveBeenCalled();
+    expect(updateSarStructuredContextFn).not.toHaveBeenCalled();
     expect(await screen.findByText('sar:generation.running')).toBeTruthy();
     expect(screen.getByText('sar:generation.running_hint')).toBeTruthy();
     expect(await screen.findByText('sar:generation.progress:5,6', {}, { timeout: 3000 })).toBeTruthy();
@@ -560,17 +563,18 @@ describe('SAR versions', () => {
   });
 
   it('saves edited analysis before exporting and uses the resulting version', async () => {
-    const saved = { ...draft, inputText: 'Analyst correction', version: draft.version + 1 };
+    const text = 'Analyst correction';
+    const saved = { ...withAnalysis(draft, text), version: draft.version + 1 };
     const save = Promise.withResolvers<{ sar: Sar }>();
-    vi.mocked(updateSarInputTextFn).mockReturnValueOnce(save.promise);
+    vi.mocked(updateSarStructuredContextFn).mockReturnValueOnce(save.promise);
     vi.mocked(createSarExportFn).mockReturnValueOnce(new Promise(() => undefined));
     renderTab({ sar: draft, step: 'draft', tab: 'context' });
     const input = await screen.findByRole('textbox', { name: 'sar:draft.analysis' });
-    fireEvent.change(input, { target: { value: saved.inputText } });
+    fireEvent.change(input, { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: 'sar:export.generate' }));
     await waitFor(() =>
-      expect(updateSarInputTextFn).toHaveBeenCalledWith({
-        data: { sarId: draft.id, version: draft.version, inputText: saved.inputText, extraInfo: draft.extraInfo },
+      expect(updateSarStructuredContextFn).toHaveBeenCalledWith({
+        data: { sarId: draft.id, version: draft.version, section: 'analysis', text },
       }),
     );
     expect(createSarExportFn).not.toHaveBeenCalled();
@@ -579,14 +583,18 @@ describe('SAR versions', () => {
       expect(createSarExportFn).toHaveBeenCalledWith({ data: { sarId: draft.id, version: saved.version } }),
     );
     expect(screen.getByRole<HTMLButtonElement>('button', { name: 'sar:export.generating' }).disabled).toBe(true);
-    expect(updateSarInputTextFn).toHaveBeenCalledTimes(1);
+    expect(updateSarStructuredContextFn).toHaveBeenCalledTimes(1);
   });
 
   it('keeps unsaved analysis on a version conflict and blocks the export', async () => {
-    vi.mocked(updateSarInputTextFn).mockResolvedValueOnce({ error: 'sar_version_conflict', issues: [], message: '' });
+    vi.mocked(updateSarStructuredContextFn).mockResolvedValueOnce({
+      error: 'sar_version_conflict',
+      issues: [],
+      message: '',
+    });
     renderTab({ sar: draft, step: 'draft', tab: 'context' });
     const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
-    vi.mocked(getSarFn).mockResolvedValue({ ...draft, inputText: 'Concurrent change', version: draft.version + 1 });
+    vi.mocked(getSarFn).mockResolvedValue({ ...withAnalysis(draft, 'Concurrent change'), version: draft.version + 1 });
     fireEvent.change(input, { target: { value: 'Local change' } });
     fireEvent.click(screen.getByRole('button', { name: 'sar:export.generate' }));
     await screen.findByText(/sar:refusal.sar_version_conflict/);
@@ -599,18 +607,18 @@ describe('SAR versions', () => {
   it('never lets an older response replace the SAR on screen', async () => {
     const { queryClient } = renderTab({ sar: draft, step: 'draft', tab: 'context' });
     const inputText = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
-    expect(inputText.value).toBe(draft.inputText);
+    expect(inputText.value).toBe(draft.structuredContext.analysis.text);
     expect(screen.getByText('sar:draft.status.human')).toBeTruthy();
     const staleRead = Promise.withResolvers<Sar>();
     vi.mocked(getSarFn).mockReturnValueOnce(staleRead.promise);
     void queryClient.invalidateQueries({ queryKey: ['sar', 'declaration', draft.id] });
 
-    vi.mocked(updateSarInputTextFn).mockResolvedValue({
-      sar: { ...draft, version: draft.version + 1, inputText: 'Saved text' },
+    vi.mocked(updateSarStructuredContextFn).mockResolvedValue({
+      sar: { ...withAnalysis(draft, 'Saved text'), version: draft.version + 1 },
     });
     fireEvent.change(inputText, { target: { value: 'Saved text' } });
     fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
-    await waitFor(() => expect(updateSarInputTextFn).toHaveBeenCalled());
+    await waitFor(() => expect(updateSarStructuredContextFn).toHaveBeenCalled());
 
     staleRead.resolve(draft);
     await waitFor(() => expect(getSarFn).toHaveBeenCalledTimes(2));
@@ -680,7 +688,7 @@ describe('SAR inputs', () => {
 
   it("asks before replacing the analysis the Case Agent drafted, and never replaces the analyst's", async () => {
     vi.mocked(generateSarAnalysisFn).mockResolvedValue({ job: adaptSarJob(jobStartedDto) });
-    renderTab({ sar: { ...fresh, narrativeDraft: 'Drafted by the Case Agent.' } });
+    renderTab({ sar: withAnalysis(fresh, 'Drafted by the Case Agent.', 'llm') });
     const redraft = await screen.findByRole<HTMLButtonElement>('button', { name: 'sar:inputs.analysis.redraft' });
     await waitFor(() => expect(redraft.disabled).toBe(false));
     fireEvent.click(redraft);
@@ -1082,20 +1090,22 @@ describe('Draft & edit', () => {
   });
 
   it('accepts the generated summary with its version and preserves its origin', async () => {
-    const sar = written(
-      draft,
-      { analyse: { value: 'Generated summary', origin: 'llm', reviewed: false } },
-      { inputText: '', narrativeDraft: 'Generated summary' },
+    const sar = withAnalysis(
+      written(draft, { analyse: { value: 'Generated summary', origin: 'llm', reviewed: false } }),
+      'Generated summary',
+      'llm',
     );
-    vi.mocked(markSarReviewedFn).mockResolvedValue({ sar: written(sar, { analyse: { reviewed: true } }) });
+    const analysis = { ...sar.structuredContext.analysis, reviewed: true };
+    const accepted = { ...sar, version: sar.version + 1, structuredContext: { ...sar.structuredContext, analysis } };
+    vi.mocked(updateSarStructuredContextFn).mockResolvedValue({ sar: accepted });
     renderTab({ sar, step: 'draft', tab: 'context' });
     expect((await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' })).value).toBe(
       'Generated summary',
     );
     fireEvent.click(screen.getByRole('button', { name: 'sar:draft.value.accept' }));
     await waitFor(() =>
-      expect(markSarReviewedFn).toHaveBeenCalledWith({
-        data: { sarId: sar.id, version: sar.version, paths: ['analyse'] },
+      expect(updateSarStructuredContextFn).toHaveBeenCalledWith({
+        data: { sarId: sar.id, version: sar.version, section: 'analysis', accept: true },
       }),
     );
     expect(
@@ -1103,7 +1113,6 @@ describe('Draft & edit', () => {
         'sar:draft.status.accepted',
       ),
     ).toBeTruthy();
-    expect(updateSarInputTextFn).not.toHaveBeenCalled();
   });
 
   it("shows each value's origin, AI confidence, sources and justification, its Blocking issues and Warnings, and answers a Question", async () => {
@@ -2288,12 +2297,15 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
 
   it('blocks cancellation on a failed Analysis save and cancels with the saved version on retry', async () => {
     const pending: Sar = { ...draft, status: 'pending', allowedActions: ['cancel'] };
-    const saved = { ...pending, inputText: 'Final analysis', version: pending.version + 1 };
+    const text = 'Final analysis';
+    const saved = { ...withAnalysis(pending, text), version: pending.version + 1 };
     const cancelled: Sar = { ...saved, status: 'cancelled', allowedActions: [], cancelReason: 'Duplicate' };
-    vi.mocked(updateSarInputTextFn).mockRejectedValueOnce(new Error('network')).mockResolvedValue({ sar: saved });
+    vi.mocked(updateSarStructuredContextFn)
+      .mockRejectedValueOnce(new Error('network'))
+      .mockResolvedValue({ sar: saved });
     renderTab({ sar: pending, step: 'draft', tab: 'context', capabilities: ALL_ON });
     const analysis = await screen.findByRole('textbox', { name: 'sar:draft.analysis' });
-    fireEvent.change(analysis, { target: { value: saved.inputText } });
+    fireEvent.change(analysis, { target: { value: text } });
     fireEvent.click(screen.getByRole('button', { name: 'sar:actions.cancel' }));
     const dialog = within(await screen.findByRole('dialog'));
     fireEvent.change(dialog.getByRole('textbox'), { target: { value: 'Duplicate' } });
@@ -2534,7 +2546,6 @@ describe('MAR-2547: Documents, Structured context and Complement', () => {
     manualFiling: true,
     validation: true,
     documents: true,
-    structuredContext: true,
     complement: true,
   });
   const latestExport = makeExport(EXPORT_NEW_ID, draft.version);
@@ -2773,8 +2784,8 @@ describe('MAR-2547: Documents, Structured context and Complement', () => {
 
     const analysisBox = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
     const actionsBox = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'common:actions' });
-    // Preserves existing Analysis text when structuredContext.analysis.text is empty.
-    expect(analysisBox.value).toBe(draft.values['analyse']?.value);
+    // The Analysis section is the only source of the Analysis: empty here.
+    expect(analysisBox.value).toBe('');
     expect(actionsBox.value).toBe('Draft actions taken');
 
     // Edit both sections, then save Analysis independently without losing Actions' unsaved edit.
@@ -3411,15 +3422,6 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
       section: null,
       text: null,
     };
-    const contextProposal = {
-      ...proposal,
-      id: 'rewrite-context',
-      label: 'Rewrite the facts',
-      kind: 'update_structured_context' as const,
-      changes: [],
-      section: 'analysis' as const,
-      text: 'New facts.',
-    };
     const reply = {
       id: MESSAGE_ID,
       role: 'agent' as const,
@@ -3433,7 +3435,7 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
           reference: null,
         },
       ],
-      proposedActions: [proposal, contextProposal],
+      proposedActions: [proposal],
       createdAt: '2026-12-15T09:00:00Z',
     };
     vi.mocked(listSarMessagesFn).mockResolvedValue([reply]);
@@ -3443,8 +3445,6 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     const chat = await within(panel).findByRole('region', { name: 'sar:chat.title' });
     expect(await within(chat).findByText(reply.text)).toBeTruthy();
     expect(within(chat).getByRole('button', { name: 'tx-1001' })).toBeTruthy();
-    const contextCard = within(chat).getByRole('article', { name: contextProposal.label });
-    expect(within(contextCard).queryByRole('button', { name: 'sar:chat.proposal.apply' })).toBeNull();
 
     fireEvent.focus(rowOf(LIEU_NAISSANCE).querySelector<HTMLElement>('input, button')!);
     const input = within(chat).getByRole<HTMLTextAreaElement>('textbox', { name: 'sar:chat.input' });
@@ -3479,7 +3479,7 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     expect(decideSarMessageActionFn).not.toHaveBeenCalled();
     const accepted = written(draft, { [LIEU_NAISSANCE]: { value: 'Lyon 3e', origin: 'llm' } });
     vi.mocked(decideSarMessageActionFn).mockResolvedValueOnce({
-      message: { ...reply, proposedActions: [{ ...proposal, status: 'accepted' }, contextProposal] },
+      message: { ...reply, proposedActions: [{ ...proposal, status: 'accepted' }] },
       sar: accepted,
     });
     fireEvent.click(

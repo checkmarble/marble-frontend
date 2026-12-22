@@ -4,7 +4,6 @@ import { isRedirect } from '@tanstack/react-router';
 import { useCallback, useSyncExternalStore } from 'react';
 import { sarQueryKey } from './sar';
 
-export const SAR_INPUT_TEXT_WRITE_KEY = 'input-text';
 const SAR_DRAFT_SCOPE_PREFIX = 'sar-draft-';
 
 export function sarDraftWriteScopeId(sarId: string): string {

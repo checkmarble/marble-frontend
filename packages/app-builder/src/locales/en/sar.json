@@ -142,7 +142,6 @@
   "draft.confidence.low": "Low",
   "draft.confidence.medium": "Medium",
   "draft.context": "Structured context",
-  "draft.context_help": "Review the analysis the Case Agent wrote from the selected case data. Accept it, or edit it and save your own.",
   "draft.counter": "{{length}} characters",
   "draft.counter_max": "{{length}} / {{max}} characters",
   "draft.description.show_less": "Show less",

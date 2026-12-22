@@ -138,13 +138,6 @@ export async function getSar(api: MarbleCoreApi, sarId: string): Promise<Sar> {
   return adaptSar(await api.getSarDeclaration(sarId));
 }
 
-export async function updateSarInputText(
-  api: MarbleCoreApi,
-  { sarId, version, inputText, extraInfo }: { sarId: string; version: number; inputText: string; extraInfo: string },
-): Promise<Sar> {
-  return adaptSar(await api.updateSarAnalysis(sarId, { version, analysis: inputText, extra_info: extraInfo }));
-}
-
 export async function listSarCandidates(api: MarbleCoreApi, sarId: string): Promise<SarCandidate[]> {
   return (await api.listSarCandidates(sarId)).map(adaptSarCandidate);
 }
