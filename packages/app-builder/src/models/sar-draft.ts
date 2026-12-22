@@ -37,15 +37,7 @@ function joinPath(parent: string, name: string): string {
   return parent ? `${parent}.${name}` : name;
 }
 
-export type SarValueStatus =
-  | 'case_agent'
-  | 'mapped'
-  | 'accepted'
-  | 'human'
-  | 'from_settings'
-  | 'computed'
-  | 'cleared'
-  | 'empty';
+export type SarValueStatus = 'case_agent' | 'accepted' | 'human' | 'from_settings' | 'computed' | 'cleared' | 'empty';
 
 export function sarValueStatus(value: SarValue | null): SarValueStatus {
   if (!value) return 'empty';
@@ -55,19 +47,12 @@ export function sarValueStatus(value: SarValue | null): SarValueStatus {
   if (value.reviewed) return 'accepted';
   if (value.origin === 'org_setting') return 'from_settings';
   if (value.origin === 'computed') return 'computed';
-  if (value.origin === 'mapping') return 'mapped';
   return 'case_agent';
 }
 
 /** A value the Case Agent wrote that no one has accepted, edited or rejected yet. */
 export function isSarValueUnreviewed(value: SarValue | null): boolean {
   return sarValueStatus(value) === 'case_agent';
-}
-
-/** A Case Agent suggestion or a mapped value: what the analyst accepts or rejects. */
-export function isSarValueReviewable(value: SarValue | null): boolean {
-  const status = sarValueStatus(value);
-  return status === 'case_agent' || status === 'mapped';
 }
 
 export type SarDraftRow = {
@@ -185,7 +170,7 @@ export function buildSarDraft(schema: SarSchema, sar: Sar): SarDraft {
       toReview:
         issues.length > 0 ||
         todos.length > 0 ||
-        [value, precision ? (sar.values[precision.path] ?? null) : null].some(isSarValueReviewable),
+        [value, precision ? (sar.values[precision.path] ?? null) : null].some(isSarValueUnreviewed),
     };
     rows.push(draftRow);
     return draftRow;

@@ -29,7 +29,7 @@ type SarInputsStepProps = {
   canEditFormatParameters: boolean;
 };
 
-type TableCounts = { selected: number; declared: number; contextOnly: number; candidates: number };
+type TableCounts = { selected: number; declared: number; autoAdded: number; candidates: number };
 
 function countTables(
   dataModel: DataModel,
@@ -37,13 +37,13 @@ function countTables(
   candidates: readonly SarCandidate[],
 ): Map<string, TableCounts> {
   const counts = new Map<string, TableCounts>(
-    dataModel.map((table) => [table.name, { selected: 0, declared: 0, contextOnly: 0, candidates: 0 }]),
+    dataModel.map((table) => [table.name, { selected: 0, declared: 0, autoAdded: 0, candidates: 0 }]),
   );
   for (const item of selection) {
     const entry = counts.get(item.table);
     if (!entry) continue;
     entry.selected++;
-    if (item.contextOnly) entry.contextOnly++;
+    if (item.autoAdded) entry.autoAdded++;
     else entry.declared++;
   }
   for (const candidate of candidates) {
@@ -100,7 +100,7 @@ export function SarInputsStep({
     selectionError,
     contextTruncated,
     declaredCount,
-    contextOnlyCount,
+    autoAddedCount,
     tableCount,
     toggleSelected,
   } = useSarInputs();
@@ -176,10 +176,10 @@ export function SarInputsStep({
                 {t('sar:inputs.summary.declared', { count: declaredCount })}
               </Tag>
               <Tag size="small" color="grey">
-                {t('sar:inputs.summary.context_only', { count: contextOnlyCount })}
+                {t('sar:inputs.summary.auto_added', { count: autoAddedCount })}
               </Tag>
               <span className="text-grey-secondary">{t('sar:inputs.summary.tables', { count: tableCount })}</span>
-              {contextOnlyCount > 0 ? (
+              {autoAddedCount > 0 ? (
                 <span className="text-grey-secondary">· {t('sar:inputs.summary.context_hint')}</span>
               ) : null}
             </div>
@@ -202,7 +202,7 @@ export function SarInputsStep({
                 counts && selectedCount > 0
                   ? t('sar:inputs.summary.table_breakdown', {
                       declared: counts.declared,
-                      contextOnly: counts.contextOnly,
+                      autoAdded: counts.autoAdded,
                     })
                   : undefined;
               return (
@@ -228,7 +228,6 @@ export function SarInputsStep({
           <SarTableTab
             key={activeTable.name}
             sarId={sar.id}
-            formatKey={sar.formatKey}
             table={activeTable}
             candidates={candidates}
             selection={selection}

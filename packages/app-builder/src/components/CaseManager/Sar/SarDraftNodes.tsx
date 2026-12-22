@@ -1,7 +1,7 @@
 import { type SarIssue, type SarValue, sarFormatFamily } from '@app-builder/models/sar';
 import {
   hasSarDraftToReview,
-  isSarValueReviewable,
+  isSarValueUnreviewed,
   type SarDraftField,
   type SarDraftItem,
   type SarDraftList,
@@ -243,7 +243,6 @@ function SarDraftFieldView({ node }: { node: SarDraftField }) {
 
 const statusTag = {
   case_agent: null,
-  mapped: { key: 'sar:draft.status.mapped', color: 'blue' },
   accepted: { key: 'sar:draft.status.accepted', color: 'green' },
   human: { key: 'sar:draft.status.human', color: 'grey' },
   from_settings: { key: 'sar:draft.status.from_settings', color: 'grey' },
@@ -275,10 +274,10 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
       status={
         <>
           {missing ? <RequiredTag /> : <StatusTag status={status} value={value} />}
-          {editable && isSarValueReviewable(value) ? (
+          {editable && isSarValueUnreviewed(value) ? (
             <AcceptRejectButtons paths={[row.path]} label={field.label} />
           ) : null}
-          {editable && !isSarValueReviewable(value) && draft.history.has(row.path) ? (
+          {editable && !isSarValueUnreviewed(value) && draft.history.has(row.path) ? (
             <Button
               variant="secondary"
               appearance="link"
@@ -337,7 +336,7 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
   const editable = field.editable && !draft.readOnly;
   const filled = rows.filter((r) => (r.value?.value ?? '') !== '');
   const filledValues = filled.map((r) => r.value?.value ?? '');
-  const unreviewed = rows.filter((r) => isSarValueReviewable(r.value));
+  const unreviewed = rows.filter((r) => isSarValueUnreviewed(r.value));
   const issues = [...node.issues, ...rows.flatMap((r) => r.issues)];
 
   const precision = useMemo(() => {

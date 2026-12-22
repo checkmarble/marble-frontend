@@ -8,12 +8,7 @@ import {
 } from '@app-builder/models/sar';
 import { type SarDocumentsState } from '@app-builder/models/sar-documents';
 import { type SarTransitionRequest } from '@app-builder/server/sar';
-import {
-  getSarExportSnapshotFn,
-  listSarTransitionsFn,
-  transitionSarFn,
-  uploadSarAcknowledgmentFn,
-} from '@app-builder/server-fns/sar';
+import { getSarExportSnapshotFn, transitionSarFn, uploadSarAcknowledgmentFn } from '@app-builder/server-fns/sar';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import toast from 'react-hot-toast';
@@ -24,21 +19,10 @@ import {
   isSarRefusal,
   sarDocumentsQueryKey,
   sarExportsQueryKey,
-  sarTransitionsQueryKey,
   toastSarRefusal,
   useRefreshSarCase,
   useSettleSarWrite,
 } from './sar-write';
-import { settleSarWrites } from './save-state';
-
-export function useSarTransitionsQuery(sarId: string, { enabled }: { enabled: boolean }) {
-  const listSarTransitions = useServerFn(listSarTransitionsFn);
-  return useQuery({
-    queryKey: sarTransitionsQueryKey(sarId),
-    queryFn: () => listSarTransitions({ data: { sarId } }),
-    enabled,
-  });
-}
 
 export function useSarExportSnapshotQuery(sarId: string, exportId: string | null, { enabled }: { enabled: boolean }) {
   const getSarExportSnapshot = useServerFn(getSarExportSnapshotFn);
@@ -60,9 +44,6 @@ export type SarTransitionInput = SarTransitionRequest extends infer R
     : never
   : never;
 
-/** Save local edits before locking the declaration. */
-const SAVES_FIRST: ReadonlySet<SarTransitionInput['action']> = new Set(['send_for_review', 'file', 'cancel']);
-
 /** A refusal (another user acted, the version moved) refreshes the SAR, the case's SARs and the case. */
 export function useTransitionSarMutation(sar: Sar) {
   const { t } = useTranslation(['sar']);
@@ -75,11 +56,8 @@ export function useTransitionSarMutation(sar: Sar) {
   return useMutation({
     mutationKey: ['sar', 'transition', sar.id],
     mutationFn: async (input: SarTransitionInput): Promise<Sar | null> => {
-      if (SAVES_FIRST.has(input.action)) {
-        if (!(await flushSarWritesOrToast(queryClient, sar.id, t))) return null;
-      } else {
-        await settleSarWrites(queryClient, sar.id);
-      }
+      // Both transitions lock the SAR: save local edits first.
+      if (!(await flushSarWritesOrToast(queryClient, sar.id, t))) return null;
       const current = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sar;
       if (!isSarActionAllowed(current, input.action)) {
         toast.error(t('sar:refusal.sar_transition_not_allowed'));

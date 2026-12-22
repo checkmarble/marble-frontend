@@ -8,7 +8,7 @@ import {
   buildSarDraft,
   groupSarExportBlockers,
   isSarDraftReadOnly,
-  isSarValueReviewable,
+  isSarValueUnreviewed,
   type SarDraft,
   type SarDraftReviewField,
   type SarDraftSection,
@@ -59,6 +59,7 @@ import {
   type SarDraftViewState,
   viewKey,
 } from './sarDraftReview';
+import { useSarInputs } from './useSarInputs';
 import { useSarUndoHistory } from './useSarUndoHistory';
 
 /** Filtering or collapsing would unmount a field editor holding unsaved text: refuse and say why. */
@@ -151,6 +152,7 @@ function SarDraftStepReady({
   const [exportBlocked, setExportBlocked] = useState<{ version: number; issues: SarIssue[] } | null>(null);
   const [localJump, setLocalJump] = useState<{ path: string; nonce: number } | null>(null);
 
+  const { aiAvailable } = useSarInputs();
   const startReviewCheck = useStartSarReviewCheckMutation(sar);
   const createExport = useCreateSarExportMutation(sar);
   const questionsQuery = useSarQuestionsQuery(sar);
@@ -303,7 +305,8 @@ function SarDraftStepReady({
         <div className="flex flex-wrap items-center gap-sm">
           <Button
             variant="secondary"
-            disabled={readOnly || startReviewCheck.isPending || createExport.isPending}
+            disabled={!aiAvailable || readOnly || startReviewCheck.isPending || createExport.isPending}
+            title={aiAvailable ? undefined : t('sar:refusal.sar_ai_unavailable')}
             aria-busy={startReviewCheck.isPending || undefined}
             onClick={() => void handleRecheck()}
           >
@@ -563,7 +566,7 @@ function SarDraftEditor({
       const precision = rowsByPath.get(path)?.precision;
       if (!precision || !precision.field.editable) continue;
       const value = latestSar().values[precision.path] ?? null;
-      if (highOnly ? isHighConfidenceSuggestion(value) : isSarValueReviewable(value)) all.add(precision.path);
+      if (highOnly ? isHighConfidenceSuggestion(value) : isSarValueUnreviewed(value)) all.add(precision.path);
     }
     return [...all];
   }

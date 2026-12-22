@@ -6,7 +6,6 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { type DataModelField, type DataModelObjectValue, type TableModel } from '@app-builder/models/data-model';
 import {
   type SarCandidate,
-  type SarFieldTarget,
   type SarObjectData,
   type SarObjectRef,
   type SarReachedFrom,
@@ -14,7 +13,6 @@ import {
   type SarSuggestion,
 } from '@app-builder/models/sar';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
-import { useSarInputMappingsQuery } from '@app-builder/queries/sar/input-mappings';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
@@ -24,11 +22,10 @@ import { Button, Checkbox, Input, Table, Tabs, Tag, useTable } from 'ui-design-s
 import { Icon } from 'ui-icons';
 import { SarAddObjectMenu } from './SarAddObjectMenu';
 import { SarCitations } from './SarCaseAgentChat';
-import { SarColumnPicker, type SarFieldGroup } from './SarColumnPicker';
+import { SarColumnPicker } from './SarColumnPicker';
 
 type SarTableTabProps = {
   sarId: string;
-  formatKey: string;
   table: TableModel;
   candidates: SarCandidate[];
   selection: SarSelectedObject[];
@@ -42,10 +39,9 @@ type SarTableTabProps = {
 
 type SarTableFilter = 'all' | 'suggested' | 'declared' | 'context';
 
-/** Show a single object in SAR order or select several objects from a table. */
+/** Show a single object, or select several objects from a table. */
 export function SarTableTab({
   sarId,
-  formatKey,
   table,
   candidates,
   selection,
@@ -58,12 +54,11 @@ export function SarTableTab({
 }: SarTableTabProps) {
   const { t } = useTranslation(['sar', 'common']);
   const selected = selection.filter((s) => s.table === table.name);
-  const declared = selected.filter((s) => !s.contextOnly);
-  const context = selected.filter((s) => s.contextOnly);
-  const mappings = useSarInputMappingsQuery(formatKey);
+  const declared = selected.filter((s) => !s.autoAdded);
+  const context = selected.filter((s) => s.autoAdded);
   const [filter, setFilter] = useState<SarTableFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [columnOverrides, setColumnOverrides] = useState<Record<string, boolean>>({});
+  const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(new Set());
   const available = candidates.filter((candidate) => candidate.table === table.name);
   const currentIds = [...new Set([...selected.map((s) => s.objectId), ...available.map((c) => c.objectId)])];
   // Rows keep the order of their first appearance: a toggle reorders the selection and
@@ -91,51 +86,15 @@ export function SarTableTab({
   const changeSuggestion = onSuggestionChange
     ? (id: string, state: 'suggested' | 'excluded') => onSuggestionChange({ table: table.name, objectId: id }, state)
     : undefined;
-  const fieldMappings = mappings.data?.[table.name] ?? {};
-  const groups: ReadonlyArray<SarFieldGroup> = [
-    { key: 'required', fields: table.fields.filter((f) => fieldMappings[f.name]?.required) },
-    { key: 'optional', fields: table.fields.filter((f) => fieldMappings[f.name]?.required === false) },
-    { key: 'context', fields: table.fields.filter((f) => !fieldMappings[f.name]) },
-  ];
-  for (const group of groups)
-    group.fields.sort((a, b) => (fieldMappings[a.name]?.order ?? 0) - (fieldMappings[b.name]?.order ?? 0));
+  const pickableFields = table.fields.filter((field) => field.name !== 'object_id');
+  const columns = pickableFields.filter((field) => !hiddenColumns.has(field.name));
 
-  const hasMappedFields = groups.some(
-    (group) => group.key !== 'context' && group.fields.some((field) => field.name !== 'object_id'),
-  );
-  const defaultVisible = (groupKey: SarFieldGroup['key']) => groupKey !== 'context' || !hasMappedFields;
-
-  const visibleFieldNames = new Set<string>();
-  let totalPickableColumns = 0;
-  for (const group of groups) {
-    for (const field of group.fields) {
-      if (field.name === 'object_id') continue;
-      totalPickableColumns++;
-      const isVisible = columnOverrides[field.name] ?? defaultVisible(group.key);
-      if (isVisible) visibleFieldNames.add(field.name);
-    }
-  }
-  const columns = groups.flatMap((group) => group.fields).filter((field) => visibleFieldNames.has(field.name));
-  const hiddenColumnCount = totalPickableColumns - columns.length;
-  const hasCustomVisibility = Object.keys(columnOverrides).length > 0;
-
-  const toggleColumn = (fieldName: string) => {
-    setColumnOverrides((prev) => {
-      const next = !visibleFieldNames.has(fieldName);
-      return { ...prev, [fieldName]: next };
-    });
-  };
-
-  const toggleContextGroup = (show: boolean) => {
-    const contextFields = groups.find((group) => group.key === 'context')?.fields ?? [];
-    setColumnOverrides((prev) => {
-      const next = { ...prev };
-      for (const field of contextFields) {
-        if (field.name !== 'object_id') next[field.name] = show;
-      }
+  const toggleColumn = (fieldName: string) =>
+    setHiddenColumns((previous) => {
+      const next = new Set(previous);
+      if (!next.delete(fieldName)) next.add(fieldName);
       return next;
     });
-  };
 
   const toggle = (objectId: string, promote?: boolean) => {
     const entry = selectedById.get(objectId);
@@ -144,9 +103,6 @@ export function SarTableTab({
     const snapshot = nonEmptyData(entry?.snapshot) ?? nonEmptyData(candidate?.data);
     onToggle({ table: table.name, objectId }, reachedFrom ?? undefined, promote, snapshot);
   };
-
-  if (mappings.isPending) return <Spinner className="size-5" />;
-  if (mappings.isError) return <p className="text-red-primary">{t('common:global_error')}</p>;
 
   const filterIds =
     filter === 'declared'
@@ -210,13 +166,10 @@ export function SarTableTab({
               onChange={(event) => setSearchQuery(event.target.value)}
             />
             <SarColumnPicker
-              groups={groups}
-              mappings={fieldMappings}
-              visibleFieldNames={visibleFieldNames}
-              hasCustomVisibility={hasCustomVisibility}
+              fields={pickableFields}
+              hiddenFieldNames={hiddenColumns}
               onToggleField={toggleColumn}
-              onToggleContextGroup={toggleContextGroup}
-              onReset={() => setColumnOverrides({})}
+              onReset={() => setHiddenColumns(new Set())}
             />
           </>
         ) : activeId ? (
@@ -233,8 +186,8 @@ export function SarTableTab({
                 : activeId}
             </Tag>
             {activeSelected ? (
-              <Tag color={activeSelected.contextOnly ? 'grey' : 'green'}>
-                {t(activeSelected.contextOnly ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
+              <Tag color={activeSelected.autoAdded ? 'grey' : 'green'}>
+                {t(activeSelected.autoAdded ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
               </Tag>
             ) : null}
           </>
@@ -271,7 +224,7 @@ export function SarTableTab({
               fields={columns}
               disabled={disabled}
               rows={visibleRows}
-              onToggle={(row) => toggle(row.id, row.entry?.contextOnly)}
+              onToggle={(row) => toggle(row.id, row.entry?.autoAdded)}
               onOpen={onActiveObjectChange}
               onSuggestionChange={changeSuggestion}
             />
@@ -279,17 +232,15 @@ export function SarTableTab({
           <div className="flex flex-wrap items-center justify-between gap-sm text-xs text-grey-secondary">
             <span>
               {t('sar:inputs.table.showing', { shown: visibleRows.length, total: baseRows.length })}
-              {hiddenColumnCount > 0 ? (
-                <> · {t('sar:inputs.table.hidden_columns', { count: hiddenColumnCount })}</>
+              {hiddenColumns.size > 0 ? (
+                <> · {t('sar:inputs.table.hidden_columns', { count: hiddenColumns.size })}</>
               ) : null}
             </span>
           </div>
         </>
       ) : activeId ? (
         <ActiveObject
-          groups={groups}
-          mappings={fieldMappings}
-          contextOnly={activeSelected?.contextOnly === true}
+          autoAdded={activeSelected?.autoAdded === true}
           onDeclare={() => toggle(activeId, true)}
           table={table}
           objectId={activeId}
@@ -361,7 +312,7 @@ function ObjectTable({
         <div className="flex items-center gap-sm">
           <Checkbox
             aria-label={t('sar:inputs.table.declare_id', { id: original.id })}
-            checked={!!original.entry && !original.entry.contextOnly}
+            checked={!!original.entry && !original.entry.autoAdded}
             disabled={disabled}
             onCheckedChange={() => onToggle(original)}
           />
@@ -374,8 +325,7 @@ function ObjectTable({
     {
       id: 'sar-status',
       header: t('sar:inputs.table.in_sar'),
-      accessorFn: (row) =>
-        row.entry ? (row.entry.contextOnly ? 2 : 3) : row.suggestion?.state === 'suggested' ? 1 : 0,
+      accessorFn: (row) => (row.entry ? (row.entry.autoAdded ? 2 : 3) : row.suggestion?.state === 'suggested' ? 1 : 0),
       enableSorting: true,
       size: 180,
       cell: ({
@@ -384,8 +334,8 @@ function ObjectTable({
         },
       }) =>
         entry ? (
-          <Tag size="small" color={entry.contextOnly ? 'grey' : 'green'}>
-            {t(entry.contextOnly ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
+          <Tag size="small" color={entry.autoAdded ? 'grey' : 'green'}>
+            {t(entry.autoAdded ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
           </Tag>
         ) : suggestion && suggestion.state !== 'included' ? (
           <div className="flex min-w-0 items-center gap-xs">
@@ -442,22 +392,8 @@ function ObjectTable({
   return <Table.Default {...objectTable} />;
 }
 
-const fieldLabels = {
-  required: 'sar:inputs.table.required_label',
-  optional: 'sar:inputs.table.optional_label',
-  context: 'sar:inputs.table.context',
-} as const;
-
-const groupLabels = {
-  required: 'sar:inputs.table.required',
-  optional: 'sar:inputs.table.optional',
-  context: 'sar:inputs.table.context',
-} as const;
-
 type ActiveObjectProps = {
-  groups: ReadonlyArray<SarFieldGroup>;
-  mappings: Record<string, SarFieldTarget>;
-  contextOnly: boolean;
+  autoAdded: boolean;
   onDeclare: () => void;
   table: TableModel;
   objectId: string;
@@ -472,9 +408,7 @@ type ActiveObjectProps = {
 
 /** Ingested values remain read-only, including those used as context. */
 function ActiveObject({
-  groups,
-  mappings,
-  contextOnly,
+  autoAdded,
   onDeclare,
   table,
   objectId,
@@ -532,7 +466,7 @@ function ActiveObject({
       ) : null}
       {selected && disabled ? null : (
         <div className="flex items-center justify-between gap-sm">
-          {contextOnly ? (
+          {autoAdded ? (
             <Button size="small" variant="primary" onClick={onDeclare}>
               {t('sar:inputs.table.declare')}
             </Button>
@@ -556,79 +490,59 @@ function ActiveObject({
           <p className="text-grey-secondary">{t('common:global_error')}</p>
         )
       ) : (
-        groups
-          .filter((group) => group.fields.length > 0)
-          .map((group) => (
-            <details open key={group.key} className="rounded-lg border border-grey-border">
-              <summary className="cursor-pointer p-sm font-medium">
-                {t(groupLabels[group.key])} · {group.fields.length}
-              </summary>
-              <dl
-                aria-label={t('sar:inputs.table.fields', { table: table.name, id: objectId })}
-                className="flex flex-col"
+        <dl
+          aria-label={t('sar:inputs.table.fields', { table: table.name, id: objectId })}
+          className="flex flex-col rounded-lg border border-grey-border py-xs"
+        >
+          {table.fields.map((field) => {
+            const value = data[field.name];
+            const reference = referenceOf(table, field, value);
+            return (
+              <div
+                key={field.name}
+                className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] items-center gap-md px-sm py-xs"
               >
-                {group.fields.map((field) => {
-                  const value = data[field.name];
-                  const reference = referenceOf(table, field, value);
-                  return (
-                    <div
-                      key={field.name}
-                      className="grid grid-cols-[minmax(0,12rem)_minmax(0,1fr)] items-center gap-md px-sm py-xs"
-                    >
-                      <dt className="flex min-w-0 flex-col">
-                        <span className="text-s font-medium">{field.name}</span>
-                        {mappings[field.name] || field.description ? (
-                          <span className="truncate text-xs text-grey-secondary">
-                            {mappings[field.name]?.template ?? field.description}
-                          </span>
-                        ) : null}
-                      </dt>
-                      <dd className="flex min-w-0 items-center gap-xs">
-                        <div className="min-w-0 flex-1 rounded-md bg-grey-background-light px-sm py-xs">
-                          <DataFieldValue
-                            field={field}
-                            value={toDataFieldValue(value)}
-                            currency={currencyOf(table, field, data)}
-                          />
-                        </div>
-                        {reference ? (
-                          <>
-                            <Button
-                              variant="secondary"
-                              mode="icon"
-                              size="small"
-                              aria-label={t('sar:inputs.table.preview', {
-                                table: reference.table,
-                                id: reference.objectId,
-                              })}
-                              onClick={() => setPreview(reference)}
-                            >
-                              <Icon icon="eye" className="size-4" />
-                            </Button>
-                            <Button
-                              variant="secondary"
-                              mode="icon"
-                              size="small"
-                              aria-label={t('sar:inputs.table.go_to', {
-                                table: reference.table,
-                                id: reference.objectId,
-                              })}
-                              onClick={() => onGoTo(reference)}
-                            >
-                              <Icon icon="arrow-right" className="size-4" />
-                            </Button>
-                          </>
-                        ) : null}
-                        <Tag size="small" color={group.key === 'required' ? 'red' : 'grey'}>
-                          {t(fieldLabels[group.key])}
-                        </Tag>
-                      </dd>
-                    </div>
-                  );
-                })}
-              </dl>
-            </details>
-          ))
+                <dt className="flex min-w-0 flex-col">
+                  <span className="text-s font-medium">{field.name}</span>
+                  {field.description ? (
+                    <span className="truncate text-xs text-grey-secondary">{field.description}</span>
+                  ) : null}
+                </dt>
+                <dd className="flex min-w-0 items-center gap-xs">
+                  <div className="min-w-0 flex-1 rounded-md bg-grey-background-light px-sm py-xs">
+                    <DataFieldValue
+                      field={field}
+                      value={toDataFieldValue(value)}
+                      currency={currencyOf(table, field, data)}
+                    />
+                  </div>
+                  {reference ? (
+                    <>
+                      <Button
+                        variant="secondary"
+                        mode="icon"
+                        size="small"
+                        aria-label={t('sar:inputs.table.preview', { table: reference.table, id: reference.objectId })}
+                        onClick={() => setPreview(reference)}
+                      >
+                        <Icon icon="eye" className="size-4" />
+                      </Button>
+                      <Button
+                        variant="secondary"
+                        mode="icon"
+                        size="small"
+                        aria-label={t('sar:inputs.table.go_to', { table: reference.table, id: reference.objectId })}
+                        onClick={() => onGoTo(reference)}
+                      >
+                        <Icon icon="arrow-right" className="size-4" />
+                      </Button>
+                    </>
+                  ) : null}
+                </dd>
+              </div>
+            );
+          })}
+        </dl>
       )}
       {preview ? (
         <IngestedObjectDetailModal

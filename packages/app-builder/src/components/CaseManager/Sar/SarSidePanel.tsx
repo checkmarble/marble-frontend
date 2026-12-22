@@ -15,11 +15,7 @@ import { type SarSchema } from '@app-builder/models/sar-schema';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { useSarSelectionQuery } from '@app-builder/queries/sar/selection';
-import {
-  canDraftSarComplement,
-  sarPrimaryActionLabelKey,
-  useSarCapabilities,
-} from '@app-builder/services/sar-capabilities';
+import { canDraftSarComplement, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { fromUUIDtoSUUID } from '@app-builder/utils/short-uuid';
 import { Link } from '@tanstack/react-router';
@@ -526,24 +522,17 @@ function CaseAgentTab({
 function ReviewReadinessPanelCard({ sar, onTriggerReviewAction }: { sar: Sar; onTriggerReviewAction?: () => void }) {
   const { t } = useTranslation(['sar']);
   const capabilities = useSarCapabilities();
-  const {
-    latest,
-    exporting,
-    linkedDocumentsCount,
-    actions: { primary },
-    latestFilingBlockers,
-  } = useSarReviewReadiness(sar);
+  const { latest, exporting, linkedDocumentsCount, canFile, latestFilingBlockers } = useSarReviewReadiness(sar);
 
   if (isSarLocked(sar)) return null;
 
-  const actionBlocked = exporting || (primary === 'file' && latestFilingBlockers.length > 0);
+  const actionBlocked = exporting || latestFilingBlockers.length > 0;
   const blockingCount = sar.issues.filter((issue) => issue.severity === 'blocking').length;
   const warningCount = sar.issues.filter(
     (issue) => issue.severity === 'warning' && !(capabilities.warningTriage && issue.ignored),
   ).length;
   const { humanCount } = sarConfidenceSummary(sar);
   const xsdCheck = capabilities.exportChecks && latest?.version === sar.version ? latest.xsdCheck : null;
-  const actionLabel = primary ? t(sarPrimaryActionLabelKey(primary)) : null;
 
   return (
     <Card as="section" color="purple" aria-label={t('sar:steps.review')} className="flex flex-col gap-sm p-2.5 text-xs">
@@ -580,7 +569,7 @@ function ReviewReadinessPanelCard({ sar, onTriggerReviewAction }: { sar: Sar; on
         ) : null}
         <li className="text-grey-secondary">{t('sar:panel.review.human_values', { count: humanCount })}</li>
       </ul>
-      {actionLabel && onTriggerReviewAction ? (
+      {canFile && onTriggerReviewAction ? (
         <Button
           variant="primary"
           size="small"
@@ -588,7 +577,7 @@ function ReviewReadinessPanelCard({ sar, onTriggerReviewAction }: { sar: Sar; on
           disabled={actionBlocked}
           onClick={onTriggerReviewAction}
         >
-          {actionLabel}
+          {t('sar:filing.mark_as_filed')}
         </Button>
       ) : null}
     </Card>

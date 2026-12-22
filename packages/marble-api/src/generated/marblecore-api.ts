@@ -149,7 +149,7 @@ export type CaseDto = {
     assigned_to?: string;
     "type": "decision" | "continuous_screening";
     due_at?: string;
-    /** Pending while a SAR is pending or in review, else filed once a SAR was filed, else cancelled when every SAR was cancelled. Absent when the case has no SAR. */
+    /** Pending while a SAR is pending, else filed once a SAR was filed, else cancelled when every SAR was cancelled. Absent when the case has no SAR. */
     sar_status?: "pending" | "filed" | "cancelled";
 };
 export type Error = {
@@ -587,15 +587,6 @@ export type ComponentsSchemasSarDeclarationFiledEventDtoAllOf1 = {
 export type SarDeclarationCreatedEventDto = {
     event_type: "sar_declaration_created";
 } & CaseEventDtoBase & ComponentsSchemasSarDeclarationFiledEventDtoAllOf1;
-export type SarDeclarationSentForReviewEventDto = {
-    event_type: "sar_declaration_sent_for_review";
-} & CaseEventDtoBase & ComponentsSchemasSarDeclarationFiledEventDtoAllOf1;
-export type SarDeclarationRecalledEventDto = {
-    event_type: "sar_declaration_recalled";
-} & CaseEventDtoBase & ComponentsSchemasSarDeclarationFiledEventDtoAllOf1;
-export type SarDeclarationSentBackEventDto = {
-    event_type: "sar_declaration_sent_back";
-} & CaseEventDtoBase & ComponentsSchemasSarDeclarationFiledEventDtoAllOf1;
 export type SarDeclarationFiledEventDto = {
     event_type: "sar_declaration_filed";
 } & CaseEventDtoBase & {
@@ -680,7 +671,7 @@ export type ScreeningReviewedEventDto = {
     resource_type: "decision" | "continuous_screening";
     resource_id: string;
 };
-export type CaseEventDto = CaseCreatedEventDto | CaseStatusUpdatedEventDto | CaseOutcomeUpdatedEventDto | DecisionAddedEventDto | CommentAddedEventDto | NameUpdatedEventDto | CaseTagsUpdatedEventDto | FileAddedEventDto | InboxChangedEventDto | RuleSnoozeCreatedDto | DecisionReviewedEventDto | CaseSnoozedDto | CaseUnsnoozedDto | CaseAssignedEventDto | SarCreatedEventDto | SarDeletedEventDto | SarStatusChangedEventDto | SarFileUploadedEventDto | SarDeclarationCreatedEventDto | SarDeclarationSentForReviewEventDto | SarDeclarationRecalledEventDto | SarDeclarationSentBackEventDto | SarDeclarationFiledEventDto | SarDeclarationCancelledEventDto | EntityAnnotatedEventDto | CaseEntityAddedEventDto | CaseEntityRemovedEventDto | ScreeningMatchReviewedEventDto | ScreeningMatchCommentedEventDto | ScreeningReviewedEventDto;
+export type CaseEventDto = CaseCreatedEventDto | CaseStatusUpdatedEventDto | CaseOutcomeUpdatedEventDto | DecisionAddedEventDto | CommentAddedEventDto | NameUpdatedEventDto | CaseTagsUpdatedEventDto | FileAddedEventDto | InboxChangedEventDto | RuleSnoozeCreatedDto | DecisionReviewedEventDto | CaseSnoozedDto | CaseUnsnoozedDto | CaseAssignedEventDto | SarCreatedEventDto | SarDeletedEventDto | SarStatusChangedEventDto | SarFileUploadedEventDto | SarDeclarationCreatedEventDto | SarDeclarationFiledEventDto | SarDeclarationCancelledEventDto | EntityAnnotatedEventDto | CaseEntityAddedEventDto | CaseEntityRemovedEventDto | ScreeningMatchReviewedEventDto | ScreeningMatchCommentedEventDto | ScreeningReviewedEventDto;
 export type CaseFileDto = {
     id: string;
     case_id: string;
@@ -884,17 +875,6 @@ export type SuspiciousActivityReportBodyDto = {
     status?: "pending" | "completed";
     file?: Blob;
 };
-export type SarMappingsDto = {
-    tables: {
-        table: string;
-        item_kind: string | null;
-        fields: {
-            field: string;
-            item_kind: string;
-            fact_path: string;
-        }[];
-    }[];
-};
 export type SarFactNodeDto = {
     kind: "group" | "fact";
     /** The generic fact key; it describes meaning and never identifies a value. */
@@ -911,7 +891,6 @@ export type SarFactNodeDto = {
     /** Null when unbounded. */
     max?: number | null;
     items_editable?: boolean;
-    object_backed?: boolean;
     "type"?: "string" | "date" | "decimal" | "integer" | "boolean" | "code" | "reference";
     required?: boolean;
     editable?: boolean;
@@ -925,9 +904,6 @@ export type SarFactNodeDto = {
     other_precision_template?: string;
     ref_targets?: string[];
     ref_or_text?: boolean;
-    mappable?: boolean;
-    fact_path?: string;
-    item_kind?: string;
     children?: SarFactNodeDto[];
 };
 export type SarFactCodeListDto = {
@@ -1044,7 +1020,7 @@ export type SarFormatSettingsBodyDto = {
         [key: string]: string;
     };
 };
-export type SarDeclarationStatusDto = "pending" | "in_review" | "filed" | "cancelled";
+export type SarDeclarationStatusDto = "pending" | "filed" | "cancelled";
 export type SarDeclarationSummaryDto = {
     id: string;
     case_id: string;
@@ -1089,7 +1065,7 @@ export type SarValueAlternativeDto = {
 };
 export type SarValueDto = {
     value: string;
-    origin: "llm" | "org_setting" | "computed" | "manual" | "mapping";
+    origin: "llm" | "org_setting" | "computed" | "manual";
     /** The value was entered or confirmed by a person. */
     human_value?: boolean;
     sources: SarSourceRefDto[] | null;
@@ -1128,7 +1104,7 @@ export type SarTodoDto = {
     };
     ref_id?: string;
 };
-export type SarDeclarationActionDto = "send_for_review" | "recall" | "send_back" | "file" | "cancel" | "draft_complement";
+export type SarDeclarationActionDto = "file" | "cancel" | "draft_complement";
 export type SarAcknowledgmentDto = {
     id: string;
     file_name: string;
@@ -1151,8 +1127,6 @@ export type SarFilingDto = {
     receipt_reference: string;
     /** The date the regulator received the SAR. */
     filed_at: string;
-    filed_by: string;
-    recorded_at?: string;
     acknowledgment: (SarAcknowledgmentDto) | null;
     /** Frozen list of supporting documents attached at filing. */
     documents?: SarExportDocumentDto[];
@@ -1207,11 +1181,8 @@ export type SarDeclarationDto = {
     status?: SarDeclarationStatusDto;
     /** The state transitions the current user may make now. */
     allowed_actions?: SarDeclarationActionDto[];
-    submitted_at?: string | null;
-    submitted_by?: string | null;
     filing?: (SarFilingDto) | null;
     cancelled_at?: string | null;
-    cancelled_by?: string | null;
     cancel_reason?: string | null;
     /** The analysis. It is the only place the analysis is stored. */
     structured_context: SarStructuredContextDto;
@@ -1306,7 +1277,7 @@ export type SarCandidateDto = {
     } | null;
     links: SarLinkOptionDto[] | null;
     selected: boolean;
-    context_only: boolean;
+    auto_added: boolean;
     reached_from: (SarReachedFromDto) | null;
     suggestion?: (SarSuggestionDto) | null;
 };
@@ -1322,7 +1293,7 @@ export type SarSelectedObjectDto = {
     } | null;
     origin: "decision" | "ingested";
     reached_from: (SarReachedFromDto) | null;
-    context_only: boolean;
+    auto_added: boolean;
     created_at: string;
 };
 export type SarSelectionAddDto = {
@@ -1406,14 +1377,6 @@ export type SarDismissQuestionBodyDto = {
     /** Why the analyst dismisses the Question and keeps their Human value. */
     reason?: string;
 };
-export type SarSendForReviewBodyDto = {
-    version: number;
-    note?: string;
-};
-export type SarSendBackBodyDto = {
-    version: number;
-    comment: string;
-};
 export type SarFileBodyDto = {
     version: number;
     /** The export sent to the regulator; it must be the latest export of the current version whose XSD check has not failed (a missing result does not block). */
@@ -1435,7 +1398,7 @@ export type SarTransitionDto = {
     /** Null when the user who made the transition was deleted. */
     actor_id: string | null;
     created_at: string;
-    /** The note sent for review, the comment sent back, or the cancel reason. */
+    /** The cancel reason. */
     note?: string;
     export_id?: string;
 };
@@ -4710,23 +4673,6 @@ export function sarDownload(caseId: string, reportId: string, opts?: Oazapfts.Re
     }));
 }
 /**
- * Get the organization's effective SAR table and field mappings
- */
-export function getSarDataModelMappings(opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: SarMappingsDto;
-    } | {
-        status: 401;
-        data: string;
-    } | {
-        status: 403;
-        data: string;
-    }>("/sar-data-model-mappings", {
-        ...opts
-    }));
-}
-/**
  * Get the facts in report order
  */
 export function getSarFactSchema(formatKey: string, opts?: Oazapfts.RequestOpts) {
@@ -5171,31 +5117,6 @@ export function updateSarSelection(declarationId: string, sarUpdateSelectionBody
     })));
 }
 /**
- * List the values the data-model mappings suggest for the fields of a SAR declaration
- */
-export function listSarFieldSuggestions(declarationId: string, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: {
-            /** The field the value is for or, for a repeatable field, the list it would be added to. */
-            path: string;
-            value: string;
-            source: SarSourceRefDto;
-        }[];
-    } | {
-        status: 401;
-        data: string;
-    } | {
-        status: 403;
-        data: string;
-    } | {
-        status: 404;
-        data: SarErrorDto;
-    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/field-suggestions`, {
-        ...opts
-    }));
-}
-/**
  * Start the generation of the draft of a SAR declaration
  */
 export function generateSar(declarationId: string, opts?: Oazapfts.RequestOpts) {
@@ -5400,90 +5321,6 @@ export function dismissSarQuestion(questionId: string, sarDismissQuestionBodyDto
     })));
 }
 /**
- * Send a Pending SAR to a validator
- */
-export function sendSarForReview(declarationId: string, sarSendForReviewBodyDto: SarSendForReviewBodyDto, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: SarDeclarationDto;
-    } | {
-        status: 400;
-        data: SarErrorDto;
-    } | {
-        status: 401;
-        data: string;
-    } | {
-        status: 403;
-        data: string;
-    } | {
-        status: 404;
-        data: SarErrorDto;
-    } | {
-        status: 409;
-        data: SarErrorDto;
-    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/send-for-review`, oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: sarSendForReviewBodyDto
-    })));
-}
-/**
- * Recall an In review SAR to Pending
- */
-export function recallSar(declarationId: string, sarVersionBodyDto: SarVersionBodyDto, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: SarDeclarationDto;
-    } | {
-        status: 400;
-        data: SarErrorDto;
-    } | {
-        status: 401;
-        data: string;
-    } | {
-        status: 403;
-        data: string;
-    } | {
-        status: 404;
-        data: SarErrorDto;
-    } | {
-        status: 409;
-        data: SarErrorDto;
-    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/recall`, oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: sarVersionBodyDto
-    })));
-}
-/**
- * Send an In review SAR back to Pending with a comment
- */
-export function sendSarBack(declarationId: string, sarSendBackBodyDto: SarSendBackBodyDto, opts?: Oazapfts.RequestOpts) {
-    return oazapfts.ok(oazapfts.fetchJson<{
-        status: 200;
-        data: SarDeclarationDto;
-    } | {
-        status: 400;
-        data: SarErrorDto;
-    } | {
-        status: 401;
-        data: string;
-    } | {
-        status: 403;
-        data: string;
-    } | {
-        status: 404;
-        data: SarErrorDto;
-    } | {
-        status: 409;
-        data: SarErrorDto;
-    }>(`/sar-declarations/${encodeURIComponent(declarationId)}/send-back`, oazapfts.json({
-        ...opts,
-        method: "POST",
-        body: sarSendBackBodyDto
-    })));
-}
-/**
  * Record that the regulator received an export of the SAR
  */
 export function fileSar(declarationId: string, sarFileBodyDto: SarFileBodyDto, opts?: Oazapfts.RequestOpts) {
@@ -5512,7 +5349,7 @@ export function fileSar(declarationId: string, sarFileBodyDto: SarFileBodyDto, o
     })));
 }
 /**
- * Cancel a Pending or In review SAR with a reason
+ * Cancel a Pending SAR with a reason
  */
 export function cancelSar(declarationId: string, sarCancelBodyDto: SarCancelBodyDto, opts?: Oazapfts.RequestOpts) {
     return oazapfts.ok(oazapfts.fetchJson<{

@@ -1,6 +1,6 @@
 import { ShortcutHelp, type ShortcutHelpGroup } from '@app-builder/components/Shortcuts/ShortcutHelp';
 import { type Sar } from '@app-builder/models/sar';
-import { sarPrimaryActionLabelKey, sarReviewActions, useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { canFileSar, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useTranslation } from 'react-i18next';
 
 const SAR_SHORTCUT_HELP = [
@@ -74,8 +74,7 @@ export function SarShortcutHelp({
   onOpenChange: (open: boolean) => void;
 }) {
   const { t } = useTranslation(['sar']);
-  const { primary } = sarReviewActions(sar, useSarCapabilities());
-  const reviewLabel = primary ? t(sarPrimaryActionLabelKey(primary)) : null;
+  const canFile = canFileSar(sar, useSarCapabilities());
   return (
     <ShortcutHelp
       open={open}
@@ -85,8 +84,8 @@ export function SarShortcutHelp({
       groups={SAR_SHORTCUT_HELP}
       groupLabel={(group) => t(`sar:shortcuts.groups.${group}`)}
       rowLabel={(name) =>
-        name === 'primary_action' && reviewLabel
-          ? `${t('sar:shortcuts.primary_action')} · ${reviewLabel}`
+        name === 'primary_action' && canFile
+          ? `${t('sar:shortcuts.primary_action')} · ${t('sar:filing.mark_as_filed')}`
           : t(`sar:shortcuts.${name}`)
       }
     />
