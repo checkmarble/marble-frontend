@@ -1,7 +1,7 @@
 import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
 import { rateLimitIpFunctionMiddleware } from '@app-builder/middlewares/rate-limit';
-import { isForbiddenHttpError } from '@app-builder/models';
+import { fallbackOnForbidden } from '@app-builder/models';
 import { authenticate, changeOrganization, logout, refresh } from '@app-builder/server/auth';
 import { getCurrentOrganization, listMyOrganizations } from '@app-builder/server/organization';
 import {
@@ -118,10 +118,7 @@ export const getOrganizationSwitchContextFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async ({ context }) => {
     const [currentOrganization, organizations] = await Promise.all([
-      getCurrentOrganization(context.api, context.user.organizationId).catch((error: unknown) => {
-        if (isForbiddenHttpError(error)) return null;
-        throw error;
-      }),
+      getCurrentOrganization(context.api, context.user.organizationId).catch(fallbackOnForbidden(null)),
       listMyOrganizations(context.api),
     ]);
     return {

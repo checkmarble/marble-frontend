@@ -1,6 +1,6 @@
 import { AppConfigContext } from '@app-builder/contexts/AppConfigContext';
+import { useBuilderLayoutData } from '@app-builder/hooks/routes-layout-data';
 import { useUpdateUsageTrackingMutation, useUsageTrackingQuery } from '@app-builder/queries/settings/usage-tracking';
-import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { canUpdateOrganization } from '@app-builder/services/permissions';
 import { useId } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,10 +9,10 @@ import { Icon } from 'ui-icons';
 
 export function BackendUsageTrackingSettings() {
   const appConfig = AppConfigContext.useValue();
-  const { currentUser } = useOrganizationDetails();
+  const { user } = useBuilderLayoutData();
   const { t } = useTranslation(['account']);
 
-  if (appConfig.isManagedMarble || !canUpdateOrganization(currentUser)) {
+  if (appConfig.isManagedMarble || !canUpdateOrganization(user)) {
     return null;
   }
 

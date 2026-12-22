@@ -24,6 +24,7 @@ const lostLoader = createServerFn()
   });
 
 export const Route = createFileRoute('/_app/_builder/lost')({
+  staticData: { availableWithoutAccess: true },
   loader: () => lostLoader(),
   component: Lost,
 });

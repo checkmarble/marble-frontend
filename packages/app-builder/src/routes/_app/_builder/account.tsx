@@ -11,7 +11,6 @@ import { tKeyForUserRole } from '@app-builder/models/user';
 import { logoutFn } from '@app-builder/server-fns/auth';
 import { toggleProboPreferences, useProboBannerReady } from '@app-builder/services/consent/ProboCookieBanner';
 import { hasAutoAssignmentEntitlement } from '@app-builder/services/entitlements';
-import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { segment } from '@app-builder/services/segment';
 import { getFullName } from '@app-builder/services/user';
 import { ClientOnly, createFileRoute } from '@tanstack/react-router';
@@ -22,6 +21,7 @@ import { Icon } from 'ui-icons';
 
 export const Route = createFileRoute('/_app/_builder/account')({
   staticData: {
+    availableWithoutAccess: true,
     BreadCrumbs: [
       ({ isLast }: BreadCrumbProps) => {
         const { t } = useTranslation(['navigation']);
@@ -39,14 +39,15 @@ export const Route = createFileRoute('/_app/_builder/account')({
 
 function AccountPage() {
   const { t } = useTranslation(['settings', 'navigation', 'account', 'common']);
-  const { currentUser, org } = useOrganizationDetails();
+  const { user: currentUser, organization, organizations, entitlements } = useBuilderLayoutData();
+  const organizationName =
+    organization?.name ?? organizations.find(({ id }) => id === currentUser.organizationId)?.name;
   const logout = useServerFn(logoutFn);
 
   const { themePreference, setThemePreference } = useTheme();
   const appConfig = AppConfigContext.useValue();
   const { versions } = appConfig;
   const isFirebaseAuth = appConfig.auth.providers.includes('firebase');
-  const isAutoAssignmentEntitled = hasAutoAssignmentEntitlement(useBuilderLayoutData().entitlements);
   const isProboBannerReady = useProboBannerReady();
 
   const { firstName, lastName, email } = currentUser.actorIdentity;
@@ -79,7 +80,7 @@ function AccountPage() {
                       {t(tKeyForUserRole(role))}
                     </Tag>
                   ))}
-                  <Tag color="grey">{org.name}</Tag>
+                  {organizationName ? <Tag color="grey">{organizationName}</Tag> : null}
                 </div>
                 {email ? (
                   <a href={`mailto:${email}`} className="text-s text-purple-primary font-medium underline">
@@ -110,7 +111,7 @@ function AccountPage() {
                     </Radio.Item>
                   </Radio.Root>
                 </div>
-                <UserAvailabilityStatus hasAutoAssignmentEntitlement={isAutoAssignmentEntitled} />
+                <UserAvailabilityStatus hasAutoAssignmentEntitlement={hasAutoAssignmentEntitlement(entitlements)} />
               </div>
 
               {isFirebaseAuth ? (
