@@ -121,7 +121,9 @@ export function ContinuousScreeningPage({ caseDetail, inboxes, screening }: Cont
         </div>
       </Page.Header>
       <Page.Container>
-        <Page.Content className={cn('grid grid-cols-1 lg:grid-cols-[2fr_1fr]', pageLayoutGutter.padding)}>
+        <Page.Content
+          className={cn('grid grid-cols-1 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]', pageLayoutGutter.padding)}
+        >
           <div className="flex flex-col gap-lg not-lg:contents">
             <div className="flex flex-col gap-sm order-1">
               <div className="flex justify-between gap-md">

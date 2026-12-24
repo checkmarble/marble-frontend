@@ -137,7 +137,7 @@ export const ClientDetailPage = ({
         <Page.Container ref={containerRef}>
           <Page.Content width="table">
             {/* Client details */}
-            <div className={cn('grid grid-cols-1 lg:grid-cols-[7fr_5fr]', pageLayoutGutter.gap)}>
+            <div className={cn('grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]', pageLayoutGutter.gap)}>
               <div className="flex gap-md self-stretch">
                 {/* Score card */}
                 {isEntitled(userScoringEntitlement) ? (
@@ -214,7 +214,7 @@ export const ClientDetailPage = ({
             </div>
 
             {/* Client relationships */}
-            <div className={cn('grid grid-cols-1 lg:grid-cols-[7fr_5fr]', pageLayoutGutter.gap)}>
+            <div className={cn('grid grid-cols-1 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]', pageLayoutGutter.gap)}>
               <div className={cn('flex flex-col', pageLayoutGutter.gap)}>
                 <Card className="flex flex-col gap-sm">
                   <div className="flex justify-between items-center">
