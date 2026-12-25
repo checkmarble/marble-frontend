@@ -10,7 +10,7 @@
     "generate-icons": "tsx scripts/generate.ts && biome check --write ./src/generated"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
+    "@types/node": "26.6.12",
     "@types/react": "19.3.3",
     "@types/svg-sprite": "^0.0.39",
     "ora": "^9.4.1",
