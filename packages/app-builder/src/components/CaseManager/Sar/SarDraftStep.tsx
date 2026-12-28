@@ -151,6 +151,12 @@ function SarDraftStepReady({
   const readOnly = isSarDraftReadOnly(sar);
   const [exportBlocked, setExportBlocked] = useState<{ version: number; issues: SarIssue[] } | null>(null);
   const [localJump, setLocalJump] = useState<{ path: string; nonce: number } | null>(null);
+  const topRef = useRef<HTMLDivElement>(null);
+
+  // Each blocked attempt sets a new object, so a retry scrolls back up to the issues too.
+  useEffect(() => {
+    if (exportBlocked) topRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  }, [exportBlocked]);
 
   const { aiAvailable } = useSarInputs();
   const startReviewCheck = useStartSarReviewCheckMutation(sar);
@@ -250,7 +256,7 @@ function SarDraftStepReady({
   return (
     <div data-sar-draft className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-        <div className="flex flex-col gap-md px-md pt-md">
+        <div ref={topRef} className="flex flex-col gap-md px-md pt-md">
           {narrative ? (
             <Tabs
               variant="pills"

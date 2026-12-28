@@ -2034,7 +2034,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       ],
     };
     vi.mocked(listSarQuestionsFn).mockResolvedValue([blockingQuestion]);
-    vi.mocked(createSarExportFn).mockResolvedValueOnce({
+    vi.mocked(createSarExportFn).mockResolvedValue({
       error: 'sar_export_blocked',
       issues: sarWithLongIssue.issues,
     });
@@ -2050,6 +2050,12 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     );
 
     const card = await screen.findByRole('alert', { name: 'sar:export.blocked.title' });
+    // Every blocked attempt scrolls back to the top, where the issues show.
+    const topScrolls = () =>
+      vi.mocked(Element.prototype.scrollIntoView).mock.contexts.filter((element) => element === card.parentElement);
+    await waitFor(() => expect(topScrolls()).toHaveLength(1));
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:export.generate' }));
+    await waitFor(() => expect(topScrolls()).toHaveLength(2));
     // Grouped by section: Contexte et périmètre de la déclaration and Personnes.
     expect(within(card).getByRole('heading', { name: 'Contexte et périmètre de la déclaration' })).toBeTruthy();
     expect(within(card).getByRole('heading', { name: 'Personnes' })).toBeTruthy();
