@@ -39,6 +39,7 @@ export function useSarDraftWrite(sar: Sar) {
     key: string,
     execute: (version: number, current: Sar) => Promise<{ sar: Sar } | SarRefusal | undefined>,
     onSettled?: (updated: Sar | null) => void,
+    fields?: SarFieldWrite[],
   ): Promise<Sar | null> => {
     const attempt = (): Promise<Sar | null> =>
       trackSarWrite(queryClient, sar.id, {
@@ -52,7 +53,7 @@ export function useSarDraftWrite(sar: Sar) {
           return updated;
         },
         isSuccess: (updated) => updated !== null,
-        retry: async () => (await runInSarDraftScope(queryClient, sar.id, attempt)) !== null,
+        retry: async () => (await runInSarDraftScope(queryClient, sar.id, attempt, fields)) !== null,
       });
     return attempt();
   };
@@ -60,15 +61,28 @@ export function useSarDraftWrite(sar: Sar) {
   return { queryClient, scope, runWrite };
 }
 
-export function useUpdateSarFieldsMutation(sar: Sar) {
+type UpdateSarFieldsOptions = {
+  onSaved?: (fields: SarFieldWrite[], before: Sar) => void;
+};
+
+export function useUpdateSarFieldsMutation(sar: Sar, { onSaved }: UpdateSarFieldsOptions = {}) {
   const updateSarFields = useServerFn(updateSarFieldsFn);
   const { scope, runWrite } = useSarDraftWrite(sar);
   return useMutation({
     mutationKey: ['sar', 'update-fields', sar.id],
     scope,
     mutationFn: async (fields: SarFieldWrite[]) => {
-      return runWrite(sarFieldsWriteKey(fields), (version) =>
-        updateSarFields({ data: { sarId: sar.id, version, fields } }),
+      let before = sar;
+      return runWrite(
+        sarFieldsWriteKey(fields),
+        (version, current) => {
+          before = current;
+          return updateSarFields({ data: { sarId: sar.id, version, fields } });
+        },
+        (updated) => {
+          if (updated) onSaved?.(fields, before);
+        },
+        fields,
       );
     },
   });

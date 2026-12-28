@@ -32,6 +32,7 @@ import {
   type SarStructuredContextProposal,
   type SarStructuredContextSectionKey,
   type SarSummary,
+  sarIssueSeverities,
 } from '@app-builder/models/sar';
 import {
   adaptSarAuditEvent,
@@ -58,7 +59,7 @@ const refusalSchema = z.object({
             path: z.string(),
             code: z.string(),
             message: z.string(),
-            severity: z.enum(['blocking', 'warning']),
+            severity: z.enum(sarIssueSeverities),
             params: z.record(z.string(), z.string()).optional(),
           }),
         )

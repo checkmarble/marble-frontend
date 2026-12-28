@@ -20,27 +20,36 @@ type UpdateSarStructuredContextInput = {
   section: SarStructuredContextSectionKey;
   text?: string;
   accept?: boolean;
+  isObsolete?: (savedText: string) => boolean;
 };
 
 export function useUpdateSarStructuredContextMutation(sar: Sar) {
   const updateStructuredContext = useServerFn(updateSarStructuredContextFn);
-  const { scope, runWrite } = useSarDraftWrite(sar);
+  const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
 
   return useMutation({
     mutationKey: ['sar', 'structured-context', sar.id],
     scope,
     mutationFn: (input: UpdateSarStructuredContextInput) =>
-      runWrite(sarStructuredContextWriteKey(input.section), (version) =>
-        updateStructuredContext({
+      runWrite(sarStructuredContextWriteKey(input.section), async (_version, current) => {
+        const isObsolete = (latest: Sar) => input.isObsolete?.(latest.structuredContext[input.section]?.text ?? '');
+        let latest = current;
+        if (isObsolete(current)) {
+          // A save that threw may still have landed: only a fresh read tells.
+          await queryClient.refetchQueries({ queryKey: sarQueryKey(sar.id) }, { throwOnError: true });
+          latest = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? current;
+          if (isObsolete(latest)) return { sar: latest };
+        }
+        return updateStructuredContext({
           data: {
             sarId: sar.id,
-            version,
+            version: latest.version,
             section: input.section,
             ...(input.text !== undefined ? { text: input.text } : {}),
             ...(input.accept !== undefined ? { accept: input.accept } : {}),
           },
-        }),
-      ),
+        });
+      }),
   });
 }
 

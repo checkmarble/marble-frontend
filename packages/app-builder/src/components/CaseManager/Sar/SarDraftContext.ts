@@ -9,12 +9,13 @@ export type SarDraftActions = {
   schema: SarSchema;
   sar: Sar;
   readOnly: boolean;
-  toReviewOnly: boolean;
+  reviewPaths: ReadonlySet<string> | null;
   issueFilter: SarDraftIssueFilter;
   /** The value each field had before this session's last edit or reject of it, for Undo. */
   history: ReadonlyMap<string, string>;
   /** Incremented on explicit reject/undo so field editors reset local edits without losing unrelated drafts. */
   resetCounts: ReadonlyMap<string, number>;
+  isSaved: (path: string, value: string) => boolean;
   write: (writes: SarFieldWrite[]) => Promise<boolean>;
   accept: (paths: string[]) => Promise<boolean>;
   reject: (paths: string[]) => Promise<boolean>;

@@ -214,7 +214,7 @@ function StructuredContextSectionEditor({
       saving={update.isPending}
       busy={decide.isPending}
       issues={sar.issues.filter((issue) => issue.path === `structured_context.${sectionKey}`)}
-      onSave={(next) => update.mutateAsync({ section: sectionKey, text: next })}
+      onSave={(text, isObsolete) => update.mutateAsync({ section: sectionKey, text, isObsolete })}
       onAccept={() => decide.mutateAsync({ section: sectionKey, accept: true })}
       onLengthChange={onLengthChange}
       headerExtra={
@@ -317,7 +317,7 @@ function ContextTextSection({
   saving: boolean;
   busy: boolean;
   issues: SarIssue[];
-  onSave: (next: string) => Promise<Sar | null>;
+  onSave: (next: string, isObsolete: (savedText: string) => boolean) => Promise<Sar | null>;
   onAccept: () => Promise<Sar | null>;
   onLengthChange?: (length: number | null) => void;
   headerExtra?: ReactNode;
@@ -328,12 +328,17 @@ function ContextTextSection({
   const runAction = useSarAction();
   const [edit, setEditState] = useState<string | null>(null);
   const latestEdit = useRef<string | null>(null);
-  const saveInFlight = useRef<{ text: string; result: Promise<boolean> } | null>(null);
+  const savesInFlight = useRef<{ text: string; result: Promise<boolean> }[]>([]);
   const prevResetRef = useRef({ sarId: sar.id, resetVersion });
 
   function setEdit(next: string | null) {
     latestEdit.current = next;
     setEditState(next);
+  }
+
+  function dropEdit() {
+    setEdit(null);
+    onLengthChange?.(null);
   }
 
   useEffect(() => {
@@ -345,33 +350,52 @@ function ContextTextSection({
 
   const text = edit ?? saved;
   const readOnly = isSarDraftReadOnly(sar);
-  const isDirty = !readOnly && edit !== null && edit !== saved;
+  const isDirty = !readOnly && edit !== null;
   const disabled = readOnly || busy;
 
   function saveDraft(): Promise<boolean> {
     const next = latestEdit.current;
     if (readOnly || next === null) return Promise.resolve(true);
-    if (saveInFlight.current?.text === next) return saveInFlight.current.result;
-    // Back to the saved text while another one is being saved: it must be sent again.
-    if (next === saved && !saveInFlight.current) return Promise.resolve(true);
-    const result = sendDraft(next).finally(() => {
-      if (saveInFlight.current?.result === result) saveInFlight.current = null;
-    });
-    saveInFlight.current = { text: next, result };
-    return result;
-  }
-
-  async function sendDraft(next: string): Promise<boolean> {
-    const updated = await runAction(() => onSave(next));
-    if (!updated) return false;
-    if (latestEdit.current === next) {
-      setEdit(null);
-      onLengthChange?.(null);
+    const newest = savesInFlight.current.at(-1);
+    if (newest?.text === next) return newest.result;
+    if (next === saved && !newest) {
+      dropEdit();
+      clearSarFailedWrite(queryClient, sar.id, writeKey);
+      return Promise.resolve(true);
     }
-    return true;
+    // Back to the saved text: only needed if one of the saves it takes back has landed.
+    const takenBack = next === saved ? savesInFlight.current.map((save) => save.text) : null;
+    const save = { text: next, result: Promise.resolve(false) };
+    savesInFlight.current.push(save);
+    save.result = sendDraft(save, takenBack);
+    return save.result;
   }
 
-  useSarEditGuard(isDirty, { sarId: sar.id, flush: saveDraft, outsideFacts: true });
+  async function sendDraft(save: { text: string }, takenBack: string[] | null): Promise<boolean> {
+    let savedText = saved;
+    const updated = await runAction(() =>
+      onSave(save.text, (current) => {
+        savedText = current;
+        return takenBack !== null && (current === save.text || !takenBack.includes(current));
+      }),
+    );
+    const isNewest = savesInFlight.current.at(-1) === save;
+    savesInFlight.current = savesInFlight.current.filter((other) => other !== save);
+    if (isNewest && latestEdit.current === (updated ? save.text : savedText)) {
+      dropEdit();
+      if (!updated) clearSarFailedWrite(queryClient, sar.id, writeKey);
+    }
+    return Boolean(updated);
+  }
+
+  useSarEditGuard(isDirty, {
+    sarId: sar.id,
+    flush: saveDraft,
+    onDiscard: (discarded) => {
+      if (discarded.has(writeKey)) dropEdit();
+    },
+    outsideFacts: true,
+  });
 
   return (
     <div className="flex flex-col gap-sm" data-sar-context-section={dataSection}>
@@ -417,9 +441,13 @@ function ContextTextSection({
           maxLength={maxLength ?? undefined}
           onChange={(e) => {
             const next = e.target.value;
+            if (next === saved) clearSarFailedWrite(queryClient, sar.id, writeKey);
+            if (next === saved && savesInFlight.current.length === 0) {
+              dropEdit();
+              return;
+            }
             setEdit(next);
             onLengthChange?.(next.length);
-            if (next === saved) clearSarFailedWrite(queryClient, sar.id, writeKey);
           }}
           onBlur={() => void saveDraft()}
         />

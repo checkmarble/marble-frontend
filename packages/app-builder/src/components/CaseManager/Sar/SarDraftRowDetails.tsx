@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Button, cn, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { useSarDraft } from './SarDraftContext';
+import { sarConfidenceLabelKey } from './SarShared';
 
 export function ValueDetails({ value }: { value: SarValue }) {
   const { t } = useTranslation(['sar']);
@@ -16,7 +17,7 @@ export function ValueDetails({ value }: { value: SarValue }) {
       {value.confidence ? (
         <>
           <dt className="text-grey-secondary">{t('sar:draft.details.confidence')}</dt>
-          <dd>{t(confidenceKey[value.confidence])}</dd>
+          <dd>{t(sarConfidenceLabelKey[value.confidence])}</dd>
         </>
       ) : null}
       {value.justification ? (
@@ -163,12 +164,6 @@ function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string 
     </li>
   );
 }
-
-export const confidenceKey = {
-  high: 'sar:draft.confidence.high',
-  medium: 'sar:draft.confidence.medium',
-  low: 'sar:draft.confidence.low',
-} as const satisfies Record<NonNullable<SarValue['confidence']>, ParseKeys<['sar']>>;
 
 const originKey = {
   llm: 'sar:draft.origin.llm',

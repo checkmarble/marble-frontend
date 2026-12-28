@@ -23,6 +23,7 @@ import {
   useUpdateSarDocumentsMutation,
   useUploadSarCaseDocumentMutation,
 } from '@app-builder/queries/sar/documents';
+import { type SarExportResult } from '@app-builder/queries/sar/exports';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { isRedirect } from '@tanstack/react-router';
@@ -87,7 +88,13 @@ const DOCUMENT_SELECT_CLASS_NAME =
 
 type PendingLink = { caseFileId: string; fileName: string };
 
-export function SarDocumentsTab({ sar, onExported }: { sar: Sar; onExported?: () => void }) {
+export function SarDocumentsTab({
+  sar,
+  onExportResult,
+}: {
+  sar: Sar;
+  onExportResult: (result: SarExportResult) => void;
+}) {
   const { t } = useTranslation(['sar', 'common']);
   const runAction = useSarAction();
   const docsQuery = useSarDocumentsQuery(sar.id, { enabled: true });
@@ -244,7 +251,11 @@ export function SarDocumentsTab({ sar, onExported }: { sar: Sar; onExported?: ()
       </div>
 
       {data.exportInvalidated ? (
-        <SarRegenerateExportCallout sar={sar} message={t('sar:documents.export_invalidated')} onExported={onExported} />
+        <SarRegenerateExportCallout
+          sar={sar}
+          message={t('sar:documents.export_invalidated')}
+          onResult={onExportResult}
+        />
       ) : null}
 
       {uploadError ? (

@@ -2,6 +2,7 @@ import { Spinner } from '@app-builder/components/Spinner';
 import { type Sar, type SarExport } from '@app-builder/models/sar';
 import { type SarValueStatus } from '@app-builder/models/sar-draft';
 import { buildSarRecap, type SarRecapField, type SarRecapSection } from '@app-builder/models/sar-recap';
+import { type SarExportResult } from '@app-builder/queries/sar/exports';
 import { useSarExportSnapshotQuery } from '@app-builder/queries/sar/lifecycle';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { type ParseKeys } from 'i18next';
@@ -34,11 +35,11 @@ const provenanceColor = {
 export function SarExportRecap({
   sar,
   selected,
-  onExported,
+  onExportResult,
 }: {
   sar: Sar;
   selected: SarExport;
-  onExported?: () => void;
+  onExportResult: (result: SarExportResult) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
@@ -57,7 +58,7 @@ export function SarExportRecap({
         <SarRegenerateExportCallout
           sar={sar}
           message={t('sar:recap.later_edits', { exported: recap.version, current: sar.version })}
-          onExported={onExported}
+          onResult={onExportResult}
         />
       ) : null}
       <div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] gap-x-sm gap-y-md">

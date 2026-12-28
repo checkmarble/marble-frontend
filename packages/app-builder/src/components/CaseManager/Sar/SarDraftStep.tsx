@@ -3,23 +3,16 @@ import { IngestedObjectDetailModal } from '@app-builder/components/Data/Ingested
 import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
 import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
-import {
-  isSarGenerating,
-  isSarLocked,
-  type Sar,
-  type SarDraftTab,
-  type SarIssue,
-  type SarObjectRef,
-} from '@app-builder/models/sar';
+import { isSarGenerating, isSarLocked, type Sar, type SarDraftTab, type SarObjectRef } from '@app-builder/models/sar';
 import {
   buildSarDraft,
-  groupSarExportBlockers,
   isSarDraftReadOnly,
   isSarValueUnreviewed,
   type SarDraft,
   type SarDraftReviewField,
   type SarDraftSection,
   sarDraftReviewFields,
+  sarDraftToReviewPaths,
   sarPathContains,
 } from '@app-builder/models/sar-draft';
 import { type SarSchema, sarInputTextField } from '@app-builder/models/sar-schema';
@@ -31,10 +24,15 @@ import {
   useSarQuestionsQuery,
   useUpdateSarFieldsMutation,
 } from '@app-builder/queries/sar/draft';
-import { useCreateSarExportMutation } from '@app-builder/queries/sar/exports';
+import { type SarBlockedExport, useCreateSarExportMutation } from '@app-builder/queries/sar/exports';
 import { useStartSarReviewCheckMutation } from '@app-builder/queries/sar/generate';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
-import { dropFailedSarFieldWrites, dropFailedSarItemAdd, hasDirtySarFields } from '@app-builder/queries/sar/save-state';
+import {
+  dropFailedSarFieldWrites,
+  dropFailedSarItemAdd,
+  hasDirtySarFields,
+  isSarFieldWritePending,
+} from '@app-builder/queries/sar/save-state';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
 import { type SarFieldWrite } from '@app-builder/server/sar';
 import { useQueryClient } from '@tanstack/react-query';
@@ -48,7 +46,7 @@ import { SarCollapsible } from './SarCollapsible';
 import { type SarDraftActions, SarDraftContext, type SarDraftIssueFilter, sarDraftDomId } from './SarDraftContext';
 import { SarDraftNodeView } from './SarDraftNodes';
 import { DraftToolbar, SAR_DRAFT_FIND_ID } from './SarDraftToolbar';
-import { SarExportBlockedCard } from './SarExportBlockedCard';
+import { SarExportBlocked } from './SarExportBlockedCard';
 import { SarGenerationStatus } from './SarGenerationStatus';
 import { SarSaveStatusIndicator } from './SarSaveStatus';
 import { SarStructuredContext } from './SarStructuredContext';
@@ -86,6 +84,8 @@ type DraftStepProps = {
   onTabChange: (tab: SarDraftTab) => void;
   onBack: () => void;
   onExported: () => void;
+  exportBlocked: SarBlockedExport | null;
+  onExportBlockedChange: (blocked: SarBlockedExport | null) => void;
   onFixQuestion: (questionId: string) => void;
   onFocusField: (path: string) => void;
   toReviewOnly: boolean;
@@ -103,6 +103,8 @@ export function SarDraftStep({
   onTabChange,
   onBack,
   onExported,
+  exportBlocked,
+  onExportBlockedChange,
   onFixQuestion,
   onFocusField,
   toReviewOnly,
@@ -139,6 +141,8 @@ export function SarDraftStep({
       onTabChange={onTabChange}
       onBack={onBack}
       onExported={onExported}
+      exportBlocked={exportBlocked}
+      onExportBlockedChange={onExportBlockedChange}
       onFixQuestion={onFixQuestion}
       onFocusField={onFocusField}
       toReviewOnly={toReviewOnly}
@@ -159,6 +163,8 @@ function SarDraftStepReady({
   onTabChange,
   onBack,
   onExported,
+  exportBlocked,
+  onExportBlockedChange,
   onFixQuestion,
   onFocusField,
   toReviewOnly,
@@ -174,19 +180,11 @@ function SarDraftStepReady({
   const narrative = sarInputTextField(schema);
   const showContext = tab === 'context' && narrative !== null;
   const readOnly = isSarDraftReadOnly(sar);
-  const [exportBlocked, setExportBlocked] = useState<{ version: number; issues: SarIssue[] } | null>(null);
   const [localJump, setLocalJump] = useState<{ path: string; nonce: number } | null>(null);
-  const topRef = useRef<HTMLDivElement>(null);
-
-  // Each blocked attempt sets a new object, so a retry scrolls back up to the issues too.
-  useEffect(() => {
-    if (exportBlocked) topRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [exportBlocked]);
 
   const { aiAvailable } = useSarInputs();
   const startReviewCheck = useStartSarReviewCheckMutation(sar);
   const createExport = useCreateSarExportMutation(sar);
-  const questionsQuery = useSarQuestionsQuery(sar);
 
   const effectiveJump = pendingFieldJump ?? localJump;
 
@@ -239,10 +237,10 @@ function SarDraftStepReady({
       const result = await createExport.mutateAsync();
       if (!result) return;
       if (result.kind === 'blocked') {
-        setExportBlocked({ version: result.version, issues: result.issues });
+        onExportBlockedChange(result);
         return;
       }
-      setExportBlocked(null);
+      onExportBlockedChange(null);
       onExported();
     } catch (error) {
       if (isRedirect(error)) throw error;
@@ -264,24 +262,10 @@ function SarDraftStepReady({
     [isContextPath, onTabChange, tab],
   );
 
-  const blockerGroups = useMemo(
-    () =>
-      exportBlocked
-        ? groupSarExportBlockers({
-            draft,
-            schema,
-            sar,
-            refusalIssues: exportBlocked.version === sar.version ? exportBlocked.issues : [],
-            questions: questionsQuery.data ?? [],
-          })
-        : [],
-    [draft, exportBlocked, questionsQuery.data, sar, schema],
-  );
-
   return (
     <div data-sar-draft className="flex min-h-0 flex-1 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-y-contain">
-        <div ref={topRef} className="flex flex-col gap-md px-md pt-md">
+        <div className="flex flex-col gap-md px-md pt-md">
           {narrative ? (
             <Tabs
               variant="pills"
@@ -301,14 +285,13 @@ function SarDraftStepReady({
               onDismiss={() => onReviewJobChange(null)}
             />
           ) : null}
-          {exportBlocked ? (
-            <SarExportBlockedCard
-              groups={blockerGroups}
-              onFixField={handleFixField}
-              onFixQuestion={onFixQuestion}
-              onDismiss={() => setExportBlocked(null)}
-            />
-          ) : null}
+          <SarExportBlocked
+            sar={sar}
+            blocked={exportBlocked}
+            onFixField={handleFixField}
+            onFixQuestion={onFixQuestion}
+            onDismiss={() => onExportBlockedChange(null)}
+          />
         </div>
         <div hidden={showContext}>
           <SarDraftEditor
@@ -374,6 +357,20 @@ function SarDraftStepReady({
   );
 }
 
+/** Only grows while the filter is on, so that a field stays in place once edited or accepted. */
+function useReviewPaths(draft: SarDraft, enabled: boolean): ReadonlySet<string> | null {
+  const toReview = useMemo(() => sarDraftToReviewPaths(draft), [draft]);
+  const [listed, setListed] = useState<ReadonlySet<string> | null>(null);
+  if (!enabled) {
+    if (listed) setListed(null);
+    return null;
+  }
+  if (listed && [...toReview].every((path) => listed.has(path))) return listed;
+  const next = new Set([...(listed ?? []), ...toReview]);
+  setListed(next);
+  return next;
+}
+
 function SarDraftEditor({
   sar,
   schema,
@@ -412,7 +409,7 @@ function SarDraftEditor({
     () => client.getQueryData<SarDraftViewState>(viewKey(sar.id))?.activeField ?? null,
   );
   const [selectedFields, setSelectedFields] = useState<ReadonlySet<string>>(new Set());
-  // J and K go on from here when the active field leaves the list, as an accepted one under "To review".
+  // J and K go on from here when the active field leaves the list, as a fixed one under "Blocking".
   const lastIndex = useRef(0);
   const sarRef = useRef(sar);
   sarRef.current = sar;
@@ -421,7 +418,25 @@ function SarDraftEditor({
     client.setQueryData<SarDraftViewState>(viewKey(sar.id), { collapsed, activeField });
   }, [activeField, collapsed, client, sar.id]);
 
-  const updateFields = useUpdateSarFieldsMutation(sar);
+  const updateFields = useUpdateSarFieldsMutation(sar, {
+    onSaved: (fields, before) => {
+      const valueBefore = (path: string) => before.values[path]?.value ?? '';
+      if (fields.every(({ path, value }) => valueBefore(path) === value)) return;
+      const previous = fields
+        .filter(({ path }) => !path.includes('[+'))
+        .flatMap(({ path }) => {
+          const precision = rowsByPath.get(path)?.precision;
+          return precision ? [path, precision.path] : [path];
+        })
+        .map((path) => [path, valueBefore(path)] as const);
+      setHistory((h) => new Map([...h, ...previous]));
+    },
+  });
+  const forgetHistory = (paths: string[]) =>
+    setHistory((h) => new Map([...h].filter(([path]) => !paths.includes(path))));
+  const undoFields = useUpdateSarFieldsMutation(sar, {
+    onSaved: (fields) => forgetHistory(fields.map((field) => field.path)),
+  });
   const markReviewed = useMarkSarReviewedMutation(sar);
   const addSarItem = useAddSarItemMutation(sar);
   const removeSarItem = useRemoveSarItemMutation(sar);
@@ -433,6 +448,7 @@ function SarDraftEditor({
   );
 
   const allFields = useMemo(() => sarDraftReviewFields(draft), [draft]);
+  const reviewPaths = useReviewPaths(draft, toReviewOnly);
   const rowsByPath = useMemo(() => new Map(draft.rows.map((row) => [row.path, row])), [draft]);
   const fieldIssuesByPath = useMemo(() => collectFieldIssues(draft), [draft]);
   const findItems = useMemo(() => buildDraftFindItems(draft, schema), [draft, schema]);
@@ -489,13 +505,13 @@ function SarDraftEditor({
     (path: string) => {
       const target = resolveDraftJumpTarget(allFields, schema, path);
       const targetIssues = fieldIssuesByPath.get(target.fieldPath) ?? [];
-      if (toReviewOnly && !target.field?.toReview) onToReviewOnlyChange(false);
+      if (reviewPaths && !(target.field && reviewPaths.has(target.field.path))) onToReviewOnlyChange(false);
       if (issueFilter !== 'all' && !matchesFieldIssueFilter(targetIssues, issueFilter)) setIssueFilter('all');
       openAncestors(target.fieldPath);
       if (target.field) setActiveField(target.field.path);
       setPendingFocus({ path: target.fieldPath, controlId: target.controlId, mode: 'jump' });
     },
-    [allFields, fieldIssuesByPath, issueFilter, onToReviewOnlyChange, openAncestors, schema, toReviewOnly],
+    [allFields, fieldIssuesByPath, issueFilter, onToReviewOnlyChange, openAncestors, reviewPaths, schema],
   );
 
   useEffect(() => {
@@ -584,20 +600,17 @@ function SarDraftEditor({
   };
 
   async function write(writes: SarFieldWrite[]): Promise<boolean> {
-    if (writes.length === 0) return true;
-    let latest = sarRef.current;
     for (const chunk of chunked(writes, SAR_DRAFT_WRITE_CHUNK_SIZE)) {
-      const previous = chunk.map((w) => [w.path, latest.values[w.path]?.value ?? ''] as const);
-      const updated = await orToast(updateFields.mutateAsync(chunk));
-      if (!updated) return false;
-      latest = updated;
-      setHistory((h) => new Map([...h, ...previous.filter(([path]) => !path.includes('[+'))]));
+      if (!(await orToast(updateFields.mutateAsync(chunk)))) return false;
     }
     return true;
   }
 
   // The cache, not the last render: a removal or write may have landed since.
   const latestSar = () => client.getQueryData<Sar>(sarQueryKey(sar.id)) ?? sarRef.current;
+
+  const isSaved = (path: string, value: string) =>
+    (latestSar().values[path]?.value ?? '') === value && !isSarFieldWritePending(client, sar.id, path);
 
   function withPrecisions(paths: string[], highOnly: boolean): string[] {
     const all = new Set(paths);
@@ -657,10 +670,10 @@ function SarDraftEditor({
   const fields = useMemo(
     () =>
       allFields.filter((field) => {
-        if (toReviewOnly && !field.toReview) return false;
+        if (reviewPaths && !reviewPaths.has(field.path)) return false;
         return matchesFieldIssueFilter(fieldIssuesByPath.get(field.path) ?? [], issueFilter);
       }),
-    [allFields, fieldIssuesByPath, issueFilter, toReviewOnly],
+    [allFields, fieldIssuesByPath, issueFilter, reviewPaths],
   );
   const activeIndex = fields.findIndex((f) => f.path === activeField);
   if (activeIndex >= 0) lastIndex.current = activeIndex;
@@ -684,32 +697,28 @@ function SarDraftEditor({
     schema,
     sar,
     readOnly,
-    toReviewOnly,
+    reviewPaths,
     issueFilter,
     history,
     resetCounts,
+    isSaved,
     write,
     accept: (paths) => accept(paths),
     reject: async (paths) => {
       if (paths.length === 0) return true;
       const clears = orphanedPrecisionClears(paths);
-      const ok = await write([...paths.map((path) => ({ path, value: '' })), ...clears]);
-      if (ok) bumpResetCounts([...paths, ...clears.map((clear) => clear.path)]);
-      return ok;
+      bumpResetCounts([...paths, ...clears.map((clear) => clear.path)]);
+      return write([...paths.map((path) => ({ path, value: '' })), ...clears]);
     },
     undo: async (paths) => {
       const writes = paths.flatMap((path) => {
         const value = history.get(path);
-        return value === undefined ? [] : [{ path, value }];
+        return value === undefined || isSaved(path, value) ? [] : [{ path, value }];
       });
-      if (writes.length === 0) return true;
-      for (const chunk of chunked(writes, SAR_DRAFT_WRITE_CHUNK_SIZE)) {
-        const updated = await orToast(updateFields.mutateAsync(chunk));
-        if (!updated) return false;
-        const undone = new Set(chunk.map((item) => item.path));
-        setHistory((h) => new Map([...h].filter(([path]) => !undone.has(path))));
-        bumpResetCounts([...undone]);
-      }
+      // Before the write: an edit made while it is saving is newer, and must stay.
+      bumpResetCounts(paths);
+      if (writes.length > 0 && !(await orToast(undoFields.mutateAsync(writes)))) return false;
+      forgetHistory(paths);
       return true;
     },
     addItem: async (container) => {

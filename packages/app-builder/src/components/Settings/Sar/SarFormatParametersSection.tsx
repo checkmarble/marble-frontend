@@ -2,7 +2,7 @@ import { SarFieldInput } from '@app-builder/components/CaseManager/Sar/SarFieldI
 import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type SarFormatParameters, type SarIssue } from '@app-builder/models/sar';
-import { type SarSchema, sarFormatParameterSections } from '@app-builder/models/sar-schema';
+import { type SarSchema, sarAlwaysRequiredSettings, sarFormatParameterSections } from '@app-builder/models/sar-schema';
 import { useSarFormatParametersQuery } from '@app-builder/queries/sar/format-parameters';
 import { isSarRefusal, sarRefusalMessageKey } from '@app-builder/queries/sar/sar-write';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
@@ -51,6 +51,7 @@ function FormatParametersForm({
   const update = useUpdateSarFormatParametersMutation(family);
   const sections = sarFormatParameterSections(schema);
   const fields = sections.flatMap((section) => section.fields);
+  const alwaysRequired = sarAlwaysRequiredSettings(schema.sections);
 
   // Templates contain dots, which TanStack Form reads as nested paths: values are kept in `fields` order.
   const form = useForm({
@@ -63,9 +64,6 @@ function FormatParametersForm({
     },
     onSubmit: async ({ value }) => {
       const edited = Object.fromEntries(fields.map((field, i) => [field.template, value.values[i] ?? '']));
-      const clearedRequired = fields.some(
-        (field) => field.required && !isBlank(settings.values[field.template]) && isBlank(edited[field.template]),
-      );
       try {
         const result = await update.mutateAsync(
           Object.fromEntries(Object.entries({ ...settings.values, ...edited }).filter(([, v]) => !isBlank(v))),
@@ -79,6 +77,7 @@ function FormatParametersForm({
         setRefusedIssues([]);
         form.reset(value);
         // Incomplete settings are stored, and the response lists the cleared field as missing.
+        const clearedRequired = result.formatParameters.missing.some((path) => !isBlank(settings.values[path]));
         if (!clearedRequired) toast.success(t('common:success.save'));
       } catch {
         toast.error(t('common:errors.unknown'));
@@ -116,7 +115,7 @@ function FormatParametersForm({
                   const missing =
                     isBlank(field.state.value) &&
                     (settings.missing.includes(schemaField.template) ||
-                      (schemaField.required && field.state.meta.isBlurred));
+                      (alwaysRequired.includes(schemaField) && field.state.meta.isBlurred));
                   const invalid = settings.invalid.includes(schemaField.template) || issues.length > 0;
                   return (
                     // Code list inputs have no blur of their own: catch it from the wrapper.

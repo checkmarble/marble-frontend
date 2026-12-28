@@ -1,6 +1,5 @@
 import { type SarIssue, type SarValue, sarFormatFamily } from '@app-builder/models/sar';
 import {
-  hasSarDraftToReview,
   isSarValueUnreviewed,
   type SarDraftField,
   type SarDraftItem,
@@ -9,7 +8,6 @@ import {
   type SarDraftRow,
   type SarValueStatus,
   sarComputedSourcesOf,
-  sarItemHasToReview,
   sarItemLabel,
   sarPathFromTemplate,
   sarValueStatus,
@@ -22,38 +20,41 @@ import { Button, cn, Separator, Tag, type TagProps, Typo } from 'ui-design-syste
 import { Icon } from 'ui-icons';
 import { SarCollapsible, useSarStickyScrollMargin } from './SarCollapsible';
 import { type SarDraftIssueFilter, sarDraftDomId, sarDraftInputDomId, useSarDraft } from './SarDraftContext';
-import { confidenceKey, IssueList, TodoList, ValueDetails } from './SarDraftRowDetails';
+import { IssueList, TodoList, ValueDetails } from './SarDraftRowDetails';
 import { AcceptRejectButtons, PrecisionInput, RowEditor } from './SarDraftRowEditor';
 import { SarMultiCodeInput } from './SarFieldInput';
+import { sarConfidenceLabelKey } from './SarShared';
 import { matchesFieldIssueFilter } from './sarDraftReview';
 import { useSarEditGuard } from './useSarEditGuard';
 
-function rowMatchesFilter(row: SarDraftRow, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
-  if (toReviewOnly && !row.toReview) return false;
+type ReviewPaths = ReadonlySet<string> | null;
+
+function rowMatchesFilter(row: SarDraftRow, reviewPaths: ReviewPaths, issueFilter: SarDraftIssueFilter): boolean {
+  if (reviewPaths && !reviewPaths.has(row.path)) return false;
   return matchesFieldIssueFilter(row.issues, issueFilter);
 }
 
-function itemMatchesFilter(item: SarDraftItem, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
-  if (toReviewOnly && !sarItemHasToReview(item)) return false;
+function itemMatchesFilter(item: SarDraftItem, reviewPaths: ReviewPaths, issueFilter: SarDraftIssueFilter): boolean {
+  if (reviewPaths && !reviewPaths.has(item.path)) return false;
   if (issueFilter === 'all') return true;
   return (
     matchesFieldIssueFilter(item.issues, issueFilter) ||
-    item.children.some((child) => nodeMatchesFilter(child, toReviewOnly, issueFilter))
+    item.children.some((child) => nodeMatchesFilter(child, reviewPaths, issueFilter))
   );
 }
 
-function nodeMatchesFilter(node: SarDraftNode, toReviewOnly: boolean, issueFilter: SarDraftIssueFilter): boolean {
-  if (toReviewOnly && !hasSarDraftToReview(node)) return false;
+function nodeMatchesFilter(node: SarDraftNode, reviewPaths: ReviewPaths, issueFilter: SarDraftIssueFilter): boolean {
+  if (reviewPaths && !reviewPaths.has(node.path)) return false;
   if (issueFilter === 'all') return true;
   if (matchesFieldIssueFilter(node.issues, issueFilter)) return true;
   if (node.kind === 'field') return node.rows.some((row) => matchesFieldIssueFilter(row.issues, issueFilter));
-  if (node.kind === 'group') return node.children.some((child) => nodeMatchesFilter(child, toReviewOnly, issueFilter));
-  return node.items.some((item) => itemMatchesFilter(item, toReviewOnly, issueFilter));
+  if (node.kind === 'group') return node.children.some((child) => nodeMatchesFilter(child, reviewPaths, issueFilter));
+  return node.items.some((item) => itemMatchesFilter(item, reviewPaths, issueFilter));
 }
 
 export function SarDraftNodeView({ node, depth }: { node: SarDraftNode; depth: number }) {
-  const { toReviewOnly, issueFilter, collapsed, setNodeOpen } = useSarDraft();
-  if (!nodeMatchesFilter(node, toReviewOnly, issueFilter)) return null;
+  const { reviewPaths, issueFilter, collapsed, setNodeOpen } = useSarDraft();
+  if (!nodeMatchesFilter(node, reviewPaths, issueFilter)) return null;
   if (node.kind === 'field') return <SarDraftFieldView node={node} />;
   if (node.kind === 'list') return <SarDraftListView node={node} depth={depth} />;
   if (depth === 0) {
@@ -84,10 +85,10 @@ export function SarDraftNodeView({ node, depth }: { node: SarDraftNode; depth: n
 
 function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }) {
   const { t } = useTranslation(['sar']);
-  const { readOnly, toReviewOnly, issueFilter, collapsed, setNodeOpen, addItem } = useSarDraft();
+  const { readOnly, reviewPaths, issueFilter, collapsed, setNodeOpen, addItem } = useSarDraft();
   const { group } = node;
   const canAdd = group.itemsEditable && !readOnly && (group.maxItems === null || node.items.length < group.maxItems);
-  const items = node.items.filter((item) => itemMatchesFilter(item, toReviewOnly, issueFilter));
+  const items = node.items.filter((item) => itemMatchesFilter(item, reviewPaths, issueFilter));
 
   return (
     <SarCollapsible
@@ -206,14 +207,14 @@ function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: Sar
 
 function SarDraftFieldView({ node }: { node: SarDraftField }) {
   const { t } = useTranslation(['sar']);
-  const { readOnly, toReviewOnly, issueFilter, addItem } = useSarDraft();
+  const { readOnly, reviewPaths, issueFilter, addItem } = useSarDraft();
   const { field } = node;
   if (!field.repeatable) {
     const [row] = node.rows;
     return row ? <SarDraftRowView row={row} /> : null;
   }
   if (field.codeList) return <SarMultiCodeFieldView node={node} codeList={field.codeList} />;
-  const rows = node.rows.filter((row) => rowMatchesFilter(row, toReviewOnly, issueFilter));
+  const rows = node.rows.filter((row) => rowMatchesFilter(row, reviewPaths, issueFilter));
   const canAdd = field.editable && !readOnly && (field.maxItems === null || node.rows.length < field.maxItems);
   return (
     <div id={sarDraftDomId(node.path)} className="flex flex-col gap-xs">
@@ -356,7 +357,12 @@ function SarMultiCodeFieldView({ node, codeList }: { node: SarDraftField; codeLi
     setPendingOtherCodes(activePendingOtherCodes);
   }
 
-  useSarEditGuard(activePendingOtherCodes.length > 0);
+  useSarEditGuard(activePendingOtherCodes.length > 0, {
+    // Staged codes are only ever sent along with their precision.
+    onDiscard: (discarded) => {
+      if (precision && discarded.has(precision.path)) setPendingOtherCodes([]);
+    },
+  });
 
   const displayValues = [...filledValues, ...activePendingOtherCodes];
   const needsPrecision = precision !== null && displayValues.some((code) => codeList.otherCodes.includes(code));
@@ -580,7 +586,7 @@ function StatusTag({ status, value }: { status: SarValueStatus; value: SarValue 
     return (
       <Tag color="purple" size="small">
         {value?.confidence
-          ? t('sar:draft.status.case_agent_confidence', { confidence: t(confidenceKey[value.confidence]) })
+          ? t('sar:draft.status.case_agent_confidence', { confidence: t(sarConfidenceLabelKey[value.confidence]) })
           : t('sar:draft.status.case_agent')}
       </Tag>
     );

@@ -2,7 +2,6 @@ import { type AppConfig } from '@app-builder/models/app-config';
 import { type FeatureFlags } from '@app-builder/models/feature-flags';
 import { type Inbox } from '@app-builder/models/inbox';
 import { type CurrentUser } from '@app-builder/models/user';
-import { canEditSarSettings } from '@app-builder/services/navigation-access';
 import {
   canAccessInboxesSettings,
   canEditAnalyticsFilters,
@@ -85,7 +84,7 @@ export function getSettingsAccess(
       items: [
         { key: 'inboxes', to: '/settings/inboxes', allowed: canAccessInboxesSettings(user, inboxes) },
         { key: 'tags', to: '/settings/tags', allowed: canManageTags(user) },
-        { key: 'sar', to: '/settings/sar', allowed: canEditSarSettings(user, featureFlags) },
+        { key: 'sar', to: '/settings/sar', allowed: canUpdateOrganization(user) && featureFlags.SAR_GENERATION },
       ],
     },
     {

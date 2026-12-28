@@ -359,12 +359,33 @@ function containerFlagCount(node: SarDraftNode): number {
   );
 }
 
-export function hasSarDraftToReview(node: SarDraftNode): boolean {
+function hasSarDraftToReview(node: SarDraftNode): boolean {
   return rowsOf(node).some((r) => r.toReview) || containerFlagCount(node) > 0;
 }
 
-export function sarItemHasToReview(item: SarDraftItem): boolean {
+function sarItemHasToReview(item: SarDraftItem): boolean {
   return item.issues.length > 0 || item.todos.length > 0 || item.children.some(hasSarDraftToReview);
+}
+
+export function sarDraftToReviewPaths(draft: SarDraft): Set<string> {
+  const paths = new Set<string>();
+  const visit = (node: SarDraftNode) => {
+    if (!hasSarDraftToReview(node)) return;
+    paths.add(node.path);
+    if (node.kind === 'field') {
+      for (const row of node.rows) if (row.toReview) paths.add(row.path);
+    } else if (node.kind === 'group') {
+      node.children.forEach(visit);
+    } else {
+      for (const item of node.items) {
+        if (!sarItemHasToReview(item)) continue;
+        paths.add(item.path);
+        item.children.forEach(visit);
+      }
+    }
+  };
+  for (const section of draft.sections) visit(section.node);
+  return paths;
 }
 
 /** While a generation or re-check job runs, Draft & edit is read-only. */
@@ -536,15 +557,16 @@ export function groupSarExportBlockers({
     return section ? { key: section.node.path, label: section.label } : { key: '__other__', label: null };
   };
 
-  // The export refusal repeats each open blocking Question as a `question_open` issue.
-  const openQuestionTexts = new Set([
-    ...questions.filter((q) => q.status === 'open' && q.blocking).map((q) => q.text),
+  // The export refusal repeats each open blocking Question as a `question_open` issue, stale once it is closed.
+  const listedQuestionTexts = new Set([
+    ...questions.filter((q) => q.status !== 'open' || q.blocking).map((q) => q.text),
     ...sar.todos.filter((todo) => todo.questionId !== null && todo.severity === 'blocking').map((todo) => todo.message),
   ]);
   const seenIssues = new Set<string>();
   const blockingIssues = [...sar.issues, ...refusalIssues].filter(
     (issue) =>
-      issue.severity === 'blocking' && !(issue.code === SAR_QUESTION_OPEN_CODE && openQuestionTexts.has(issue.message)),
+      issue.severity === 'blocking' &&
+      !(issue.code === SAR_QUESTION_OPEN_CODE && listedQuestionTexts.has(issue.message)),
   );
   for (const issue of blockingIssues) {
     const dedupeKey = `${issue.path}/${issue.code}/${issue.message}`;
