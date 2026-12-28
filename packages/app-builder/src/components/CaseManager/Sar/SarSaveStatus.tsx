@@ -2,6 +2,7 @@ import { isSarLocked, type Sar } from '@app-builder/models/sar';
 import { sarQueryKey } from '@app-builder/queries/sar/sar';
 import {
   clearAllSarFailedWrites,
+  discardFailedSarWrites,
   flushPendingSarWrites,
   hasUnsavedSarChanges,
   retryFailedSarWrites,
@@ -150,7 +151,7 @@ export function SarSaveStatusIndicator({ sarId, readOnly }: { sarId: string; rea
               appearance="link"
               size="small"
               onClick={() => {
-                clearAllSarFailedWrites(queryClient, sarId);
+                discardFailedSarWrites(queryClient, sarId);
                 void queryClient.invalidateQueries({ queryKey: sarQueryKey(sarId) });
               }}
             >

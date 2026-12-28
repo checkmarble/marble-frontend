@@ -132,7 +132,7 @@ describe('sarDraftFieldPosition', () => {
 });
 
 describe('groupSarExportBlockers with an export refusal', () => {
-  it('lists an open blocking Question once, not again as its question_open refusal issue', () => {
+  it('lists an open blocking Question once, and a closed one not at all, whatever the refusal says', () => {
     const sar = { ...adaptSar(draftDto), issues: [], todos: [] };
     const draft = buildSarDraft(tracfinSchema, sar);
     const path = 'personnes.pp[pp-1].etatCivil.lieuNaissance';
@@ -143,6 +143,7 @@ describe('groupSarExportBlockers with an export refusal', () => {
       refusalIssues: [
         { path, code: 'question_open', severity: 'blocking', message: 'Confirm place of birth', params: {} },
         { path, code: 'question_open', severity: 'blocking', message: 'Unknown to the panel', params: {} },
+        { path, code: 'question_open', severity: 'blocking', message: 'Keep this person?', params: {} },
       ],
       questions: [
         {
@@ -155,6 +156,16 @@ describe('groupSarExportBlockers with an export refusal', () => {
           text: 'Confirm place of birth',
           options: [],
         },
+        {
+          id: 'q-closed',
+          kind: 'question',
+          status: 'resolved',
+          blocking: true,
+          severity: 'blocking',
+          paths: [path],
+          text: 'Keep this person?',
+          options: [],
+        },
       ],
     }).flatMap((group) => group.blockers);
     expect(blockers.map((b) => [b.kind, b.message])).toEqual([
@@ -164,7 +175,7 @@ describe('groupSarExportBlockers with an export refusal', () => {
   });
 });
 
-describe('SAR declaration contract', () => {
+describe('SAR contract', () => {
   const dto = draftDto;
 
   it('counts a value the analyst confirmed as human', () => {

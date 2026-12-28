@@ -3,7 +3,12 @@ import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { isSarLocked, type Sar, type SarExport, sarFilingBlockers, sarFormatFamily } from '@app-builder/models/sar';
 import { formatDocumentSize } from '@app-builder/models/sar-documents';
-import { sarExportDownloadUrl, useSarExportContentQuery } from '@app-builder/queries/sar/exports';
+import {
+  type SarBlockedExport,
+  type SarExportResult,
+  sarExportDownloadUrl,
+  useSarExportContentQuery,
+} from '@app-builder/queries/sar/exports';
 import { canDraftSarComplement, sarComingSoon, useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -13,6 +18,7 @@ import { Button, cn, Tabs, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarCollapsible } from './SarCollapsible';
 import { SarDocumentsTab } from './SarDocumentsTab';
+import { SarExportBlocked } from './SarExportBlockedCard';
 import { SarExportRecap } from './SarExportRecap';
 import { SarFileAction, SarFiledArtifacts, sarFilingBlockerKey } from './SarFiling';
 import { SarDraftComplementAction } from './SarLifecycle';
@@ -22,7 +28,10 @@ import { SarXsdCheckPanel, SarXsdCheckSummary } from './SarXsdCheck';
 type SarReviewStepProps = {
   sar: Sar;
   onBack: () => void;
-  onFixPath?: (path: string) => void;
+  onFixPath: (path: string) => void;
+  onFixQuestion: (questionId: string) => void;
+  exportBlocked: SarBlockedExport | null;
+  onExportBlockedChange: (blocked: SarBlockedExport | null) => void;
   hasCurrentSar?: boolean;
   onComplementCreated?: (created: Sar) => void;
   panelActionRequest?: number;
@@ -43,6 +52,9 @@ export function SarReviewStep({
   sar,
   onBack,
   onFixPath,
+  onFixQuestion,
+  exportBlocked,
+  onExportBlockedChange,
   hasCurrentSar = false,
   onComplementCreated,
   panelActionRequest = 0,
@@ -105,7 +117,10 @@ export function SarReviewStep({
   }, [canFile, exporting, latest, latestFilingBlocked, panelActionRequest]);
 
   const showTabs = showRecap || showDocuments;
-  const resetSelectedExport = () => setSelectedExportId(null);
+  const handleExportResult = (result: SarExportResult) => {
+    onExportBlockedChange(result.kind === 'blocked' ? result : null);
+    if (result.kind === 'exported') setSelectedExportId(null);
+  };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -117,6 +132,13 @@ export function SarReviewStep({
               {t('sar:export.in_progress')}
             </Callout>
           ) : null}
+          <SarExportBlocked
+            sar={sar}
+            blocked={exportBlocked}
+            onFixField={onFixPath}
+            onFixQuestion={onFixQuestion}
+            onDismiss={() => onExportBlockedChange(null)}
+          />
           {capabilities.manualFiling ? (
             <SarFiledArtifacts
               sar={sar}
@@ -169,7 +191,7 @@ export function SarReviewStep({
                 </Tabs>
               ) : null}
               {view === 'report' && showRecap ? (
-                <SarExportRecap sar={sar} selected={activeExport} onExported={resetSelectedExport} />
+                <SarExportRecap sar={sar} selected={activeExport} onExportResult={handleExportResult} />
               ) : view === 'documents' && showDocuments ? null : (
                 <SarDownloadView
                   sar={sar}
@@ -178,13 +200,13 @@ export function SarReviewStep({
                   historical={historical}
                   documentsInvalidated={documentsInvalidated}
                   onSelectExport={setSelectedExportId}
-                  onExported={resetSelectedExport}
+                  onExportResult={handleExportResult}
                 />
               )}
               {/* Kept mounted while hidden: its unsaved metadata survives a tab switch and stays in the save guard. */}
               {showDocuments ? (
                 <div hidden={view !== 'documents'}>
-                  <SarDocumentsTab sar={sar} onExported={resetSelectedExport} />
+                  <SarDocumentsTab sar={sar} onExportResult={handleExportResult} />
                 </div>
               ) : null}
             </>
@@ -260,7 +282,7 @@ function SarDownloadView({
   historical,
   documentsInvalidated,
   onSelectExport,
-  onExported,
+  onExportResult,
 }: {
   sar: Sar;
   exports: SarExport[];
@@ -268,7 +290,7 @@ function SarDownloadView({
   historical: boolean;
   documentsInvalidated: boolean;
   onSelectExport: (id: string) => void;
-  onExported: () => void;
+  onExportResult: (result: SarExportResult) => void;
 }) {
   const { t } = useTranslation(['sar', 'common']);
   const formatDateTime = useFormatDateTime();
@@ -301,11 +323,15 @@ function SarDownloadView({
         <SarRegenerateExportCallout
           sar={sar}
           message={t('sar:review.outdated', { exported: activeExport.version, current: sar.version })}
-          onExported={onExported}
+          onResult={onExportResult}
         />
       ) : null}
       {documentsInvalidated ? (
-        <SarRegenerateExportCallout sar={sar} message={t('sar:documents.export_invalidated')} onExported={onExported} />
+        <SarRegenerateExportCallout
+          sar={sar}
+          message={t('sar:documents.export_invalidated')}
+          onResult={onExportResult}
+        />
       ) : null}
       <SarCollapsible
         variant="default"

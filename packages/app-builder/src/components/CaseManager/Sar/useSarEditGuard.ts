@@ -8,6 +8,7 @@ const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffec
 type SarEditGuardOptions = {
   sarId?: string;
   flush?: () => Promise<SarEditorFlushResult>;
+  onDiscard?: (discarded: ReadonlySet<string>) => void;
   outsideFacts?: boolean;
 };
 
@@ -23,6 +24,8 @@ export function useSarEditGuard(dirty: boolean, options?: SarEditGuardOptions): 
 
   const flushRef = useRef(options?.flush);
   flushRef.current = options?.flush;
+  const onDiscardRef = useRef(options?.onDiscard);
+  onDiscardRef.current = options?.onDiscard;
   const hasFlush = options?.flush !== undefined;
   const outsideFacts = options?.outsideFacts ?? false;
 
@@ -33,6 +36,7 @@ export function useSarEditGuard(dirty: boolean, options?: SarEditGuardOptions): 
       id: editorId,
       dirty,
       flush: hasFlush ? () => flushRef.current?.() ?? Promise.resolve(true) : undefined,
+      onDiscard: (discarded) => onDiscardRef.current?.(discarded),
       outsideFacts,
     });
   }, [dirty, editorId, hasFlush, outsideFacts, queryClient, sarId]);

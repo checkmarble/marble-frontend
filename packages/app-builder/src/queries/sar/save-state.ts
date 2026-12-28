@@ -1,5 +1,6 @@
 import { isSarLocked, type Sar } from '@app-builder/models/sar';
-import { type QueryClient, useQueryClient } from '@tanstack/react-query';
+import { type SarFieldWrite } from '@app-builder/server/sar';
+import { type MutationFilters, type QueryClient, useIsMutating, useQueryClient } from '@tanstack/react-query';
 import { isRedirect } from '@tanstack/react-router';
 import { useCallback, useSyncExternalStore } from 'react';
 import { sarQueryKey } from './sar';
@@ -39,6 +40,8 @@ type RegisteredEditor = {
   id: string;
   dirty: boolean;
   flush?: () => Promise<SarEditorFlushResult>;
+  /** `discarded` holds the paths of field writes and the keys of any other write. */
+  onDiscard?: (discarded: ReadonlySet<string>) => void;
   /** Mounted outside the Facts tree, so filtering or collapsing Facts cannot unmount it. */
   outsideFacts?: boolean;
 };
@@ -260,6 +263,15 @@ function fieldPathsOf(key: string): string[] | null {
   return key.startsWith(FIELDS_WRITE_PREFIX) ? key.slice(FIELDS_WRITE_PREFIX.length).split(',') : null;
 }
 
+export function discardFailedSarWrites(queryClient: QueryClient, sarId: string): void {
+  const channel = peekChannel(queryClient, sarId);
+  if (!channel) return;
+  const discarded = new Set([...channel.failedWrites.keys()].flatMap((key) => fieldPathsOf(key) ?? [key]));
+  channel.failedWrites.clear();
+  for (const editor of channel.editors.values()) editor.onDiscard?.(discarded);
+  emit(channel);
+}
+
 const IGNORE_ISSUES_WRITE_PREFIX = 'ignore-issues:';
 
 export function sarIgnoreIssuesWriteKey(issues: readonly { path: string; code: string }[]): string {
@@ -320,11 +332,35 @@ export function dropFailedSarFieldWrites(queryClient: QueryClient, sarId: string
 }
 
 /** Runs a retry in the draft write scope, so no new edit is sent with the same version meanwhile. */
-export function runInSarDraftScope<T>(queryClient: QueryClient, sarId: string, run: () => Promise<T>): Promise<T> {
+export function runInSarDraftScope<T>(
+  queryClient: QueryClient,
+  sarId: string,
+  run: () => Promise<T>,
+  fields?: readonly SarFieldWrite[],
+): Promise<T> {
   return queryClient
     .getMutationCache()
-    .build(queryClient, { scope: { id: sarDraftWriteScopeId(sarId) }, mutationFn: run })
-    .execute(undefined);
+    .build(queryClient, {
+      scope: { id: sarDraftWriteScopeId(sarId) },
+      mutationFn: (_fields: readonly SarFieldWrite[] | undefined) => run(),
+    })
+    .execute(fields);
+}
+
+function sarFieldWrites(sarId: string, path: string): MutationFilters {
+  const scopeId = sarDraftWriteScopeId(sarId);
+  return {
+    predicate: ({ options, state: { variables } }) =>
+      options.scope?.id === scopeId && Array.isArray(variables) && variables.some((write) => write?.path === path),
+  };
+}
+
+export function isSarFieldWritePending(queryClient: QueryClient, sarId: string, path: string): boolean {
+  return queryClient.isMutating(sarFieldWrites(sarId, path)) > 0;
+}
+
+export function useSarFieldWritePending(sarId: string, path: string): boolean {
+  return useIsMutating(sarFieldWrites(sarId, path)) > 0;
 }
 
 /**

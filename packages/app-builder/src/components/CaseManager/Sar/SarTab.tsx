@@ -12,6 +12,7 @@ import {
 } from '@app-builder/models/sar';
 import { useCaseSarsQuery } from '@app-builder/queries/sar/case-sars';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
+import { type SarBlockedExport } from '@app-builder/queries/sar/exports';
 import { useTrackSarJob } from '@app-builder/queries/sar/job';
 import { useSarQuery } from '@app-builder/queries/sar/sar';
 import { SarCaseChangeContext } from '@app-builder/queries/sar/sar-write';
@@ -195,6 +196,7 @@ function SarWorkspace({
   const [focusedQuestion, setFocusedQuestion] = useState<{ id: string; nonce: number } | null>(null);
   const [focusedFieldPath, setFocusedFieldPath] = useState<string | null>(null);
   const { jobId, activeJobId, reviewResultReady, setReviewJobId } = useTrackSarJob(sarQuery.data);
+  const [exportBlocked, setExportBlocked] = useState<SarBlockedExport | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [panelActionRequest, setPanelActionRequest] = useState(0);
   // Kept here so the filter survives a step change.
@@ -335,6 +337,8 @@ function SarWorkspace({
                   onTabChange={(tab) => onSearchChange({ step: 'draft', tab })}
                   onBack={() => onSearchChange(place('inputs'))}
                   onExported={() => onSearchChange({ step: 'review' })}
+                  exportBlocked={exportBlocked}
+                  onExportBlockedChange={setExportBlocked}
                   onFixQuestion={handleFixQuestion}
                   onFocusField={setFocusedFieldPath}
                   toReviewOnly={toReviewOnly}
@@ -351,6 +355,9 @@ function SarWorkspace({
                   sar={sar}
                   onBack={() => onSearchChange(place('draft'))}
                   onFixPath={handleJumpToField}
+                  onFixQuestion={handleFixQuestion}
+                  exportBlocked={exportBlocked}
+                  onExportBlockedChange={setExportBlocked}
                   hasCurrentSar={hasCurrentSar}
                   onComplementCreated={onComplementCreated}
                   panelActionRequest={panelActionRequest}

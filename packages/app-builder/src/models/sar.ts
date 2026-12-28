@@ -60,6 +60,7 @@ export function sarFormatFamily(formatKey: string): string {
 }
 
 type SarIssueSeverity = SarIssueDto['severity'];
+export const sarIssueSeverities = exhaustiveUnionList<SarIssueSeverity>()(['blocking', 'warning']);
 
 export type SarIssue = {
   path: string;
@@ -514,7 +515,7 @@ export function sarComplementReceiptReference(
 }
 
 /** Not a string compare: offsets vary, and Go trims trailing zeros, so `09:00:00.5Z` sorts before `09:00:00Z`. */
-function byCreatedAtDesc(a: Pick<SarSummary, 'createdAt'>, b: Pick<SarSummary, 'createdAt'>): number {
+export function byCreatedAtDesc(a: { createdAt: string }, b: { createdAt: string }): number {
   return Date.parse(b.createdAt) - Date.parse(a.createdAt);
 }
 

@@ -4,6 +4,8 @@ import {
   sarItemLabel,
   sarRefSelectOptions,
 } from '@app-builder/models/sar-draft';
+import { useSarFieldWritePending } from '@app-builder/queries/sar/save-state';
+import { type SarFieldWrite } from '@app-builder/server/sar';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Input, Tag } from 'ui-design-system';
@@ -14,56 +16,61 @@ import { useSarEditGuard } from './useSarEditGuard';
 
 export function RowEditor({ row, editable }: { row: SarDraftRow; editable: boolean }) {
   const { t } = useTranslation(['sar']);
-  const { schema, sar, write, jumpTo, preview, resetCounts, dropFailedWrites } = useSarDraft();
+  const { schema, sar, write, isSaved, jumpTo, preview, resetCounts, dropFailedWrites } = useSarDraft();
   const { field, precision } = row;
   const current = row.value?.value ?? '';
-  // A refusal reloads the SAR before the write resolves: roll back to that, not to this render.
-  const currentRef = useRef(current);
-  currentRef.current = current;
-  const ownPaths = precision ? [row.path, precision.path] : [row.path];
+  // A repeatable field shares its precision with its other values, which may still need it.
+  const ownPrecision = field.repeatable ? null : precision;
+  const ownPaths = ownPrecision ? [row.path, ownPrecision.path] : [row.path];
   const resetCount = resetCounts.get(row.path) ?? 0;
 
-  const [prevCurrent, setPrevCurrent] = useState(current);
   const [prevResetCount, setPrevResetCount] = useState(resetCount);
-  const [text, setText] = useState(current);
-  const [code, setCode] = useState(current);
+  const [edit, setEdit] = useState<string | null>(null);
+  const writePending = useSarFieldWritePending(sar.id, row.path);
 
   if (resetCount !== prevResetCount) {
     setPrevResetCount(resetCount);
-    setPrevCurrent(current);
-    setText(current);
-    setCode(current);
-  } else if (current !== prevCurrent) {
-    setPrevCurrent(current);
-    if (text === prevCurrent) setText(current);
-    if (code === prevCurrent) setCode(current);
+    setEdit(null);
+  } else if (edit !== null && edit === current && !writePending && isSaved(row.path, edit)) {
+    setEdit(null);
   }
+  const shown = edit ?? current;
+  const shownRef = useRef(shown);
+  shownRef.current = shown;
+  const saveCount = useRef(0);
 
   const otherCodes = field.codeList?.otherCodes ?? [];
-  const needsPrecision = precision !== null && otherCodes.includes(code);
+  const needsPrecision = precision !== null && otherCodes.includes(shown);
   const refItemLabel = field.refTargets.length > 0 && current ? sarItemLabel(schema, sar, current) : null;
-  const badDate = field.type === 'date' && text !== '' && !SAR_DATE_PATTERN.test(text);
+  const badDate = field.type === 'date' && shown !== '' && !SAR_DATE_PATTERN.test(shown);
   const choosesOnChange = field.codeList !== null || field.type === 'boolean' || field.type === 'ref';
 
-  const hasPendingText = !choosesOnChange && text !== current;
-  const hasPendingOtherCode = needsPrecision && code !== current;
-  useSarEditGuard(hasPendingText || hasPendingOtherCode);
+  const hasPendingText = !choosesOnChange && edit !== null;
+  const hasPendingOtherCode = needsPrecision && edit !== null;
+  useSarEditGuard(hasPendingText || hasPendingOtherCode, {
+    onDiscard: (discarded) => {
+      if (discarded.has(row.path)) setEdit(null);
+    },
+  });
+
+  const save = async (value: string, writes: SarFieldWrite[]): Promise<boolean> => {
+    saveCount.current += 1;
+    const attempt = saveCount.current;
+    if (await write(writes)) return true;
+    // The analyst changed the field again meanwhile: Retry must not bring the older value back.
+    if (attempt !== saveCount.current || shownRef.current !== value) dropFailedWrites(ownPaths);
+    else if (choosesOnChange && !(precision && otherCodes.includes(value))) setEdit(null);
+    return false;
+  };
 
   const commitChoice = (next: string) => {
-    setCode(next);
+    dropFailedWrites(ownPaths);
+    setEdit(isSaved(row.path, next) ? null : next);
     if (precision && otherCodes.includes(next)) return; // waits for its precision
     const writes = [{ path: row.path, value: next }];
-    // A repeatable field shares its precision with its other values, which may still need it.
-    if (precision && !field.repeatable && (precision.value?.value ?? '') !== '') {
-      writes.push({ path: precision.path, value: '' });
-    }
-    if (next === current && writes.length === 1) {
-      dropFailedWrites(ownPaths);
-      return;
-    }
-    void write(writes).then((ok) => {
-      if (!ok) setCode((shown) => (shown === next ? currentRef.current : shown));
-    });
+    if (ownPrecision && !isSaved(ownPrecision.path, '')) writes.push({ path: ownPrecision.path, value: '' });
+    if (writes.length === 1 && isSaved(row.path, next)) return;
+    void save(next, writes);
   };
 
   return (
@@ -74,15 +81,15 @@ export function RowEditor({ row, editable }: { row: SarDraftRow; editable: boole
             id={sarDraftInputDomId(row.path)}
             size="medium"
             field={field}
-            value={choosesOnChange ? code : text}
+            value={shown}
             invalid={badDate || row.issues.some((i) => i.severity === 'blocking')}
             disabled={!editable}
             placeholder={field.required ? t('sar:field.missing_placeholder') : undefined}
             refOptions={field.type === 'ref' ? sarRefSelectOptions(schema, sar, field.refTargets) : undefined}
-            onChange={choosesOnChange ? commitChoice : setText}
+            onChange={choosesOnChange ? commitChoice : (next) => setEdit(isSaved(row.path, next) ? null : next)}
             onCommit={() => {
-              if (text === current) dropFailedWrites([row.path]);
-              else if (!badDate) void write([{ path: row.path, value: text }]);
+              if (edit === null) dropFailedWrites([row.path]);
+              else if (!badDate) void save(edit, [{ path: row.path, value: edit }]);
             }}
           />
         </div>
@@ -123,8 +130,8 @@ export function RowEditor({ row, editable }: { row: SarDraftRow; editable: boole
           editable={editable}
           hasPendingCode={hasPendingOtherCode}
           onSave={(precisionText) =>
-            write([
-              { path: row.path, value: code },
+            save(shown, [
+              { path: row.path, value: shown },
               { path: precision.path, value: precisionText },
             ])
           }
@@ -148,27 +155,34 @@ export function PrecisionInput({
   onSave: (text: string) => Promise<boolean>;
 }) {
   const { t } = useTranslation(['sar']);
-  const { resetCounts } = useSarDraft();
+  const { sar, isSaved, resetCounts, dropFailedWrites } = useSarDraft();
   const serverText = precision.value?.value ?? '';
   const resetCount = resetCounts.get(precision.path) ?? 0;
 
-  const [prevServerText, setPrevServerText] = useState(serverText);
   const [prevResetCount, setPrevResetCount] = useState(resetCount);
-  const [text, setText] = useState(serverText);
+  const [edit, setEdit] = useState<string | null>(null);
+  const writePending = useSarFieldWritePending(sar.id, precision.path);
   const [saving, setSaving] = useState(false);
 
   if (resetCount !== prevResetCount) {
     setPrevResetCount(resetCount);
-    setPrevServerText(serverText);
-    setText(serverText);
-  } else if (serverText !== prevServerText) {
-    setPrevServerText(serverText);
-    if (text === prevServerText) setText(serverText);
+    setEdit(null);
+  } else if (hasPendingCode) {
+    // Saved with its code: until then, the save of another code must not clear it.
+    if (edit === null && serverText !== '') setEdit(serverText);
+  } else if (edit !== null && edit === serverText && !writePending && isSaved(precision.path, edit)) {
+    setEdit(null);
   }
 
+  const text = edit ?? serverText;
   const empty = text.trim() === '';
-  const dirty = text !== serverText || hasPendingCode;
-  useSarEditGuard(dirty, { flush: () => (empty ? Promise.resolve('incomplete') : onSave(text)) });
+  const dirty = edit !== null || hasPendingCode;
+  useSarEditGuard(dirty, {
+    flush: () => (empty ? Promise.resolve('incomplete') : onSave(text)),
+    onDiscard: (discarded) => {
+      if (discarded.has(precision.path)) setEdit(null);
+    },
+  });
 
   const handleSave = () => {
     if (!editable || empty || saving) return;
@@ -191,7 +205,11 @@ export function PrecisionInput({
             value={text}
             disabled={!editable || saving}
             maxLength={precision.field.maxLength ?? undefined}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              const next = e.target.value;
+              if (!hasPendingCode && isSaved(precision.path, next)) dropFailedWrites([precision.path]);
+              setEdit(next);
+            }}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSave();
             }}

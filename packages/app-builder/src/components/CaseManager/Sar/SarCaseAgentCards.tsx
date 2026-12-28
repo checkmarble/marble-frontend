@@ -1,5 +1,5 @@
 import { Spinner } from '@app-builder/components/Spinner';
-import { isSarJobRunning, type Sar, type SarObjectRef, type SarValue } from '@app-builder/models/sar';
+import { isSarJobRunning, type Sar, type SarJob, type SarObjectRef, type SarValue } from '@app-builder/models/sar';
 import { isSarDraftReadOnly, sarConfidenceSummary, sarFieldAtPath, sarPathLabel } from '@app-builder/models/sar-draft';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import {
@@ -13,6 +13,7 @@ import { sarQueryKey } from '@app-builder/queries/sar/sar';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { hasUnsavedSarChanges, useSarSaveState } from '@app-builder/queries/sar/save-state';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { exhaustiveUnionList } from '@app-builder/utils/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -28,7 +29,7 @@ export { IssuesTriageCard } from './SarIssuesTriageCard';
 export type { SarLastAnswerUndo } from './sarCaseAgentUndo';
 
 const COMPACT_TASK_LIMIT = 6;
-const TASK_STATUS_ORDER = ['running', 'failed', 'pending'];
+const TASK_STATUS_ORDER = exhaustiveUnionList<SarJob['status']>()(['running', 'failed', 'pending', 'done']);
 const COMPACT_SOURCES_LIMIT = 3;
 
 /** Figma A6 · Inputs ready card shown in Step 1 before the draft is generated, sharing state with the Inputs footer. */

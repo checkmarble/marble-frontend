@@ -12,7 +12,7 @@ import { getDataModel } from '@app-builder/server/data-model';
 import { getOrganizationFeatureFlags } from '@app-builder/server/feature-flags';
 import { getDataModelPermissions } from '@app-builder/services/data/data-model-permissions';
 import { hasCaseAiAssistEntitlement } from '@app-builder/services/entitlements';
-import { canEditSarSettings } from '@app-builder/services/navigation-access';
+import { canUpdateOrganization } from '@app-builder/services/permissions';
 import { fromSUUIDtoUUID } from '@app-builder/utils/short-uuid';
 import { createFileRoute, Outlet } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
@@ -48,7 +48,7 @@ const beforeLoadFn = createServerFn({ method: 'GET' })
       entitlements: context.entitlements,
       sarAvailable: featureFlags.SAR_GENERATION,
       sarAiAvailable: hasCaseAiAssistEntitlement(context.entitlements),
-      canEditSarFormatParameters: canEditSarSettings(context.user, featureFlags),
+      canEditSarFormatParameters: canUpdateOrganization(context.user),
     };
   });
 

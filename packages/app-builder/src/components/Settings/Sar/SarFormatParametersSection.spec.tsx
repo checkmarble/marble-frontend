@@ -68,6 +68,11 @@ it('tracks a required error with the field value and skips the success toast whe
   fireEvent.blur(libelle);
   expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(3);
 
+  const contactName = document.getElementById('sar-setting-contact.coordonnees.prenom');
+  if (!contactName) throw new Error('missing contact field');
+  fireEvent.blur(contactName);
+  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(3);
+
   fireEvent.change(email, { target: { value: '  ' } });
   expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(4);
 

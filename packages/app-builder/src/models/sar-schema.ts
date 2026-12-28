@@ -305,6 +305,15 @@ export function sarInputTextField(schema: SarSchema): SarSchemaField | null {
   return schema.fields.find((f) => f.nature === 'analyst') ?? null;
 }
 
+/** In an optional group, only the server knows which settings are missing. */
+export function sarAlwaysRequiredSettings(nodes: SarSchemaNode[]): SarSchemaField[] {
+  return nodes
+    .filter((node) => node.required)
+    .flatMap((node) =>
+      node.kind === 'group' ? sarAlwaysRequiredSettings(node.children) : node.nature === 'setting' ? [node] : [],
+    );
+}
+
 export function sarFormatParameterSections(schema: SarSchema): { section: SarSchemaNode; fields: SarSchemaField[] }[] {
   return schema.sections
     .map((section) => ({ section, fields: settingFieldsOf(section) }))

@@ -3,6 +3,7 @@ import { type Sar, type SarStep, type SarValue, sarFilingBlockers } from '@app-b
 import { isSarDraftReadOnly } from '@app-builder/models/sar-draft';
 import { useSarDocumentsQuery } from '@app-builder/queries/sar/documents';
 import {
+  type SarExportResult,
   sarCreateExportMutationKey,
   useCreateSarExportMutation,
   useSarExportsQuery,
@@ -12,7 +13,6 @@ import { canFileSar, useSarCapabilities } from '@app-builder/services/sar-capabi
 import { useIsMutating } from '@tanstack/react-query';
 import { type ParseKeys } from 'i18next';
 import { type ReactNode, useState } from 'react';
-import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, CtaV2ClassName, cn, type TagProps } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -137,11 +137,11 @@ export function SarInlineConfirm({
 export function SarRegenerateExportCallout({
   sar,
   message,
-  onExported,
+  onResult,
 }: {
   sar: Sar;
   message: ReactNode;
-  onExported?: () => void;
+  onResult: (result: SarExportResult) => void;
 }) {
   const { t } = useTranslation(['sar']);
   const runAction = useSarAction();
@@ -151,12 +151,7 @@ export function SarRegenerateExportCallout({
 
   async function handleGenerateReport() {
     const result = await runAction(() => createExport.mutateAsync());
-    if (!result) return;
-    if (result.kind === 'blocked') {
-      toast.error(t('sar:export.blocked.description'));
-      return;
-    }
-    onExported?.();
+    if (result) onResult(result);
   }
 
   return (

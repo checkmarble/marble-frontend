@@ -1,20 +1,83 @@
 import { Callout } from '@app-builder/components/Callout';
-import { type SarExportBlocker, type SarExportBlockerGroup } from '@app-builder/models/sar-draft';
-import { useState } from 'react';
+import { isSarLocked, type Sar } from '@app-builder/models/sar';
+import {
+  buildSarDraft,
+  groupSarExportBlockers,
+  type SarExportBlocker,
+  type SarExportBlockerGroup,
+} from '@app-builder/models/sar-draft';
+import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
+import { type SarBlockedExport } from '@app-builder/queries/sar/exports';
+import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tag, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
 const LONG_MESSAGE_LIMIT = 140;
 
-type SarExportBlockedCardProps = {
-  groups: SarExportBlockerGroup[];
+type SarExportBlockedActions = {
   onFixField: (path: string) => void;
   onFixQuestion: (questionId: string) => void;
   onDismiss: () => void;
 };
 
-export function SarExportBlockedCard({ groups, onFixField, onFixQuestion, onDismiss }: SarExportBlockedCardProps) {
+export function SarExportBlocked({
+  sar,
+  blocked,
+  ...actions
+}: { sar: Sar; blocked: SarBlockedExport | null } & SarExportBlockedActions) {
+  const { data: schema } = useSarSchemaQuery(sar.formatKey);
+  const { data: questions, isLoading: questionsLoading } = useSarQuestionsQuery(sar);
+  const ref = useRef<HTMLDivElement>(null);
+  const shownBefore = useRef(blocked);
+
+  // One already shown on another step must not scroll: it would fight the scroll to the field its Fix link opens.
+  useEffect(() => {
+    if (blocked && blocked !== shownBefore.current) {
+      ref.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    }
+    shownBefore.current = blocked;
+  }, [blocked]);
+
+  const groups = useMemo(
+    () =>
+      blocked && schema
+        ? groupSarExportBlockers({
+            draft: buildSarDraft(schema, sar),
+            schema,
+            sar,
+            refusalIssues: blocked.version === sar.version ? blocked.issues : [],
+            questions: questions ?? [],
+          })
+        : [],
+    [blocked, questions, sar, schema],
+  );
+
+  const hidden =
+    blocked !== null &&
+    groups.length === 0 &&
+    (blocked.version !== sar.version || blocked.issues.some((issue) => issue.severity === 'blocking'));
+  const resolved = hidden && schema !== undefined && !questionsLoading;
+  const { onDismiss } = actions;
+  useEffect(() => {
+    if (resolved) onDismiss();
+  }, [onDismiss, resolved]);
+
+  if (!blocked || hidden || isSarLocked(sar)) return null;
+  return (
+    <div ref={ref}>
+      <SarExportBlockedCard groups={groups} {...actions} />
+    </div>
+  );
+}
+
+function SarExportBlockedCard({
+  groups,
+  onFixField,
+  onFixQuestion,
+  onDismiss,
+}: { groups: SarExportBlockerGroup[] } & SarExportBlockedActions) {
   const { t } = useTranslation(['sar']);
   const total = groups.reduce((sum, group) => sum + group.blockers.length, 0);
 
