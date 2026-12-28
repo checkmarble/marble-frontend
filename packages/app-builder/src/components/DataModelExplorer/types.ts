@@ -1,4 +1,5 @@
 import { DataModelObjectValue } from '@app-builder/models';
+import { type AggregateExploration } from '@app-builder/models/aggregate-exploration';
 
 export type DataModelExplorerNavigationTab = {
   pivotObject: {
@@ -17,4 +18,6 @@ export type DataModelExplorerNavigationTab = {
   targetTableName: string;
   filterFieldName: string;
   orderingFieldName: string;
+  /** Rule aggregate or KPI the tab was opened from (label already translated): its filters are added to the request. */
+  origin?: Pick<AggregateExploration, 'label' | 'filters' | 'conditions'>;
 };

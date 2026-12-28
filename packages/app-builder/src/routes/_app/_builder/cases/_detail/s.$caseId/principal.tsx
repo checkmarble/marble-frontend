@@ -10,7 +10,9 @@ function RouteComponent() {
     Route.useRouteContext();
 
   return (
+    // The route keeps this page mounted across cases: start each case with fresh page state.
     <CaseManagerPrincipalPage
+      key={caseDetail.id}
       caseDetail={caseDetail}
       dataModel={dataModel}
       pivotObjects={pivotObjects}

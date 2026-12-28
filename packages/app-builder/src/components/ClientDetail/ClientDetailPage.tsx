@@ -77,7 +77,6 @@ export const ClientDetailPage = ({
   const dataModel = useDataModel();
   const showGraph = hasGraphExplorationEntitlement(useBuilderLayoutData().entitlements);
   const annotationsQuery = useGetAnnotationsQuery(objectType, objectId, true);
-  const [showExplorer, setShowExplorer] = useState(false);
   const [isEditingDocuments, setIsEditingDocuments] = useState(false);
   const queryClient = useQueryClient();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -329,7 +328,6 @@ export const ClientDetailPage = ({
                   metadata={metadata}
                   allMetadata={allMetadata}
                   dataModel={dataModel}
-                  handleExplore={() => setShowExplorer(true)}
                 />
               </Card>
             </div>
@@ -410,17 +408,11 @@ export const ClientDetailPage = ({
               metadata={metadata}
               allMetadata={allMetadata}
               dataModel={dataModel}
-              handleExplore={() => setShowExplorer(true)}
             />
           </Panel.Content>
         </Panel.Container>
       </Panel.Root>
-      <DataExplorerPanel
-        client={{ objectType, objectId }}
-        open={showExplorer}
-        onOpenChange={setShowExplorer}
-        dataModel={dataModel}
-      />
+      <DataExplorerPanel dataModel={dataModel} />
       {scoringSettings && scoreForPanel && isEntitled(userScoringEntitlement) ? (
         <ScoreDetailPanel
           open={showScorePanel}

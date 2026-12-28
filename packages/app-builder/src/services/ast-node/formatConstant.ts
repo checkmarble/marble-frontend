@@ -1,7 +1,9 @@
 import { type ConstantType } from '@app-builder/models';
-import { formatDateTimeWithoutPresets, formatNumber } from '@app-builder/utils/format';
+import { getOperatorName } from '@app-builder/models/get-operator-name';
+import { formatDateTimeWithoutPresets, formatNumber, useFormatLanguage } from '@app-builder/utils/format';
 import { dateTimeDataTypeSchema } from '@app-builder/utils/schema/dataTypeSchema';
 import { type TFunction } from 'i18next';
+import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
 
 export function formatConstant(
@@ -43,4 +45,15 @@ export function formatConstant(
 
   // Handle other cases when needed
   return JSON.stringify(R.mapValues(constant, (constant) => formatConstant(constant, context)));
+}
+
+/** `formatConstant` and `getOperatorName` bound to the current translations and language. */
+export function useFormatConstant() {
+  const { t } = useTranslation(['common', 'scenarios']);
+  const language = useFormatLanguage();
+  return {
+    formatValue: (value: ConstantType) => formatConstant(value, { t, language }),
+    operatorName: (operator: string, isAggregationFilter?: boolean) =>
+      getOperatorName(t, operator, isAggregationFilter),
+  };
 }

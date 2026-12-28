@@ -13,6 +13,7 @@ export type DataTableObjectListResource = {
 type UseClientObjectListQueryParams = {
   tableName?: string;
   params: Omit<ListObjectsInput, 'tableName' | 'offsetId'>;
+  enabled?: boolean;
 };
 
 export function useClientObjectListQuery(params: UseClientObjectListQueryParams) {
@@ -39,7 +40,7 @@ export function useClientObjectListQuery(params: UseClientObjectListQueryParams)
     retry: (failureCount, error) => !isRequestTimeoutError(error) && failureCount < 3,
     // Refetching reloads every loaded page, one request after the other.
     refetchOnWindowFocus: false,
-    enabled: !!params.tableName,
+    enabled: !!params.tableName && params.enabled !== false,
   });
 }
 

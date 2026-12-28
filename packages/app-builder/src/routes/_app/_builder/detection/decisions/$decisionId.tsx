@@ -9,6 +9,8 @@ import {
   RulesDetail,
 } from '@app-builder/components';
 import { BreadCrumbLink, type BreadCrumbProps, BreadCrumbs } from '@app-builder/components/Breadcrumbs';
+import { DataExplorerPanel } from '@app-builder/components/DataModelExplorer/DataExplorerPanel';
+import { DataModelExplorerProvider } from '@app-builder/components/DataModelExplorer/Provider';
 import { PivotDetail } from '@app-builder/components/Decisions/PivotDetail';
 import { ScorePanel } from '@app-builder/components/Decisions/Score';
 import { ScreeningDetail } from '@app-builder/components/Decisions/ScreeningDetail';
@@ -208,44 +210,51 @@ function DecisionPage() {
   const existingPivotDefinition = pivots.some((pivot) => pivot.baseTable === decision.triggerObjectType);
 
   return (
-    <Panel.Root>
-      <Page.Main>
-        <Page.Header className="justify-between">
-          <BreadCrumbs />
-          {!decision.case ? <AddToCase /> : null}
-        </Page.Header>
-        <Page.Container>
-          <Page.Content
-            className={cn(
-              'grid grid-areas-[aside,main] xl:grid-areas-[main_aside] grid-cols-1 xl:grid-cols-[3fr_1fr]',
-              pageLayoutGutter.gap,
-            )}
-          >
-            <div className={cn('flex flex-col area-[main]', pageLayoutGutter.gap)}>
-              <DecisionDetail decision={decision} />
-              <PivotDetail pivotValues={pivotValues} existingPivotDefinition={existingPivotDefinition} />
-              <RulesDetail
-                scenarioId={decision.scenario.id}
-                ruleExecutions={decision.rules}
-                rules={scenarioRules}
-                isIterationArchived={isIterationArchived}
-              />
-              {screening.map((s) => (
-                <ScreeningDetail key={s.id} screening={s} table={table} />
-              ))}
-            </div>
-            <div className={cn('flex flex-col shrink-0 area-[aside]', pageLayoutGutter.gap)}>
-              <div className={cn('flex flex-row', pageLayoutGutter.gap)}>
-                <ScorePanel score={decision.score} />
-                <OutcomePanel outcome={decision.outcome} />
+    <DataModelExplorerProvider>
+      <Panel.Root>
+        <Page.Main>
+          <Page.Header className="justify-between">
+            <BreadCrumbs />
+            {!decision.case ? <AddToCase /> : null}
+          </Page.Header>
+          <Page.Container>
+            <Page.Content
+              className={cn(
+                'grid grid-areas-[aside,main] xl:grid-areas-[main_aside] grid-cols-1 xl:grid-cols-[3fr_1fr]',
+                pageLayoutGutter.gap,
+              )}
+            >
+              <div className={cn('flex flex-col area-[main]', pageLayoutGutter.gap)}>
+                <DecisionDetail decision={decision} />
+                <PivotDetail pivotValues={pivotValues} existingPivotDefinition={existingPivotDefinition} />
+                <RulesDetail
+                  scenarioId={decision.scenario.id}
+                  ruleExecutions={decision.rules}
+                  rules={scenarioRules}
+                  isIterationArchived={isIterationArchived}
+                  explore={{ dataModel, decisionCreatedAt: decision.createdAt }}
+                />
+                {screening.map((s) => (
+                  <ScreeningDetail key={s.id} screening={s} table={table} />
+                ))}
               </div>
-              <DecisionDetailTriggerObject table={decision.triggerObjectType} triggerObject={decision.triggerObject} />
-            </div>
-          </Page.Content>
-        </Page.Container>
-      </Page.Main>
-      <DecisionRightPanel decisionIds={[decision.id]} />
-    </Panel.Root>
+              <div className={cn('flex flex-col shrink-0 area-[aside]', pageLayoutGutter.gap)}>
+                <div className={cn('flex flex-row', pageLayoutGutter.gap)}>
+                  <ScorePanel score={decision.score} />
+                  <OutcomePanel outcome={decision.outcome} />
+                </div>
+                <DecisionDetailTriggerObject
+                  table={decision.triggerObjectType}
+                  triggerObject={decision.triggerObject}
+                />
+              </div>
+            </Page.Content>
+          </Page.Container>
+        </Page.Main>
+        <DecisionRightPanel decisionIds={[decision.id]} />
+      </Panel.Root>
+      <DataExplorerPanel dataModel={dataModel} />
+    </DataModelExplorerProvider>
   );
 }
 

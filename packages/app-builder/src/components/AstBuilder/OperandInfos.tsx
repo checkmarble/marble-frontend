@@ -32,7 +32,7 @@ import { getScoringLevelLabel, isMaxRiskLevelInRange, SCORING_LEVELS_COLORS } fr
 import { getDataAccessorAstNodeField } from '@app-builder/services/ast-node/getDataAccessorAstNodeField';
 import { useFormatLanguage } from '@app-builder/utils/format';
 import { HoverCard, HoverCardContent, HoverCardPortal, HoverCardTrigger } from '@radix-ui/react-hover-card';
-import { Fragment } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { cn } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -49,6 +49,8 @@ type OperandInfosProps = {
   dataType: DataType;
   operandType: OperandType;
   displayName: string;
+  /** Extra content at the bottom of the card, e.g. an action; also keeps the icon visible. */
+  extra?: ReactNode;
 };
 
 const contentClassnames = cn([
@@ -62,7 +64,10 @@ export function OperandInfos(props: OperandInfosProps) {
       <HoverCardTrigger asChild>
         <Icon
           icon="tip"
-          className="hover:group-hover:text-purple-primary group-hover:text-purple-disabled data-[state=open]:text-purple-primary size-5 shrink-0 text-transparent"
+          className={cn(
+            'hover:group-hover:text-purple-primary data-[state=open]:text-purple-primary size-5 shrink-0',
+            props.extra ? 'text-purple-primary' : 'group-hover:text-purple-disabled text-transparent',
+          )}
         />
       </HoverCardTrigger>
       <HoverCardPortal>
@@ -81,6 +86,7 @@ export function OperandInfos(props: OperandInfosProps) {
               </p>
             </div>
             <OperandDescription node={props.node} />
+            {props.extra}
           </div>
         </HoverCardContent>
       </HoverCardPortal>
