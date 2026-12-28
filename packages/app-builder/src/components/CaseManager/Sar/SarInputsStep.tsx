@@ -137,7 +137,7 @@ export function SarInputsStep({
     <div className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1 flex-col gap-md overflow-y-auto overscroll-y-contain p-md">
         {isSarLocked(sar) ? null : lockState === 'permanent' ? (
-          <Callout color="purple" icon="lock" iconColor="purple" bordered>
+          <Callout className="shrink-0" color="purple" icon="lock" iconColor="purple" bordered>
             <div className="flex flex-1 items-center justify-between gap-md">
               <span>{t('sar:inputs.frozen')}</span>
               {sar.generation !== null ? (
@@ -148,7 +148,7 @@ export function SarInputsStep({
             </div>
           </Callout>
         ) : lockState === 'temporary' ? (
-          <Callout color="orange" icon="lock" iconColor="orange" bordered role="status">
+          <Callout className="shrink-0" color="orange" icon="lock" iconColor="orange" bordered role="status">
             <div className="flex flex-1 items-center justify-between gap-md">
               <span>{t('sar:inputs.temporarily_locked')}</span>
               {sar.generation !== null ? (
@@ -161,7 +161,7 @@ export function SarInputsStep({
         ) : null}
 
         {contextTruncated ? (
-          <Callout color="orange" icon="warning" iconColor="orange" bordered role="status">
+          <Callout className="shrink-0" color="orange" icon="warning" iconColor="orange" bordered role="status">
             <span>{t('sar:inputs.context_truncated')}</span>
           </Callout>
         ) : null}
