@@ -1,4 +1,5 @@
 import { SarFieldInput } from '@app-builder/components/CaseManager/Sar/SarFieldInput';
+import { SettingCard } from '@app-builder/components/Settings/settingCard';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type SarFormatParameters, type SarIssue } from '@app-builder/models/sar';
 import { type SarSchema, sarFormatParameterSections } from '@app-builder/models/sar-schema';
@@ -89,7 +90,7 @@ function FormatParametersForm({
     <form className="flex flex-col gap-md" onSubmit={handleSubmit(form)}>
       <div className="flex items-center justify-between gap-md">
         <div className="flex items-center gap-sm">
-          <Typo variant="title2">{t('sar:settings.format_parameters.title', { format: formatLabel })}</Typo>
+          <Typo variant="subtitle1">{t('sar:settings.format_parameters.title', { format: formatLabel })}</Typo>
           {settings.complete ? (
             <Tag color="green">{t('sar:settings.format_parameters.complete')}</Tag>
           ) : (
@@ -98,16 +99,15 @@ function FormatParametersForm({
         </div>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
-            <Button type="submit" variant="primary" disabled={isSubmitting}>
+            <Button type="submit" variant="primary" appearance="stroked" disabled={isSubmitting}>
               {t('common:save')}
             </Button>
           )}
         </form.Subscribe>
       </div>
       {sections.map(({ section, fields: sectionFields }) => (
-        <Card key={section.template} className="flex flex-col gap-md p-md">
-          <Typo variant="subtitle1">{section.label}</Typo>
-          <div className="grid grid-cols-1 items-start gap-md md:grid-cols-2">
+        <SettingCard key={section.template} title={section.label}>
+          <Card className="grid grid-cols-1 items-start gap-md p-md md:grid-cols-2">
             {sectionFields.map((schemaField) => (
               <form.Field key={schemaField.template} name={`values[${fields.indexOf(schemaField)}]`}>
                 {(field) => {
@@ -151,8 +151,8 @@ function FormatParametersForm({
                 }}
               </form.Field>
             ))}
-          </div>
-        </Card>
+          </Card>
+        </SettingCard>
       ))}
     </form>
   );
