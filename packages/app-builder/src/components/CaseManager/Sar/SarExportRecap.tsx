@@ -117,7 +117,7 @@ function Completeness({ missing, unknown }: { missing: number; unknown: number }
         </Tag>
       ) : null}
       {unknown > 0 ? (
-        <Tag color="orange" size="small">
+        <Tag color="grey" size="small">
           {t('sar:recap.unknown', { count: unknown })}
         </Tag>
       ) : null}
@@ -172,7 +172,7 @@ function RecapField({ field }: { field: SarRecapField }) {
           </Tag>
         ) : null}
         {field.unknown ? (
-          <Tag color="orange" size="small">
+          <Tag color="grey" size="small">
             {t('common:unknown')}
           </Tag>
         ) : null}

@@ -38,7 +38,7 @@ export function useSarExportSnapshotQuery(sarId: string, exportId: string | null
   });
 }
 
-export type SarTransitionInput = SarTransitionRequest extends infer R
+type SarTransitionInput = SarTransitionRequest extends infer R
   ? R extends SarTransitionRequest
     ? Omit<R, 'sarId' | 'version'>
     : never

@@ -3,7 +3,14 @@ import { DockableSidePanel } from '@app-builder/components/DockableSidePanel';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type CaseClient, type CaseDetail } from '@app-builder/models/cases';
 import { type DataModel } from '@app-builder/models/data-model';
-import { isSarLocked, type Sar, type SarObjectRef, type SarQuestion, type SarStep } from '@app-builder/models/sar';
+import {
+  isSarGenerating,
+  isSarLocked,
+  type Sar,
+  type SarObjectRef,
+  type SarQuestion,
+  type SarStep,
+} from '@app-builder/models/sar';
 import {
   buildSarDraft,
   type SarDraftReviewField,
@@ -84,8 +91,6 @@ type SarSidePanelProps = {
   onTriggerReviewAction?: () => void;
   hasCurrentSar?: boolean;
   onComplementCreated?: (created: Sar) => void;
-  toReviewOnly: boolean;
-  onToReviewOnlyChange: (only: boolean) => void;
 };
 
 const PANEL_TAB_BUTTON_CLASS = 'h-6 rounded-md px-sm text-xs';
@@ -108,7 +113,8 @@ export function SarSidePanel(props: SarSidePanelProps) {
   const tabsId = useId();
   const questionsQuery = useSarQuestionsQuery(sar);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
-  const questionsEnabled = sar.generation !== null || (capabilities.prefill && sar.prefill !== null);
+  const questionsEnabled =
+    !isSarGenerating(sar) && (sar.generation !== null || (capabilities.prefill && sar.prefill !== null));
   const openQuestions = (questionsQuery.data ?? []).filter((question) => question.status === 'open');
   const [auditStep, setAuditStep] = useState<SarStep | null>(null);
   const shownTab = tab === 'audit' && !capabilities.auditTrail ? 'questions' : tab;
@@ -282,8 +288,6 @@ function CaseAgentTab({
     onTriggerReviewAction,
     hasCurrentSar = false,
     onComplementCreated,
-    toReviewOnly,
-    onToReviewOnlyChange,
   } = panel;
   const { t } = useTranslation(['sar', 'common']);
   const capabilities = useSarCapabilities();
@@ -469,17 +473,10 @@ function CaseAgentTab({
       ) : null}
 
       {step === 'draft' && !activeJobId ? (
-        <DraftBriefingCard
-          sar={sar}
-          schema={schema}
-          defaultOpen={!hasOpenQuestions}
-          onJumpToField={onJumpToField}
-          toReviewOnly={toReviewOnly}
-          onToReviewOnlyChange={onToReviewOnlyChange}
-        />
+        <DraftBriefingCard sar={sar} schema={schema} defaultOpen={!hasOpenQuestions} onJumpToField={onJumpToField} />
       ) : null}
 
-      {step === 'draft' ? (
+      {step === 'draft' && !isSarGenerating(sar) ? (
         <IssuesTriageCard sar={sar} schema={schema} defaultOpen={!hasOpenQuestions} onJumpToField={onJumpToField} />
       ) : null}
 

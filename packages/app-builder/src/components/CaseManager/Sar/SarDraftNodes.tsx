@@ -178,7 +178,7 @@ function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: Sar
     >
       {item.computedFrom.length > 0 ? (
         <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
-          <span>{t('sar:draft.computed.from')}</span>
+          <span>{t(readOnly ? 'sar:draft.computed.from' : 'sar:draft.computed.from_editable')}</span>
           {item.computedFrom.map((source) => {
             const sourceLabel = sarItemLabel(schema, sar, source) ?? source;
             return (
@@ -307,9 +307,10 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
               size="small"
               aria-expanded={showDetails}
               aria-label={t('sar:draft.value.details', { label: field.label })}
+              title={t('sar:draft.value.details_hint')}
               onClick={() => setShowDetails((open) => !open)}
             >
-              <Icon icon="history" className="size-4" />
+              <Icon icon="tip" className="size-4" />
             </Button>
           ) : null}
         </>

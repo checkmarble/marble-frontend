@@ -1,5 +1,9 @@
 import { authMiddleware } from '@app-builder/middlewares/auth-middleware';
-import { SAR_ACKNOWLEDGMENT_MAX_BYTES, SAR_STRUCTURED_CONTEXT_SECTIONS } from '@app-builder/models/sar';
+import {
+  SAR_ACKNOWLEDGMENT_MAX_BYTES,
+  SAR_SELECTION_CHANGE_MAX,
+  SAR_STRUCTURED_CONTEXT_SECTIONS,
+} from '@app-builder/models/sar';
 import { SAR_ACTION_DECISIONS, SAR_SUGGESTION_UPDATE_STATES } from '@app-builder/models/sar-case-agent';
 import { SAR_CASE_DOCUMENT_MAX_BYTES, SAR_DOCUMENT_DELIVERY_MODES } from '@app-builder/models/sar-documents';
 import {
@@ -149,8 +153,8 @@ export const updateSarSelectionFn = createServerFn({ method: 'POST' })
             reachedFrom: objectRefSchema.extend({ link: z.string().min(1) }).optional(),
           }),
         )
-        .max(200),
-      remove: z.array(objectRefSchema).max(200),
+        .max(SAR_SELECTION_CHANGE_MAX),
+      remove: z.array(objectRefSchema).max(SAR_SELECTION_CHANGE_MAX),
     }),
   )
   .handler(async ({ context, data }) => {

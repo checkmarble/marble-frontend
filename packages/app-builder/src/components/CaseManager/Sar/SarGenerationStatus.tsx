@@ -1,21 +1,39 @@
 import { Callout } from '@app-builder/components/Callout';
 import { Spinner } from '@app-builder/components/Spinner';
 import { isSarJobStuck, isSarLocked, type Sar, type SarGeneration } from '@app-builder/models/sar';
+import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useResumeSarJobMutation } from '@app-builder/queries/sar/generate';
 import { useSarJobQuery } from '@app-builder/queries/sar/job';
+import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import { Button } from 'ui-design-system';
+import { Icon } from 'ui-icons';
 
-export function SarGenerationStatus({ sar, jobId }: { sar: Sar; jobId?: string | null }) {
+type SarGenerationStatusProps = {
+  sar: Sar;
+  jobId?: string | null;
+  reviewResultReady?: boolean;
+  onShowQuestion?: (questionId: string) => void;
+  onDismiss?: () => void;
+};
+
+export function SarGenerationStatus({ sar, jobId, ...reviewProps }: SarGenerationStatusProps) {
   const { t } = useTranslation(['sar']);
   const trackedJobId = jobId ?? sar.activeJobId ?? sar.generation?.jobId ?? null;
   if (!trackedJobId) return <p className="text-grey-secondary">{t('sar:generation.none')}</p>;
   const generation = sar.generation?.jobId === trackedJobId ? sar.generation : null;
-  return <TrackedJob sar={sar} jobId={trackedJobId} generation={generation} />;
+  return <TrackedJob sar={sar} jobId={trackedJobId} generation={generation} {...reviewProps} />;
 }
 
-function TrackedJob({ sar, jobId, generation }: { sar: Sar; jobId: string; generation: SarGeneration | null }) {
+function TrackedJob({
+  sar,
+  jobId,
+  generation,
+  reviewResultReady,
+  onShowQuestion,
+  onDismiss,
+}: Omit<SarGenerationStatusProps, 'jobId'> & { jobId: string; generation: SarGeneration | null }) {
   const { t } = useTranslation(['sar', 'common']);
   const jobQuery = useSarJobQuery(jobId);
   const resume = useResumeSarJobMutation(sar);
@@ -46,6 +64,9 @@ function TrackedJob({ sar, jobId, generation }: { sar: Sar; jobId: string; gener
     );
   }
   if (status === 'done') {
+    if (isReview && reviewResultReady && onShowQuestion && onDismiss) {
+      return <ReviewResult key={jobId} sar={sar} onShowQuestion={onShowQuestion} onDismiss={onDismiss} />;
+    }
     return (
       <Callout color="purple" icon="tick" bordered>
         {t(isReview ? 'sar:recheck.done' : 'sar:generation.done')}
@@ -89,5 +110,54 @@ function TrackedJob({ sar, jobId, generation }: { sar: Sar; jobId: string; gener
         </>
       ) : null}
     </div>
+  );
+}
+
+function ReviewResult({
+  sar,
+  onShowQuestion,
+  onDismiss,
+}: {
+  sar: Sar;
+  onShowQuestion: (questionId: string) => void;
+  onDismiss: () => void;
+}) {
+  const { t } = useTranslation(['sar']);
+  const questionsQuery = useSarQuestionsQuery(sar);
+  const open = (questionsQuery.data ?? []).filter(
+    (question) => question.kind === 'review_finding' && question.status === 'open',
+  );
+  const [foundAny] = useState(open.length > 0);
+  const [first] = open;
+  if (foundAny && !first) return null;
+  return (
+    <Callout role="status" color="purple" icon="tick" bordered>
+      <div className="flex flex-1 items-center justify-between gap-md">
+        <span>
+          {questionsQuery.isError
+            ? t('sar:recheck.done')
+            : first
+              ? t('sar:recheck.found', { count: open.length })
+              : t('sar:recheck.none_found')}
+        </span>
+        <div className="flex items-center gap-xs">
+          {first ? (
+            <Button variant="secondary" size="small" onClick={() => onShowQuestion(first.id)}>
+              {t('sar:recheck.show')}
+            </Button>
+          ) : null}
+          <Button
+            variant="secondary"
+            appearance="link"
+            mode="icon"
+            size="small"
+            aria-label={t('sar:recheck.dismiss')}
+            onClick={onDismiss}
+          >
+            <Icon icon="cross" className="size-4" aria-hidden />
+          </Button>
+        </div>
+      </div>
+    </Callout>
   );
 }

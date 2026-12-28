@@ -46,7 +46,7 @@ export function SarDownloadLink({
   label: string;
   ariaLabel?: string;
   variant?: 'primary' | 'secondary';
-  appearance?: 'filled' | 'link';
+  appearance?: 'filled' | 'stroked' | 'link';
 }) {
   return (
     <a href={href} download aria-label={ariaLabel} className={CtaV2ClassName({ variant, appearance, size: 'small' })}>

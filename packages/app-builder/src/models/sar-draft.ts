@@ -1,5 +1,5 @@
 import {
-  isSarJobRunning,
+  isSarGenerating,
   isSarLocked,
   type Sar,
   type SarIssue,
@@ -369,9 +369,7 @@ export function sarItemHasToReview(item: SarDraftItem): boolean {
 
 /** While a generation or re-check job runs, Draft & edit is read-only. */
 export function isSarDraftReadOnly(sar: Sar): boolean {
-  return (
-    isSarLocked(sar) || sar.activeJobId !== null || (sar.generation !== null && isSarJobRunning(sar.generation.status))
-  );
+  return isSarLocked(sar) || sar.activeJobId !== null || isSarGenerating(sar);
 }
 
 export function sarRefSelectOptions(

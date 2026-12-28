@@ -2,6 +2,7 @@ import {
   generateDraftBlockers,
   isSarJobRunning,
   isSarSelectionFrozen,
+  SAR_SELECTION_CHANGE_MAX,
   type Sar,
   type SarObjectData,
   type SarObjectRef,
@@ -27,6 +28,14 @@ import { isRedirect } from '@tanstack/react-router';
 import { createContext, useContext, useRef, useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+
+/** Unselects an object already in the selection, unless `promote` declares one that is context only. */
+export type SarSelectionToggle = {
+  object: SarObjectRef;
+  reachedFrom?: SarReachedFrom;
+  promote?: boolean;
+  snapshot?: SarObjectData;
+};
 
 type Edit = { ref: SarObjectRef; selected: SarSelectedObject | null; reachedFrom?: SarReachedFrom };
 
@@ -116,8 +125,9 @@ export function useSarInputsController(
     saving.current = true;
     try {
       while (queued.current.size && !generationLocked()) {
-        const batch = queued.current;
-        queued.current = new Map();
+        const edits = [...queued.current];
+        const batch = new Map(edits.slice(0, SAR_SELECTION_CHANGE_MAX));
+        queued.current = new Map(edits.slice(SAR_SELECTION_CHANGE_MAX));
         const change: SarSelectionChange = { add: [], remove: [] };
         for (const { ref, selected, reachedFrom } of batch.values()) {
           if (selected) change.add.push({ ...ref, reachedFrom });
@@ -138,32 +148,32 @@ export function useSarInputsController(
     }
   }
 
-  function toggleSelected(
-    object: SarObjectRef,
-    reachedFrom?: SarReachedFrom,
-    promote = false,
-    snapshot?: SarObjectData,
-  ) {
-    if (generationLocked()) return;
-    const ref = { table: object.table, objectId: object.objectId };
-    const key = sarObjectKey(ref);
-    const current = rows.get(key);
-    const edit: Edit = {
-      ref,
-      reachedFrom,
-      selected:
-        current && !promote
-          ? null
-          : {
-              ...ref,
-              autoAdded: false,
-              origin: current?.origin ?? 'ingested',
-              snapshot: snapshot ?? current?.snapshot ?? {},
-              reachedFrom: reachedFrom ?? current?.reachedFrom ?? null,
-            },
-    };
-    queued.current.set(key, edit);
-    setOptimistic((previous) => new Map(previous).set(key, edit));
+  function toggleSelected(toggles: SarSelectionToggle[]) {
+    if (toggles.length === 0 || generationLocked()) return;
+    const edits = toggles.map(({ object, reachedFrom, promote = false, snapshot }): [string, Edit] => {
+      const ref = { table: object.table, objectId: object.objectId };
+      const key = sarObjectKey(ref);
+      const current = rows.get(key);
+      return [
+        key,
+        {
+          ref,
+          reachedFrom,
+          selected:
+            current && !promote
+              ? null
+              : {
+                  ...ref,
+                  autoAdded: false,
+                  origin: current?.origin ?? 'ingested',
+                  snapshot: snapshot ?? current?.snapshot ?? {},
+                  reachedFrom: reachedFrom ?? current?.reachedFrom ?? null,
+                },
+        },
+      ];
+    });
+    for (const [key, edit] of edits) queued.current.set(key, edit);
+    setOptimistic((previous) => new Map([...previous, ...edits]));
     if (!saving.current) void flush();
   }
 

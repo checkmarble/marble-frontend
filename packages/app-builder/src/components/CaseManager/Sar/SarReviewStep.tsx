@@ -132,6 +132,18 @@ export function SarReviewStep({
               {t('sar:soon.export_checks')}
             </Callout>
           ) : null}
+          {canFile && activeExport && !fileBlocked ? (
+            <Callout color="purple" icon="lightbulb" bordered align="start" className="shrink-0">
+              <div className="flex flex-col gap-2xs">
+                <span className="font-medium">{t('sar:review.next_steps.title')}</span>
+                <ol className="list-inside list-decimal">
+                  <li>{t('sar:review.next_steps.download')}</li>
+                  <li>{t('sar:review.next_steps.submit', { format: sarFormatFamily(sar.formatKey).toUpperCase() })}</li>
+                  <li>{t('sar:review.next_steps.file')}</li>
+                </ol>
+              </div>
+            </Callout>
+          ) : null}
           {exportsQuery.isPending ? (
             <Spinner className="size-6" />
           ) : exportsQuery.isError ? (
@@ -214,6 +226,15 @@ export function SarReviewStep({
           ) : null}
           {canComplement && onComplementCreated ? (
             <SarDraftComplementAction sar={sar} onCreated={onComplementCreated} />
+          ) : null}
+          {activeExport ? (
+            <SarDownloadLink
+              href={sarExportDownloadUrl(sar.id, activeExport.id)}
+              ariaLabel={historical ? t('sar:review.download_version', { version: activeExport.version }) : undefined}
+              variant="primary"
+              appearance="stroked"
+              label={t('sar:review.download')}
+            />
           ) : null}
           {canFile ? (
             <SarFileAction
