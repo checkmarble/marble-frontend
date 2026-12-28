@@ -246,7 +246,7 @@ export function PanelQuestionCard({
     }
     if (result.refusal) {
       const message =
-        result.refusal.error === 'sar_question_blocking' ||
+        result.refusal.error === 'sar_question_not_dismissable' ||
         (question.blocking && result.refusal.error === 'sar_invalid_request')
           ? t('sar:panel.questions.dismiss_blocking_refused')
           : t(sarRefusalMessageKey[result.refusal.error]);

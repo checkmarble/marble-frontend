@@ -1,3 +1,4 @@
+import { type DataModel } from '@app-builder/models/data-model';
 import { exhaustiveUnionList } from '@app-builder/utils/types';
 import {
   type SarAcknowledgmentDto,
@@ -561,7 +562,7 @@ export function isSarSelectionFrozen(sar: Sar): boolean {
   return (
     isSarLocked(sar) ||
     sar.activeJobId !== null ||
-    (sar.generation !== null && isSarJobRunning(sar.generation.status)) ||
+    isSarGenerating(sar) ||
     (sar.prefill !== null && isSarJobRunning(sar.prefill.status)) ||
     (sar.selectionFrozen ?? sar.generation !== null)
   );
@@ -570,6 +571,12 @@ export function isSarSelectionFrozen(sar: Sar): boolean {
 export function isSarJobRunning(status: SarJobStatus): boolean {
   return status === 'pending' || status === 'running';
 }
+
+export function isSarGenerating(sar: Sar): boolean {
+  return sar.generation !== null && isSarJobRunning(sar.generation.status);
+}
+
+export const SAR_SELECTION_CHANGE_MAX = 200;
 
 export type SarReachedFrom = { table: string; objectId: string; link: string };
 
@@ -657,6 +664,27 @@ export function sarLinksTo(candidates: SarCandidate[], table: string): SarLinkSo
   );
 }
 
+/** The backend refuses to add an object that is not a candidate without the link that leads to it. */
+export function findSarReachedFrom(
+  target: SarObjectRef,
+  targetData: SarObjectData | undefined,
+  sources: readonly (SarObjectRef & { data: SarObjectData })[],
+  dataModel: DataModel,
+): SarReachedFrom | undefined {
+  const linksByTable = new Map(
+    dataModel.map((table) => [table.name, table.linksToSingle.filter((link) => link.parentTableName === target.table)]),
+  );
+  for (const { table, objectId, data } of sources) {
+    const link = linksByTable.get(table)?.find(({ childFieldName, parentFieldName }) => {
+      const value = data[childFieldName];
+      const targetValue = parentFieldName === 'object_id' ? target.objectId : targetData?.[parentFieldName];
+      return value != null && value !== '' && targetValue != null && String(value) === String(targetValue);
+    });
+    if (link) return { table, objectId, link: link.name };
+  }
+  return undefined;
+}
+
 type SarTask = { kind: string; targetPath: string; status: SarJobStatus; error: string | null };
 
 export type SarJob = {
@@ -704,13 +732,14 @@ const SAR_REFUSAL_CODES = [
   'sar_version_conflict',
   'sar_already_generated',
   'sar_selection_frozen',
+  'sar_forbidden',
   'sar_generation_preconditions',
   'sar_generation_in_progress',
   'sar_invalid_settings',
   'sar_invalid_field',
   'sar_invalid_request',
   'sar_export_blocked',
-  'sar_question_blocking',
+  'sar_question_not_dismissable',
   'sar_ai_unavailable',
   'sar_ai_not_configured',
   'sar_transition_not_allowed',

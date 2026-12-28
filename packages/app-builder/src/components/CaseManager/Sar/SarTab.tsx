@@ -194,10 +194,10 @@ function SarWorkspace({
   const [pendingFieldJump, setPendingFieldJump] = useState<{ path: string; nonce: number } | null>(null);
   const [focusedQuestion, setFocusedQuestion] = useState<{ id: string; nonce: number } | null>(null);
   const [focusedFieldPath, setFocusedFieldPath] = useState<string | null>(null);
-  const { jobId, activeJobId, setReviewJobId } = useTrackSarJob(sarQuery.data);
+  const { jobId, activeJobId, reviewResultReady, setReviewJobId } = useTrackSarJob(sarQuery.data);
   const [helpOpen, setHelpOpen] = useState(false);
   const [panelActionRequest, setPanelActionRequest] = useState(0);
-  // Shared by the draft toolbar and the side panel's briefing card.
+  // Kept here so the filter survives a step change.
   const [toReviewOnly, setToReviewOnly] = useState(false);
   const canHideFields = useCanHideSarFields(sarId);
   const changeToReviewOnly = useCallback(
@@ -340,7 +340,8 @@ function SarWorkspace({
                   toReviewOnly={toReviewOnly}
                   onToReviewOnlyChange={changeToReviewOnly}
                   jobId={jobId}
-                  onReviewJobStarted={setReviewJobId}
+                  reviewResultReady={reviewResultReady}
+                  onReviewJobChange={setReviewJobId}
                   pendingFieldJump={pendingFieldJump}
                   onFieldJumpHandled={clearFieldJump}
                 />
@@ -378,8 +379,6 @@ function SarWorkspace({
               onTriggerReviewAction={() => setPanelActionRequest((count) => count + 1)}
               hasCurrentSar={hasCurrentSar}
               onComplementCreated={onComplementCreated}
-              toReviewOnly={toReviewOnly}
-              onToReviewOnlyChange={changeToReviewOnly}
             />
           ) : null}
         </div>

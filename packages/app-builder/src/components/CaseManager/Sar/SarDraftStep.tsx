@@ -3,7 +3,14 @@ import { IngestedObjectDetailModal } from '@app-builder/components/Data/Ingested
 import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton';
 import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
-import { isSarLocked, type Sar, type SarDraftTab, type SarIssue, type SarObjectRef } from '@app-builder/models/sar';
+import {
+  isSarGenerating,
+  isSarLocked,
+  type Sar,
+  type SarDraftTab,
+  type SarIssue,
+  type SarObjectRef,
+} from '@app-builder/models/sar';
 import {
   buildSarDraft,
   groupSarExportBlockers,
@@ -84,7 +91,8 @@ type DraftStepProps = {
   toReviewOnly: boolean;
   onToReviewOnlyChange: (only: boolean) => void;
   jobId: string | null;
-  onReviewJobStarted: (jobId: string) => void;
+  reviewResultReady: boolean;
+  onReviewJobChange: (jobId: string | null) => void;
   pendingFieldJump: { path: string; nonce: number } | null;
   onFieldJumpHandled: () => void;
 };
@@ -100,12 +108,27 @@ export function SarDraftStep({
   toReviewOnly,
   onToReviewOnlyChange,
   jobId,
-  onReviewJobStarted,
+  reviewResultReady,
+  onReviewJobChange,
   pendingFieldJump,
   onFieldJumpHandled,
 }: DraftStepProps) {
   const { t } = useTranslation(['sar', 'common']);
   const schemaQuery = useSarSchemaQuery(sar.formatKey);
+  if (isSarGenerating(sar)) {
+    return (
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div className="min-h-0 flex-1 overflow-y-auto p-md">
+          <SarGenerationStatus sar={sar} jobId={jobId} />
+        </div>
+        <footer className="border-grey-border flex shrink-0 items-center border-t px-md py-sm">
+          <Button variant="secondary" onClick={onBack}>
+            {t('sar:draft.back')}
+          </Button>
+        </footer>
+      </div>
+    );
+  }
   if (schemaQuery.isPending) return <Spinner className="m-md size-6" />;
   if (schemaQuery.isError) return <p className="text-grey-secondary p-md">{t('common:global_error')}</p>;
   return (
@@ -121,7 +144,8 @@ export function SarDraftStep({
       toReviewOnly={toReviewOnly}
       onToReviewOnlyChange={onToReviewOnlyChange}
       jobId={jobId}
-      onReviewJobStarted={onReviewJobStarted}
+      reviewResultReady={reviewResultReady}
+      onReviewJobChange={onReviewJobChange}
       pendingFieldJump={pendingFieldJump}
       onFieldJumpHandled={onFieldJumpHandled}
     />
@@ -140,7 +164,8 @@ function SarDraftStepReady({
   toReviewOnly,
   onToReviewOnlyChange,
   jobId,
-  onReviewJobStarted,
+  reviewResultReady,
+  onReviewJobChange,
   pendingFieldJump,
   onFieldJumpHandled,
 }: DraftStepProps & { schema: SarSchema }) {
@@ -199,7 +224,7 @@ function SarDraftStepReady({
     try {
       const job = await startReviewCheck.mutateAsync();
       if (job) {
-        onReviewJobStarted(job.id);
+        onReviewJobChange(job.id);
       }
     } catch (error) {
       if (isRedirect(error)) throw error;
@@ -267,7 +292,15 @@ function SarDraftStepReady({
               <Tabs.Button value="context">{t('sar:draft.context')}</Tabs.Button>
             </Tabs>
           ) : null}
-          {jobId ? <SarGenerationStatus sar={sar} jobId={jobId} /> : null}
+          {jobId ? (
+            <SarGenerationStatus
+              sar={sar}
+              jobId={jobId}
+              reviewResultReady={reviewResultReady}
+              onShowQuestion={onFixQuestion}
+              onDismiss={() => onReviewJobChange(null)}
+            />
+          ) : null}
           {exportBlocked ? (
             <SarExportBlockedCard
               groups={blockerGroups}

@@ -111,7 +111,8 @@ export function SarInputsStep({
   const listed = (table: TableModel) =>
     hasObjects(tableCounts.get(table.name)) ||
     linkedTables.has(table.name) ||
-    ((selectionPending || candidatesQuery.isFetching) && table.name === place.table);
+    // An object opened through a link may be the only one of its table.
+    (table.name === place.table && (place.object !== undefined || selectionPending || candidatesQuery.isFetching));
   // Ranked once: re-ranking on each toggle would switch the active table mid-selection.
   const [tableOrder, setTableOrder] = useState<string[] | null>(null);
   const ready = candidatesQuery.isSuccess && !selectionLoading && !selectionError;
@@ -179,9 +180,6 @@ export function SarInputsStep({
                 {t('sar:inputs.summary.auto_added', { count: autoAddedCount })}
               </Tag>
               <span className="text-grey-secondary">{t('sar:inputs.summary.tables', { count: tableCount })}</span>
-              {autoAddedCount > 0 ? (
-                <span className="text-grey-secondary">· {t('sar:inputs.summary.context_hint')}</span>
-              ) : null}
             </div>
             {selectionPending ? (
               <span role="status" className="flex items-center gap-xs text-grey-secondary">
@@ -229,6 +227,7 @@ export function SarInputsStep({
             key={activeTable.name}
             sarId={sar.id}
             table={activeTable}
+            dataModel={dataModel}
             candidates={candidates}
             selection={selection}
             disabled={selectionDisabled}

@@ -30,6 +30,8 @@ export function useTrackSarJob(sar: Sar | undefined) {
   const client = useQueryClient();
   const { prefill: prefillOn } = useSarCapabilities();
   const [reviewJobId, setReviewJobId] = useState<string | null>(null);
+  // Set once the Questions are refetched: before that, a finished Re-check would look like it found nothing.
+  const [reviewResultJobId, setReviewResultJobId] = useState<string | null>(null);
   const generation = sar?.generation;
   const prefill = prefillOn ? sar?.prefill : null;
   const jobId =
@@ -48,9 +50,14 @@ export function useTrackSarJob(sar: Sar | undefined) {
     }
     if (settled.current === job.id) return;
     settled.current = job.id;
-    if (job.kind === 'review') setReviewJobId(job.status === 'failed' ? job.id : null);
-    void client.invalidateQueries({ queryKey: sarQueryKey(sarId) });
-    void client.invalidateQueries({ queryKey: sarQuestionsQueryKey(sarId) });
+    const refreshed = Promise.all([
+      client.invalidateQueries({ queryKey: sarQueryKey(sarId) }),
+      client.invalidateQueries({ queryKey: sarQuestionsQueryKey(sarId) }),
+    ]);
+    if (job.kind === 'review') {
+      setReviewJobId(job.id);
+      if (job.status === 'done') void refreshed.then(() => setReviewResultJobId(job.id));
+    }
     if (job.kind === 'prefill') {
       void client.invalidateQueries({ queryKey: sarInputsQueryKey(sarId) });
     }
@@ -63,5 +70,10 @@ export function useTrackSarJob(sar: Sar | undefined) {
       reviewJobId === jobId ||
       (generation?.jobId === jobId && isSarJobRunning(generation.status)) ||
       (prefill?.jobId === jobId && isSarJobRunning(prefill.status));
-  return { jobId, activeJobId: jobId && running ? jobId : null, setReviewJobId };
+  return {
+    jobId,
+    activeJobId: jobId && running ? jobId : null,
+    reviewResultReady: jobId !== null && jobId === reviewResultJobId,
+    setReviewJobId,
+  };
 }
