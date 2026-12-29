@@ -20,21 +20,24 @@ import {
 } from '@app-builder/models/sar';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
+import { useGetCopyToClipboard } from '@app-builder/utils/use-get-copy-to-clipboard';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { MarbleTableFeatures } from 'ui-design-system';
-import { Button, Checkbox, Input, Table, Tabs, Tag, Typo, useTable } from 'ui-design-system';
+import { Button, Checkbox, Input, Table, Tabs, Tag, Tooltip, Typo, useTable } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { SarAddObjectMenu } from './SarAddObjectMenu';
 import { SarCitations } from './SarCaseAgentChat';
 import { SarColumnPicker } from './SarColumnPicker';
 import { type SarSelectionToggle } from './useSarInputs';
+import { type SarObjectLabels } from './useSarObjectLabels';
 
 type SarTableTabProps = {
   sarId: string;
   table: TableModel;
   dataModel: DataModel;
+  objectLabels: SarObjectLabels;
   candidates: SarCandidate[];
   selection: SarSelectedObject[];
   disabled: boolean;
@@ -52,6 +55,7 @@ export function SarTableTab({
   sarId,
   table,
   dataModel,
+  objectLabels,
   candidates,
   selection,
   disabled,
@@ -69,15 +73,9 @@ export function SarTableTab({
   const [searchQuery, setSearchQuery] = useState('');
   const [hiddenColumns, setHiddenColumns] = useState<ReadonlySet<string>>(new Set());
   const available = candidates.filter((candidate) => candidate.table === table.name);
-  const currentIds = [...new Set([...selected.map((s) => s.objectId), ...available.map((c) => c.objectId)])];
-  // Rows keep the order of their first appearance: a toggle reorders the selection and
-  // refetches the candidates, which must not move rows under the analyst's cursor.
-  const [rowOrder, setRowOrder] = useState(currentIds);
-  const knownIds = new Set(rowOrder);
-  const newIds = currentIds.filter((id) => !knownIds.has(id));
-  if (newIds.length > 0) setRowOrder([...rowOrder, ...newIds]);
-  const currentIdSet = new Set(currentIds);
-  const ids = [...rowOrder.filter((id) => currentIdSet.has(id)), ...newIds];
+  const currentIds = new Set([...selected, ...available].map((object) => object.objectId));
+  const ids = objectLabels.idsOf(table.name).filter((id) => currentIds.has(id));
+  const labelOf = (objectId: string) => objectLabels.labelOf({ table: table.name, objectId });
   const many = ids.length > 1 && !activeObjectId;
   const activeId = activeObjectId ?? ids[0];
   const selectedById = new Map(selected.map((s) => [s.objectId, s]));
@@ -139,6 +137,8 @@ export function SarTableTab({
     const candidate = candidateById.get(id);
     return {
       id,
+      number: objectLabels.numberOf({ table: table.name, objectId: id }),
+      label: labelOf(id),
       entry,
       pivot: candidate?.reason === 'pivot',
       data: nonEmptyData(entry?.snapshot) ?? candidate?.data ?? {},
@@ -166,7 +166,8 @@ export function SarTableTab({
       {helpKey || canAddOthers ? (
         <Callout color="purple" icon="lightbulb">
           <span>
-            {helpKey ? t(helpKey) : null} {canAddOthers ? t('sar:inputs.table.add_help', { table: table.name }) : null}
+            {helpKey ? t(helpKey) : null}{' '}
+            {canAddOthers ? t('sar:inputs.table.add_help', { table: table.alias || table.name }) : null}
           </span>
         </Callout>
       ) : null}
@@ -219,9 +220,10 @@ export function SarTableTab({
             <span className="text-s text-grey-secondary">{t('sar:inputs.table.object')}</span>
             <Tag color="purple">
               {candidateById.get(activeId)?.reason === 'pivot'
-                ? t('sar:inputs.table.pivot', { id: activeId })
-                : activeId}
+                ? t('sar:inputs.table.pivot', { object: labelOf(activeId) })
+                : labelOf(activeId)}
             </Tag>
+            <CopyObjectId objectId={activeId} label={labelOf(activeId)} />
             {activeSelected ? (
               <Tag color={activeSelected.autoAdded ? 'grey' : 'green'}>
                 {t(activeSelected.autoAdded ? 'sar:inputs.table.context' : 'sar:inputs.table.declared')}
@@ -235,7 +237,8 @@ export function SarTableTab({
           <div className="ms-auto">
             <SarAddObjectMenu
               sarId={sarId}
-              table={table.name}
+              table={table}
+              objectLabels={objectLabels}
               candidates={candidates}
               selection={selection}
               onAdd={(object, reachedFrom, snapshot) => {
@@ -292,6 +295,7 @@ export function SarTableTab({
           onDeclare={() => toggle(activeId, true)}
           table={table}
           objectId={activeId}
+          label={labelOf(activeId)}
           knownData={nonEmptyData(activeSelected?.snapshot) ?? nonEmptyData(candidateById.get(activeId)?.data)}
           selected={activeSelected !== undefined}
           candidate={candidateById.has(activeId)}
@@ -309,6 +313,8 @@ export function SarTableTab({
 
 type ObjectRow = {
   id: string;
+  number: number | undefined;
+  label: string;
   entry?: SarSelectedObject;
   pivot: boolean;
   data: SarObjectData;
@@ -316,7 +322,7 @@ type ObjectRow = {
 };
 
 function matchesRowSearch(row: ObjectRow, query: string): boolean {
-  if (row.id.toLowerCase().includes(query)) return true;
+  if (row.id.toLowerCase().includes(query) || row.label.toLowerCase().includes(query)) return true;
   for (const value of Object.values(row.data)) {
     if (value === null || value === undefined) continue;
     const text = typeof value === 'object' ? JSON.stringify(value) : String(value);
@@ -376,20 +382,21 @@ function ObjectTable({
         ) : (
           t('sar:inputs.table.object')
         ),
-      accessorFn: (row) => row.id,
+      accessorFn: (row) => row.number,
       enableSorting: true,
-      size: 180,
+      size: 220,
       cell: ({ row: { original } }) => (
         <div className="flex items-center gap-sm">
           <Checkbox
-            aria-label={t('sar:inputs.table.declare_id', { id: original.id })}
+            aria-label={t('sar:inputs.table.declare_id', { object: original.label })}
             checked={isDeclared(original)}
             disabled={disabled}
             onCheckedChange={() => onToggle(original)}
           />
           <Button size="small" appearance="link" onClick={() => onOpen(original.id)}>
-            {original.pivot ? t('sar:inputs.table.pivot', { id: original.id }) : original.id}
+            {original.pivot ? t('sar:inputs.table.pivot', { object: original.label }) : original.label}
           </Button>
+          <CopyObjectId objectId={original.id} label={original.label} />
         </div>
       ),
     },
@@ -401,7 +408,7 @@ function ObjectTable({
       size: 180,
       cell: ({
         row: {
-          original: { id, entry, suggestion },
+          original: { id, label, entry, suggestion },
         },
       }) =>
         entry ? (
@@ -420,7 +427,7 @@ function ObjectTable({
                 appearance="link"
                 aria-label={t(
                   suggestion.state === 'suggested' ? 'sar:inputs.table.exclude_id' : 'sar:inputs.table.restore_id',
-                  { id },
+                  { object: label },
                 )}
                 onClick={() => onSuggestionChange(id, suggestion.state === 'suggested' ? 'excluded' : 'suggested')}
               >
@@ -463,11 +470,31 @@ function ObjectTable({
   return <Table.Default {...objectTable} />;
 }
 
+function CopyObjectId({ objectId, label }: { objectId: string; label: string }) {
+  const { t } = useTranslation(['sar']);
+  const getCopyToClipboardProps = useGetCopyToClipboard();
+  return (
+    <Tooltip.Default content={t('sar:inputs.table.copy_object_id')}>
+      <Button
+        variant="secondary"
+        appearance="link"
+        mode="icon"
+        size="small"
+        {...getCopyToClipboardProps(objectId)}
+        aria-label={t('sar:inputs.table.copy_object_id_of', { object: label })}
+      >
+        <Icon icon="copy" className="size-4" />
+      </Button>
+    </Tooltip.Default>
+  );
+}
+
 type ActiveObjectProps = {
   autoAdded: boolean;
   onDeclare: () => void;
   table: TableModel;
   objectId: string;
+  label: string;
   knownData: SarObjectData | undefined;
   selected: boolean;
   candidate: boolean;
@@ -485,6 +512,7 @@ function ActiveObject({
   onDeclare,
   table,
   objectId,
+  label,
   knownData,
   selected,
   candidate,
@@ -572,7 +600,7 @@ function ActiveObject({
         )
       ) : (
         <dl
-          aria-label={t('sar:inputs.table.fields', { table: table.name, id: objectId })}
+          aria-label={t('sar:inputs.table.fields', { object: label })}
           className="flex flex-col rounded-lg border border-grey-border py-xs"
         >
           {table.fields.map((field) => {

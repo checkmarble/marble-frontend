@@ -88,7 +88,7 @@ import { mockResizeObserver } from 'jsdom-testing-mocks';
 import { useState } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
 import { Temporal } from 'temporal-polyfill';
-import { Tabs } from 'ui-design-system';
+import { Tabs, Tooltip } from 'ui-design-system';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SarCreateAction, SarTabLink } from './SarCaseNavigation';
 import { SarTab, type SarTabSearch } from './SarTab';
@@ -164,6 +164,7 @@ vi.mock('react-i18next', () => ({
       options ? `${key}:${Object.values(options).join(',')}` : key,
     i18n: { language: 'en' },
   }),
+  Trans: ({ i18nKey }: { i18nKey: string }) => i18nKey,
 }));
 mockResizeObserver();
 
@@ -445,7 +446,9 @@ function renderTab({
       <FormatContext.Provider value={{ locale: 'en', timezone: 'UTC' }}>
         <DataModelContextProvider dataModel={dataModel} permissions={readOnlyDataModel}>
           <SarCapabilitiesContext.Provider value={capabilities}>
-            <Harness />
+            <Tooltip.Provider>
+              <Harness />
+            </Tooltip.Provider>
           </SarCapabilitiesContext.Provider>
         </DataModelContextProvider>
       </FormatContext.Provider>
@@ -543,7 +546,7 @@ describe('SAR generation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'sar:panel.hide' }));
     fireEvent.click(screen.getByRole('button', { name: /sar:steps.inputs/ }));
-    await screen.findByRole('button', { name: 'tx-1001' });
+    await screen.findByRole('button', { name: 'sar:inputs.object_number:transactions,1' });
     vi.mocked(getSarFn).mockResolvedValue(draft);
     vi.mocked(getSarJobFn).mockResolvedValue({ ...job, status: 'done' });
     await act(() => queryClient.invalidateQueries({ queryKey: ['sar', 'job', job.id] }));
@@ -641,9 +644,11 @@ describe('SAR versions', () => {
   });
 });
 
-async function fieldsOf(table: string, id: string) {
+async function fieldsOf(table: string, number: number) {
   const list = await waitFor(() => {
-    const groups = document.querySelectorAll(`dl[aria-label="sar:inputs.table.fields:${table},${id}"]`);
+    const groups = document.querySelectorAll(
+      `dl[aria-label="sar:inputs.table.fields:sar:inputs.object_number:${table},${number}"]`,
+    );
     expect(groups.length).toBeGreaterThan(0);
     return groups;
   });
@@ -657,13 +662,17 @@ describe('SAR inputs', () => {
     vi.mocked(updateSarSelectionFn).mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
     renderTab({ sar: analysed });
     const generateButtons = () => screen.getAllByRole<HTMLButtonElement>('button', { name: /sar:inputs.generate/ });
-    const checkbox = (id: string) =>
-      screen.getByRole<HTMLInputElement>('checkbox', { name: `sar:inputs.table.declare_id:${id}` });
-    await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1003' });
+    const checkbox = (number: number) =>
+      screen.getByRole<HTMLInputElement>('checkbox', {
+        name: `sar:inputs.table.declare_id:sar:inputs.object_number:transactions,${number}`,
+      });
+    await screen.findByRole('checkbox', {
+      name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,4',
+    });
     expect(generateButtons()).toHaveLength(2);
-    fireEvent.click(checkbox('tx-1003'));
+    fireEvent.click(checkbox(4));
     await waitFor(() => expect(updateSarSelectionFn).toHaveBeenCalledTimes(1));
-    fireEvent.click(checkbox('tx-1001'));
+    fireEvent.click(checkbox(1));
     for (const button of generateButtons()) {
       expect(button.disabled).toBe(true);
       fireEvent.click(button);
@@ -691,7 +700,11 @@ describe('SAR inputs', () => {
     vi.mocked(updateSarSelectionFn).mockReturnValueOnce(selecting.promise);
     vi.mocked(updateSarStructuredContextFn).mockReturnValueOnce(saving.promise);
     renderTab();
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1003' }));
+    fireEvent.click(
+      await screen.findByRole('checkbox', {
+        name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,4',
+      }),
+    );
     await waitFor(() => expect(updateSarSelectionFn).toHaveBeenCalledTimes(1));
 
     const input = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
@@ -947,7 +960,9 @@ describe('SAR inputs', () => {
   it('shows table tabs and selects candidate objects directly in the table', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
     renderTab();
-    const checkbox = await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1003' });
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,4',
+    });
     expect(
       screen
         .getAllByRole('tab')
@@ -983,27 +998,33 @@ describe('SAR inputs', () => {
   it('keeps the table rows in place while objects are selected', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
     renderTab({ selected: [], table: 'transactions' });
-    await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1002' });
+    await screen.findByRole('checkbox', {
+      name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,3',
+    });
     const rowIds = () =>
       screen
         .getAllByRole('checkbox', { name: /^sar:inputs\.table\.declare_id:/ })
         .map((checkbox) => checkbox.getAttribute('aria-label')?.split(':').at(-1));
-    expect(rowIds()).toEqual(['tx-1003', 'tx-1001', 'tx-1002']);
+    expect(rowIds()).toEqual(['transactions,1', 'transactions,2', 'transactions,3']);
 
     const candidates = candidatesDto.map(adaptSarCandidate);
     vi.mocked(listSarCandidatesFn).mockResolvedValue([...candidates].reverse());
     vi.mocked(getSarSelectionFn).mockResolvedValue(
       selection.filter((entry) => entry.table === 'transactions' && entry.objectId === 'tx-1002'),
     );
-    fireEvent.click(screen.getByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1002' }));
-    expect(rowIds()).toEqual(['tx-1003', 'tx-1001', 'tx-1002']);
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,3' }),
+    );
+    expect(rowIds()).toEqual(['transactions,1', 'transactions,2', 'transactions,3']);
     await waitFor(() => expect(listSarCandidatesFn).toHaveBeenCalledTimes(2));
     await waitFor(() =>
       expect(
-        screen.getByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1002' }).getAttribute('aria-checked'),
+        screen
+          .getByRole('checkbox', { name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,3' })
+          .getAttribute('aria-checked'),
       ).toBe('true'),
     );
-    expect(rowIds()).toEqual(['tx-1003', 'tx-1001', 'tx-1002']);
+    expect(rowIds()).toEqual(['transactions,1', 'transactions,2', 'transactions,3']);
   });
 
   it('filters table rows between All, Declared, and Context', async () => {
@@ -1012,7 +1033,7 @@ describe('SAR inputs', () => {
         entry.table === 'transactions' && entry.objectId === 'tx-1004' ? { ...entry, autoAdded: true } : entry,
       ),
     });
-    await screen.findByRole('button', { name: 'tx-1001' });
+    await screen.findByRole('button', { name: 'sar:inputs.object_number:transactions,1' });
     expect(
       screen
         .getAllByRole('tab')
@@ -1022,34 +1043,30 @@ describe('SAR inputs', () => {
     ).toEqual(['sar:inputs.table.all:4', 'sar:inputs.table.declared_tab:2', 'sar:inputs.table.context_tab:1']);
 
     fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.table.declared_tab:2' }));
-    expect(screen.getByRole('button', { name: 'tx-1001' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'tx-1002' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'tx-1004' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'tx-1003' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'sar:inputs.object_number:transactions,1' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'sar:inputs.object_number:transactions,2' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.object_number:transactions,4' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.object_number:transactions,3' })).toBeNull();
 
     fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.table.context_tab:1' }));
-    expect(screen.getByRole('button', { name: 'tx-1004' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'tx-1001' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'tx-1003' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'sar:inputs.object_number:transactions,4' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.object_number:transactions,1' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.object_number:transactions,3' })).toBeNull();
   });
 
   it('lists the object fields in the order of the data model and formats their values', async () => {
     renderTab({ table: 'transactions' });
-    fireEvent.click(await screen.findByRole('button', { name: 'tx-1002' }));
-    expect(await fieldsOf('transactions', 'tx-1002')).toEqual([
-      'object_id',
-      'date',
-      'amount',
-      'currency',
-      'account_id',
-    ]);
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.object_number:transactions,2' }));
+    expect(await fieldsOf('transactions', 2)).toEqual(['object_id', 'date', 'amount', 'currency', 'account_id']);
     expect(screen.getByText('9,800.00')).toBeTruthy();
     expect(screen.queryByText('2026-03-03')).toBeNull();
   });
 
   it('labels the pivot in the object table', async () => {
     renderTab({ table: 'clients' });
-    expect(await screen.findByRole('button', { name: 'sar:inputs.table.pivot:cl-42' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'sar:inputs.table.pivot:sar:inputs.object_number:clients,2' }),
+    ).toBeTruthy();
   });
 
   it('promotes an auto-added context object without removing it', async () => {
@@ -1082,7 +1099,7 @@ describe('SAR inputs', () => {
       table: 'accounts',
       object: 'acc-7',
     });
-    expect(await fieldsOf('accounts', 'acc-7')).toEqual(['object_id', 'iban', 'client_id']);
+    expect(await fieldsOf('accounts', 1)).toEqual(['object_id', 'iban', 'client_id']);
     expect(screen.getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' })).toBeTruthy();
   });
 
@@ -1104,27 +1121,31 @@ describe('SAR inputs', () => {
     expect(navigateSarFn).not.toHaveBeenCalled();
   });
 
-  it('adds a candidate and a linked object from "Add", storing reachedFrom', async () => {
+  it('adds a candidate and a linked object from "Add", without ids or link names, storing reachedFrom', async () => {
     vi.mocked(updateSarSelectionFn).mockResolvedValue({ sar: { ...fresh, version: 2 } });
     vi.mocked(navigateSarFn).mockResolvedValue({
-      objects: [
-        {
-          table: 'accounts',
-          objectId: 'acc-9',
-          reason: 'linked',
-          data: { object_id: 'acc-9', iban: 'FR7600000000000000000000009' },
-          links: [],
-          selected: false,
-          autoAdded: false,
-          reachedFrom: null,
-        },
-      ],
+      objects: ['acc-8', 'acc-9'].map((objectId) => ({
+        table: 'accounts',
+        objectId,
+        reason: 'linked',
+        data: { object_id: objectId, iban: 'FR7600000000000000000000009' },
+        links: [],
+        selected: false,
+        autoAdded: false,
+        reachedFrom: null,
+      })),
       nextCursor: null,
     });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true });
     renderTab({ table: 'transactions' });
     fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:transactions' }));
     const menu = await screen.findByRole('dialog');
-    fireEvent.click(within(menu).getByRole('button', { name: 'sar:inputs.add.add_object:transactions,tx-1003' }));
+    fireEvent.click(
+      within(menu).getByRole('button', {
+        name: 'sar:inputs.add.add_object:sar:inputs.object_number:transactions,4',
+      }),
+    );
     await waitFor(() =>
       expect(updateSarSelectionFn).toHaveBeenCalledWith({
         data: {
@@ -1139,18 +1160,16 @@ describe('SAR inputs', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'accounts1' }));
     fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:accounts' }));
     const accountsMenu = await screen.findByRole('dialog');
-    expect(navigateSarFn).not.toHaveBeenCalled();
-    fireEvent.click(
-      within(accountsMenu).getByRole('button', { name: 'sar:inputs.add.follow_link:accounts.client_id,clients,cl-42' }),
-    );
-    await waitFor(() =>
-      expect(navigateSarFn).toHaveBeenCalledWith({
-        data: { sarId: fresh.id, table: 'clients', objectId: 'cl-42', link: 'accounts.client_id', cursor: undefined },
-      }),
-    );
-    fireEvent.click(
-      await within(accountsMenu).findByRole('button', { name: 'sar:inputs.add.add_object:accounts,acc-9' }),
-    );
+    const accountOf = (client: number) =>
+      `sar:inputs.add.add_object_from:sar:inputs.object_number:accounts,3,sar:inputs.object_number:clients,${client}`;
+    const addFromSecondClient = await within(accountsMenu).findByRole('button', { name: accountOf(2) });
+    expect(within(accountsMenu).getByRole('button', { name: accountOf(1) })).toBeTruthy();
+    expect(within(accountsMenu).getAllByText('sar:inputs.object_number:accounts,3')).toHaveLength(1);
+    expect(accountsMenu.textContent).not.toMatch(/acc-[89]|cl-42|cl-77|client_id/);
+    expect(navigateSarFn).toHaveBeenCalledWith({
+      data: { sarId: fresh.id, table: 'clients', objectId: 'cl-42', link: 'accounts.client_id', cursor: undefined },
+    });
+    fireEvent.click(addFromSecondClient);
     await waitFor(() =>
       expect(updateSarSelectionFn).toHaveBeenLastCalledWith({
         data: {
@@ -1167,6 +1186,26 @@ describe('SAR inputs', () => {
         },
       }),
     );
+    fireEvent.click(
+      await screen.findByRole('button', {
+        name: 'sar:inputs.table.copy_object_id_of:sar:inputs.object_number:accounts,3',
+      }),
+    );
+    expect(writeText).toHaveBeenCalledWith('acc-9');
+  });
+
+  it('keeps the linked objects it found when one link fails', async () => {
+    const [linked] = candidatesDto.map(adaptSarCandidate);
+    vi.mocked(navigateSarFn).mockImplementation(async ({ data }) => {
+      if (data.objectId === 'cl-77') throw new Error('unavailable');
+      const objects = data.objectId === 'cl-42' ? [{ ...linked!, table: 'accounts', objectId: 'acc-9' }] : [];
+      return { objects, nextCursor: null };
+    });
+    renderTab({ table: 'accounts' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:inputs.table.add:accounts' }));
+    const menu = await screen.findByRole('dialog');
+    expect(await within(menu).findByText('sar:inputs.add.linked_to:sar:inputs.object_number:clients,2')).toBeTruthy();
+    expect(within(menu).getByText('common:global_error')).toBeTruthy();
   });
 
   it('removes the active object from the SAR and can add an unselected one', async () => {
@@ -1244,9 +1283,9 @@ describe('SAR inputs', () => {
     });
     const context = await screen.findByRole('region', { name: 'sar:inputs.table.context' });
     expect(within(context).getByText('sar:inputs.table.context_hint')).toBeTruthy();
-    expect(within(context).getByRole('button', { name: 'tx-1004' })).toBeTruthy();
-    expect(within(context).queryByRole('button', { name: 'tx-1001' })).toBeNull();
-    expect(screen.getAllByRole('button', { name: 'tx-1004' })).toHaveLength(1);
+    expect(within(context).getByRole('button', { name: 'sar:inputs.object_number:transactions,4' })).toBeTruthy();
+    expect(within(context).queryByRole('button', { name: 'sar:inputs.object_number:transactions,1' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'sar:inputs.object_number:transactions,4' })).toHaveLength(1);
 
     const selectAll = screen.getByRole('checkbox', { name: 'sar:inputs.table.select_all' });
     expect(selectAll.getAttribute('aria-checked')).toBe('mixed');
@@ -1285,7 +1324,9 @@ describe('SAR inputs', () => {
 
   it('keeps the selection read-only once the draft exists', async () => {
     renderTab({ sar: generating, table: 'transactions' });
-    const checkbox = await screen.findByRole('checkbox', { name: 'sar:inputs.table.declare_id:tx-1001' });
+    const checkbox = await screen.findByRole('checkbox', {
+      name: 'sar:inputs.table.declare_id:sar:inputs.object_number:transactions,1',
+    });
     expect(checkbox.hasAttribute('disabled')).toBe(true);
     expect(screen.queryByRole('button', { name: 'sar:inputs.table.add:transactions' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'sar:inputs.generate' })).toBeNull();
@@ -3878,9 +3919,11 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     }
 
     fireEvent.click(screen.getByRole('tab', { name: 'sar:inputs.table.suggested_tab:1' }));
-    expect(screen.getByRole('button', { name: 'tx-1003' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'tx-1001' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'sar:inputs.table.exclude_id:tx-1003' }));
+    expect(screen.getByRole('button', { name: 'sar:inputs.object_number:transactions,4' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'sar:inputs.object_number:transactions,1' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'sar:inputs.table.exclude_id:sar:inputs.object_number:transactions,4' }),
+    );
     await waitFor(() =>
       expect(updateSarSuggestionsFn).toHaveBeenCalledWith({
         data: {
@@ -3911,7 +3954,7 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     });
     expect(await screen.findByText('sar:panel.agent.working.prefill_title')).toBeTruthy();
     expect(screen.getByText('sar:panel.agent.prefill.browsable')).toBeTruthy();
-    expect(await screen.findByRole('button', { name: 'tx-1001' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'sar:inputs.object_number:transactions,1' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'sar:panel.agent.working.stop' }));
     await waitFor(() => expect(cancelSarJobFn).toHaveBeenCalledWith({ data: { jobId: PREFILL_JOB_ID } }));
     cleanup();
@@ -4247,7 +4290,7 @@ describe('MAR-2548: Case Agent pre-fill, chat, Warning triage and Audit trail', 
     vi.mocked(listSarQuestionsFn).mockClear();
     vi.mocked(listSarAuditTrailFn).mockClear();
     renderTab({ sar: prefilled });
-    await screen.findByRole('button', { name: 'tx-1001' });
+    await screen.findByRole('button', { name: 'sar:inputs.object_number:transactions,1' });
     expect(screen.queryByRole('tab', { name: /sar:inputs.table.suggested_tab/ })).toBeNull();
     expect(screen.queryByRole('region', { name: 'sar:panel.agent.prefill.done' })).toBeNull();
     expect(listSarQuestionsFn).not.toHaveBeenCalled();

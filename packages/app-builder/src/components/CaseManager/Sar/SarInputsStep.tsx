@@ -3,7 +3,14 @@ import { ShortcutButton } from '@app-builder/components/Shortcuts/ShortcutButton
 import { useShortcuts } from '@app-builder/components/Shortcuts/shortcuts';
 import { Spinner } from '@app-builder/components/Spinner';
 import { type DataModel, type TableModel } from '@app-builder/models/data-model';
-import { isSarLocked, type Sar, type SarCandidate, type SarSelectedObject } from '@app-builder/models/sar';
+import {
+  isSarLocked,
+  type Sar,
+  type SarCandidate,
+  type SarObjectRef,
+  type SarSelectedObject,
+  sarObjectKey,
+} from '@app-builder/models/sar';
 import { useSarCandidatesQuery } from '@app-builder/queries/sar/candidates';
 import { useUpdateSarSuggestionsMutation } from '@app-builder/queries/sar/case-agent';
 import { useSarAction } from '@app-builder/queries/sar/sar-write';
@@ -16,6 +23,7 @@ import { SarGenerateBlockers } from './SarGenerateBlockers';
 import { SarInputsAnalysis } from './SarInputsAnalysis';
 import { SarTableTab } from './SarTableTab';
 import { useSarInputs } from './useSarInputs';
+import { useSarObjectLabels } from './useSarObjectLabels';
 
 /** Where the analyst is in the Inputs: the table tab, and its active object. */
 export type SarInputsPlace = { table?: string; object?: string };
@@ -125,6 +133,12 @@ export function SarInputsStep({
       : orderTablesByRelevance(dataModel, tableCounts)
   ).filter(listed);
   const activeTable = orderedTables.find((table) => table.name === place.table) ?? orderedTables[0];
+  const contextKeys = new Set(selection.filter((item) => item.autoAdded).map(sarObjectKey));
+  const isContext = (object: SarObjectRef) => Number(contextKeys.has(sarObjectKey(object)));
+  // The table shows its context-only rows last.
+  const knownObjects: SarObjectRef[] = [...selection, ...candidates].sort((a, b) => isContext(a) - isContext(b));
+  if (activeTable && place.object) knownObjects.push({ table: activeTable.name, objectId: place.object });
+  const objectLabels = useSarObjectLabels(dataModel, ready ? knownObjects : []);
   const selectionDisabled = frozen || generating;
   const changeSuggestion =
     prefill && !selectionDisabled
@@ -228,6 +242,7 @@ export function SarInputsStep({
             sarId={sar.id}
             table={activeTable}
             dataModel={dataModel}
+            objectLabels={objectLabels}
             candidates={candidates}
             selection={selection}
             disabled={selectionDisabled}

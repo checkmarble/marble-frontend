@@ -1,7 +1,10 @@
 import { Spinner } from '@app-builder/components/Spinner';
+import { type TableModel } from '@app-builder/models/data-model';
 import {
+  groupSarLinkedObjects,
   type SarCandidate,
   type SarCandidateReason,
+  type SarLinkedObject,
   type SarLinkSource,
   type SarObjectData,
   type SarObjectRef,
@@ -10,12 +13,13 @@ import {
   sarLinksTo,
   sarObjectKey,
 } from '@app-builder/models/sar';
-import { useSarNavigateQuery } from '@app-builder/queries/sar/navigate';
+import { useSarLinkedObjectsQuery } from '@app-builder/queries/sar/navigate';
 import { type ParseKeys } from 'i18next';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Popover, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { type SarObjectLabels } from './useSarObjectLabels';
 
 const PREVIEW_FIELDS = 3;
 
@@ -26,22 +30,31 @@ const candidateReasonKey = {
   linked: 'sar:inputs.add.reason.linked',
 } as const satisfies Record<SarCandidateReason, ParseKeys<['sar']>>;
 
+/** A source holds a reference to the object (`to_single`), or the object refers to the source (`to_many`). */
+const sourceKeys = {
+  to_single: { one: 'sar:inputs.add.appears_in', many: 'sar:inputs.add.appears_in_many' },
+  to_many: { one: 'sar:inputs.add.linked_to', many: 'sar:inputs.add.linked_to_many' },
+} as const satisfies Record<SarLinkSource['kind'], Record<'one' | 'many', ParseKeys<['sar']>>>;
+
+type AddObject = (object: SarObjectRef, reachedFrom?: SarReachedFrom, data?: SarObjectData) => void;
+
 type SarAddObjectMenuProps = {
   sarId: string;
-  table: string;
+  table: TableModel;
+  objectLabels: SarObjectLabels;
   candidates: SarCandidate[];
   selection: SarSelectedObject[];
-  onAdd: (object: SarObjectRef, reachedFrom?: SarReachedFrom, data?: SarObjectData) => void;
+  onAdd: AddObject;
 };
 
-/** Adds an object of `table`: from the backend's candidates, or by following a link of a candidate. */
-export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }: SarAddObjectMenuProps) {
+/** Adds an object of `table`: from the backend's candidates, or from the objects their links lead to. */
+export function SarAddObjectMenu({ sarId, table, objectLabels, candidates, selection, onAdd }: SarAddObjectMenuProps) {
   const { t } = useTranslation(['sar']);
   const [open, setOpen] = useState(false);
   const selectedByKey = new Map(selection.map((entry) => [sarObjectKey(entry), entry]));
-  const suggested = candidates.filter((c) => c.table === table && !selectedByKey.has(sarObjectKey(c)));
-  const links = sarLinksTo(candidates, table);
-  const add = (object: SarObjectRef, reachedFrom?: SarReachedFrom, data?: SarObjectData) => {
+  const suggested = candidates.filter((c) => c.table === table.name && !selectedByKey.has(sarObjectKey(c)));
+  const sources = sarLinksTo(candidates, table.name);
+  const add: AddObject = (object, reachedFrom, data) => {
     onAdd({ table: object.table, objectId: object.objectId }, reachedFrom, data);
     setOpen(false);
   };
@@ -51,7 +64,7 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
       <Popover.Trigger asChild>
         <Button appearance="link">
           <Icon icon="plus" className="size-4" />
-          {t('sar:inputs.table.add', { table })}
+          {t('sar:inputs.table.add', { table: table.alias || table.name })}
         </Button>
       </Popover.Trigger>
       <Popover.Content
@@ -59,39 +72,43 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
         sideOffset={8}
         className="flex max-h-[420px] w-[420px] flex-col gap-md overflow-y-auto p-md"
       >
-        {suggested.length === 0 && links.length === 0 ? (
+        {suggested.length === 0 && sources.length === 0 ? (
           <p className="text-s text-grey-secondary">{t('sar:inputs.add.nothing')}</p>
         ) : null}
         {suggested.length > 0 ? (
           <section className="flex flex-col gap-xs">
             <Typo variant="subtitle1">{t('sar:inputs.add.suggested')}</Typo>
             <ul className="flex flex-col gap-xs">
-              {suggested.map((candidate) => (
-                <ObjectRow
-                  key={sarObjectKey(candidate)}
-                  object={candidate}
-                  data={candidate.data}
-                  tag={t(candidateReasonKey[candidate.reason])}
-                  onAdd={() => add(candidate, candidate.reachedFrom ?? undefined, candidate.data)}
-                />
-              ))}
+              {suggested.map((candidate) => {
+                const label = objectLabels.labelOf(candidate);
+                return (
+                  <li key={sarObjectKey(candidate)} className="flex items-center gap-sm">
+                    <ObjectSummary
+                      label={label}
+                      preview={dataPreview(table, candidate.data)}
+                      tag={t(candidateReasonKey[candidate.reason])}
+                    />
+                    <AddButton
+                      label={t('sar:inputs.add.add_object', { object: label })}
+                      onClick={() => add(candidate, candidate.reachedFrom ?? undefined, candidate.data)}
+                    />
+                  </li>
+                );
+              })}
             </ul>
           </section>
         ) : null}
-        {links.length > 0 ? (
+        {sources.length > 0 ? (
           <section className="flex flex-col gap-xs">
             <Typo variant="subtitle1">{t('sar:inputs.add.linked')}</Typo>
-            <ul className="flex flex-col gap-xs">
-              {links.map((source) => (
-                <LinkSource
-                  key={`${sarObjectKey(source.from)}/${source.link}`}
-                  sarId={sarId}
-                  source={source}
-                  selectedByKey={selectedByKey}
-                  onAdd={add}
-                />
-              ))}
-            </ul>
+            <LinkedObjects
+              sarId={sarId}
+              table={table}
+              sources={sources}
+              selectedByKey={selectedByKey}
+              objectLabels={objectLabels}
+              onAdd={add}
+            />
           </section>
         ) : null}
       </Popover.Content>
@@ -99,125 +116,186 @@ export function SarAddObjectMenu({ sarId, table, candidates, selection, onAdd }:
   );
 }
 
-function dataPreview(data: SarObjectData): string {
+function dataPreview(table: TableModel, data: SarObjectData): string {
+  const references = new Set(table.linksToSingle.map((link) => link.childFieldName));
+  const fieldLabels = new Map(table.fields.map((field) => [field.name, field.alias || field.name]));
   return Object.entries(data)
-    .filter(([key, value]) => key !== 'object_id' && (typeof value === 'string' || typeof value === 'number'))
+    .filter(
+      ([key, value]) =>
+        key !== 'object_id' && !references.has(key) && (typeof value === 'string' || typeof value === 'number'),
+    )
     .slice(0, PREVIEW_FIELDS)
-    .map(([key, value]) => `${key}: ${value}`)
+    .map(([key, value]) => `${fieldLabels.get(key) ?? key}: ${value}`)
     .join(' · ');
 }
 
-function ObjectRow({
-  object,
-  data,
+function ObjectSummary({
+  label,
+  preview,
   tag,
-  onAdd,
+  children,
 }: {
-  object: SarObjectRef;
-  data: SarObjectData;
+  label: string;
+  preview: string;
   tag?: string;
-  onAdd: (() => void) | null;
+  children?: ReactNode;
 }) {
-  const { t } = useTranslation(['sar']);
   return (
-    <li className="flex items-center gap-sm">
-      <div className="flex min-w-0 flex-1 flex-col">
-        <span className="text-s font-medium">
-          {object.objectId}
-          {tag ? <span className="text-xs font-normal text-grey-secondary"> · {tag}</span> : null}
-        </span>
-        <span className="truncate text-xs text-grey-secondary">{dataPreview(data)}</span>
-      </div>
-      {onAdd ? (
-        <Button
-          variant="secondary"
-          size="small"
-          aria-label={t('sar:inputs.add.add_object', { table: object.table, id: object.objectId })}
-          onClick={onAdd}
-        >
-          {t('sar:inputs.add.add')}
-        </Button>
-      ) : (
-        <span className="text-xs text-grey-secondary">{t('sar:inputs.add.added')}</span>
-      )}
-    </li>
+    <div className="flex min-w-0 flex-1 flex-col">
+      <span className="text-s font-medium">
+        {label}
+        {tag ? <span className="text-xs font-normal text-grey-secondary"> · {tag}</span> : null}
+      </span>
+      <span className="truncate text-xs text-grey-secondary">{preview}</span>
+      {children}
+    </div>
   );
 }
 
-function LinkSource({
-  sarId,
-  source,
-  selectedByKey,
-  onAdd,
-}: {
-  sarId: string;
-  source: SarLinkSource;
-  selectedByKey: ReadonlyMap<string, SarSelectedObject>;
-  onAdd: (object: SarObjectRef, reachedFrom: SarReachedFrom, data?: SarObjectData) => void;
-}) {
+function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
   const { t } = useTranslation(['sar']);
-  const [expanded, setExpanded] = useState(false);
   return (
-    <li className="flex flex-col gap-xs">
-      <Button
-        variant="secondary"
-        size="small"
-        className="self-start"
-        aria-expanded={expanded}
-        onClick={() => setExpanded(!expanded)}
-      >
-        <Icon icon="arrow-right" className="size-3" />
-        {t('sar:inputs.add.follow_link', { link: source.link, table: source.from.table, id: source.from.objectId })}
-      </Button>
-      {expanded ? <LinkedObjects sarId={sarId} source={source} selectedByKey={selectedByKey} onAdd={onAdd} /> : null}
-    </li>
+    <Button variant="secondary" size="small" aria-label={label} onClick={onClick}>
+      {t('sar:inputs.add.add')}
+    </Button>
   );
 }
 
 function LinkedObjects({
   sarId,
-  source,
+  table,
+  sources,
   selectedByKey,
+  objectLabels,
   onAdd,
 }: {
   sarId: string;
-  source: SarLinkSource;
+  table: TableModel;
+  sources: SarLinkSource[];
   selectedByKey: ReadonlyMap<string, SarSelectedObject>;
-  onAdd: (object: SarObjectRef, reachedFrom: SarReachedFrom, data?: SarObjectData) => void;
+  objectLabels: SarObjectLabels;
+  onAdd: AddObject;
 }) {
   const { t } = useTranslation(['sar', 'common']);
-  const navigateQuery = useSarNavigateQuery(sarId, source.from, source.link);
-  const objects = navigateQuery.data?.pages.flatMap((page) => page?.objects ?? []) ?? [];
-  const reachedFrom = { ...source.from, link: source.link };
+  const { idsOf, labelOf, numberOf, keepNumbers } = objectLabels;
+  const linkedQuery = useSarLinkedObjectsQuery(sarId, sources);
 
-  if (navigateQuery.isPending) return <Spinner className="size-4" />;
-  if (navigateQuery.isError) return <p className="text-grey-secondary ps-md">{t('common:global_error')}</p>;
+  if (linkedQuery.isPending) return <Spinner className="size-4" />;
+  if (linkedQuery.isError && !linkedQuery.data) {
+    return <p className="text-xs text-grey-secondary">{t('common:global_error')}</p>;
+  }
+  const { pages } = linkedQuery.data;
+  const objects = groupSarLinkedObjects(pages.flatMap((page) => page.results));
+  const unlisted = objects.filter((object) => numberOf(object) === undefined);
+  const failed = linkedQuery.isError || pages.some((page) => page.incomplete);
+
   return (
-    <div className="flex flex-col gap-xs ps-md">
-      {objects.length === 0 ? (
-        <p className="text-xs text-grey-secondary">{t('sar:inputs.add.no_linked')}</p>
-      ) : (
-        <ul className="flex flex-col gap-xs">
+    <>
+      {objects.length > 0 ? (
+        <ul className="flex flex-col gap-sm">
           {objects.map((object) => {
-            const existing = selectedByKey.get(sarObjectKey(object));
-            const alreadyDeclared = existing !== undefined && !existing.autoAdded;
+            const unlistedIndex = unlisted.indexOf(object);
             return (
-              <ObjectRow
+              <LinkedObjectRow
                 key={sarObjectKey(object)}
                 object={object}
-                data={object.data}
-                tag={existing?.autoAdded ? t('sar:inputs.table.context') : undefined}
-                onAdd={alreadyDeclared ? null : () => onAdd(object, reachedFrom, object.data)}
+                label={
+                  unlistedIndex === -1 ? labelOf(object) : labelOf(object, idsOf(table.name).length + unlistedIndex + 1)
+                }
+                preview={dataPreview(table, object.data)}
+                existing={selectedByKey.get(sarObjectKey(object))}
+                labelOf={labelOf}
+                onAdd={(...added) => {
+                  keepNumbers(unlisted);
+                  onAdd(...added);
+                }}
               />
             );
           })}
         </ul>
+      ) : failed || linkedQuery.hasNextPage ? null : (
+        <p className="text-xs text-grey-secondary">{t('sar:inputs.add.no_linked')}</p>
       )}
-      {navigateQuery.hasNextPage ? (
-        <Button variant="secondary" size="small" className="self-start" onClick={() => navigateQuery.fetchNextPage()}>
+      {failed ? <p className="text-xs text-grey-secondary">{t('common:global_error')}</p> : null}
+      {linkedQuery.hasNextPage ? (
+        <Button
+          variant="secondary"
+          size="small"
+          className="self-start"
+          disabled={linkedQuery.isFetching}
+          onClick={() => linkedQuery.fetchNextPage()}
+        >
           {t('common:load_more_results')}
         </Button>
       ) : null}
-    </div>
+    </>
+  );
+}
+
+function LinkedObjectRow({
+  object,
+  label,
+  preview,
+  existing,
+  labelOf,
+  onAdd,
+}: {
+  object: SarLinkedObject;
+  label: string;
+  preview: string;
+  existing: SarSelectedObject | undefined;
+  labelOf: (object: SarObjectRef) => string;
+  onAdd: AddObject;
+}) {
+  const { t } = useTranslation(['sar']);
+  const declared = existing !== undefined && !existing.autoAdded;
+  const onlySource = object.sources.length === 1 ? object.sources[0] : undefined;
+  const addButton = (source: SarLinkSource) => (
+    <AddButton
+      label={t('sar:inputs.add.add_object_from', { object: label, source: labelOf(source.from) })}
+      onClick={() => onAdd(object, { ...source.from, link: source.link }, object.data)}
+    />
+  );
+
+  return (
+    <li className="flex flex-col">
+      <div className="flex items-center gap-sm">
+        <ObjectSummary
+          label={label}
+          preview={preview}
+          tag={existing?.autoAdded ? t('sar:inputs.table.context') : undefined}
+        >
+          {onlySource ? (
+            <span className="text-xs text-grey-secondary">
+              {t(sourceKeys[onlySource.kind].one, { object: labelOf(onlySource.from) })}
+            </span>
+          ) : null}
+        </ObjectSummary>
+        {declared ? (
+          <span className="text-xs text-grey-secondary">{t('sar:inputs.add.added')}</span>
+        ) : onlySource ? (
+          addButton(onlySource)
+        ) : null}
+      </div>
+      {onlySource
+        ? null
+        : (['to_single', 'to_many'] as const).map((kind) => {
+            const ofKind = object.sources.filter((source) => source.kind === kind);
+            if (ofKind.length === 0) return null;
+            return (
+              <div key={kind} className="flex flex-col gap-2xs text-xs text-grey-secondary">
+                <span>{t(sourceKeys[kind].many)}</span>
+                <ul className="flex flex-col gap-2xs ps-md">
+                  {ofKind.map((source) => (
+                    <li key={sarObjectKey(source.from)} className="flex items-center justify-between gap-sm">
+                      <span className="min-w-0 truncate">{labelOf(source.from)}</span>
+                      {declared ? null : addButton(source)}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+    </li>
   );
 }
