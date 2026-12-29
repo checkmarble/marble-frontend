@@ -271,7 +271,9 @@ export function PanelQuestionCard({
 
       {question.reason ? (
         <p className="text-xs text-grey-secondary">
-          {t('sar:panel.questions.reason', { reason: sarQuestionPlainText(schema, sar, question.reason) })}
+          {t('sar:panel.questions.reason', {
+            reason: sarQuestionPlainText(schema, sar, question.reason, { tableNames, knownObjects }),
+          })}
         </p>
       ) : null}
       {question.sources && question.sources.length > 0 ? (
@@ -330,7 +332,7 @@ export function PanelQuestionCard({
             const isRemove = destructiveness === 'remove';
             const isClearOnly = destructiveness === 'clear' && (option.fills?.length ?? 0) === 0;
             const replacedHuman = humanLabelReplacedBy(option);
-            const optionLabel = sarQuestionPlainText(schema, sar, option.label);
+            const optionLabel = sarQuestionPlainText(schema, sar, option.label, { tableNames, knownObjects });
             return (
               <Button
                 key={option.label}

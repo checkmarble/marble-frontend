@@ -18,26 +18,31 @@ function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+function sarObjectRefs(sar: Sar): SarObjectRef[] {
+  return [...Object.values(sar.itemSources).flat(), ...Object.values(sar.values).flatMap((value) => value.sources)];
+}
+
 export function collectKnownObjects(
   sar: Sar,
   selection?: readonly SarObjectRef[],
   caseClients?: readonly CaseClient[],
 ): ReadonlyMap<string, SarObjectRef> {
-  const map = new Map<string, SarObjectRef>();
+  const candidates = new Map<string, SarObjectRef | null>();
   const register = (ref: SarObjectRef) => {
-    // Skip very short or small plain numbers so counts in prose never turn into object links.
-    if (ref.objectId.length < 3 || /^\d{1,3}$/.test(ref.objectId)) return;
-    if (!map.has(ref.objectId)) map.set(ref.objectId, ref);
+    // Skip very short ids or plain numbers so counts, years and amounts in prose never turn into object links.
+    if (ref.objectId.length < 3 || /^\d+$/.test(ref.objectId)) return;
+    const existing = candidates.get(ref.objectId);
+    if (existing === undefined) candidates.set(ref.objectId, ref);
+    else if (existing !== null && existing.table !== ref.table) candidates.set(ref.objectId, null);
   };
-  for (const sources of Object.values(sar.itemSources)) {
-    for (const ref of sources) register(ref);
-  }
-  for (const value of Object.values(sar.values)) {
-    for (const source of value.sources) register(source);
-  }
+  for (const ref of sarObjectRefs(sar)) register(ref);
   for (const selected of selection ?? []) register({ table: selected.table, objectId: selected.objectId });
   for (const client of caseClients ?? []) {
     if (client.objectId) register({ table: client.tableName, objectId: client.objectId });
+  }
+  const map = new Map<string, SarObjectRef>();
+  for (const [id, ref] of candidates) {
+    if (ref) map.set(id, ref);
   }
   return map;
 }
@@ -140,13 +145,6 @@ export function sarQuestionTextParts({
     return { itemPath, label: schema && itemPaths.length === 1 ? itemLabelInText(schema, sar, itemPath) : null };
   };
 
-  // A bare number may be a year or an amount, and a bare id may exist in several tables.
-  const isVague = (id: string, table: string) =>
-    /^\d+$/.test(id) ||
-    Object.values(sar.itemSources).some((sources) =>
-      sources.some((source) => source.objectId === id && source.table !== table),
-    );
-
   const split = splitObjectRefs(text, tableNames, knownObjects);
   const parts: SarQuestionTextPart[] = [];
   for (let index = 0; index < split.length; index += 1) {
@@ -171,10 +169,9 @@ export function sarQuestionTextParts({
       continue;
     }
     const { itemPath, label } = itemOf([part.ref]);
-    const vague = part.text === part.ref.objectId && isVague(part.text, part.ref.table);
     parts.push({
       kind: 'object',
-      text: (vague ? null : label) ?? shortenUuids(part.text),
+      text: label ?? shortenUuids(part.text),
       rawText: part.text,
       ref: part.ref,
       itemPath,
@@ -187,8 +184,13 @@ export function sarPlainText(parts: readonly SarQuestionTextPart[]): string {
   return parts.map((part) => part.text).join('');
 }
 
-export function sarQuestionPlainText(schema: SarSchema | undefined, sar: Sar, text: SarQuestion['text']): string {
-  const knownObjects = collectKnownObjects(sar);
-  const tableNames = [...new Set([...knownObjects.values()].map((ref) => ref.table))];
+export function sarQuestionPlainText(
+  schema: SarSchema | undefined,
+  sar: Sar,
+  text: SarQuestion['text'],
+  context?: { tableNames: readonly string[]; knownObjects: ReadonlyMap<string, SarObjectRef> },
+): string {
+  const knownObjects = context?.knownObjects ?? collectKnownObjects(sar);
+  const tableNames = context?.tableNames ?? [...new Set(sarObjectRefs(sar).map((ref) => ref.table))];
   return sarPlainText(sarQuestionTextParts({ text, sar, schema, tableNames, knownObjects }));
 }

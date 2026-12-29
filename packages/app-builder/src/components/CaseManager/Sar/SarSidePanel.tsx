@@ -18,7 +18,7 @@ import {
   sarDraftFieldPosition,
   sarDraftReviewFields,
 } from '@app-builder/models/sar-draft';
-import { collectKnownObjects, sarPlainText, sarQuestionTextParts } from '@app-builder/models/sar-question-text';
+import { collectKnownObjects, sarQuestionPlainText } from '@app-builder/models/sar-question-text';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
@@ -297,8 +297,6 @@ function CaseAgentTab({
   const [chatUnscopedPath, setChatUnscopedPath] = useState<string | null>(null);
   const tableNames = dataModel.map((table) => table.name);
   const knownObjects = collectKnownObjects(sar, selectionQuery.data, caseClients);
-  const questionTextOf = ({ text }: SarQuestion) =>
-    sarPlainText(sarQuestionTextParts({ text, sar, schema, tableNames, knownObjects }));
   const beforeDraft = sar.generation === null;
 
   const draftFields = useMemo(
@@ -427,7 +425,7 @@ function CaseAgentTab({
               >
                 {orderedQuestions.map((question, index) => (
                   <option key={question.id} value={question.id}>
-                    {`${index + 1}. ${question.blocking ? `[${t('sar:draft.question.blocking')}] ` : ''}${truncateAtWordBoundary(questionTextOf(question), 70)}`}
+                    {`${index + 1}. ${question.blocking ? `[${t('sar:draft.question.blocking')}] ` : ''}${truncateAtWordBoundary(sarQuestionPlainText(schema, sar, question.text, { tableNames, knownObjects }), 70)}`}
                   </option>
                 ))}
               </select>
