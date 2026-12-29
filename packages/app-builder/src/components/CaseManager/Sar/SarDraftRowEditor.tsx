@@ -175,10 +175,17 @@ export function PrecisionInput({
   }
 
   const text = edit ?? serverText;
+  const textRef = useRef(text);
+  textRef.current = text;
   const empty = text.trim() === '';
   const dirty = edit !== null || hasPendingCode;
+  const save = async () => {
+    const ok = await onSave(text);
+    if (!ok && textRef.current !== text) dropFailedWrites([precision.path]);
+    return ok;
+  };
   useSarEditGuard(dirty, {
-    flush: () => (empty ? Promise.resolve('incomplete') : onSave(text)),
+    flush: () => (empty ? Promise.resolve('incomplete') : save()),
     onDiscard: (discarded) => {
       if (discarded.has(precision.path)) setEdit(null);
     },
@@ -187,7 +194,7 @@ export function PrecisionInput({
   const handleSave = () => {
     if (!editable || empty || saving) return;
     setSaving(true);
-    void onSave(text).finally(() => setSaving(false));
+    void save().finally(() => setSaving(false));
   };
   const reviewable = isSarValueUnreviewed(precision.value);
 
