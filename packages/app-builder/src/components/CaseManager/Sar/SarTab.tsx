@@ -452,7 +452,7 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
       <ol className="flex flex-wrap items-center gap-sm text-s">
         {SAR_STEPS.map((s, index) => {
           const current = s === step;
-          const complete = index < SAR_STEPS.indexOf(step);
+          const complete = sar.status === 'filed' || index < SAR_STEPS.indexOf(step);
           return (
             <li key={s} className="flex items-center gap-sm">
               {index > 0 ? <span aria-hidden className="h-px w-6 border-b border-dashed border-grey-border" /> : null}
@@ -469,10 +469,10 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
                 <span
                   className={cn(
                     'flex size-5 items-center justify-center rounded-full text-xs',
-                    current
-                      ? 'bg-purple-primary text-white'
-                      : complete
-                        ? 'bg-green-primary text-white'
+                    complete
+                      ? 'bg-green-primary text-white'
+                      : current
+                        ? 'bg-purple-primary text-white'
                         : 'border border-grey-border',
                   )}
                 >
