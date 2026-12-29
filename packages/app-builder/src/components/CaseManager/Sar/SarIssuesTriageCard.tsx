@@ -107,19 +107,21 @@ export function IssuesTriageCard({
       title={t('sar:panel.agent.issues.title')}
       titleClassName="text-grey-secondary"
       iconClassName="text-grey-secondary"
-      badges={
-        <>
-          {blocking.length > 0 ? (
-            <Tag color="red" size="xs">
-              {t('sar:panel.agent.issues.blocking', { count: blocking.length })}
-            </Tag>
-          ) : null}
-          {warnings.length > 0 ? (
-            <Tag color="orange" size="xs">
-              {t('sar:panel.agent.issues.warnings', { count: warnings.length })}
-            </Tag>
-          ) : null}
-        </>
+      badges={(open) =>
+        open ? null : (
+          <>
+            {blocking.length > 0 ? (
+              <Tag color="red" size="xs">
+                {t('sar:panel.agent.issues.blocking', { count: blocking.length })}
+              </Tag>
+            ) : null}
+            {warnings.length > 0 ? (
+              <Tag color="orange" size="xs">
+                {t('sar:panel.agent.issues.warnings', { count: warnings.length })}
+              </Tag>
+            ) : null}
+          </>
+        )
       }
     >
       <div className="flex flex-wrap gap-1" role="group" aria-label={t('sar:panel.agent.issues.title')}>
@@ -136,10 +138,10 @@ export function IssuesTriageCard({
             aria-pressed={filter === value}
             onClick={() => setFilter(value)}
             className={cn(
-              'h-6 cursor-pointer rounded-md px-2 text-2xs font-medium transition-colors',
+              'h-6 cursor-pointer rounded-md border px-2 text-2xs font-medium transition-colors',
               filter === value
-                ? 'bg-purple-primary text-grey-white'
-                : 'bg-purple-background-light text-purple-primary hover:bg-purple-background',
+                ? 'border-transparent bg-purple-background text-purple-primary dark:bg-purple-background-light'
+                : 'border-grey-border text-grey-secondary hover:bg-grey-background-light',
             )}
           >
             {label}
@@ -149,7 +151,7 @@ export function IssuesTriageCard({
 
       {showBlocking ? (
         <section
-          className="flex flex-col gap-1.5"
+          className="border-red-primary/30 bg-red-primary/5 flex flex-col gap-1.5 rounded-md border p-2"
           aria-label={t('sar:panel.agent.issues.blocking', { count: blocking.length })}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-xs">
@@ -165,7 +167,6 @@ export function IssuesTriageCard({
                 sar={sar}
                 schema={schema}
                 group={group}
-                severity="blocking"
                 defaultOpen
                 onJumpToField={onJumpToField}
               />
@@ -187,7 +188,7 @@ export function IssuesTriageCard({
 
       {showWarnings ? (
         <section
-          className={cn('flex flex-col gap-1.5', showBlocking && 'border-grey-border border-t pt-2')}
+          className="border-yellow-primary/40 bg-yellow-primary/10 dark:border-yellow-primary/30 dark:bg-yellow-primary/5 flex flex-col gap-1.5 rounded-md border p-2"
           aria-label={t('sar:panel.agent.issues.warnings', { count: warnings.length })}
         >
           <div className="flex flex-wrap items-baseline justify-between gap-xs">
@@ -203,7 +204,6 @@ export function IssuesTriageCard({
                 sar={sar}
                 schema={schema}
                 group={group}
-                severity="warning"
                 defaultOpen={index === 0}
                 onJumpToField={onJumpToField}
                 onIgnore={canIgnore ? (issue) => void setIgnored([issue], true) : undefined}
@@ -279,7 +279,6 @@ function IssueSectionDisclosure({
   sar,
   schema,
   group,
-  severity,
   defaultOpen,
   onJumpToField,
   onIgnore,
@@ -287,7 +286,6 @@ function IssueSectionDisclosure({
   sar: Sar;
   schema: SarSchema | undefined;
   group: IssueSectionGroup;
-  severity: 'blocking' | 'warning';
   defaultOpen: boolean;
   onJumpToField: (path: string) => void;
   onIgnore?: (issue: SarIssue) => void;
@@ -297,7 +295,7 @@ function IssueSectionDisclosure({
   const heading = group.label ?? t('sar:export.blocked.other_section');
 
   return (
-    <div className="border-grey-border bg-surface-card rounded-md border px-2 py-1.5">
+    <div className="py-1">
       <button
         type="button"
         aria-expanded={open}
@@ -311,10 +309,8 @@ function IssueSectionDisclosure({
             aria-hidden
           />
           <span className="truncate font-medium text-grey-primary">{heading}</span>
+          <span className="text-2xs text-grey-secondary shrink-0">{group.issues.length}</span>
         </div>
-        <Tag color={severity === 'blocking' ? 'red' : 'orange'} size="xs">
-          {group.issues.length}
-        </Tag>
       </button>
       {open ? (
         <ul className="mt-1.5 flex flex-col gap-1.5">
@@ -326,12 +322,7 @@ function IssueSectionDisclosure({
                 className="border-grey-border flex items-start justify-between gap-xs border-t pt-1.5"
               >
                 <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <div className="flex flex-wrap items-center gap-1">
-                    <Tag color={severity === 'blocking' ? 'red' : 'orange'} size="xs">
-                      {t(severity === 'blocking' ? 'sar:draft.issue.blocking' : 'sar:draft.issue.warning')}
-                    </Tag>
-                    <span className="truncate font-medium text-grey-primary">{label}</span>
-                  </div>
+                  <span className="truncate font-medium text-grey-primary">{label}</span>
                   <ExpandableText text={issue.message} className="text-grey-secondary leading-snug" />
                 </div>
                 <div className="flex shrink-0 flex-col items-end">
