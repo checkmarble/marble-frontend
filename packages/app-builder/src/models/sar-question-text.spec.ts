@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { adaptSar, type Sar } from './sar';
 import { draftDto, specDto } from './sar-fixtures';
-import { sarQuestionPlainText } from './sar-question-text';
+import { collectKnownObjects, sarQuestionPlainText, sarQuestionTextParts } from './sar-question-text';
 import { adaptSarSchema } from './sar-schema';
 
 const schema = adaptSarSchema(specDto);
@@ -43,7 +43,7 @@ describe('sarQuestionPlainText', () => {
     expect(read('transactions/tx-1001+accounts/acc-8', shared)).toBe('Transactions retenues 2');
   });
 
-  it('keeps a bare id that may be a plain number or an object of another table', () => {
+  it('keeps a bare id that may be a plain number or an object of another table as plain text', () => {
     const vague = (objectId: string): Sar => ({
       ...sar,
       itemSources: {
@@ -54,9 +54,29 @@ describe('sarQuestionPlainText', () => {
         ],
       },
     });
-    expect(read('In 2026, was transactions/2026 declared?', vague('2026'))).toBe(
+    const objectPartsOf = (text: string, from: Sar) =>
+      sarQuestionTextParts({
+        text,
+        sar: from,
+        schema,
+        tableNames: ['transactions', 'accounts'],
+        knownObjects: collectKnownObjects(from),
+      }).filter((part) => part.kind === 'object');
+
+    const numericSar = vague('2026');
+    expect(read('In 2026, was transactions/2026 declared?', numericSar)).toBe(
       'In 2026, was Transactions retenues 2 declared?',
     );
-    expect(read('shared-1 or transactions/shared-1', vague('shared-1'))).toBe('shared-1 or Transactions retenues 2');
+    expect(objectPartsOf('In 2026, was transactions/2026 declared?', numericSar)).toHaveLength(1);
+
+    const sharedSar = vague('shared-1');
+    expect(read('shared-1 or transactions/shared-1', sharedSar)).toBe('shared-1 or Transactions retenues 2');
+    expect(objectPartsOf('shared-1 or transactions/shared-1', sharedSar)).toHaveLength(1);
+
+    const shortIdSar: Sar = {
+      ...sar,
+      itemSources: { 'personnes.pp[pp-1]': [{ table: 'clients', objectId: '42' }] },
+    };
+    expect(read('Is clients/42 the owner?', shortIdSar)).toBe('Is Personne physique 1 the owner?');
   });
 });
