@@ -654,14 +654,38 @@ export function sarObjectKey({ table, objectId }: SarObjectRef): string {
 export const SAR_DRAFT_TABS = ['facts', 'context'] as const;
 export type SarDraftTab = (typeof SAR_DRAFT_TABS)[number];
 
-export type SarLinkSource = { from: SarObjectRef; link: string };
+export type SarLinkSource = { from: SarObjectRef; link: string; kind: SarLink['kind'] };
+
+export type SarLinkedObject = SarObjectRef & { data: SarObjectData; sources: SarLinkSource[] };
+
+/** One entry per object, with every source object that leads to it. Two links from one source count once. */
+export function groupSarLinkedObjects(
+  results: readonly { source: SarLinkSource; objects: readonly SarCandidate[] }[],
+): SarLinkedObject[] {
+  const linked = new Map<string, SarLinkedObject>();
+  for (const { source, objects } of results) {
+    for (const { table, objectId, data } of objects) {
+      const key = sarObjectKey({ table, objectId });
+      const entry = linked.get(key) ?? { table, objectId, data, sources: [] };
+      if (!entry.sources.some(({ from }) => sarObjectKey(from) === sarObjectKey(source.from))) {
+        entry.sources.push(source);
+      }
+      linked.set(key, entry);
+    }
+  }
+  return [...linked.values()];
+}
 
 /** The links that reach `table` from a candidate, so "Add" can follow them through navigate. */
 export function sarLinksTo(candidates: SarCandidate[], table: string): SarLinkSource[] {
   return candidates.flatMap((candidate) =>
     candidate.links
       .filter((link) => link.targetTable === table)
-      .map((link) => ({ from: { table: candidate.table, objectId: candidate.objectId }, link: link.name })),
+      .map((link) => ({
+        from: { table: candidate.table, objectId: candidate.objectId },
+        link: link.name,
+        kind: link.kind,
+      })),
   );
 }
 
