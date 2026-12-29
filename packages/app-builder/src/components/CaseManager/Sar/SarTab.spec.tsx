@@ -2901,6 +2901,19 @@ describe('SAR life cycle, with its proposed contract switched on', () => {
     }));
   });
 
+  it.each(['inputs', 'review'] as const)('marks every step complete once the SAR is filed, from %s', async (step) => {
+    const stepNames = async (sar: Sar) => {
+      renderTab({ sar, step });
+      const stepper = within(await screen.findByRole('navigation', { name: 'sar:steps.label' }));
+      return stepper.getAllByRole('button').map((button) => button.textContent);
+    };
+    expect((await stepNames(exported))[2]).toBe('3sar:steps.review');
+    cleanup();
+    const filedNames = await stepNames(makeFiledSar(exported));
+    expect(filedNames).toHaveLength(3);
+    for (const name of filedNames) expect(name).toMatch(/^sar:steps\./);
+  });
+
   it('opens Filed and Cancelled SARs from the history read-only and offers Create SAR again', async () => {
     const filed = makeFiledSar(
       { ...draft, exportsCount: 2 },
