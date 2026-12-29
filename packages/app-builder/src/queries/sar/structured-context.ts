@@ -3,12 +3,16 @@ import {
   type SarStructuredContextProposal,
   type SarStructuredContextSectionKey,
 } from '@app-builder/models/sar';
-import { rewriteSarStructuredContextSectionFn, updateSarStructuredContextFn } from '@app-builder/server-fns/sar';
+import {
+  getSarFn,
+  rewriteSarStructuredContextSectionFn,
+  updateSarStructuredContextFn,
+} from '@app-builder/server-fns/sar';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { useTranslation } from 'react-i18next';
 import { useSarDraftWrite } from './draft';
-import { sarQueryKey } from './sar';
+import { sarQueryKey, useApplySar } from './sar';
 import { isSarRefusal, toastSarRefusal } from './sar-write';
 import { settleSarWrites } from './save-state';
 
@@ -25,6 +29,8 @@ type UpdateSarStructuredContextInput = {
 
 export function useUpdateSarStructuredContextMutation(sar: Sar) {
   const updateStructuredContext = useServerFn(updateSarStructuredContextFn);
+  const getSar = useServerFn(getSarFn);
+  const applySar = useApplySar();
   const { queryClient, scope, runWrite } = useSarDraftWrite(sar);
 
   return useMutation({
@@ -36,7 +42,8 @@ export function useUpdateSarStructuredContextMutation(sar: Sar) {
         let latest = current;
         if (isObsolete(current)) {
           // A save that threw may still have landed: only a fresh read tells.
-          await queryClient.refetchQueries({ queryKey: sarQueryKey(sar.id) }, { throwOnError: true });
+          const fetched = await getSar({ data: { sarId: sar.id } });
+          if (fetched) applySar(fetched);
           latest = queryClient.getQueryData<Sar>(sarQueryKey(sar.id)) ?? current;
           if (isObsolete(latest)) return { sar: latest };
         }

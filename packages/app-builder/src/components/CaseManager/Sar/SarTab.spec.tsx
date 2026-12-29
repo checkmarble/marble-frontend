@@ -820,7 +820,21 @@ describe('SAR inputs', () => {
       saves: ['First', 'Second'],
       outcomes: ['lands', 'fails'],
       back: 'First',
-      kept: false,
+      kept: true,
+    },
+    {
+      name: 'the only save landed, its response was lost and that text is not sent yet',
+      saves: ['First'],
+      outcomes: ['lost'],
+      back: '',
+      kept: true,
+    },
+    {
+      name: 'the only other save fails and the SAR cannot be read again',
+      saves: ['First', ''],
+      outcomes: ['offline'],
+      back: '',
+      kept: true,
     },
     {
       name: 'the only other save is refused and the Case Agent drafted meanwhile',
@@ -858,7 +872,8 @@ describe('SAR inputs', () => {
         server = { ...withAnalysis(server, saves[index] ?? ''), version: server.version + 1 };
         vi.mocked(getSarFn).mockResolvedValue(server);
       }
-      if (outcome === 'fails' || outcome === 'lost') pending[index]?.reject(new Error('network'));
+      if (outcome === 'offline') vi.mocked(getSarFn).mockRejectedValue(new Error('network'));
+      if (['fails', 'lost', 'offline'].includes(outcome)) pending[index]?.reject(new Error('network'));
       if (outcome === 'lands') {
         server = { ...withAnalysis(server, saves[index] ?? ''), version: server.version + 1 };
         pending[index]?.resolve({ sar: server });
@@ -871,7 +886,8 @@ describe('SAR inputs', () => {
       await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
     }
     expect(updateSarStructuredContextFn).toHaveBeenCalledTimes(outcomes.length);
-    expect(input.value).toBe(kept ? back : server.structuredContext.analysis.text);
+    const shown = screen.getByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    expect(shown.value).toBe(kept ? back : server.structuredContext.analysis.text);
     expect(screen.queryByRole('button', { name: 'common:save' }) !== null).toBe(kept);
     if (!kept) expect(screen.queryByRole('button', { name: 'sar:save.retry' })).toBeNull();
   });
@@ -1712,23 +1728,28 @@ describe('Draft & edit', () => {
     expect(input.value).toBe('Metz');
   });
 
-  it('never exports a precision the analyst changed back while Generate was saving it', async () => {
-    const code = 'personnes.pp[pp-1].activite.numeroIdentification.type';
-    const precision = 'personnes.pp[pp-1].activite.nomAutreTypeRegistre';
-    const sar = written(draft, { [code]: { value: 'RN6' }, [precision]: { value: 'Companies House' } });
-    const saving = Promise.withResolvers<{ sar: Sar }>();
-    vi.mocked(updateSarFieldsFn).mockReturnValueOnce(saving.promise);
-    renderTab({ sar, step: 'draft' });
-    const input = within(await findRow(code)).getByRole<HTMLInputElement>('textbox');
-    fireEvent.change(input, { target: { value: 'Temporary' } });
-    fireEvent.click(screen.getByRole('button', { name: 'sar:export.generate' }));
-    await waitFor(() => expect(updateSarFieldsFn).toHaveBeenCalledTimes(1));
-    fireEvent.change(input, { target: { value: 'Companies House' } });
-    saving.resolve({ sar: written(sar, { [precision]: { value: 'Temporary' } }) });
-    await screen.findByText('sar:save.blocked_by_unsaved');
-    expect(input.value).toBe('Companies House');
-    expect(createSarExportFn).not.toHaveBeenCalled();
-  });
+  it.each(['lands', 'fails'])(
+    'never saves again nor exports a precision changed back while Generate was saving it, when that save %s',
+    async (outcome) => {
+      const code = 'personnes.pp[pp-1].activite.numeroIdentification.type';
+      const precision = 'personnes.pp[pp-1].activite.nomAutreTypeRegistre';
+      const sar = written(draft, { [code]: { value: 'RN6' }, [precision]: { value: 'Companies House' } });
+      const saving = Promise.withResolvers<{ sar: Sar }>();
+      vi.mocked(updateSarFieldsFn).mockReturnValueOnce(saving.promise);
+      renderTab({ sar, step: 'draft' });
+      const input = within(await findRow(code)).getByRole<HTMLInputElement>('textbox');
+      fireEvent.change(input, { target: { value: 'Temporary' } });
+      fireEvent.click(screen.getByRole('button', { name: 'sar:export.generate' }));
+      await waitFor(() => expect(updateSarFieldsFn).toHaveBeenCalledTimes(1));
+      fireEvent.change(input, { target: { value: 'Companies House' } });
+      if (outcome === 'fails') saving.reject(new Error('network'));
+      else saving.resolve({ sar: written(sar, { [precision]: { value: 'Temporary' } }) });
+      await screen.findByText(outcome === 'fails' ? 'sar:save.blocked_by_error' : 'sar:save.blocked_by_unsaved');
+      expect(input.value).toBe('Companies House');
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'sar:save.retry' })).toBeNull());
+      expect(createSarExportFn).not.toHaveBeenCalled();
+    },
+  );
 
   it('undoes a code with the precision it had, not an older one', async () => {
     const code = 'personnes.pp[pp-1].activite.numeroIdentification.type';
@@ -2554,6 +2575,16 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     fireEvent.click(await within(card).findByRole('button', { name: 'sar:export.blocked.fix' }));
     await waitFor(() => expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf(path)));
     expect(screen.getByRole('alert', { name: 'sar:export.blocked.title' })).toBeTruthy();
+  });
+
+  it('says a regeneration is blocked even when the schema cannot be read', async () => {
+    const issue = { path: '', code: 'required', message: 'required', severity: 'blocking' as const, params: {} };
+    vi.mocked(getSarSchemaFn).mockRejectedValue(new Error('network'));
+    vi.mocked(listSarExportsFn).mockResolvedValue([makeExport(EXPORT_OLD_ID, draft.version - 1)]);
+    vi.mocked(createSarExportFn).mockResolvedValue({ error: 'sar_export_blocked', issues: [issue] });
+    renderTab({ sar: { ...draft, exportsCount: 1 }, step: 'review' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:export.generate' }));
+    expect(await screen.findByRole('alert', { name: 'sar:export.blocked.title' })).toBeTruthy();
   });
 
   it('opens Review & file with the XML view, streaming download link, and dated export list after a successful export', async () => {

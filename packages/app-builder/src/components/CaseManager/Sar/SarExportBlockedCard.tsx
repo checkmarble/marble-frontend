@@ -56,9 +56,10 @@ export function SarExportBlocked({
 
   const hidden =
     blocked !== null &&
+    schema !== undefined &&
     groups.length === 0 &&
     (blocked.version !== sar.version || blocked.issues.some((issue) => issue.severity === 'blocking'));
-  const resolved = hidden && schema !== undefined && !questionsLoading;
+  const resolved = hidden && !questionsLoading;
   const { onDismiss } = actions;
   useEffect(() => {
     if (resolved) onDismiss();

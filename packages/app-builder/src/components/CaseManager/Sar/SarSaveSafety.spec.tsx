@@ -23,6 +23,7 @@ import { SarLeaveGuard } from './SarSaveStatus';
 import { SarStructuredContext } from './SarStructuredContext';
 
 vi.mock('@app-builder/server-fns/sar', () => ({
+  getSarFn: vi.fn(),
   markSarReviewedFn: vi.fn(),
   rewriteSarStructuredContextSectionFn: vi.fn(),
   updateSarStructuredContextFn: vi.fn(),

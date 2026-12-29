@@ -329,6 +329,8 @@ function ContextTextSection({
   const [edit, setEditState] = useState<string | null>(null);
   const latestEdit = useRef<string | null>(null);
   const savesInFlight = useRef<{ text: string; result: Promise<boolean> }[]>([]);
+  // Texts whose save threw: each may have landed, so the cached text is not trusted until a save is answered.
+  const unconfirmed = useRef<string[]>([]);
   const prevResetRef = useRef({ sarId: sar.id, resetVersion });
 
   function setEdit(next: string | null) {
@@ -358,13 +360,14 @@ function ContextTextSection({
     if (readOnly || next === null) return Promise.resolve(true);
     const newest = savesInFlight.current.at(-1);
     if (newest?.text === next) return newest.result;
-    if (next === saved && !newest) {
+    if (next === saved && !newest && unconfirmed.current.length === 0) {
       dropEdit();
       clearSarFailedWrite(queryClient, sar.id, writeKey);
       return Promise.resolve(true);
     }
     // Back to the saved text: only needed if one of the saves it takes back has landed.
-    const takenBack = next === saved ? savesInFlight.current.map((save) => save.text) : null;
+    const takenBack =
+      next === saved ? [...unconfirmed.current, ...savesInFlight.current.map((save) => save.text)] : null;
     const save = { text: next, result: Promise.resolve(false) };
     savesInFlight.current.push(save);
     save.result = sendDraft(save, takenBack);
@@ -381,11 +384,13 @@ function ContextTextSection({
     );
     const isNewest = savesInFlight.current.at(-1) === save;
     savesInFlight.current = savesInFlight.current.filter((other) => other !== save);
-    if (isNewest && latestEdit.current === (updated ? save.text : savedText)) {
-      dropEdit();
-      if (!updated) clearSarFailedWrite(queryClient, sar.id, writeKey);
+    if (updated === undefined) {
+      unconfirmed.current.push(save.text);
+      return false;
     }
-    return Boolean(updated);
+    unconfirmed.current = [];
+    if (isNewest && latestEdit.current === (updated ? save.text : savedText)) dropEdit();
+    return updated !== null;
   }
 
   useSarEditGuard(isDirty, {
@@ -442,7 +447,7 @@ function ContextTextSection({
           onChange={(e) => {
             const next = e.target.value;
             if (next === saved) clearSarFailedWrite(queryClient, sar.id, writeKey);
-            if (next === saved && savesInFlight.current.length === 0) {
+            if (next === saved && savesInFlight.current.length === 0 && unconfirmed.current.length === 0) {
               dropEdit();
               return;
             }
