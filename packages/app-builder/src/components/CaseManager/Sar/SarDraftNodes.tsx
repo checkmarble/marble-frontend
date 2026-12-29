@@ -527,7 +527,7 @@ function FieldRowLayout({
       }}
       className={cn(
         'flex flex-col gap-xs rounded-md px-sm py-xs outline-none',
-        invalid ? 'bg-red-background' : selected && 'bg-purple-background-light',
+        invalid ? 'bg-red-background dark:bg-red-primary/10' : selected && 'bg-purple-background-light',
         active && 'ring-2 ring-inset ring-purple-primary',
       )}
     >
