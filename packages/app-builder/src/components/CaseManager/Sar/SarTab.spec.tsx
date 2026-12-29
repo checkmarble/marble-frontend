@@ -2354,17 +2354,22 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     fireEvent.click(within(reopened).getByRole('button', { name: 'sar:panel.agent.guided.show_all' }));
 
     // A Question with no paths hides the free-text input and links both table/id and bare known object IDs.
-    const contextCard = within(reopened).getByRole('article', { name: contextNoteQuestion.text });
+    const contextCard = within(reopened).getByRole('article', { name: /^operation line not created/ });
     expect(within(contextCard).queryByRole('textbox', { name: 'sar:panel.questions.answer_input' })).toBeNull();
     fireEvent.click(
       within(contextCard).getByRole('button', { name: 'sar:inputs.table.go_to:transactions,txn_009025' }),
     );
     expect(onSearchChange).toHaveBeenLastCalledWith({ step: 'inputs', table: 'transactions', object: 'txn_009025' });
-    fireEvent.click(within(contextCard).getByRole('button', { name: 'sar:inputs.table.go_to:clients,cl-42' }));
+    const clientLink = within(contextCard).getByRole('button', { name: /^sar:draft\.reference\.go_to:Paul Martin/ });
+    expect(clientLink.textContent).not.toContain('cl-42');
+    expect(clientLink.title).toBe('cl-42');
+    fireEvent.click(clientLink);
     await waitFor(() =>
       expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(rowOf('personnes.pp[pp-1]')),
     );
-    fireEvent.click(within(contextCard).getByRole('button', { name: 'sar:inputs.table.go_to:accounts,acc-7' }));
+    fireEvent.click(
+      within(contextCard).getByRole('button', { name: 'sar:draft.reference.go_to:Reference Financiere Iban 1' }),
+    );
     await waitFor(() =>
       expect(vi.mocked(Element.prototype.scrollIntoView).mock.contexts).toContain(
         rowOf('personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]'),
@@ -2450,6 +2455,34 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       expect(dismissSarQuestionFn).toHaveBeenLastCalledWith({ data: { questionId: NATIONALITY_QUESTION } }),
     );
     expect(await within(reopened).findByText('sar:panel.questions.empty')).toBeTruthy();
+  });
+
+  it('numbers the items of a Question that asks for the same field of several of them', async () => {
+    const path = (index: number) => `work.transactions[transactions-${index}].beneficiaireLibre`;
+    const question: SarQuestion = {
+      id: '5a700000-0000-4000-8000-00000000009b',
+      kind: 'question',
+      status: 'open',
+      blocking: false,
+      severity: null,
+      paths: [path(1), path(2)],
+      text: 'Who received these payments?',
+      options: [],
+    };
+    vi.mocked(listSarQuestionsFn).mockResolvedValue([question]);
+    renderTab({ sar: draft, step: 'draft' });
+
+    const card = within(await screen.findByRole('article', { name: question.text }));
+    const select = card.getByRole('combobox', { name: 'sar:panel.questions.fields' });
+    const labels = within(select)
+      .getAllByRole('option')
+      .map((option) => option.textContent ?? '');
+    const group = schema.nodes['work.transactions[]']!.label;
+    const field = schema.nodes['work.transactions[].beneficiaireLibre']!.label;
+    expect(labels).toEqual([`${group} 1 · ${field}`, `${group} 2 · ${field}`]);
+    for (const label of labels) {
+      expect(card.getByRole('button', { name: `sar:panel.questions.go_to_field:${label}` })).toBeTruthy();
+    }
   });
 
   it('runs an optional Re-check job, shows its progress, and surfaces its findings as Questions', async () => {

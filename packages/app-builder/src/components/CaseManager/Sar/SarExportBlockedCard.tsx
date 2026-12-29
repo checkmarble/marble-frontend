@@ -6,6 +6,7 @@ import {
   type SarExportBlocker,
   type SarExportBlockerGroup,
 } from '@app-builder/models/sar-draft';
+import { sarQuestionPlainText } from '@app-builder/models/sar-question-text';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { type SarBlockedExport } from '@app-builder/queries/sar/exports';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
@@ -68,17 +69,22 @@ export function SarExportBlocked({
   if (!blocked || hidden || isSarLocked(sar)) return null;
   return (
     <div ref={ref}>
-      <SarExportBlockedCard groups={groups} {...actions} />
+      <SarExportBlockedCard
+        groups={groups}
+        questionTextOf={(text) => sarQuestionPlainText(schema, sar, text)}
+        {...actions}
+      />
     </div>
   );
 }
 
 function SarExportBlockedCard({
   groups,
+  questionTextOf,
   onFixField,
   onFixQuestion,
   onDismiss,
-}: { groups: SarExportBlockerGroup[] } & SarExportBlockedActions) {
+}: { groups: SarExportBlockerGroup[]; questionTextOf: (text: string) => string } & SarExportBlockedActions) {
   const { t } = useTranslation(['sar']);
   const total = groups.reduce((sum, group) => sum + group.blockers.length, 0);
 
@@ -136,6 +142,7 @@ function SarExportBlockedCard({
                     <BlockerRow
                       key={blocker.key}
                       blocker={blocker}
+                      message={blocker.kind === 'question' ? questionTextOf(blocker.message) : blocker.message}
                       onFixField={onFixField}
                       onFixQuestion={onFixQuestion}
                     />
@@ -152,18 +159,19 @@ function SarExportBlockedCard({
 
 function BlockerRow({
   blocker,
+  message,
   onFixField,
   onFixQuestion,
 }: {
   blocker: SarExportBlocker;
+  message: string;
   onFixField: (path: string) => void;
   onFixQuestion: (questionId: string) => void;
 }) {
   const { t } = useTranslation(['sar']);
   const [expanded, setExpanded] = useState(false);
-  const isLong = blocker.message.length > LONG_MESSAGE_LIMIT;
-  const shownMessage =
-    isLong && !expanded ? `${blocker.message.slice(0, LONG_MESSAGE_LIMIT).trimEnd()}…` : blocker.message;
+  const isLong = message.length > LONG_MESSAGE_LIMIT;
+  const shownMessage = isLong && !expanded ? `${message.slice(0, LONG_MESSAGE_LIMIT).trimEnd()}…` : message;
 
   return (
     <li className="border-grey-border flex items-start justify-between gap-md border-t pt-xs first:border-t-0 first:pt-0">
@@ -177,7 +185,12 @@ function BlockerRow({
             <span className="font-medium">{blocker.label}</span>
           )}
         </div>
-        <p className="text-grey-secondary break-words">{shownMessage}</p>
+        <p
+          className="text-grey-secondary break-words"
+          title={message === blocker.message ? undefined : blocker.message}
+        >
+          {shownMessage}
+        </p>
         {isLong ? (
           <Button
             variant="primary"

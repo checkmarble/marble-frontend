@@ -18,6 +18,7 @@ import {
   sarDraftFieldPosition,
   sarDraftReviewFields,
 } from '@app-builder/models/sar-draft';
+import { collectKnownObjects, sarPlainText, sarQuestionTextParts } from '@app-builder/models/sar-question-text';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import { useSarQuestionsQuery } from '@app-builder/queries/sar/draft';
 import { useSarSchemaQuery } from '@app-builder/queries/sar/schema';
@@ -44,7 +45,7 @@ import { SAR_CHAT_INPUT_ID, SarCaseAgentChat } from './SarCaseAgentChat';
 import { CaseTab } from './SarCaseTab';
 import { truncateAtWordBoundary } from './SarExpandableText';
 import { SarDraftComplementAction, useFormatSarDate } from './SarLifecycle';
-import { collectKnownObjects, PanelQuestionCard, sarQuestionDomId } from './SarPanelQuestionCard';
+import { PanelQuestionCard, sarQuestionDomId } from './SarPanelQuestionCard';
 import { PrefillCard } from './SarPrefillCard';
 import { useSarReviewReadiness } from './SarShared';
 import { isUndoStale } from './sarCaseAgentUndo';
@@ -296,6 +297,8 @@ function CaseAgentTab({
   const [chatUnscopedPath, setChatUnscopedPath] = useState<string | null>(null);
   const tableNames = dataModel.map((table) => table.name);
   const knownObjects = collectKnownObjects(sar, selectionQuery.data, caseClients);
+  const questionTextOf = ({ text }: SarQuestion) =>
+    sarPlainText(sarQuestionTextParts({ text, sar, schema, tableNames, knownObjects }));
   const beforeDraft = sar.generation === null;
 
   const draftFields = useMemo(
@@ -424,7 +427,7 @@ function CaseAgentTab({
               >
                 {orderedQuestions.map((question, index) => (
                   <option key={question.id} value={question.id}>
-                    {`${index + 1}. ${question.blocking ? `[${t('sar:draft.question.blocking')}] ` : ''}${truncateAtWordBoundary(question.text, 70)}`}
+                    {`${index + 1}. ${question.blocking ? `[${t('sar:draft.question.blocking')}] ` : ''}${truncateAtWordBoundary(questionTextOf(question), 70)}`}
                   </option>
                 ))}
               </select>

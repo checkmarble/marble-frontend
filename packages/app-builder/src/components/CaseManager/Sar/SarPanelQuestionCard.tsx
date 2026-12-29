@@ -1,12 +1,18 @@
-import { type CaseClient } from '@app-builder/models/cases';
 import { type Sar, type SarObjectRef, type SarQuestion } from '@app-builder/models/sar';
 import {
   isSarDraftReadOnly,
   sarFieldAtPath,
+  sarParentItemsLabel,
   sarPathLabel,
   sarQuestionAnswerablePaths,
   sarRefSelectOptions,
 } from '@app-builder/models/sar-draft';
+import {
+  type SarQuestionTextPart,
+  sarPlainText,
+  sarQuestionPlainText,
+  sarQuestionTextParts,
+} from '@app-builder/models/sar-question-text';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import {
   useAnswerSarQuestionMutation,
@@ -18,6 +24,7 @@ import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useState } from 'react';
 import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
+import * as R from 'remeda';
 import { Button, cn, Input, Tag, TextArea } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { type SarLastAnswerUndo } from './SarCaseAgentCards';
@@ -26,102 +33,18 @@ import { truncateAtWordBoundary } from './SarExpandableText';
 import { SarFieldInput } from './SarFieldInput';
 import { buildQuestionAnswerUndo, buildQuestionOptionUndo, questionOptionDestructiveness } from './sarCaseAgentUndo';
 
-type QuestionTextPart = { kind: 'text'; text: string } | { kind: 'object'; text: string; ref: SarObjectRef };
-
-function escapeRegExp(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
-
-export function collectKnownObjects(
-  sar: Sar,
-  selection: readonly SarObjectRef[] | undefined,
-  caseClients: readonly CaseClient[] | undefined,
-): ReadonlyMap<string, SarObjectRef> {
-  const map = new Map<string, SarObjectRef>();
-  const register = (ref: SarObjectRef) => {
-    // Skip very short or small plain numbers so counts in prose never turn into object links.
-    if (ref.objectId.length < 3 || /^\d{1,3}$/.test(ref.objectId)) return;
-    if (!map.has(ref.objectId)) map.set(ref.objectId, ref);
-  };
-  for (const sources of Object.values(sar.itemSources)) {
-    for (const ref of sources) register(ref);
-  }
-  for (const value of Object.values(sar.values)) {
-    for (const source of value.sources) register(source);
-  }
-  for (const selected of selection ?? []) register({ table: selected.table, objectId: selected.objectId });
-  for (const client of caseClients ?? []) {
-    if (client.objectId) register({ table: client.tableName, objectId: client.objectId });
-  }
-  return map;
-}
-
-function splitQuestionObjectRefs(
-  text: string,
-  tableNames: readonly string[],
-  knownObjects: ReadonlyMap<string, SarObjectRef>,
-): QuestionTextPart[] {
-  const branches: string[] = [];
-  if (tableNames.length > 0) {
-    const tables = [...tableNames].sort((a, b) => b.length - a.length).map(escapeRegExp);
-    branches.push(`(${tables.join('|')})/([A-Za-z0-9._:-]+)`);
-  }
-  if (knownObjects.size > 0) {
-    const ids = [...knownObjects.keys()].sort((a, b) => b.length - a.length).map(escapeRegExp);
-    branches.push(`(${ids.join('|')})`);
-  }
-  if (branches.length === 0) return [{ kind: 'text', text }];
-
-  const pattern = new RegExp(`(?<![\\w/-])(?:${branches.join('|')})(?![\\w/-])`, 'g');
-  const parts: QuestionTextPart[] = [];
-  let cursor = 0;
-  for (const match of text.matchAll(pattern)) {
-    const start = match.index;
-    if (start === undefined) continue;
-    const table = tableNames.length > 0 ? match[1] : undefined;
-    const rawId = tableNames.length > 0 ? match[2] : undefined;
-    const bareId = tableNames.length > 0 ? match[3] : match[1];
-
-    let ref: SarObjectRef | undefined;
-    let matchedText = '';
-    if (table && rawId) {
-      const objectId = rawId.replace(/[.,;:]+$/, '');
-      if (!objectId) continue;
-      ref = { table, objectId };
-      matchedText = `${table}/${objectId}`;
-    } else if (bareId) {
-      ref = knownObjects.get(bareId);
-      matchedText = bareId;
-    }
-    if (!ref || !matchedText) continue;
-
-    if (start > cursor) parts.push({ kind: 'text', text: text.slice(cursor, start) });
-    parts.push({ kind: 'object', text: matchedText, ref });
-    cursor = start + matchedText.length;
-  }
-  if (cursor < text.length) parts.push({ kind: 'text', text: text.slice(cursor) });
-  return parts;
-}
-
-function isLiveSarItem(sar: Sar, itemPath: string): boolean {
-  const match = /^(.+)\[([^\]]+)\]$/.exec(itemPath);
-  if (!match) return false;
-  const [, container, key] = match;
-  return Boolean(container && key && sar.items[container]?.includes(key));
-}
-
-function findItemPathForObject(sar: Sar, ref: SarObjectRef): string | null {
-  const matches = Object.entries(sar.itemSources)
-    .filter(
-      ([itemPath, sources]) =>
-        sources[0]?.table === ref.table && sources[0]?.objectId === ref.objectId && isLiveSarItem(sar, itemPath),
-    )
-    .map(([itemPath]) => itemPath)
-    .sort((a, b) => a.split('[').length - b.split('[').length);
-  return matches[0] ?? null;
-}
-
 const LONG_QUESTION_LIMIT = 180;
+
+function truncateTextParts(parts: SarQuestionTextPart[], limit: number): SarQuestionTextPart[] | null {
+  let left = limit;
+  for (const [index, part] of parts.entries()) {
+    if (part.kind === 'text' && part.text.length > left) {
+      return [...parts.slice(0, index), { kind: 'text', text: truncateAtWordBoundary(part.text, left) }];
+    }
+    left = Math.max(0, left - part.text.length);
+  }
+  return null;
+}
 
 export function PanelQuestionCard({
   sar,
@@ -168,13 +91,23 @@ export function PanelQuestionCard({
       const current = sar.values[f.path];
       return current?.humanValue && current.value !== f.value;
     });
-    return fill ? (schema ? sarPathLabel(schema, sar, fill.path) : fill.path) : null;
+    return fill ? fullLabelOf(fill.path) : null;
+  };
+  const labelOf = (path: string) => (schema ? sarPathLabel(schema, sar, path) : path);
+  const parentItemsOf = (path: string) => (schema && sarParentItemsLabel(schema, sar, path)) || '';
+  const pathsByItem = Object.entries(R.groupBy(question.paths, parentItemsOf));
+  const spansItems = pathsByItem.length > 1;
+  const fullLabelOf = (path: string) => {
+    const item = spansItems ? parentItemsOf(path) : '';
+    return item ? `${item} · ${labelOf(path)}` : labelOf(path);
   };
   const busy = readOnly || chooseOption.isPending || answerQuestion.isPending || dismissQuestion.isPending;
   const targetPath = selectedPath && answerablePaths.includes(selectedPath) ? selectedPath : answerablePaths[0];
   const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
-  const isLong = question.text.length > LONG_QUESTION_LIMIT;
-  const shownText = isLong && !expanded ? truncateAtWordBoundary(question.text, LONG_QUESTION_LIMIT) : question.text;
+  const textParts = sarQuestionTextParts({ text: question.text, sar, schema, tableNames, knownObjects });
+  const plainText = sarPlainText(textParts);
+  const clippedParts = truncateTextParts(textParts, LONG_QUESTION_LIMIT);
+  const shownParts = expanded ? textParts : (clippedParts ?? textParts);
 
   const runAction = useSarAction();
 
@@ -266,7 +199,7 @@ export function PanelQuestionCard({
       id={sarQuestionDomId(question.id)}
       tabIndex={-1}
       data-sar-question
-      aria-label={question.text}
+      aria-label={plainText}
       className={cn(
         'border-grey-border bg-surface-card flex min-w-0 flex-col gap-1.5 rounded-md border px-2.5 py-2 outline-none',
         highlighted && 'border-purple-primary ring-purple-background ring-2',
@@ -295,8 +228,11 @@ export function PanelQuestionCard({
         </div>
       ) : null}
 
-      <p className="text-xs leading-snug text-grey-primary">
-        {splitQuestionObjectRefs(shownText, tableNames, knownObjects).map((part, index) =>
+      <p
+        className="text-xs leading-snug text-grey-primary"
+        title={plainText === question.text ? undefined : question.text}
+      >
+        {shownParts.map((part, index) =>
           part.kind === 'text' ? (
             part.text
           ) : (
@@ -304,10 +240,14 @@ export function PanelQuestionCard({
               key={`${part.text}-${index}`}
               type="button"
               className="text-purple-primary inline cursor-pointer font-medium hover:underline"
-              aria-label={t('sar:inputs.table.go_to', { table: part.ref.table, id: part.ref.objectId })}
+              title={part.rawText}
+              aria-label={
+                part.text === part.rawText
+                  ? t('sar:inputs.table.go_to', { table: part.ref.table, id: part.ref.objectId })
+                  : t('sar:draft.reference.go_to', { label: part.text })
+              }
               onClick={() => {
-                const itemPath = findItemPathForObject(sar, part.ref);
-                if (itemPath) onJumpToField(itemPath);
+                if (part.itemPath) onJumpToField(part.itemPath);
                 else onJumpToObject(part.ref);
               }}
             >
@@ -316,7 +256,7 @@ export function PanelQuestionCard({
           ),
         )}
       </p>
-      {isLong ? (
+      {clippedParts ? (
         <Button
           variant="primary"
           appearance="link"
@@ -330,7 +270,9 @@ export function PanelQuestionCard({
       ) : null}
 
       {question.reason ? (
-        <p className="text-xs text-grey-secondary">{t('sar:panel.questions.reason', { reason: question.reason })}</p>
+        <p className="text-xs text-grey-secondary">
+          {t('sar:panel.questions.reason', { reason: sarQuestionPlainText(schema, sar, question.reason) })}
+        </p>
       ) : null}
       {question.sources && question.sources.length > 0 ? (
         <SarCitations citations={question.sources} onJumpToObject={onJumpToObject} />
@@ -353,23 +295,31 @@ export function PanelQuestionCard({
       ) : null}
 
       {question.paths.length > 0 ? (
-        <div className="flex flex-wrap items-center gap-xs text-xs text-grey-secondary">
-          <span>{t('sar:panel.questions.fields')}</span>
-          {question.paths.map((path) => {
-            const label = schema ? sarPathLabel(schema, sar, path) : path;
-            return (
-              <button
-                key={path}
-                type="button"
-                title={label}
-                className="text-purple-primary max-w-full cursor-pointer truncate font-medium hover:underline"
-                aria-label={t('sar:panel.questions.go_to_field', { label })}
-                onClick={() => onJumpToField(path)}
-              >
-                {label}
-              </button>
-            );
-          })}
+        <div className="flex flex-col gap-xs text-xs text-grey-secondary">
+          {spansItems ? <span>{t('sar:panel.questions.fields')}</span> : null}
+          {pathsByItem.map(([item, paths]) => (
+            <div key={item} className="flex flex-wrap items-center gap-xs">
+              {spansItems ? (
+                item ? (
+                  <span className="text-grey-primary font-medium">{item}</span>
+                ) : null
+              ) : (
+                <span>{t('sar:panel.questions.fields')}</span>
+              )}
+              {paths.map((path) => (
+                <button
+                  key={path}
+                  type="button"
+                  title={fullLabelOf(path)}
+                  className="text-purple-primary max-w-full cursor-pointer truncate font-medium hover:underline"
+                  aria-label={t('sar:panel.questions.go_to_field', { label: fullLabelOf(path) })}
+                  onClick={() => onJumpToField(path)}
+                >
+                  {labelOf(path)}
+                </button>
+              ))}
+            </div>
+          ))}
         </div>
       ) : null}
 
@@ -380,6 +330,7 @@ export function PanelQuestionCard({
             const isRemove = destructiveness === 'remove';
             const isClearOnly = destructiveness === 'clear' && (option.fills?.length ?? 0) === 0;
             const replacedHuman = humanLabelReplacedBy(option);
+            const optionLabel = sarQuestionPlainText(schema, sar, option.label);
             return (
               <Button
                 key={option.label}
@@ -394,8 +345,8 @@ export function PanelQuestionCard({
                 )}
                 title={
                   replacedHuman
-                    ? `${option.label} · ${t('sar:panel.questions.replaces_human', { label: replacedHuman })}`
-                    : option.label
+                    ? `${optionLabel} · ${t('sar:panel.questions.replaces_human', { label: replacedHuman })}`
+                    : optionLabel
                 }
                 aria-description={
                   replacedHuman ? t('sar:panel.questions.replaces_human', { label: replacedHuman }) : undefined
@@ -408,7 +359,7 @@ export function PanelQuestionCard({
                 {replacedHuman ? (
                   <Icon icon="warning" className="size-3.5 shrink-0 text-orange-primary" aria-hidden />
                 ) : null}
-                <span className="truncate">{option.label}</span>
+                <span className="truncate">{optionLabel}</span>
               </Button>
             );
           })}
@@ -430,7 +381,7 @@ export function PanelQuestionCard({
             >
               {answerablePaths.map((path) => (
                 <option key={path} value={path}>
-                  {schema ? sarPathLabel(schema, sar, path) : path}
+                  {fullLabelOf(path)}
                 </option>
               ))}
             </select>
