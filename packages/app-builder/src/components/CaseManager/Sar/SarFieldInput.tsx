@@ -125,7 +125,7 @@ function codeOptions(codeList: SarCodeList, unknownLabel: (label: string) => str
   const { unknown } = codeList;
   return [
     ...codeList.codes.map((c) => {
-      const label = `${c.code} · ${c.label}`;
+      const label = c.code.localeCompare(c.label) === 0 ? c.label : `${c.code} · ${c.label}`;
       return { value: c.code, label, rowValue: label };
     }),
     ...(unknown
