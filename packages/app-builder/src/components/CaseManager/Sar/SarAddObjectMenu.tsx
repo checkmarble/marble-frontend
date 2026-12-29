@@ -15,7 +15,7 @@ import {
 } from '@app-builder/models/sar';
 import { useSarLinkedObjectsQuery } from '@app-builder/queries/sar/navigate';
 import { type ParseKeys } from 'i18next';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Popover, Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
@@ -179,14 +179,19 @@ function LinkedObjects({
   const { t } = useTranslation(['sar', 'common']);
   const { idsOf, labelOf, numberOf, keepNumbers } = objectLabels;
   const linkedQuery = useSarLinkedObjectsQuery(sarId, sources);
+  const pages = linkedQuery.data?.pages ?? [];
+  const objects = groupSarLinkedObjects(pages.flatMap((page) => page.results));
+  const unlisted = objects.filter((object) => numberOf(object) === undefined);
+
+  // A number shown here must not go to another object once the menu closes.
+  useEffect(() => {
+    if (unlisted.length > 0) keepNumbers(unlisted);
+  });
 
   if (linkedQuery.isPending) return <Spinner className="size-4" />;
   if (linkedQuery.isError && !linkedQuery.data) {
     return <p className="text-xs text-grey-secondary">{t('common:global_error')}</p>;
   }
-  const { pages } = linkedQuery.data;
-  const objects = groupSarLinkedObjects(pages.flatMap((page) => page.results));
-  const unlisted = objects.filter((object) => numberOf(object) === undefined);
   const failed = linkedQuery.isError || pages.some((page) => page.incomplete);
 
   return (
@@ -205,10 +210,7 @@ function LinkedObjects({
                 preview={dataPreview(table, object.data)}
                 existing={selectedByKey.get(sarObjectKey(object))}
                 labelOf={labelOf}
-                onAdd={(...added) => {
-                  keepNumbers(unlisted);
-                  onAdd(...added);
-                }}
+                onAdd={onAdd}
               />
             );
           })}
