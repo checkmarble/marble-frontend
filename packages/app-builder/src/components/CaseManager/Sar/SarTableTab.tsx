@@ -123,14 +123,12 @@ export function SarTableTab({
       dataModel,
     );
 
-  const filterIds =
-    filter === 'declared'
-      ? declared.map((s) => s.objectId)
-      : filter === 'context'
-        ? context.map((s) => s.objectId)
-        : filter === 'suggested'
-          ? suggestedIds
-          : ids;
+  const filterIds = ids.filter((id) => {
+    if (filter === 'declared') return selectedById.get(id)?.autoAdded === false;
+    if (filter === 'context') return selectedById.get(id)?.autoAdded === true;
+    if (filter === 'suggested') return suggestedIds.includes(id);
+    return true;
+  });
 
   const baseRows: ObjectRow[] = filterIds.map((id) => {
     const entry = selectedById.get(id);

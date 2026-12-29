@@ -42,4 +42,21 @@ describe('sarQuestionPlainText', () => {
     expect(read('tx-1001', shared)).toBe('tx-1001');
     expect(read('transactions/tx-1001+accounts/acc-8', shared)).toBe('Transactions retenues 2');
   });
+
+  it('keeps a bare id that may be a plain number or an object of another table', () => {
+    const vague = (objectId: string): Sar => ({
+      ...sar,
+      itemSources: {
+        ...sar.itemSources,
+        'work.transactions[transactions-2]': [
+          { table: 'transactions', objectId },
+          { table: 'accounts', objectId },
+        ],
+      },
+    });
+    expect(read('In 2026, was transactions/2026 declared?', vague('2026'))).toBe(
+      'In 2026, was Transactions retenues 2 declared?',
+    );
+    expect(read('shared-1 or transactions/shared-1', vague('shared-1'))).toBe('shared-1 or Transactions retenues 2');
+  });
 });

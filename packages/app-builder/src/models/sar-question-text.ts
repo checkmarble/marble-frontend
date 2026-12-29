@@ -140,6 +140,13 @@ export function sarQuestionTextParts({
     return { itemPath, label: schema && itemPaths.length === 1 ? itemLabelInText(schema, sar, itemPath) : null };
   };
 
+  // A bare number may be a year or an amount, and a bare id may exist in several tables.
+  const isVague = (id: string, table: string) =>
+    /^\d+$/.test(id) ||
+    Object.values(sar.itemSources).some((sources) =>
+      sources.some((source) => source.objectId === id && source.table !== table),
+    );
+
   const split = splitObjectRefs(text, tableNames, knownObjects);
   const parts: SarQuestionTextPart[] = [];
   for (let index = 0; index < split.length; index += 1) {
@@ -164,7 +171,14 @@ export function sarQuestionTextParts({
       continue;
     }
     const { itemPath, label } = itemOf([part.ref]);
-    parts.push({ kind: 'object', text: label ?? shortenUuids(part.text), rawText: part.text, ref: part.ref, itemPath });
+    const vague = part.text === part.ref.objectId && isVague(part.text, part.ref.table);
+    parts.push({
+      kind: 'object',
+      text: (vague ? null : label) ?? shortenUuids(part.text),
+      rawText: part.text,
+      ref: part.ref,
+      itemPath,
+    });
   }
   return parts;
 }
