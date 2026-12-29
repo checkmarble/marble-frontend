@@ -1,5 +1,6 @@
 import { type Sar, type SarQuestion } from '@app-builder/models/sar';
 import { sarFieldAtPath, sarPathLabel } from '@app-builder/models/sar-draft';
+import { sarQuestionPlainText } from '@app-builder/models/sar-question-text';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import { type SarFieldWrite } from '@app-builder/server/sar';
 
@@ -77,7 +78,7 @@ export function buildQuestionOptionUndo({
   optionIndex: number;
 }): SarLastAnswerUndo {
   const option = question.options[optionIndex];
-  const optionLabel = option?.label ?? '';
+  const optionLabel = sarQuestionPlainText(schema, sarBefore, option?.label ?? '');
   const base = {
     sarId: sarAfter.id,
     questionId: question.id,

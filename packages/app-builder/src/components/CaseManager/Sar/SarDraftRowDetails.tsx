@@ -1,5 +1,6 @@
 import { type SarIssue, type SarTodo, type SarValue } from '@app-builder/models/sar';
 import { sarPathLabel } from '@app-builder/models/sar-draft';
+import { sarQuestionPlainText } from '@app-builder/models/sar-question-text';
 import { type ParseKeys } from 'i18next';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -115,9 +116,11 @@ export function TodoList({ todos }: { todos: SarTodo[] }) {
 /** A Case Agent Question, answered by choosing one of its ready-made options. */
 function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string }) {
   const { t } = useTranslation(['sar']);
-  const { questions, readOnly, chooseOption } = useSarDraft();
+  const { schema, sar, questions, readOnly, chooseOption } = useSarDraft();
   const [choosing, setChoosing] = useState(false);
   const question = questions.get(questionId);
+  const rawText = question?.text ?? todo.message;
+  const text = sarQuestionPlainText(schema, sar, rawText);
   const blocking = question?.blocking ?? todo.severity === 'blocking';
 
   return (
@@ -137,28 +140,33 @@ function QuestionCard({ todo, questionId }: { todo: SarTodo; questionId: string 
           </Tag>
         ) : null}
       </div>
-      <p className="text-s">{question?.text ?? todo.message}</p>
+      <p className="text-s" title={text === rawText ? undefined : rawText}>
+        {text}
+      </p>
       {question && question.options.length > 0 ? (
         <div className="flex flex-wrap gap-xs">
-          {question.options.map((option, index) => (
-            <Button
-              key={option.label}
-              variant="primary"
-              appearance="stroked"
-              size="small"
-              disabled={readOnly || choosing}
-              className="max-w-full min-w-0"
-              title={option.label}
-              aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
-              data-sar-question-option
-              onClick={() => {
-                setChoosing(true);
-                void chooseOption(questionId, index).finally(() => setChoosing(false));
-              }}
-            >
-              <span className="truncate">{option.label}</span>
-            </Button>
-          ))}
+          {question.options.map((option, index) => {
+            const optionLabel = sarQuestionPlainText(schema, sar, option.label);
+            return (
+              <Button
+                key={option.label}
+                variant="primary"
+                appearance="stroked"
+                size="small"
+                disabled={readOnly || choosing}
+                className="max-w-full min-w-0"
+                title={optionLabel}
+                aria-keyshortcuts={index < 9 ? String(index + 1) : undefined}
+                data-sar-question-option
+                onClick={() => {
+                  setChoosing(true);
+                  void chooseOption(questionId, index).finally(() => setChoosing(false));
+                }}
+              >
+                <span className="truncate">{optionLabel}</span>
+              </Button>
+            );
+          })}
         </div>
       ) : null}
     </li>

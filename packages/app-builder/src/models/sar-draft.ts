@@ -276,6 +276,11 @@ export function sarPathLabel(schema: SarSchema, sar: Sar, path: string): string 
   return sarItemLabel(schema, sar, path) ?? schema.nodes[sarTemplateOf(path)]?.label ?? path;
 }
 
+export function sarParentItemsLabel(schema: SarSchema, sar: Sar, path: string): string | null {
+  const labels = [...path.matchAll(/\]\./g)].map((match) => sarItemLabel(schema, sar, path.slice(0, match.index + 1)));
+  return labels.filter((label) => label !== null).join(' › ') || null;
+}
+
 export function sarFieldAtPath(schema: SarSchema | undefined, path: string): SarSchemaField | null {
   const node = schema?.nodes[sarTemplateOf(path)];
   return node?.kind === 'field' ? node : null;

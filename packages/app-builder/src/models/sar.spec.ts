@@ -30,6 +30,7 @@ import {
   sarDraftFieldPosition,
   sarDraftReviewFields,
   sarItemLabel,
+  sarParentItemsLabel,
 } from './sar-draft';
 import { draftDto, jobFailedDto, jobRunningDto, settingsIncompleteDto, specDto } from './sar-fixtures';
 import { buildSarRecap } from './sar-recap';
@@ -231,6 +232,16 @@ describe('SAR contract', () => {
     const sar = adaptSar(dto);
     expect(sarItemLabel(tracfinSchema, sar, 'personnes.pp[pp-1]')).toBe('Paul Martin · Personne physique 1');
     expect(sarItemLabel(tracfinSchema, { ...sar, values: {} }, 'personnes.pp[pp-1]')).toBe('Personne physique 1');
+  });
+
+  it('labels the items a path sits in, without the path itself', () => {
+    const sar = { ...adaptSar(dto), values: {} };
+    const iban = 'personnes.pp[pp-1].referencesFinancieres.referenceFinanciereIban[referenceFinanciereIban-1]';
+    const labelOf = (path: string) => sarParentItemsLabel(tracfinSchema, sar, path);
+    expect(labelOf('context.general.serviceEmetteur')).toBeNull();
+    expect(labelOf('personnes.pp[pp-1]')).toBeNull();
+    expect(labelOf(iban)).toBe('Personne physique 1');
+    expect(labelOf(`${iban}.iban`)).toBe(`Personne physique 1 › ${sarItemLabel(tracfinSchema, sar, iban)}`);
   });
 });
 
