@@ -535,13 +535,15 @@ describe('SAR generation', () => {
     expect(await screen.findByText('sar:generation.progress:5,6', {}, { timeout: 3000 })).toBeTruthy();
   });
 
-  it('names each task by its kind, numbered in job order when the kind repeats', async () => {
+  it('groups the tasks by kind in job order, with a counter when the kind repeats', async () => {
     const task = (kind: string, status: SarJob['status']) => ({ kind, status, error: null });
     vi.mocked(getSarJobFn).mockResolvedValue({
       ...adaptSarJob(jobRunningDto),
       tasks: [
         task('understanding', 'done'),
+        task('fill_person', 'done'),
         task('fill_transaction', 'done'),
+        task('fill_person', 'pending'),
         task('fill_transaction', 'running'),
         task('kind_of_a_future_format', 'pending'),
       ],
@@ -549,16 +551,14 @@ describe('SAR generation', () => {
     renderTab({ sar: generating, step: 'draft' });
     fireEvent.click(await screen.findByRole('button', { name: 'sar:panel.agent.working.show_all_tasks:4' }));
     const card = screen.getByText('sar:panel.agent.working.title').closest<HTMLElement>('[role="status"]')!;
-    expect(
-      within(card)
-        .getAllByRole('listitem')
-        .map((item) => item.lastElementChild?.textContent),
-    ).toEqual([
-      'sar:panel.agent.working.task.numbered:sar:panel.agent.working.task.fill_transaction,2',
-      'sar:panel.agent.working.task.other',
+    const rows = within(card).getAllByRole('listitem');
+    expect(rows.map((row) => row.lastElementChild?.textContent)).toEqual([
       'sar:panel.agent.working.task.understanding',
-      'sar:panel.agent.working.task.numbered:sar:panel.agent.working.task.fill_transaction,1',
+      'sar:panel.agent.working.task.counted:sar:panel.agent.working.task.fill_person,1,2',
+      'sar:panel.agent.working.task.counted:sar:panel.agent.working.task.fill_transaction_batches,1,2',
+      'sar:panel.agent.working.task.other',
     ]);
+    expect(rows.map((row) => within(row).queryByText('common:loading') !== null)).toEqual([false, true, true, false]);
   });
 
   it('resumes a stalled job and refreshes the draft even after leaving the progress view', async () => {
