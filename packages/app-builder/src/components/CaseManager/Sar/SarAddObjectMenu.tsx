@@ -62,7 +62,7 @@ export function SarAddObjectMenu({ sarId, table, objectLabels, candidates, selec
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button appearance="link">
+        <Button data-test="sar-add-object-menu" appearance="link">
           <Icon icon="plus" className="size-4" />
           {t('sar:inputs.table.add', { table: table.alias || table.name })}
         </Button>
@@ -90,6 +90,7 @@ export function SarAddObjectMenu({ sarId, table, objectLabels, candidates, selec
                     />
                     <AddButton
                       label={t('sar:inputs.add.add_object', { object: label })}
+                      objectId={candidate.objectId}
                       onClick={() => add(candidate, candidate.reachedFrom ?? undefined, candidate.data)}
                     />
                   </li>
@@ -152,10 +153,28 @@ function ObjectSummary({
   );
 }
 
-function AddButton({ label, onClick }: { label: string; onClick: () => void }) {
+function AddButton({
+  label,
+  objectId,
+  sourceId,
+  onClick,
+}: {
+  label: string;
+  objectId: string;
+  sourceId?: string;
+  onClick: () => void;
+}) {
   const { t } = useTranslation(['sar']);
   return (
-    <Button variant="secondary" size="small" aria-label={label} onClick={onClick}>
+    <Button
+      data-test="sar-add-object"
+      data-sar-object={objectId}
+      data-sar-source={sourceId}
+      variant="secondary"
+      size="small"
+      aria-label={label}
+      onClick={onClick}
+    >
       {t('sar:inputs.add.add')}
     </Button>
   );
@@ -255,6 +274,8 @@ function LinkedObjectRow({
   const addButton = (source: SarLinkSource) => (
     <AddButton
       label={t('sar:inputs.add.add_object_from', { object: label, source: labelOf(source.from) })}
+      objectId={object.objectId}
+      sourceId={source.from.objectId}
       onClick={() => onAdd(object, { ...source.from, link: source.link }, object.data)}
     />
   );

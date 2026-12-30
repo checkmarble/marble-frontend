@@ -182,12 +182,14 @@ export function SarReviewStep({
                 >
                   {showRecap ? <Tabs.Button value="report">{t('sar:review.tabs.report')}</Tabs.Button> : null}
                   {showDocuments ? (
-                    <Tabs.Button value="documents">
+                    <Tabs.Button data-test="sar-review-tab-documents" value="documents">
                       {t('common:documents')}
                       <Tabs.Count>{linkedDocumentsCount ?? 0}</Tabs.Count>
                     </Tabs.Button>
                   ) : null}
-                  <Tabs.Button value="download">{t('sar:review.tabs.download')}</Tabs.Button>
+                  <Tabs.Button data-test="sar-review-tab-download" value="download">
+                    {t('sar:review.tabs.download')}
+                  </Tabs.Button>
                 </Tabs>
               ) : null}
               {view === 'report' && showRecap ? (
@@ -435,6 +437,8 @@ function SarDownloadView({
                 )}
               >
                 <button
+                  data-test="sar-export-select"
+                  data-sar-export={item.id}
                   type="button"
                   aria-pressed={selected}
                   className="flex flex-wrap items-center gap-sm text-start hover:underline"

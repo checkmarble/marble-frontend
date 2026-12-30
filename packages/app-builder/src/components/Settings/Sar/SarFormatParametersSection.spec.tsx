@@ -3,9 +3,9 @@ import { settingsIncompleteDto, specDto } from '@app-builder/models/sar-fixtures
 import { adaptSarSchema } from '@app-builder/models/sar-schema';
 import { getSarFormatParametersFn, getSarSchemaFn, putSarFormatParametersFn } from '@app-builder/server-fns/sar';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
-import toast, { Toaster } from 'react-hot-toast';
+import toast from 'react-hot-toast';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { SarFormatParametersSection } from './SarFormatParametersSection';
 
@@ -19,8 +19,10 @@ vi.mock('react-i18next', () => ({
   useTranslation: () => ({ t: (key: string) => key, i18n: { language: 'en' } }),
 }));
 mockResizeObserver();
+configure({ testIdAttribute: 'data-test' });
 
 beforeEach(() => {
+  vi.spyOn(toast, 'success');
   Element.prototype.scrollIntoView = vi.fn();
   vi.stubGlobal('matchMedia', (media: string) => ({
     matches: false,
@@ -51,32 +53,31 @@ it('tracks a required error with the field value and skips the success toast whe
   render(
     <QueryClientProvider client={new QueryClient()}>
       <SarFormatParametersSection family="tracfin" formatKey="tracfin:FR:1.4.0" formatLabel="TRACFIN" />
-      <Toaster />
     </QueryClientProvider>,
   );
 
-  expect(await screen.findAllByText('sar:settings.format_parameters.missing')).toHaveLength(3);
+  expect(await screen.findAllByTestId('sar-setting-missing')).toHaveLength(3);
   const email = document.getElementById('sar-setting-declarant.coordonnees.courriel');
-  const libelle = screen.getByDisplayValue('Banque Exemple SA');
-  if (!email) throw new Error('missing declarant email field');
+  const libelle = document.getElementById('sar-setting-organisme.libelle');
+  if (!email || !libelle) throw new Error('missing declarant fields');
 
   fireEvent.change(email, { target: { value: 'ada@example.com' } });
-  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(2);
+  expect(screen.getAllByTestId('sar-setting-missing')).toHaveLength(2);
 
   fireEvent.change(libelle, { target: { value: '' } });
-  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(2);
+  expect(screen.getAllByTestId('sar-setting-missing')).toHaveLength(2);
   fireEvent.blur(libelle);
-  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(3);
+  expect(screen.getAllByTestId('sar-setting-missing')).toHaveLength(3);
 
   const contactName = document.getElementById('sar-setting-contact.coordonnees.prenom');
   if (!contactName) throw new Error('missing contact field');
   fireEvent.blur(contactName);
-  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(3);
+  expect(screen.getAllByTestId('sar-setting-missing')).toHaveLength(3);
 
   fireEvent.change(email, { target: { value: '  ' } });
-  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(4);
+  expect(screen.getAllByTestId('sar-setting-missing')).toHaveLength(4);
 
-  fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
+  fireEvent.click(screen.getByTestId('sar-settings-save'));
   await waitFor(() =>
     expect(putSarFormatParametersFn).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -86,6 +87,6 @@ it('tracks a required error with the field value and skips the success toast whe
       }),
     ),
   );
-  expect(screen.queryByText('common:success.save')).toBeNull();
-  expect(screen.getAllByText('sar:settings.format_parameters.missing')).toHaveLength(4);
+  expect(toast.success).not.toHaveBeenCalled();
+  expect(screen.getAllByTestId('sar-setting-missing')).toHaveLength(4);
 });

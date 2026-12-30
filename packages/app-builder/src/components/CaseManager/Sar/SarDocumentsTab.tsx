@@ -221,6 +221,7 @@ export function SarDocumentsTab({
         {!readOnly ? (
           <div className="flex items-center gap-sm">
             <input
+              data-test="sar-document-file"
               ref={fileInputRef}
               type="file"
               aria-label={t('sar:documents.add_file_input')}
@@ -268,7 +269,13 @@ export function SarDocumentsTab({
         <Callout color="red" icon="error" iconColor="red" bordered role="alert" align="start">
           <div className="flex flex-wrap items-center justify-between gap-sm">
             <span>{t('sar:documents.link_failed', { fileName: pendingLink.fileName })}</span>
-            <Button size="small" variant="secondary" disabled={busy} onClick={() => void linkCaseFile(pendingLink)}>
+            <Button
+              data-test="sar-document-retry-link"
+              size="small"
+              variant="secondary"
+              disabled={busy}
+              onClick={() => void linkCaseFile(pendingLink)}
+            >
               {t('sar:documents.retry_link')}
             </Button>
           </div>
@@ -379,6 +386,8 @@ function SarDocumentRow({
         <div className="flex flex-wrap items-center justify-between gap-md">
           <div className="flex min-w-0 flex-1 items-center gap-md">
             <Checkbox
+              data-test="sar-document-select"
+              data-sar-document={doc.caseFileId}
               id={fieldId('select')}
               size="small"
               checked={doc.selected}
@@ -445,6 +454,7 @@ function SarDocumentRow({
                 {constraints.typeCodeList && constraints.typeCodeList.codes.length > 0 ? (
                   <select
                     id={fieldId('type')}
+                    data-test="sar-document-type"
                     value={attachmentType}
                     disabled={readOnly || busy}
                     onChange={(event) => setAttachmentType(event.target.value)}
@@ -460,6 +470,7 @@ function SarDocumentRow({
                 ) : (
                   <Input
                     id={fieldId('type')}
+                    data-test="sar-document-type"
                     size="medium"
                     value={attachmentType}
                     disabled={readOnly || busy}
@@ -502,6 +513,7 @@ function SarDocumentRow({
                         {t(labelKey)}
                       </label>
                       <Input
+                        data-test={`sar-document-${key}`}
                         id={fieldId(key)}
                         size="medium"
                         type={type}
@@ -525,6 +537,7 @@ function SarDocumentRow({
             {!readOnly && detailsDirty ? (
               <div className="flex justify-end">
                 <Button
+                  data-test="sar-document-save"
                   size="small"
                   variant="primary"
                   disabled={busy || labelTooLong || missingIdentity}

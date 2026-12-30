@@ -191,6 +191,7 @@ export function SarTableTab({
               <Tabs.Button value="context">{t('sar:inputs.table.context_tab', { count: context.length })}</Tabs.Button>
             </Tabs>
             <Input
+              data-test="sar-objects-search"
               size="medium"
               className="w-56"
               startAdornment="search"
@@ -369,6 +370,7 @@ function ObjectTable({
         onToggleAll ? (
           <div className="flex items-center gap-sm">
             <Checkbox
+              data-test="sar-objects-select-all"
               stopPropagation
               aria-label={t('sar:inputs.table.select_all')}
               checked={allDeclared || (undeclared.length < selectable.length ? 'indeterminate' : false)}
@@ -386,12 +388,20 @@ function ObjectTable({
       cell: ({ row: { original } }) => (
         <div className="flex items-center gap-sm">
           <Checkbox
+            data-test="sar-object-select"
+            data-sar-object={original.id}
             aria-label={t('sar:inputs.table.declare_id', { object: original.label })}
             checked={isDeclared(original)}
             disabled={disabled}
             onCheckedChange={() => onToggle(original)}
           />
-          <Button size="small" appearance="link" onClick={() => onOpen(original.id)}>
+          <Button
+            data-test="sar-object-open"
+            data-sar-object={original.id}
+            size="small"
+            appearance="link"
+            onClick={() => onOpen(original.id)}
+          >
             {original.pivot ? t('sar:inputs.table.pivot', { object: original.label }) : original.label}
           </Button>
           <CopyObjectId objectId={original.id} label={original.label} />
@@ -572,7 +582,7 @@ function ActiveObject({
       {selected && disabled ? null : (
         <div className="flex items-center justify-between gap-sm">
           {autoAdded ? (
-            <Button size="small" variant="primary" onClick={onDeclare}>
+            <Button data-test="sar-object-declare" size="small" variant="primary" onClick={onDeclare}>
               {t('sar:inputs.table.declare')}
             </Button>
           ) : selected ? (
@@ -583,7 +593,12 @@ function ActiveObject({
             </p>
           )}
           {disabled || !canToggle ? null : (
-            <Button variant="secondary" size="small" onClick={() => onToggle(reachedFrom)}>
+            <Button
+              data-test="sar-object-toggle"
+              variant="secondary"
+              size="small"
+              onClick={() => onToggle(reachedFrom)}
+            >
               <Icon icon={selected ? 'cross' : 'plus'} className="size-4" />
               {selected ? t('sar:inputs.table.remove_object') : t('sar:inputs.table.add_object')}
             </Button>
@@ -635,6 +650,8 @@ function ActiveObject({
                         <Icon icon="eye" className="size-4" />
                       </Button>
                       <Button
+                        data-test="sar-object-go-to"
+                        data-sar-object={reference.objectId}
                         variant="secondary"
                         mode="icon"
                         size="small"

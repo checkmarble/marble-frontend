@@ -222,6 +222,7 @@ function StructuredContextSectionEditor({
           {actions}
           {rewriteSupported && !readOnly ? (
             <Button
+              data-test="sar-context-rewrite"
               size="small"
               variant="secondary"
               disabled={busy || rewrite.isPending}
@@ -264,7 +265,13 @@ function StructuredContextSectionEditor({
                 >
                   {t('sar:draft.structured_context.dismiss_proposal')}
                 </Button>
-                <Button size="small" variant="primary" disabled={busy} onClick={() => void handleApplyProposal()}>
+                <Button
+                  data-test="sar-context-apply-proposal"
+                  size="small"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => void handleApplyProposal()}
+                >
                   {t('sar:draft.structured_context.apply_proposal')}
                 </Button>
               </div>
@@ -303,7 +310,7 @@ function ContextTextSection({
   afterTextarea,
 }: {
   sar: Sar;
-  dataSection?: SarStructuredContextSectionKey;
+  dataSection: SarStructuredContextSectionKey;
   inputId: string;
   title: string;
   hint?: string;
@@ -417,6 +424,7 @@ function ContextTextSection({
           {headerExtra}
           {isDirty ? (
             <Button
+              data-test="sar-context-save"
               size="small"
               variant="primary"
               disabled={disabled || saving}
@@ -427,7 +435,13 @@ function ContextTextSection({
               {t('common:save')}
             </Button>
           ) : canAccept ? (
-            <Button size="small" variant="primary" disabled={disabled} onClick={() => void runAction(() => onAccept())}>
+            <Button
+              data-test="sar-context-accept"
+              size="small"
+              variant="primary"
+              disabled={disabled}
+              onClick={() => void runAction(() => onAccept())}
+            >
               {t('sar:draft.value.accept')}
             </Button>
           ) : null}
@@ -439,6 +453,7 @@ function ContextTextSection({
       <div className="relative">
         <textarea
           id={inputId}
+          data-test={`sar-context-${dataSection}`}
           style={{ minHeight: `${rows}lh` }}
           className="field-sizing-content text-s text-grey-primary disabled:bg-grey-background border-grey-border focus:border-purple-primary block max-h-[60vh] w-full resize-none overflow-y-auto rounded-sm border p-sm pb-xl font-medium outline-hidden"
           value={text}

@@ -63,6 +63,7 @@ export function SarCollapsibleCard({
   titleClassName,
   iconClassName,
   badges,
+  toggleDataTest,
   children,
 }: {
   color?: 'purple';
@@ -71,6 +72,7 @@ export function SarCollapsibleCard({
   titleClassName: string;
   iconClassName: string;
   badges?: ReactNode | ((open: boolean) => ReactNode);
+  toggleDataTest?: string;
   children: ReactNode;
 }) {
   const { t } = useTranslation(['sar']);
@@ -81,6 +83,7 @@ export function SarCollapsibleCard({
     <Card color={color} className="flex flex-col gap-sm p-2.5 text-xs">
       <button
         type="button"
+        data-test={toggleDataTest}
         aria-expanded={open}
         className="flex w-full cursor-pointer items-center justify-between gap-xs text-start"
         onClick={() => setManualOpen(!open)}
@@ -124,7 +127,7 @@ export function SarInlineConfirm({
   return (
     <div role="group" aria-label={ariaLabel} className="flex flex-wrap items-center gap-xs">
       <span className={cn('text-grey-secondary', promptClassName)}>{prompt}</span>
-      <Button variant="primary" size="small" disabled={disabled} onClick={onConfirm}>
+      <Button data-test="sar-inline-confirm" variant="primary" size="small" disabled={disabled} onClick={onConfirm}>
         {confirmLabel}
       </Button>
       <Button variant="secondary" appearance="link" size="small" onClick={onCancel}>
@@ -160,6 +163,7 @@ export function SarRegenerateExportCallout({
         <span>{message}</span>
         {!readOnly ? (
           <Button
+            data-test="sar-regenerate-export"
             variant="primary"
             size="small"
             disabled={exporting}

@@ -43,6 +43,7 @@ type SelectV2BaseProps<T, O extends SelectOption<T>> = {
   options: O[];
   size?: 'small' | 'medium' | 'large';
   'aria-label'?: string;
+  'data-test'?: string;
   disabled?: boolean;
   readOnly?: boolean;
   hasError?: boolean;
@@ -109,6 +110,7 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
     variant = 'default',
     menuClassName,
     'aria-label': ariaLabel,
+    'data-test': dataTest,
   } = props;
 
   const [open, setOpen] = useState(false);
@@ -184,6 +186,7 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
         {variant === 'default' ? (
           <MenuCommand.SelectButton
             id={id}
+            data-test={dataTest}
             size={size}
             role="combobox"
             aria-label={triggerAccessibleName}
@@ -200,6 +203,7 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
         ) : (
           <button
             id={id}
+            data-test={dataTest}
             ref={ref}
             aria-label={triggerAccessibleName}
             disabled={disabled}
@@ -245,6 +249,8 @@ export function SelectV2<T, O extends SelectOption<T> = SelectOption<T>>(
                 {option.separated ? <MenuCommand.Separator /> : null}
                 <MenuCommand.Item
                   role="option"
+                  data-test="select-option"
+                  data-option-value={isPrimitiveValue ? String(option.value) : undefined}
                   disabled={option.disabled}
                   onSelect={() => handleSelect(option.value)}
                   className="group-[data-size='small']/menu-command-content:h-6"

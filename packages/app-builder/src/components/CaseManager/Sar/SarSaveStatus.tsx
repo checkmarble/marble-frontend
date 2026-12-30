@@ -89,12 +89,14 @@ export function SarLeaveGuard({ sarId }: { sarId: string }) {
         </div>
         <Modal.Footer>
           <Modal.FooterButton
+            data-test="sar-leave-stay"
             variant="secondary"
             label={t('sar:save.leave.stay')}
             disabled={savingBeforeLeave}
             onClick={handleStay}
           />
           <Modal.FooterButton
+            data-test="sar-leave-discard"
             variant="destructive"
             label={t('sar:save.leave.discard')}
             disabled={savingBeforeLeave}
@@ -138,15 +140,27 @@ export function SarSaveStatusIndicator({ sarId, readOnly }: { sarId: string; rea
 
   if (saveState.status === 'error') {
     return (
-      <div role="alert" className="flex flex-wrap items-center gap-xs text-xs text-red-primary">
+      <div
+        role="alert"
+        data-test="sar-save-status"
+        data-status="error"
+        className="flex flex-wrap items-center gap-xs text-xs text-red-primary"
+      >
         <Icon icon="error" className="size-4 shrink-0" aria-hidden />
         <span>{t('sar:save.error')}</span>
         {!readOnly && saveState.canRetry ? (
           <>
-            <Button variant="secondary" appearance="link" size="small" onClick={() => void handleRetry()}>
+            <Button
+              data-test="sar-save-retry"
+              variant="secondary"
+              appearance="link"
+              size="small"
+              onClick={() => void handleRetry()}
+            >
               {t('sar:save.retry')}
             </Button>
             <Button
+              data-test="sar-save-discard"
               variant="secondary"
               appearance="link"
               size="small"
@@ -164,7 +178,13 @@ export function SarSaveStatusIndicator({ sarId, readOnly }: { sarId: string; rea
   }
 
   return (
-    <div role="status" aria-live="polite" className="flex items-center gap-xs text-xs text-grey-secondary">
+    <div
+      role="status"
+      data-test="sar-save-status"
+      data-status={saveState.status}
+      aria-live="polite"
+      className="flex items-center gap-xs text-xs text-grey-secondary"
+    >
       {saveState.status === 'saving' ? (
         <>
           <Icon icon="spinner" className="size-3.5 shrink-0 animate-spin" aria-hidden />

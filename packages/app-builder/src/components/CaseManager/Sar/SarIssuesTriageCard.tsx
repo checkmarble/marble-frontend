@@ -104,6 +104,7 @@ export function IssuesTriageCard({
   return (
     <SarCollapsibleCard
       defaultOpen={defaultOpen}
+      toggleDataTest="sar-issues-toggle"
       title={t('sar:panel.agent.issues.title')}
       titleClassName="text-grey-secondary"
       iconClassName="text-grey-secondary"
@@ -151,6 +152,7 @@ export function IssuesTriageCard({
 
       {showBlocking ? (
         <section
+          data-test="sar-issues-blocking"
           className="border-red-primary/30 bg-red-primary/5 flex flex-col gap-1.5 rounded-md border p-2"
           aria-label={t('sar:panel.agent.issues.blocking', { count: blocking.length })}
         >
@@ -212,6 +214,7 @@ export function IssuesTriageCard({
           </div>
           {canIgnore ? (
             <Button
+              data-test="sar-issues-ignore-all"
               variant="secondary"
               size="small"
               className="self-start"
@@ -233,6 +236,7 @@ export function IssuesTriageCard({
               {t('sar:panel.agent.issues.ignored', { count: ignored.length })}
             </span>
             <Button
+              data-test="sar-issues-show-ignored"
               variant="primary"
               appearance="link"
               size="small"
@@ -256,6 +260,7 @@ export function IssuesTriageCard({
                   </span>
                   {canIgnore ? (
                     <Button
+                      data-test="sar-issue-restore"
                       variant="secondary"
                       appearance="link"
                       size="small"
@@ -331,6 +336,7 @@ function IssueSectionDisclosure({
                   </Button>
                   {onIgnore ? (
                     <Button
+                      data-test="sar-issue-ignore"
                       variant="secondary"
                       appearance="link"
                       size="small"

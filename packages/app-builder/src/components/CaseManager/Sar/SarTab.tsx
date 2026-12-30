@@ -457,6 +457,7 @@ function SarStepper({ sar, step, onStepChange }: { sar: Sar; step: SarStep; onSt
             <li key={s} className="flex items-center gap-sm">
               {index > 0 ? <span aria-hidden className="h-px w-6 border-b border-dashed border-grey-border" /> : null}
               <button
+                data-test={`sar-step-${s}`}
                 type="button"
                 disabled={!isSarStepReachable(sar, s)}
                 aria-current={current ? 'step' : undefined}

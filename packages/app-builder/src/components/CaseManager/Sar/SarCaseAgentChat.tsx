@@ -108,6 +108,7 @@ export function SarCaseAgentChat({
         <div role="group" aria-label={t('sar:chat.suggestions.label')} className="flex flex-wrap gap-1">
           {suggestions.map((suggestion) => (
             <button
+              data-test="sar-chat-suggestion"
               key={suggestion}
               type="button"
               disabled={postMessage.isPending}
@@ -122,6 +123,7 @@ export function SarCaseAgentChat({
           <div className="flex items-center gap-xs text-2xs text-grey-secondary">
             <span>{t('sar:chat.about', { label: scopeLabel })}</span>
             <Button
+              data-test="sar-chat-clear-scope"
               variant="secondary"
               appearance="link"
               mode="icon"
@@ -141,6 +143,7 @@ export function SarCaseAgentChat({
           }}
         >
           <TextArea
+            data-test="sar-chat-input"
             id={SAR_CHAT_INPUT_ID}
             className="min-h-9 flex-1 text-xs"
             rows={2}
@@ -270,6 +273,7 @@ function ProposalCard({
 
   return (
     <Card
+      data-test="sar-proposal"
       as="article"
       aria-label={action.label}
       className="border-purple-border flex w-full flex-col gap-1.5 border px-2.5 py-1.5"
@@ -319,10 +323,17 @@ function ProposalCard({
           />
         ) : (
           <div className="flex flex-wrap gap-xs">
-            <Button variant="primary" appearance="stroked" size="small" onClick={() => setConfirming(true)}>
+            <Button
+              data-test="sar-proposal-apply"
+              variant="primary"
+              appearance="stroked"
+              size="small"
+              onClick={() => setConfirming(true)}
+            >
               {t('sar:chat.proposal.apply')}
             </Button>
             <Button
+              data-test="sar-proposal-refuse"
               variant="secondary"
               appearance="link"
               size="small"

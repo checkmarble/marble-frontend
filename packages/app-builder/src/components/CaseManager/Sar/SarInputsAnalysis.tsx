@@ -52,6 +52,7 @@ function DraftAnalysisAction({ sar }: { sar: Sar }) {
         </span>
       ) : null}
       <Button
+        data-test="sar-analysis-draft"
         size="small"
         variant="secondary"
         disabled={disabled}
@@ -74,6 +75,7 @@ function DraftAnalysisAction({ sar }: { sar: Sar }) {
           <Modal.Footer>
             <Modal.FooterButton isCloseButton label={t('common:cancel')} />
             <Modal.FooterButton
+              data-test="sar-analysis-replace"
               label={t('sar:inputs.analysis.replace')}
               isLoading={generate.isPending}
               onClick={() => void start(true)}

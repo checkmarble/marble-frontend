@@ -42,6 +42,7 @@ function TrackedJob({
   const isReview = job?.kind === 'review' || (job === undefined && generation === null);
   const resumeButton = isSarLocked(sar) ? null : (
     <Button
+      data-test="sar-generation-resume"
       variant="secondary"
       disabled={resume.isPending}
       onClick={() => resume.mutateAsync(jobId).catch(() => toast.error(t('common:errors.unknown')))}

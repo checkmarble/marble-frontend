@@ -128,7 +128,13 @@ export function DraftToolbar({
                 {t('sar:draft.bulk.accept_high', { count: highConfidenceCount })}
               </Button>
             ) : null}
-            <Button variant="secondary" size="small" disabled={bulkBusy} onClick={onAcceptAll}>
+            <Button
+              data-test="sar-accept-all"
+              variant="secondary"
+              size="small"
+              disabled={bulkBusy}
+              onClick={onAcceptAll}
+            >
               <Icon icon="tick" className="size-4" />
               {t('sar:draft.bulk.accept_all', { count: unreviewed })}
             </Button>
@@ -139,6 +145,7 @@ export function DraftToolbar({
         <div className="flex flex-wrap items-center gap-sm">
           <span className="text-s font-medium">{t('sar:draft.selection.count', { count: selectedCount })}</span>
           <ShortcutButton
+            data-test="sar-selection-accept"
             tone="primary"
             size="small"
             hotkeys={['Enter']}
