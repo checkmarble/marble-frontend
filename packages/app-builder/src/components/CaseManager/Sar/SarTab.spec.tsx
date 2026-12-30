@@ -9,6 +9,7 @@ import {
   adaptSarSelectedObject,
   type Sar,
   type SarExport,
+  type SarJob,
   type SarQuestion,
   type SarSelectedObject,
   type SarStep,
@@ -532,6 +533,32 @@ describe('SAR generation', () => {
     expect(await screen.findByText('sar:generation.running')).toBeTruthy();
     expect(screen.getByText('sar:generation.running_hint')).toBeTruthy();
     expect(await screen.findByText('sar:generation.progress:5,6', {}, { timeout: 3000 })).toBeTruthy();
+  });
+
+  it('names each task by its kind, numbered in job order when the kind repeats', async () => {
+    const task = (kind: string, status: SarJob['status']) => ({ kind, status, error: null });
+    vi.mocked(getSarJobFn).mockResolvedValue({
+      ...adaptSarJob(jobRunningDto),
+      tasks: [
+        task('understanding', 'done'),
+        task('fill_transaction', 'done'),
+        task('fill_transaction', 'running'),
+        task('kind_of_a_future_format', 'pending'),
+      ],
+    });
+    renderTab({ sar: generating, step: 'draft' });
+    fireEvent.click(await screen.findByRole('button', { name: 'sar:panel.agent.working.show_all_tasks:4' }));
+    const card = screen.getByText('sar:panel.agent.working.title').closest<HTMLElement>('[role="status"]')!;
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .map((item) => item.lastElementChild?.textContent),
+    ).toEqual([
+      'sar:panel.agent.working.task.numbered:sar:panel.agent.working.task.fill_transaction,2',
+      'sar:panel.agent.working.task.other',
+      'sar:panel.agent.working.task.understanding',
+      'sar:panel.agent.working.task.numbered:sar:panel.agent.working.task.fill_transaction,1',
+    ]);
   });
 
   it('resumes a stalled job and refreshes the draft even after leaving the progress view', async () => {
