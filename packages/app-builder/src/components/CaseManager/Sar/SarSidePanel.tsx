@@ -53,15 +53,21 @@ import { isUndoStale } from './sarCaseAgentUndo';
 
 export type SarSidePanelTab = 'questions' | 'case' | 'audit';
 
-/** After a partial answer the backend may replace the Question with a new id, found by `pendingPaths`. */
-type ActiveQuestion = { id: string; pendingPaths?: string[]; nextId?: string };
+/** After a partial answer the backend may replace the Question with a new id, found by its paths. */
+type ActiveQuestion = { id: string; partialAnswer?: { pendingPaths: string[]; sarVersion: number; nextId?: string } };
+
+function isReplacement(question: SarQuestion, active: ActiveQuestion | null): boolean {
+  return (
+    question.id !== active?.id && question.paths.some((path) => active?.partialAnswer?.pendingPaths.includes(path))
+  );
+}
 
 function findActiveQuestion(questions: SarQuestion[], active: ActiveQuestion | null): SarQuestion | undefined {
   if (!active) return questions[0];
   return (
     questions.find((question) => question.id === active.id) ??
-    questions.find((question) => question.paths.some((path) => active.pendingPaths?.includes(path))) ??
-    questions.find((question) => question.id === active.nextId) ??
+    questions.find((question) => isReplacement(question, active)) ??
+    questions.find((question) => question.id === active.partialAnswer?.nextId) ??
     questions[0]
   );
 }
@@ -332,6 +338,14 @@ function CaseAgentTab({
     }
   };
 
+  useEffect(() => {
+    if (!active?.partialAnswer || !activeQuestion) return;
+    if (activeQuestion.id === active.id || isReplacement(activeQuestion, active)) return;
+    onActiveChange({ id: activeQuestion.id });
+    // A later version means an edit in the Draft closed the Question: do not scroll the analyst away from it.
+    if (guided && sar.version === active.partialAnswer.sarVersion) guideToQuestionField(activeQuestion);
+  });
+
   const handleToggleGuided = () => {
     if (guided) {
       onGuidedChange(false);
@@ -371,13 +385,16 @@ function CaseAgentTab({
     if (guided) guideToQuestionField(next);
   };
 
-  const handleQuestionAnswered = (questionId: string, pendingPaths: string[]) => {
+  const handleQuestionAnswered = (questionId: string, pendingPaths: string[], sarVersion: number) => {
     const [nextPath] = pendingPaths;
     if (!nextPath) {
       handleQuestionResolved(questionId);
       return;
     }
-    onActiveChange({ id: questionId, pendingPaths, nextId: questionAfter(questionId)?.id });
+    onActiveChange({
+      id: questionId,
+      partialAnswer: { pendingPaths, sarVersion, nextId: questionAfter(questionId)?.id },
+    });
     if (guided && step === 'draft') onJumpToField(nextPath);
   };
 
@@ -461,7 +478,7 @@ function CaseAgentTab({
           <div className="flex flex-col gap-sm">
             {visibleQuestions.map((question) => (
               <PanelQuestionCard
-                key={question.id}
+                key={active && question === activeQuestion && isReplacement(question, active) ? active.id : question.id}
                 sar={sar}
                 schema={schema}
                 question={question}
@@ -470,7 +487,7 @@ function CaseAgentTab({
                 highlighted={highlightedId === question.id}
                 onAnswered={(undo, pendingPaths) => {
                   onLastAnswerUndoChange(undo);
-                  handleQuestionAnswered(question.id, pendingPaths);
+                  handleQuestionAnswered(question.id, pendingPaths, undo.afterVersion);
                 }}
                 onDismissed={() => handleQuestionResolved(question.id)}
                 onSkip={guided && orderedQuestions.length > 1 ? handleSkipQuestion : undefined}
