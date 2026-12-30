@@ -123,7 +123,7 @@ export function SarFileAction({
       }}
     >
       <Modal.Trigger asChild>
-        <Button variant="primary" disabled={blocked} aria-keyshortcuts="Meta+Enter Control+Enter">
+        <Button data-test="sar-file" variant="primary" disabled={blocked} aria-keyshortcuts="Meta+Enter Control+Enter">
           {label}
         </Button>
       </Modal.Trigger>
@@ -155,6 +155,7 @@ export function SarFileAction({
                 {t('sar:filing.receipt_reference')}
               </label>
               <Input
+                data-test="sar-filing-receipt"
                 id={ids.receipt}
                 required
                 maxLength={200}
@@ -181,6 +182,7 @@ export function SarFileAction({
                 <span className="text-grey-secondary font-normal">{t('sar:actions.optional')}</span>
               </label>
               <input
+                data-test="sar-filing-acknowledgment"
                 id={ids.file}
                 type="file"
                 className="text-s"
@@ -196,7 +198,7 @@ export function SarFileAction({
               ) : null}
             </div>
             {failure ? (
-              <Callout color="red" icon="error" iconColor="red" bordered role="alert">
+              <Callout data-test="sar-filing-error" color="red" icon="error" iconColor="red" bordered role="alert">
                 {t(
                   failure === 'upload'
                     ? 'sar:filing.upload_failed'
@@ -210,6 +212,7 @@ export function SarFileAction({
           <Modal.Footer>
             <Modal.FooterButton isCloseButton label={t('common:cancel')} />
             <Modal.FooterButton
+              data-test="sar-filing-submit"
               type="submit"
               label={failure ? t('sar:filing.retry') : t('sar:filing.mark_as_filed')}
               disabled={!complete || blocked}

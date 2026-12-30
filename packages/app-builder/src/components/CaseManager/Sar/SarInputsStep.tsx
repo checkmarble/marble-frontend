@@ -219,6 +219,8 @@ export function SarInputsStep({
                   : undefined;
               return (
                 <Tabs.Button
+                  data-test="sar-table-tab"
+                  data-sar-table={table.name}
                   key={table.name}
                   value={table.name}
                   title={breakdownTitle}
@@ -268,6 +270,7 @@ export function SarInputsStep({
             </p>
           </div>
           <ShortcutButton
+            data-test="sar-generate"
             tone="primary"
             hotkeys={['Mod+Enter']}
             aria-label={t('sar:inputs.generate')}

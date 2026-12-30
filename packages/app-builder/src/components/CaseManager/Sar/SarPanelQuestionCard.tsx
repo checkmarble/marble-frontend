@@ -321,6 +321,8 @@ export function PanelQuestionCard({
               )}
               {paths.map((path) => (
                 <button
+                  data-test="sar-question-field"
+                  data-sar-path={path}
                   key={path}
                   type="button"
                   title={fullLabelOf(path)}
@@ -417,6 +419,7 @@ export function PanelQuestionCard({
                 />
               ) : (
                 <Input
+                  data-test="sar-field-input"
                   size="medium"
                   aria-label={t('sar:panel.questions.answer_input')}
                   placeholder={t('sar:panel.questions.answer_placeholder')}
@@ -427,6 +430,7 @@ export function PanelQuestionCard({
               )}
             </div>
             <Button
+              data-test="sar-question-answer"
               type="submit"
               variant="primary"
               appearance="filled"
@@ -452,7 +456,14 @@ export function PanelQuestionCard({
           {t('sar:panel.questions.dismiss')}
         </Button>
         {canKeepWithReason && keepReason === null ? (
-          <Button variant="secondary" appearance="link" size="small" disabled={busy} onClick={() => setKeepReason('')}>
+          <Button
+            data-test="sar-question-keep"
+            variant="secondary"
+            appearance="link"
+            size="small"
+            disabled={busy}
+            onClick={() => setKeepReason('')}
+          >
             {t('sar:panel.questions.keep_mine')}
           </Button>
         ) : null}
@@ -472,6 +483,7 @@ export function PanelQuestionCard({
           }}
         >
           <TextArea
+            data-test="sar-question-keep-reason"
             rows={2}
             maxLength={2000}
             className="text-xs"
@@ -482,7 +494,13 @@ export function PanelQuestionCard({
             onChange={(event) => setKeepReason(event.target.value)}
           />
           <div className="flex items-center gap-xs">
-            <Button type="submit" variant="primary" size="small" disabled={busy || !keepReason.trim()}>
+            <Button
+              data-test="sar-question-keep-submit"
+              type="submit"
+              variant="primary"
+              size="small"
+              disabled={busy || !keepReason.trim()}
+            >
               {t('sar:panel.questions.keep_submit')}
             </Button>
             <Button variant="secondary" appearance="link" size="small" onClick={() => setKeepReason(null)}>

@@ -14,7 +14,7 @@ import {
   RouterProvider,
   useNavigate,
 } from '@tanstack/react-router';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, configure, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { mockResizeObserver } from 'jsdom-testing-mocks';
 import { type ReactNode } from 'react';
 import toast, { Toaster } from 'react-hot-toast';
@@ -37,6 +37,7 @@ vi.mock('react-i18next', () => ({
   }),
 }));
 mockResizeObserver();
+configure({ testIdAttribute: 'data-test' });
 
 const baseDraft = adaptSar(draftDto);
 const schema = adaptSarSchema(specDto);
@@ -112,6 +113,7 @@ describe('SAR edit safety and save progress', () => {
           <SarStructuredContext sar={baseDraft} field={narrativeField} />
           <button
             type="button"
+            data-test="go-to-facts"
             onClick={() =>
               void navigate({
                 to: '/cases/s/$caseId/sar',
@@ -124,6 +126,7 @@ describe('SAR edit safety and save progress', () => {
           </button>
           <button
             type="button"
+            data-test="go-to-inputs"
             onClick={() =>
               void navigate({
                 to: '/cases/s/$caseId/sar',
@@ -136,6 +139,7 @@ describe('SAR edit safety and save progress', () => {
           </button>
           <button
             type="button"
+            data-test="go-to-case"
             onClick={() => void navigate({ to: '/cases/s/$caseId/principal', params: { caseId: 'case-1' } })}
           >
             Go to Case
@@ -144,30 +148,28 @@ describe('SAR edit safety and save progress', () => {
       );
     });
 
-    const textarea = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'sar:draft.analysis' });
+    const textarea = await screen.findByTestId<HTMLTextAreaElement>('sar-context-analysis');
     fireEvent.change(textarea, { target: { value: 'Unsaved router analysis' } });
 
     expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Switch to Facts' }));
+    fireEvent.click(screen.getByTestId('go-to-facts'));
     await waitFor(() => expect(router.state.location.search).toEqual({ step: 'draft', tab: 'facts' }));
-    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByTestId('sar-leave-stay')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Inputs' }));
-    const stepDialog = await screen.findByRole('dialog');
-    fireEvent.click(within(stepDialog).getByRole('button', { name: 'sar:save.leave.stay' }));
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    fireEvent.click(screen.getByTestId('go-to-inputs'));
+    fireEvent.click(await screen.findByTestId('sar-leave-stay'));
+    await waitFor(() => expect(screen.queryByTestId('sar-leave-stay')).toBeNull());
     expect(router.state.location.pathname).toBe('/cases/s/case-1/sar');
 
     queryClient.setQueryData(sarQueryKey(baseDraft.id), { ...baseDraft, status: 'filed' });
     expect(dispatchBeforeUnload().defaultPrevented).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Inputs' }));
+    fireEvent.click(screen.getByTestId('go-to-inputs'));
     await waitFor(() => expect(router.state.location.search).toEqual({ step: 'inputs' }));
 
     queryClient.setQueryData(sarQueryKey(baseDraft.id), baseDraft);
-    fireEvent.click(screen.getByRole('button', { name: 'Go to Case' }));
-    const caseDialog = await screen.findByRole('dialog');
-    fireEvent.click(within(caseDialog).getByRole('button', { name: 'sar:save.leave.discard' }));
-    expect(await screen.findByText('Case principal page')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('go-to-case'));
+    fireEvent.click(await screen.findByTestId('sar-leave-discard'));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/cases/s/case-1/principal'));
   });
 
   it('protects unsaved edits in two-section Structured context (Analysis and Actions) until saved', async () => {
@@ -216,11 +218,11 @@ describe('SAR edit safety and save progress', () => {
     );
     queryClient.setQueryData(sarQueryKey(structuredDraft.id), structuredDraft);
 
-    const actionsInput = await screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'common:actions' });
+    const actionsInput = await screen.findByTestId<HTMLTextAreaElement>('sar-context-actions');
     fireEvent.change(actionsInput, { target: { value: 'Frozen account' } });
     expect(dispatchBeforeUnload().defaultPrevented).toBe(true);
 
-    fireEvent.click(screen.getByRole('button', { name: 'common:save' }));
+    fireEvent.click(screen.getByTestId('sar-context-save'));
     await waitFor(() =>
       expect(updateSarStructuredContextFn).toHaveBeenCalledWith({
         data: {

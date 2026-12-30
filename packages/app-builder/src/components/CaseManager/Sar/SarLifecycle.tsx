@@ -128,6 +128,8 @@ export function SarHistory({
                     </div>
                   </div>
                   <Button
+                    data-test="sar-history-open"
+                    data-sar-id={summary.id}
                     variant="secondary"
                     size="small"
                     className="shrink-0"
@@ -219,7 +221,9 @@ export function SarCancelAction({ sar }: { sar: Sar }) {
       }}
     >
       <Modal.Trigger asChild>
-        <Button variant="secondary">{t('sar:actions.cancel')}</Button>
+        <Button data-test="sar-cancel" variant="secondary">
+          {t('sar:actions.cancel')}
+        </Button>
       </Modal.Trigger>
       <Modal.Content>
         <Modal.Title>{t('sar:actions.cancel_title')}</Modal.Title>
@@ -235,6 +239,7 @@ export function SarCancelAction({ sar }: { sar: Sar }) {
               {t('sar:actions.reason_label')}
             </label>
             <TextArea
+              data-test="sar-cancel-reason"
               id={reasonId}
               rows={4}
               maxLength={2000}
@@ -246,6 +251,7 @@ export function SarCancelAction({ sar }: { sar: Sar }) {
           <Modal.Footer>
             <Modal.FooterButton isCloseButton label={t('common:cancel')} />
             <Modal.FooterButton
+              data-test="sar-cancel-submit"
               type="submit"
               variant="destructive"
               label={t('sar:actions.cancel')}
@@ -284,6 +290,7 @@ export function SarDraftComplementAction({
 
   return (
     <Button
+      data-test="sar-draft-complement"
       variant="primary"
       disabled={createSar.isPending}
       aria-busy={createSar.isPending || undefined}

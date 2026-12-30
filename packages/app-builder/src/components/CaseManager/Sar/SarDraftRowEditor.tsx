@@ -205,6 +205,7 @@ export function PrecisionInput({
           <span>{t('sar:draft.precision.label', { label: precision.field.label })}</span>
           <Input
             id={sarDraftPrecisionDomId(precision.path)}
+            data-test="sar-precision-input"
             size="medium"
             aria-required
             aria-invalid={empty}
@@ -225,7 +226,13 @@ export function PrecisionInput({
         {editable && reviewable && !dirty ? (
           <AcceptRejectButtons paths={[precision.path]} label={precision.field.label} />
         ) : (
-          <Button variant="primary" size="small" disabled={!editable || empty || saving} onClick={handleSave}>
+          <Button
+            data-test="sar-precision-save"
+            variant="primary"
+            size="small"
+            disabled={!editable || empty || saving}
+            onClick={handleSave}
+          >
             {t('sar:draft.precision.save')}
           </Button>
         )}
@@ -249,11 +256,12 @@ export function AcceptRejectButtons({
   const draft = useSarDraft();
   return (
     <>
-      <Button variant="primary" size="small" onClick={() => void draft.accept(paths)}>
+      <Button data-test="sar-value-accept" variant="primary" size="small" onClick={() => void draft.accept(paths)}>
         <Icon icon="tick" className="size-4" />
         {t('sar:draft.value.accept')}
       </Button>
       <Button
+        data-test="sar-value-reject"
         variant="secondary"
         mode="icon"
         size="small"

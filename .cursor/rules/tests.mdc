@@ -1,0 +1,7 @@
+---
+description: Read before editing tests — what deserves a test, finding elements by a fixed data-test value
+globs: packages/**/*.spec.ts,packages/**/*.spec.tsx,packages/**/*.test.ts,packages/**/*.test.tsx
+alwaysApply: false
+---
+
+Before editing files matching this rule, read `.claude/rules/tests.md` and follow it.

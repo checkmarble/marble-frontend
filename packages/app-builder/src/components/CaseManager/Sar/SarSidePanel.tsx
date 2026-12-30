@@ -179,6 +179,7 @@ export function SarSidePanel(props: SarSidePanelProps) {
 
   return (
     <DockableSidePanel
+      data-test="sar-side-panel"
       placement="sar"
       padding="none"
       aria-label={t('sar:panel.label')}
@@ -208,6 +209,7 @@ export function SarSidePanel(props: SarSidePanelProps) {
             ) : null}
           </Tabs>
           <Button
+            data-test="sar-side-panel-hide"
             variant="secondary"
             appearance="link"
             mode="icon"
@@ -462,6 +464,7 @@ function CaseAgentTab({
             <p className="text-xs text-grey-secondary">{t('sar:panel.questions.human_values_hint')}</p>
             {guided && orderedQuestions.length > 1 && activeQuestion ? (
               <select
+                data-test="sar-question-jump"
                 aria-label={t('sar:panel.agent.guided.jump_to_question')}
                 value={activeQuestion.id}
                 onChange={(event) => handleSelectQuestion(event.target.value)}

@@ -1,5 +1,5 @@
 import { Spinner } from '@app-builder/components/Spinner';
-import { isSarJobRunning, type Sar, type SarJob, type SarObjectRef, type SarValue } from '@app-builder/models/sar';
+import { isSarJobRunning, type Sar, type SarObjectRef, type SarValue } from '@app-builder/models/sar';
 import { isSarDraftReadOnly, sarConfidenceSummary, sarFieldAtPath, sarPathLabel } from '@app-builder/models/sar-draft';
 import { type SarSchema } from '@app-builder/models/sar-schema';
 import {
@@ -14,7 +14,6 @@ import { useSarAction } from '@app-builder/queries/sar/sar-write';
 import { hasUnsavedSarChanges, useSarSaveState } from '@app-builder/queries/sar/save-state';
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
-import { type ParseKeys } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tag } from 'ui-design-system';
@@ -23,6 +22,7 @@ import { ExpandableText } from './SarExpandableText';
 import { SarGenerateBlockers } from './SarGenerateBlockers';
 import { SarCollapsibleCard, SarInlineConfirm, sarConfidenceColor, sarConfidenceLabelKey } from './SarShared';
 import { canExecuteUndo, isUndoStale, type SarLastAnswerUndo } from './sarCaseAgentUndo';
+import { groupSarTasks } from './sarTaskGroups';
 import { useSarInputs } from './useSarInputs';
 
 export { IssuesTriageCard } from './SarIssuesTriageCard';
@@ -54,6 +54,7 @@ export function InputsReadyCard({ canEditFormatParameters }: { canEditFormatPara
         <SarGenerateBlockers blockers={blockers} canEditFormatParameters={canEditFormatParameters} />
       ) : null}
       <Button
+        data-test="sar-generate"
         variant="primary"
         size="small"
         className="self-start"
@@ -64,44 +65,6 @@ export function InputsReadyCard({ canEditFormatParameters }: { canEditFormatPara
       </Button>
     </Card>
   );
-}
-
-/** The backend plans the kinds per Format: one missing here shows the `other` label, never its raw name. */
-const sarTaskLabelKey = new Map<string, ParseKeys<['sar']>>([
-  ['narrative', 'sar:panel.agent.working.task.narrative'],
-  ['understanding', 'sar:panel.agent.working.task.understanding'],
-  ['placement', 'sar:panel.agent.working.task.placement'],
-  ['fill_person', 'sar:panel.agent.working.task.fill_person'],
-  ['fill_transaction', 'sar:panel.agent.working.task.fill_transaction'],
-  ['compute', 'sar:panel.agent.working.task.compute'],
-  ['judgment', 'sar:panel.agent.working.task.judgment'],
-  ['correction', 'sar:panel.agent.working.task.correction'],
-  ['review', 'sar:panel.agent.working.task.review'],
-]);
-
-/** One row per label, in job order. Transactions are filled in batches, so their counter counts batches. */
-function groupSarTasks(tasks: SarJob['tasks']) {
-  const statusesByLabel = new Map<ParseKeys<['sar']>, SarJob['status'][]>();
-  for (const { kind, status } of tasks) {
-    const labelKey = sarTaskLabelKey.get(kind) ?? 'sar:panel.agent.working.task.other';
-    statusesByLabel.set(labelKey, [...(statusesByLabel.get(labelKey) ?? []), status]);
-  }
-  return [...statusesByLabel].map(([labelKey, statuses]) => ({
-    labelKey:
-      labelKey === 'sar:panel.agent.working.task.fill_transaction' && statuses.length > 1
-        ? ('sar:panel.agent.working.task.fill_transaction_batches' as const)
-        : labelKey,
-    status: groupedSarTaskStatus(statuses),
-    done: statuses.filter((status) => status === 'done').length,
-    total: statuses.length,
-  }));
-}
-
-function groupedSarTaskStatus(statuses: SarJob['status'][]): SarJob['status'] {
-  if (statuses.includes('failed')) return 'failed';
-  if (statuses.every((status) => status === 'done')) return 'done';
-  if (statuses.every((status) => status === 'pending')) return 'pending';
-  return 'running';
 }
 
 /** Figma A7 · Live task checklist card shown in the side panel while a draft or re-check job runs. */
@@ -300,6 +263,7 @@ export function AnswerUndoBanner({
         ) : null}
         {offerUndo ? (
           <Button
+            data-test="sar-answer-undo"
             variant="primary"
             appearance="link"
             size="small"
@@ -426,6 +390,7 @@ export function DraftBriefingCard({
         ) : null}
         {high.length > 0 ? (
           <Button
+            data-test="sar-accept-high-confidence"
             variant="secondary"
             size="small"
             disabled={readOnly || markReviewed.isPending}
@@ -559,7 +524,14 @@ export function FieldFocusCard({
         <ValueAlternatives key={path} sar={sar} path={path} value={value} editable={editable} />
       ) : null}
       {onAskAbout ? (
-        <Button variant="primary" appearance="link" size="small" className="self-start" onClick={onAskAbout}>
+        <Button
+          data-test="sar-ask-about"
+          variant="primary"
+          appearance="link"
+          size="small"
+          className="self-start"
+          onClick={onAskAbout}
+        >
           <Icon icon="ai-stars" className="size-3.5" aria-hidden />
           {t('sar:panel.agent.focus.ask_about', { label })}
         </Button>
@@ -613,6 +585,8 @@ function ValueAlternatives({
                 </Tag>
                 {editable && confirming !== alternative.value ? (
                   <Button
+                    data-test="sar-alternative-use"
+                    data-sar-value={alternative.value}
                     variant="secondary"
                     appearance="link"
                     size="small"

@@ -115,6 +115,7 @@ function SarDraftListView({ node, depth }: { node: SarDraftList; depth: number }
       ))}
       {canAdd ? (
         <Button
+          data-test="sar-item-add"
           variant="secondary"
           size="small"
           className="max-w-full min-w-0 self-start"
@@ -161,6 +162,8 @@ function SarDraftItemView({ list, item, depth }: { list: SarDraftList; item: Sar
       headerActions={
         list.group.itemsEditable && !readOnly ? (
           <Button
+            data-test="sar-item-remove"
+            data-sar-path={item.path}
             variant="secondary"
             appearance="link"
             size="small"
@@ -228,6 +231,7 @@ function SarDraftFieldView({ node }: { node: SarDraftField }) {
       ))}
       {canAdd ? (
         <Button
+          data-test="sar-value-add"
           variant="secondary"
           size="small"
           className="max-w-full min-w-0 self-start"
@@ -280,6 +284,7 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
           ) : null}
           {editable && !isSarValueUnreviewed(value) && draft.history.has(row.path) ? (
             <Button
+              data-test="sar-value-undo"
               variant="secondary"
               appearance="link"
               size="small"
@@ -290,6 +295,7 @@ function SarDraftRowView({ row }: { row: SarDraftRow }) {
           ) : null}
           {row.item !== null && editable ? (
             <Button
+              data-test="sar-value-remove"
               variant="secondary"
               mode="icon"
               size="small"

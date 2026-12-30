@@ -43,7 +43,7 @@ export function CreateSarPopover({ targetCase, onCreated }: CreateSarPopoverProp
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <Button appearance="link">
+        <Button data-test="sar-create" appearance="link">
           <Icon icon="plus" className="size-4" />
           <span>{t('sar:create.button')}</span>
         </Button>
@@ -99,6 +99,7 @@ export function CreateSarPopover({ targetCase, onCreated }: CreateSarPopoverProp
             {t('common:cancel')}
           </ShortcutButton>
           <ShortcutButton
+            data-test="sar-create-submit"
             ref={startRef}
             tone="primary"
             hotkeys={['Enter']}

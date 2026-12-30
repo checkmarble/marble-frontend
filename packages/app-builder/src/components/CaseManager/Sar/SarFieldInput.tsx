@@ -43,6 +43,7 @@ export function SarFieldInput({
     return (
       <SelectV2
         id={id}
+        data-test="sar-field-input"
         aria-label={accessibleLabel}
         value={value}
         hasError={invalid}
@@ -65,6 +66,7 @@ export function SarFieldInput({
     return (
       <SelectV2
         id={id}
+        data-test="sar-field-input"
         aria-label={accessibleLabel}
         value={value}
         hasError={invalid}
@@ -83,6 +85,7 @@ export function SarFieldInput({
     return (
       <Radio.Root
         id={id}
+        data-test="sar-field-input"
         value={value}
         onValueChange={onChange}
         disabled={disabled}
@@ -102,6 +105,7 @@ export function SarFieldInput({
   return (
     <Input
       id={id}
+      data-test="sar-field-input"
       size={size}
       aria-label={accessibleLabel}
       inputMode={field.type === 'decimal' || field.type === 'integer' ? 'decimal' : undefined}
@@ -183,6 +187,7 @@ export function SarMultiCodeInput({
     <SelectV2<string>
       multiple
       id={id}
+      data-test="sar-field-input"
       size={size}
       aria-label={ariaLabel ?? field.label}
       value={values}

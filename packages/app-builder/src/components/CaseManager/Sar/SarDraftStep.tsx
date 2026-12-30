@@ -319,13 +319,19 @@ function SarDraftStepReady({
       </div>
       <footer className="border-grey-border flex shrink-0 flex-wrap items-center justify-between gap-sm border-t px-md py-sm">
         <div className="flex flex-wrap items-center gap-md">
-          <Button variant="secondary" aria-keyshortcuts="Meta+ArrowLeft Control+ArrowLeft" onClick={onBack}>
+          <Button
+            data-test="sar-draft-back"
+            variant="secondary"
+            aria-keyshortcuts="Meta+ArrowLeft Control+ArrowLeft"
+            onClick={onBack}
+          >
             {t('sar:draft.back')}
           </Button>
           <SarSaveStatusIndicator sarId={sar.id} readOnly={readOnly} />
         </div>
         <div className="flex flex-wrap items-center gap-sm">
           <Button
+            data-test="sar-recheck"
             variant="secondary"
             disabled={!aiAvailable || readOnly || startReviewCheck.isPending || createExport.isPending}
             title={aiAvailable ? undefined : t('sar:refusal.sar_ai_unavailable')}
@@ -340,6 +346,7 @@ function SarDraftStepReady({
             {t('sar:recheck.button')}
           </Button>
           <ShortcutButton
+            data-test="sar-export-generate"
             tone="primary"
             hotkeys={['Mod+Enter']}
             aria-label={createExport.isPending ? t('sar:export.generating') : t('sar:export.generate')}

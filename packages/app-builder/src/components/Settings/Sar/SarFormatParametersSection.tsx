@@ -98,7 +98,13 @@ function FormatParametersForm({
         </div>
         <form.Subscribe selector={(state) => state.isSubmitting}>
           {(isSubmitting) => (
-            <Button type="submit" variant="primary" appearance="stroked" disabled={isSubmitting}>
+            <Button
+              data-test="sar-settings-save"
+              type="submit"
+              variant="primary"
+              appearance="stroked"
+              disabled={isSubmitting}
+            >
               {t('common:save')}
             </Button>
           )}
@@ -135,7 +141,9 @@ function FormatParametersForm({
                         <p className="text-xs text-grey-secondary">{schemaField.description}</p>
                       ) : null}
                       {missing ? (
-                        <p className="text-xs text-red-primary">{t('sar:settings.format_parameters.missing')}</p>
+                        <p data-test="sar-setting-missing" className="text-xs text-red-primary">
+                          {t('sar:settings.format_parameters.missing')}
+                        </p>
                       ) : null}
                       {issues.map((issue) => (
                         <p key={`${issue.code}-${issue.message}`} className="text-xs text-red-primary">
