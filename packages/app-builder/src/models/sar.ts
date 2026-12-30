@@ -710,7 +710,7 @@ export function findSarReachedFrom(
   return undefined;
 }
 
-type SarTask = { kind: string; targetPath: string; status: SarJobStatus; error: string | null };
+type SarTask = { kind: string; status: SarJobStatus; error: string | null };
 
 export type SarJob = {
   id: string;
@@ -740,7 +740,7 @@ export function adaptSarJob(dto: SarJobDto): SarJob {
     lastError: dto.last_error || null,
     attempt: dto.attempt,
     maxAttempts: dto.max_attempts,
-    tasks: tasks.map((t) => ({ kind: t.kind, targetPath: t.target_path, status: t.status, error: t.error || null })),
+    tasks: tasks.map((t) => ({ kind: t.kind, status: t.status, error: t.error || null })),
     updatedAt: dto.updated_at,
     lastActivityAt: activity.reduce((latest, d) => (Date.parse(d) > Date.parse(latest) ? d : latest)),
   };

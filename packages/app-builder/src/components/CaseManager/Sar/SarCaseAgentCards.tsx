@@ -15,6 +15,7 @@ import { hasUnsavedSarChanges, useSarSaveState } from '@app-builder/queries/sar/
 import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { exhaustiveUnionList } from '@app-builder/utils/types';
 import { useQueryClient } from '@tanstack/react-query';
+import { type ParseKeys } from 'i18next';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Card, Tag } from 'ui-design-system';
@@ -67,8 +68,37 @@ export function InputsReadyCard({ canEditFormatParameters }: { canEditFormatPara
   );
 }
 
+/** The backend plans the kinds per Format: one missing here shows the `other` label, never its raw name. */
+const sarTaskLabelKey: Partial<Record<string, ParseKeys<['sar']>>> = {
+  narrative: 'sar:panel.agent.working.task.narrative',
+  understanding: 'sar:panel.agent.working.task.understanding',
+  placement: 'sar:panel.agent.working.task.placement',
+  fill_person: 'sar:panel.agent.working.task.fill_person',
+  fill_transaction: 'sar:panel.agent.working.task.fill_transaction',
+  compute: 'sar:panel.agent.working.task.compute',
+  judgment: 'sar:panel.agent.working.task.judgment',
+  correction: 'sar:panel.agent.working.task.correction',
+  review: 'sar:panel.agent.working.task.review',
+};
+
+/** Labels each task of a job, numbered (from 1, in job order) only when several tasks share the label. */
+function labelSarTasks(tasks: SarJob['tasks']) {
+  const labelled = tasks.map((task) => ({
+    ...task,
+    labelKey: sarTaskLabelKey[task.kind] ?? ('sar:panel.agent.working.task.other' as const),
+  }));
+  return labelled.map((task, index) => {
+    const isSameLabel = (other: { labelKey: string }) => other.labelKey === task.labelKey;
+    return {
+      ...task,
+      number: labelled.slice(0, index + 1).filter(isSameLabel).length,
+      isNumbered: labelled.filter(isSameLabel).length > 1,
+    };
+  });
+}
+
 /** Figma A7 · Live task checklist card shown in the side panel while a draft or re-check job runs. */
-export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSchema | undefined; jobId: string }) {
+export function WorkingJobCard({ sar, jobId }: { sar: Sar; jobId: string }) {
   const { t } = useTranslation(['sar']);
   const runAction = useSarAction();
   const { stopJob } = useSarCapabilities();
@@ -85,7 +115,8 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
 
   if (job && !isSarJobRunning(job.status)) return null;
 
-  const tasks = job?.tasks ?? [];
+  // Numbered before the sort by status: a task keeps its number for the whole job.
+  const tasks = labelSarTasks(job?.tasks ?? []);
   const openTasks = tasks
     .filter((task) => task.status !== 'done')
     .sort((a, b) => TASK_STATUS_ORDER.indexOf(a.status) - TASK_STATUS_ORDER.indexOf(b.status));
@@ -138,10 +169,9 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
             </li>
           ) : null}
           {visibleTasks.map((task) => {
-            const label =
-              task.targetPath && schema ? sarPathLabel(schema, sar, task.targetPath) : task.targetPath || task.kind;
+            const label = t(task.labelKey);
             return (
-              <li key={`${task.kind}/${task.targetPath}`} className="flex items-center gap-xs">
+              <li key={`${task.labelKey}/${task.number}`} className="flex items-center gap-xs">
                 {task.status === 'done' ? (
                   <Icon icon="tick" className="size-3.5 shrink-0 text-green-primary" aria-hidden />
                 ) : task.status === 'running' ? (
@@ -151,7 +181,9 @@ export function WorkingJobCard({ sar, schema, jobId }: { sar: Sar; schema: SarSc
                 ) : (
                   <span className="border-grey-border size-3 shrink-0 rounded-full border" aria-hidden />
                 )}
-                <span className="min-w-0 truncate text-grey-primary">{label}</span>
+                <span className="min-w-0 truncate text-grey-primary">
+                  {task.isNumbered ? t('sar:panel.agent.working.task.numbered', { label, number: task.number }) : label}
+                </span>
               </li>
             );
           })}

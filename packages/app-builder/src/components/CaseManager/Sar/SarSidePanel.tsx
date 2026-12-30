@@ -357,7 +357,7 @@ function CaseAgentTab({
   return (
     <>
       {capabilities.auditTrail ? <SarFoldedSteps sar={sar} step={step} onShow={onShowStep} /> : null}
-      {activeJobId ? <WorkingJobCard sar={sar} schema={schema} jobId={activeJobId} /> : null}
+      {activeJobId ? <WorkingJobCard sar={sar} jobId={activeJobId} /> : null}
       {beforeDraft && capabilities.prefill ? (
         <PrefillCard sar={sar} questions={questions} onJumpToObject={onJumpToObject} />
       ) : null}
