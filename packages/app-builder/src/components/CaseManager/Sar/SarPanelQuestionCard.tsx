@@ -85,8 +85,7 @@ export function PanelQuestionCard({
   const shownPaths = question.paths.filter(
     (path) => answerablePaths.includes(path) || !allAnswerablePaths.includes(path),
   );
-  const [typedAnswer, setTypedAnswer] = useState<{ path: string; value: string } | null>(null);
-  const [selectedPath, setSelectedPath] = useState<string>();
+  const [draftAnswer, setDraftAnswer] = useState<{ path: string; value: string } | null>(null);
   const [dismissError, setDismissError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [keepReason, setKeepReason] = useState<string | null>(null);
@@ -109,9 +108,10 @@ export function PanelQuestionCard({
     return item ? `${item} · ${labelOf(path)}` : labelOf(path);
   };
   const busy = readOnly || chooseOption.isPending || answerQuestion.isPending || dismissQuestion.isPending;
-  const targetPath = selectedPath && answerablePaths.includes(selectedPath) ? selectedPath : answerablePaths[0];
-  const answer = typedAnswer && typedAnswer.path === targetPath ? typedAnswer.value : '';
-  const setAnswer = (value: string) => setTypedAnswer(targetPath ? { path: targetPath, value } : null);
+  const currentDraft = draftAnswer && answerablePaths.includes(draftAnswer.path) ? draftAnswer : null;
+  const targetPath = currentDraft?.path ?? answerablePaths[0];
+  const answer = currentDraft?.value ?? '';
+  const setAnswer = (value: string) => setDraftAnswer(targetPath ? { path: targetPath, value } : null);
   const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
   const textParts = sarQuestionTextParts({ text: question.text, sar, schema, tableNames, knownObjects });
   const plainText = sarPlainText(textParts);
@@ -162,7 +162,7 @@ export function PanelQuestionCard({
       }),
     );
     if (updated) {
-      setTypedAnswer(null);
+      setDraftAnswer(null);
       onAnswered(
         buildQuestionAnswerUndo({
           sarBefore,
@@ -386,10 +386,7 @@ export function PanelQuestionCard({
               aria-label={t('sar:panel.questions.fields')}
               value={targetPath ?? ''}
               disabled={busy}
-              onChange={(event) => {
-                setSelectedPath(event.target.value);
-                setTypedAnswer(null);
-              }}
+              onChange={(event) => setDraftAnswer({ path: event.target.value, value: '' })}
               className="border-grey-border bg-surface-card text-grey-primary h-7 rounded-md border px-2 text-xs outline-none focus:border-purple-primary"
             >
               {answerablePaths.map((path) => (

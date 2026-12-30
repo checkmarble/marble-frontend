@@ -2540,6 +2540,8 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       fireEvent.change(within(card).getByRole('textbox', { name: 'sar:panel.questions.answer_input' }), {
         target: { value },
       });
+    const typedIn = (card: HTMLElement) =>
+      within(card).getByRole<HTMLInputElement>('textbox', { name: 'sar:panel.questions.answer_input' }).value;
     const submit = (card: HTMLElement) =>
       fireEvent.click(within(card).getByRole('button', { name: 'sar:panel.questions.answer_submit' }));
 
@@ -2571,9 +2573,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
           data: { questionId: payees.id, version, value: `Payee ${index}`, path: payeeOf(index) },
         });
         expect(screen.getByRole('article', { name: payees.text })).toBe(card);
-        expect(
-          within(card).getByRole<HTMLInputElement>('textbox', { name: 'sar:panel.questions.answer_input' }).value,
-        ).toBe('');
+        expect(typedIn(card)).toBe('');
       }
 
       sar = written(sar, { [payeeOf(3)]: { value: 'Payee 3', humanValue: true } });
@@ -2585,7 +2585,7 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       expect(screen.queryByRole('article', { name: payees.text })).toBeNull();
     });
 
-    it('follows the Question the backend asks instead about the fields left', async () => {
+    it('follows the Question the backend asks instead about the fields left, with what is typed meanwhile', async () => {
       const card = await openPayees();
       const replacement = ask('5a700000-0000-4000-8000-0000000000a2', 'Who received the other two payments?', [
         payeeOf(2),
@@ -2594,27 +2594,53 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({
         sar: written(draft, { [payeeOf(1)]: { value: 'Payee 1', humanValue: true } }),
       });
-      vi.mocked(listSarQuestionsFn).mockResolvedValue([earlier, replacement]);
+      const refreshed = Promise.withResolvers<SarQuestion[]>();
+      vi.mocked(listSarQuestionsFn).mockReturnValue(refreshed.promise);
       type(card, 'Payee 1');
       submit(card);
-      expect(await screen.findByRole('article', { name: replacement.text })).toBeTruthy();
+      await waitFor(() => expect(fieldLinks(card)).toEqual([labelOf(2), labelOf(3)]));
+      type(card, 'Payee 2');
+      refreshed.resolve([earlier, replacement]);
+      const followed = await screen.findByRole('article', { name: replacement.text });
+      expect(typedIn(followed)).toBe('Payee 2');
       expect(screen.queryByRole('article', { name: earlier.text })).toBeNull();
     });
 
-    it('does not carry a typed answer over to the next field when its own is filled in the Draft', async () => {
+    it('guides the Draft to the next Question when the backend closes this one on a partial answer', async () => {
+      const card = await openPayees();
+      vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({
+        sar: written(draft, { [payeeOf(1)]: { value: 'Payee 1', humanValue: true } }),
+      });
+      const refreshed = Promise.withResolvers<SarQuestion[]>();
+      vi.mocked(listSarQuestionsFn).mockReturnValue(refreshed.promise);
+      type(card, 'Payee 1');
+      submit(card);
+      const lastScrolled = () => vi.mocked(Element.prototype.scrollIntoView).mock.contexts.at(-1);
+      await waitFor(() => expect(lastScrolled()).toBe(rowOf(payeeOf(2))));
+      refreshed.resolve([earlier]);
+      expect(await screen.findByRole('article', { name: earlier.text })).toBeTruthy();
+      await waitFor(() => expect(lastScrolled()).toBe(rowOf(LIEU_NAISSANCE)));
+    });
+
+    it('keeps a typed answer with its field when others change in the Draft', async () => {
       const card = await openPayees();
       type(card, 'Payee 1');
-      const row = rowOf(payeeOf(1));
-      const input = within(row).getByRole('textbox');
-      vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({
-        sar: written(draft, { [payeeOf(1)]: { value: 'Typed in the Draft', humanValue: true } }),
-      });
-      fireEvent.change(input, { target: { value: 'Typed in the Draft' } });
-      fireEvent.blur(input);
+      let sar = draft;
+      const editInDraft = (value: string) => {
+        sar = written(sar, { [payeeOf(1)]: { value, humanValue: true } });
+        vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({ sar });
+        const input = within(rowOf(payeeOf(1))).getByRole('textbox');
+        fireEvent.change(input, { target: { value } });
+        fireEvent.blur(input);
+      };
+      editInDraft('Typed in the Draft');
       await waitFor(() => expect(fieldLinks(card)).toEqual([labelOf(2), labelOf(3)]));
-      expect(
-        within(card).getByRole<HTMLInputElement>('textbox', { name: 'sar:panel.questions.answer_input' }).value,
-      ).toBe('');
+      expect(typedIn(card)).toBe('');
+
+      type(card, 'Payee 2');
+      editInDraft('');
+      await waitFor(() => expect(fieldLinks(card)).toEqual([labelOf(1), labelOf(2), labelOf(3)]));
+      expect(typedIn(card)).toBe('Payee 2');
     });
   });
 
