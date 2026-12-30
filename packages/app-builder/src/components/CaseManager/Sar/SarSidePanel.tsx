@@ -17,6 +17,7 @@ import {
   sarConfidenceSummary,
   sarDraftFieldPosition,
   sarDraftReviewFields,
+  sarQuestionPendingPaths,
 } from '@app-builder/models/sar-draft';
 import { collectKnownObjects, sarQuestionPlainText } from '@app-builder/models/sar-question-text';
 import { type SarSchema } from '@app-builder/models/sar-schema';
@@ -51,6 +52,19 @@ import { useSarReviewReadiness } from './SarShared';
 import { isUndoStale } from './sarCaseAgentUndo';
 
 export type SarSidePanelTab = 'questions' | 'case' | 'audit';
+
+/** After a partial answer the backend may replace the Question with a new id, found by `pendingPaths`. */
+type ActiveQuestion = { id: string; pendingPaths?: string[]; nextId?: string };
+
+function findActiveQuestion(questions: SarQuestion[], active: ActiveQuestion | null): SarQuestion | undefined {
+  if (!active) return questions[0];
+  return (
+    questions.find((question) => question.id === active.id) ??
+    questions.find((question) => question.paths.some((path) => active.pendingPaths?.includes(path))) ??
+    questions.find((question) => question.id === active.nextId) ??
+    questions[0]
+  );
+}
 
 function questionPriority(question: SarQuestion): number {
   if (question.blocking) return 0;
@@ -120,7 +134,7 @@ export function SarSidePanel(props: SarSidePanelProps) {
   const [auditStep, setAuditStep] = useState<SarStep | null>(null);
   const shownTab = tab === 'audit' && !capabilities.auditTrail ? 'questions' : tab;
   const [guided, setGuided] = useState(true);
-  const [activeQuestionId, setActiveQuestionId] = useState<string | null>(null);
+  const [active, setActive] = useState<ActiveQuestion | null>(null);
   const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const [lastAnswerUndo, setLastAnswerUndo] = useState<SarLastAnswerUndo | null>(null);
 
@@ -139,10 +153,10 @@ export function SarSidePanel(props: SarSidePanelProps) {
     }
     const element = document.getElementById(sarQuestionDomId(focusedQuestion.id));
     if (!element) {
-      if (activeQuestionId !== target.id) setActiveQuestionId(target.id);
+      if (active?.id !== target.id) setActive({ id: target.id });
       return;
     }
-    if (activeQuestionId !== target.id) setActiveQuestionId(target.id);
+    if (active?.id !== target.id) setActive({ id: target.id });
     setHighlightedId(focusedQuestion.id);
     element.scrollIntoView({ block: 'center', behavior: 'smooth' });
     (element.querySelector<HTMLElement>('button, input, select') ?? element).focus();
@@ -153,7 +167,7 @@ export function SarSidePanel(props: SarSidePanelProps) {
     openQuestions,
     questionsQuery.isPending,
     questionsQuery.isFetching,
-    activeQuestionId,
+    active?.id,
     onFocusedQuestionHandled,
   ]);
 
@@ -226,8 +240,8 @@ export function SarSidePanel(props: SarSidePanelProps) {
             isError={questionsQuery.isError}
             guided={guided}
             onGuidedChange={setGuided}
-            activeQuestionId={activeQuestionId}
-            onActiveQuestionChange={setActiveQuestionId}
+            active={active}
+            onActiveChange={setActive}
             highlightedId={highlightedId}
             lastAnswerUndo={lastAnswerUndo}
             onLastAnswerUndoChange={setLastAnswerUndo}
@@ -253,8 +267,8 @@ function CaseAgentTab({
   isError,
   guided,
   onGuidedChange,
-  activeQuestionId,
-  onActiveQuestionChange,
+  active,
+  onActiveChange,
   highlightedId,
   lastAnswerUndo,
   onLastAnswerUndoChange,
@@ -268,8 +282,8 @@ function CaseAgentTab({
   isError: boolean;
   guided: boolean;
   onGuidedChange: (guided: boolean) => void;
-  activeQuestionId: string | null;
-  onActiveQuestionChange: (questionId: string | null) => void;
+  active: ActiveQuestion | null;
+  onActiveChange: (active: ActiveQuestion | null) => void;
   highlightedId: string | null;
   lastAnswerUndo: SarLastAnswerUndo | null;
   onLastAnswerUndoChange: (undo: SarLastAnswerUndo | null) => void;
@@ -304,16 +318,15 @@ function CaseAgentTab({
     [step, schema, sar],
   );
   const orderedQuestions = orderQuestions(questions, draftFields);
-  const activeQuestion =
-    (activeQuestionId ? orderedQuestions.find((question) => question.id === activeQuestionId) : undefined) ??
-    orderedQuestions[0];
+  const activeQuestion = findActiveQuestion(orderedQuestions, active);
   const activeIndex = activeQuestion ? orderedQuestions.findIndex((question) => question.id === activeQuestion.id) : 0;
   const visibleQuestions = guided && activeQuestion ? [activeQuestion] : orderedQuestions;
   const hasOpenQuestions = orderedQuestions.length > 0;
 
   const guideToQuestionField = (question: SarQuestion | undefined) => {
-    if (step === 'draft' && question?.paths[0]) {
-      onJumpToField(question.paths[0]);
+    const path = question && (sarQuestionPendingPaths(schema, sar, question.paths)[0] ?? question.paths[0]);
+    if (step === 'draft' && path) {
+      onJumpToField(path);
     } else if (step === 'inputs' && question?.objects?.[0]) {
       onJumpToObject(question.objects[0]);
     }
@@ -327,13 +340,13 @@ function CaseAgentTab({
     const target = activeQuestion ?? orderedQuestions[0];
     onGuidedChange(true);
     if (target) {
-      onActiveQuestionChange(target.id);
+      onActiveChange({ id: target.id });
       guideToQuestionField(target);
     }
   };
 
   const handleSelectQuestion = (nextId: string) => {
-    onActiveQuestionChange(nextId);
+    onActiveChange({ id: nextId });
     const next = orderedQuestions.find((question) => question.id === nextId);
     guideToQuestionField(next);
   };
@@ -342,16 +355,30 @@ function CaseAgentTab({
     if (orderedQuestions.length <= 1) return;
     const next = orderedQuestions[(activeIndex + 1) % orderedQuestions.length];
     if (!next) return;
-    onActiveQuestionChange(next.id);
+    onActiveChange({ id: next.id });
     guideToQuestionField(next);
   };
 
+  const questionAfter = (questionId: string) => {
+    const currentIdx = orderedQuestions.findIndex((question) => question.id === questionId);
+    const remaining = orderedQuestions.filter((question) => question.id !== questionId);
+    return remaining[currentIdx] ?? remaining[0];
+  };
+
   const handleQuestionResolved = (resolvedId: string) => {
-    const currentIdx = orderedQuestions.findIndex((question) => question.id === resolvedId);
-    const remaining = orderedQuestions.filter((question) => question.id !== resolvedId);
-    const next = remaining[currentIdx] ?? remaining[0];
-    onActiveQuestionChange(next?.id ?? null);
+    const next = questionAfter(resolvedId);
+    onActiveChange(next ? { id: next.id } : null);
     if (guided) guideToQuestionField(next);
+  };
+
+  const handleQuestionAnswered = (questionId: string, pendingPaths: string[]) => {
+    const [nextPath] = pendingPaths;
+    if (!nextPath) {
+      handleQuestionResolved(questionId);
+      return;
+    }
+    onActiveChange({ id: questionId, pendingPaths, nextId: questionAfter(questionId)?.id });
+    if (guided && step === 'draft') onJumpToField(nextPath);
   };
 
   return (
@@ -441,9 +468,9 @@ function CaseAgentTab({
                 tableNames={tableNames}
                 knownObjects={knownObjects}
                 highlighted={highlightedId === question.id}
-                onAnswered={(undo) => {
+                onAnswered={(undo, pendingPaths) => {
                   onLastAnswerUndoChange(undo);
-                  handleQuestionResolved(question.id);
+                  handleQuestionAnswered(question.id, pendingPaths);
                 }}
                 onDismissed={() => handleQuestionResolved(question.id)}
                 onSkip={guided && orderedQuestions.length > 1 ? handleSkipQuestion : undefined}

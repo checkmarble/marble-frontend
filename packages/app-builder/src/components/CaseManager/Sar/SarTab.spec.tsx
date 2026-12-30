@@ -2512,6 +2512,112 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
     }
   });
 
+  describe('a Question on several fields, answered one at a time', () => {
+    const payeeOf = (index: number) => `work.transactions[transactions-${index}].beneficiaireLibre`;
+    const labelOf = (index: number) =>
+      `${schema.nodes['work.transactions[]']!.label} ${index} · ${schema.nodes['work.transactions[].beneficiaireLibre']!.label}`;
+    const ask = (id: string, text: string, paths: string[]): SarQuestion => ({
+      id,
+      kind: 'question',
+      status: 'open',
+      blocking: false,
+      severity: null,
+      paths,
+      text,
+      options: [],
+    });
+    const earlier = ask('5a700000-0000-4000-8000-0000000000a0', 'Where was the person born?', [LIEU_NAISSANCE]);
+    const payees = ask('5a700000-0000-4000-8000-0000000000a1', 'Who received these payments?', [
+      payeeOf(1),
+      payeeOf(2),
+      payeeOf(3),
+    ]);
+    const fieldLinks = (card: HTMLElement) =>
+      within(card)
+        .queryAllByRole('button', { name: /^sar:panel\.questions\.go_to_field:/ })
+        .map((link) => link.getAttribute('aria-label')?.replace('sar:panel.questions.go_to_field:', ''));
+    const type = (card: HTMLElement, value: string) =>
+      fireEvent.change(within(card).getByRole('textbox', { name: 'sar:panel.questions.answer_input' }), {
+        target: { value },
+      });
+    const submit = (card: HTMLElement) =>
+      fireEvent.click(within(card).getByRole('button', { name: 'sar:panel.questions.answer_submit' }));
+
+    async function openPayees() {
+      vi.mocked(listSarQuestionsFn).mockResolvedValue([earlier, payees]);
+      renderTab({ sar: draft, step: 'draft' });
+      fireEvent.change(await screen.findByRole('combobox', { name: 'sar:panel.agent.guided.jump_to_question' }), {
+        target: { value: payees.id },
+      });
+      return screen.findByRole('article', { name: payees.text });
+    }
+
+    it('drops each answered field, and leaves the card only after the last one', async () => {
+      const card = await openPayees();
+      expect(fieldLinks(card)).toEqual([labelOf(1), labelOf(2), labelOf(3)]);
+
+      let sar = draft;
+      for (const [index, left] of [
+        [1, [labelOf(2), labelOf(3)]],
+        [2, [labelOf(3)]],
+      ] as const) {
+        const version = sar.version;
+        sar = written(sar, { [payeeOf(index)]: { value: `Payee ${index}`, humanValue: true } });
+        vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({ sar });
+        type(card, `Payee ${index}`);
+        submit(card);
+        await waitFor(() => expect(fieldLinks(card)).toEqual(left));
+        expect(answerSarQuestionFn).toHaveBeenLastCalledWith({
+          data: { questionId: payees.id, version, value: `Payee ${index}`, path: payeeOf(index) },
+        });
+        expect(screen.getByRole('article', { name: payees.text })).toBe(card);
+        expect(
+          within(card).getByRole<HTMLInputElement>('textbox', { name: 'sar:panel.questions.answer_input' }).value,
+        ).toBe('');
+      }
+
+      sar = written(sar, { [payeeOf(3)]: { value: 'Payee 3', humanValue: true } });
+      vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({ sar });
+      vi.mocked(listSarQuestionsFn).mockResolvedValue([earlier]);
+      type(card, 'Payee 3');
+      submit(card);
+      expect(await screen.findByRole('article', { name: earlier.text })).toBeTruthy();
+      expect(screen.queryByRole('article', { name: payees.text })).toBeNull();
+    });
+
+    it('follows the Question the backend asks instead about the fields left', async () => {
+      const card = await openPayees();
+      const replacement = ask('5a700000-0000-4000-8000-0000000000a2', 'Who received the other two payments?', [
+        payeeOf(2),
+        payeeOf(3),
+      ]);
+      vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({
+        sar: written(draft, { [payeeOf(1)]: { value: 'Payee 1', humanValue: true } }),
+      });
+      vi.mocked(listSarQuestionsFn).mockResolvedValue([earlier, replacement]);
+      type(card, 'Payee 1');
+      submit(card);
+      expect(await screen.findByRole('article', { name: replacement.text })).toBeTruthy();
+      expect(screen.queryByRole('article', { name: earlier.text })).toBeNull();
+    });
+
+    it('does not carry a typed answer over to the next field when its own is filled in the Draft', async () => {
+      const card = await openPayees();
+      type(card, 'Payee 1');
+      const row = rowOf(payeeOf(1));
+      const input = within(row).getByRole('textbox');
+      vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({
+        sar: written(draft, { [payeeOf(1)]: { value: 'Typed in the Draft', humanValue: true } }),
+      });
+      fireEvent.change(input, { target: { value: 'Typed in the Draft' } });
+      fireEvent.blur(input);
+      await waitFor(() => expect(fieldLinks(card)).toEqual([labelOf(2), labelOf(3)]));
+      expect(
+        within(card).getByRole<HTMLInputElement>('textbox', { name: 'sar:panel.questions.answer_input' }).value,
+      ).toBe('');
+    });
+  });
+
   it('runs an optional Re-check job, shows its progress, and surfaces its findings as Questions', async () => {
     const runningReviewJob = adaptSarJob({
       ...jobRunningDto,

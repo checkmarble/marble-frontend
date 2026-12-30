@@ -324,6 +324,13 @@ export function sarQuestionAnswerablePaths(schema: SarSchema | undefined, paths:
   });
 }
 
+/** The backend keeps every path of a partly answered Question: a Human value tells the answered ones. */
+export function sarQuestionPendingPaths(schema: SarSchema | undefined, sar: Sar, paths: string[]): string[] {
+  return sarQuestionAnswerablePaths(schema, paths).filter(
+    (path) => sarValueStatus(sar.values[path] ?? null) !== 'human',
+  );
+}
+
 function groupByPath<T>(entries: (readonly [string, T])[]): Map<string, T[]> {
   const map = new Map<string, T[]>();
   for (const [path, entry] of entries) map.set(path, [...(map.get(path) ?? []), entry]);
