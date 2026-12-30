@@ -5,6 +5,7 @@ import {
   sarParentItemsLabel,
   sarPathLabel,
   sarQuestionAnswerablePaths,
+  sarQuestionPendingPaths,
   sarRefSelectOptions,
 } from '@app-builder/models/sar-draft';
 import {
@@ -65,7 +66,7 @@ export function PanelQuestionCard({
   tableNames: readonly string[];
   knownObjects: ReadonlyMap<string, SarObjectRef>;
   highlighted: boolean;
-  onAnswered: (undo: SarLastAnswerUndo) => void;
+  onAnswered: (undo: SarLastAnswerUndo, pendingPaths: string[]) => void;
   onDismissed: () => void;
   onSkip?: () => void;
   onJumpToField: (path: string) => void;
@@ -77,9 +78,15 @@ export function PanelQuestionCard({
   const chooseOption = useChooseSarQuestionOptionMutation(sar);
   const answerQuestion = useAnswerSarQuestionMutation(sar);
   const dismissQuestion = useDismissSarQuestionMutation(sar);
-  const answerablePaths = sarQuestionAnswerablePaths(schema, question.paths);
-  const [answer, setAnswer] = useState('');
-  const [selectedPath, setSelectedPath] = useState<string | undefined>(answerablePaths[0]);
+  const allAnswerablePaths = sarQuestionAnswerablePaths(schema, question.paths);
+  const pendingPaths = sarQuestionPendingPaths(schema, sar, question.paths);
+  // An open Question with nothing pending contests the values it has: all its fields can be answered again.
+  const answerablePaths = pendingPaths.length > 0 ? pendingPaths : allAnswerablePaths;
+  const shownPaths = question.paths.filter(
+    (path) => answerablePaths.includes(path) || !allAnswerablePaths.includes(path),
+  );
+  const [typedAnswer, setTypedAnswer] = useState<{ path: string; value: string } | null>(null);
+  const [selectedPath, setSelectedPath] = useState<string>();
   const [dismissError, setDismissError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [keepReason, setKeepReason] = useState<string | null>(null);
@@ -95,14 +102,16 @@ export function PanelQuestionCard({
   };
   const labelOf = (path: string) => (schema ? sarPathLabel(schema, sar, path) : path);
   const parentItemsOf = (path: string) => (schema && sarParentItemsLabel(schema, sar, path)) || '';
-  const pathsByItem = Object.entries(R.groupBy(question.paths, parentItemsOf));
-  const spansItems = pathsByItem.length > 1;
+  const pathsByItem = Object.entries(R.groupBy(shownPaths, parentItemsOf));
+  const spansItems = new Set(question.paths.map(parentItemsOf)).size > 1;
   const fullLabelOf = (path: string) => {
     const item = spansItems ? parentItemsOf(path) : '';
     return item ? `${item} · ${labelOf(path)}` : labelOf(path);
   };
   const busy = readOnly || chooseOption.isPending || answerQuestion.isPending || dismissQuestion.isPending;
   const targetPath = selectedPath && answerablePaths.includes(selectedPath) ? selectedPath : answerablePaths[0];
+  const answer = typedAnswer && typedAnswer.path === targetPath ? typedAnswer.value : '';
+  const setAnswer = (value: string) => setTypedAnswer(targetPath ? { path: targetPath, value } : null);
   const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
   const textParts = sarQuestionTextParts({ text: question.text, sar, schema, tableNames, knownObjects });
   const plainText = sarPlainText(textParts);
@@ -132,6 +141,7 @@ export function PanelQuestionCard({
         question,
         optionIndex,
       }),
+      [],
     );
   }
 
@@ -152,7 +162,7 @@ export function PanelQuestionCard({
       }),
     );
     if (updated) {
-      setAnswer('');
+      setTypedAnswer(null);
       onAnswered(
         buildQuestionAnswerUndo({
           sarBefore,
@@ -162,6 +172,7 @@ export function PanelQuestionCard({
           targetPath,
           answer: trimmed,
         }),
+        sarQuestionPendingPaths(schema, updated, question.paths),
       );
     }
   }
@@ -296,7 +307,7 @@ export function PanelQuestionCard({
         </div>
       ) : null}
 
-      {question.paths.length > 0 ? (
+      {shownPaths.length > 0 ? (
         <div className="flex flex-col gap-xs text-xs text-grey-secondary">
           {spansItems ? <span>{t('sar:panel.questions.fields')}</span> : null}
           {pathsByItem.map(([item, paths]) => (
@@ -377,7 +388,7 @@ export function PanelQuestionCard({
               disabled={busy}
               onChange={(event) => {
                 setSelectedPath(event.target.value);
-                setAnswer('');
+                setTypedAnswer(null);
               }}
               className="border-grey-border bg-surface-card text-grey-primary h-7 rounded-md border px-2 text-xs outline-none focus:border-purple-primary"
             >
