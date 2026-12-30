@@ -119,16 +119,13 @@ export function SarHistory({
                       {summary.complementOfId ? (
                         <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
                       ) : null}
+                      {summary.status === 'cancelled' && summary.cancelReason ? (
+                        <span className="text-grey-secondary font-mono text-xs">
+                          {' • '}
+                          {summary.cancelReason}
+                        </span>
+                      ) : null}
                     </div>
-                    {summary.status === 'cancelled' && summary.cancelReason ? (
-                      <p
-                        dir="auto"
-                        title={summary.cancelReason}
-                        className="text-grey-secondary line-clamp-2 whitespace-pre-wrap break-words text-xs"
-                      >
-                        {summary.cancelReason}
-                      </p>
-                    ) : null}
                   </div>
                   <Button
                     variant="secondary"
