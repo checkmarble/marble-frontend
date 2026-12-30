@@ -1715,6 +1715,12 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       const followed = await findQuestionCard(replacement.id);
       expect(typedIn(followed)).toBe('Payee 2');
       expect(questionCard(earlier.id)).toBeNull();
+
+      fireEvent.click(screen.getByTestId('sar-questions-guided-toggle'));
+      expect(await findQuestionCard(earlier.id)).toBeTruthy();
+      fireEvent.click(screen.getByTestId('sar-questions-guided-toggle'));
+      await waitFor(() => expect(questionCard(earlier.id)).toBeNull());
+      expect(typedIn(await findQuestionCard(replacement.id))).toBe('Payee 2');
     });
 
     it('keeps a typed answer with its field when others change in the Draft', async () => {
