@@ -356,7 +356,8 @@ function CaseAgentTab({
     const target = activeQuestion ?? orderedQuestions[0];
     onGuidedChange(true);
     if (target) {
-      onActiveChange({ id: target.id });
+      // Keep following a partly answered Question: its card holds what is typed.
+      if (target.id !== active?.id && !isReplacement(target, active)) onActiveChange({ id: target.id });
       guideToQuestionField(target);
     }
   };
@@ -449,6 +450,7 @@ function CaseAgentTab({
               </div>
               {orderedQuestions.length > 1 ? (
                 <Button
+                  data-test="sar-questions-guided-toggle"
                   variant="primary"
                   appearance="link"
                   size="small"

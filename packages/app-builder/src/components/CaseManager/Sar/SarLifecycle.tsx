@@ -120,7 +120,7 @@ export function SarHistory({
                         <ComplementTag receiptReference={sarComplementReceiptReference(summary, history)} />
                       ) : null}
                       {summary.status === 'cancelled' && summary.cancelReason ? (
-                        <span className="text-grey-secondary font-mono text-xs">
+                        <span className="text-grey-secondary min-w-0 break-words font-mono text-xs">
                           {' • '}
                           {summary.cancelReason}
                         </span>
