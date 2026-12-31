@@ -11,6 +11,7 @@ import {
   type ScreeningMatchPayloadDto,
   type ScreeningMatchTentativeReviewDto,
   type ScreeningMatchTentativeReviewStatusDto,
+  type ScreeningQueryDto,
   type ScreeningRequestDto,
 } from 'marble-api';
 import * as R from 'remeda';
@@ -315,6 +316,7 @@ export type ScreeningQuery = {
   properties: {
     [key: string]: string[];
   };
+  category?: ScreeningCategory;
 };
 
 type ScreeningRequest = {
@@ -325,11 +327,26 @@ type ScreeningRequest = {
   };
 };
 
+const QUERY_TOPIC_TO_CATEGORY: Partial<Record<string, ScreeningCategory>> = {
+  sanctions: 'sanctions',
+  pep: 'peps',
+  adverse_media: 'adverse-media',
+  other: 'third-parties',
+};
+
+/** LexisNexis runs one query per category, and one without topics for custom lists. OpenSanctions doesn't split. */
+function getQueryCategory({ filters, params }: ScreeningQueryDto): ScreeningCategory | undefined {
+  const topics = filters?.['topics']?.flat();
+  if (!topics) return params?.include_datasets?.length ? 'custom' : undefined;
+  return topics.map((topic) => QUERY_TOPIC_TO_CATEGORY[topic]).find((category) => category !== undefined);
+}
+
 function adaptQueries(dto: ScreeningRequestDto['search_input']['queries']) {
   return R.mapValues(dto, (value) => {
     return {
       schema: isKnownEntitySchema(value.schema, matchEntitySchemas) ? value.schema : 'Thing',
       properties: value.properties,
+      category: getQueryCategory(value),
     };
   });
 }

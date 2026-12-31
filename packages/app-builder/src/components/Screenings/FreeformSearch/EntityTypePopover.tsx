@@ -1,21 +1,11 @@
 import { SEARCH_ENTITIES, type SearchableSchema } from '@app-builder/constants/screening-entity';
-import { tryCatch } from '@app-builder/utils/tryCatch';
-import CountryFlag from 'country-flag-emojis';
 import { type TFunction } from 'i18next';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
-import {
-  Button,
-  cn,
-  formatCountryName,
-  Input,
-  Popover,
-  SelectCountry,
-  SelectCountryValue,
-  Tag,
-} from 'ui-design-system';
+import { Button, cn, Popover, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
+import { EntityFieldInput, isValidBirthDate } from '../EntityFieldInput';
 import { screeningsI18n } from '../screenings-i18n';
 import { setAdditionalFields } from '../set-additional-fields';
 import { useEntitySearchForm, useEntitySearchFormStore } from './entity-search-form-context';
@@ -47,18 +37,17 @@ export const EntityTypePopover = ({ disabled }: EntityTypePopoverProps) => {
     <div className="flex items-center gap-sm relative">
       <Popover.Root open={open} onOpenChange={setOpen}>
         <Popover.Trigger asChild disabled={disabled}>
-          <div className="flex items-center gap-sm flex-wrap">
+          <button type="button" className="group" data-test="entity-type-trigger">
             <Tag
               color={disabled ? 'grey' : 'purple'}
-              className="cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              className="cursor-pointer group-disabled:cursor-not-allowed group-disabled:opacity-50"
             >
               <span className="font-medium">
-                {hasSelection
-                  ? t(`screenings:refine_modal.schema.${value.toLowerCase() as Lowercase<typeof value>}`)
-                  : t('screenings:freeform_search.all_entities')}
+                {t(`screenings:refine_modal.schema.${(value ?? 'Thing').toLowerCase() as Lowercase<SearchableSchema>}`)}
               </span>
+              <Icon icon="caret-down" className="size-4" />
             </Tag>
-          </div>
+          </button>
         </Popover.Trigger>
         <Popover.Content
           className="bg-surface-card border-grey-border z-50 flex w-[400px] flex-col rounded-lg border shadow-lg"
@@ -109,7 +98,7 @@ function AdditionalEntityTypePopover({ disabled, openRequest }: { disabled: bool
     entityType && entityType in SEARCH_ENTITIES
       ? SEARCH_ENTITIES[entityType].fields.filter((f: string) => f !== 'name')
       : [];
-  const { t, i18n } = useTranslation(screeningsI18n);
+  const { t } = useTranslation(screeningsI18n);
   const fields = useEntitySearchFormStore((state) => state.values.fields);
   const lastProcessedOpenRequest = useRef(0);
   const [localFields, setLocalFields] = useState<Record<string, string>>({});
@@ -145,7 +134,7 @@ function AdditionalEntityTypePopover({ disabled, openRequest }: { disabled: bool
   const handleApply = () => {
     const birthDateValue = localFields['birthDate'] ?? '';
     if (entityTypeFields.includes('birthDate') && birthDateValue) {
-      if (!/^\d{4}(-\d{2}-\d{2})?$/.test(birthDateValue)) {
+      if (!isValidBirthDate(birthDateValue)) {
         setBirthDateError(t('screenings:freeform_search.birth_date_invalid'));
         return;
       }
@@ -209,46 +198,21 @@ function AdditionalEntityTypePopover({ disabled, openRequest }: { disabled: bool
         <div className="mt-sm grid grid-cols-2 gap-sm lg:grid-cols-1 p-sm">
           {entityTypeFields.map((fieldName, index) => {
             const isLastOdd = index === entityTypeFields.length - 1 && entityTypeFields.length % 2 === 1;
-            const localValue = localFields[fieldName] ?? '';
 
-            if (fieldName === 'country' || fieldName === 'nationality') {
-              return (
-                <SelectCountry
-                  key={fieldName}
-                  name={`fields.${fieldName}`}
-                  rootClassName={cn('w-full', isLastOdd && 'col-span-2 lg:col-span-1')}
-                  className="w-full"
-                  value={countryFormStringToValue(localValue, i18n.language)}
-                  onValueChange={(v) =>
-                    setLocalFields((prev) => ({ ...prev, [fieldName]: countryValueToFormString(v) }))
-                  }
-                  placeholder={t(`screenings:entity.property.${fieldName}`)}
-                />
-              );
-            }
-            if (fieldName === 'birthDate') {
-              return (
-                <div key={fieldName} className={cn('flex flex-col gap-xs', isLastOdd && 'col-span-2 lg:col-span-1')}>
-                  <Input
-                    name={`fields.${fieldName}`}
-                    value={localValue}
-                    onChange={(e) => setLocalFields((prev) => ({ ...prev, [fieldName]: e.target.value }))}
-                    className="w-full"
-                    placeholder={t('screenings:entity.property.birthDate.format')}
-                  />
-                  {birthDateError && <span className="text-red-primary text-xs">{birthDateError}</span>}
-                </div>
-              );
-            }
             return (
-              <Input
-                key={fieldName}
-                name={`fields.${fieldName}`}
-                value={localValue}
-                onChange={(e) => setLocalFields((prev) => ({ ...prev, [fieldName]: e.target.value }))}
-                className={cn('w-full', isLastOdd && 'col-span-2 lg:col-span-1')}
-                placeholder={t(`screenings:entity.property.${fieldName}`)}
-              />
+              <div key={fieldName} className={cn('flex flex-col gap-xs', isLastOdd && 'col-span-2 lg:col-span-1')}>
+                <EntityFieldInput
+                  field={fieldName}
+                  value={localFields[fieldName] ?? ''}
+                  onChange={(next) => setLocalFields((prev) => ({ ...prev, [fieldName]: next }))}
+                  placeholder={t(
+                    `screenings:entity.property.${fieldName === 'birthDate' ? 'birthDate.format' : fieldName}`,
+                  )}
+                />
+                {fieldName === 'birthDate' && birthDateError ? (
+                  <span className="text-red-primary text-xs">{birthDateError}</span>
+                ) : null}
+              </div>
             );
           })}
         </div>
@@ -287,27 +251,4 @@ function getFilterTagLabel(
     default:
       return null;
   }
-}
-
-function countryFormStringToValue(raw: string, language: string): SelectCountryValue | null {
-  const trimmed = raw.trim();
-  if (trimmed === '') return null;
-  const cc = trimmed.length <= 3 ? trimmed.toUpperCase() : trimmed;
-  const res = tryCatch(() => CountryFlag.byCountryCode(cc));
-  if (res.ok) {
-    const c = res.value;
-    return {
-      isoAlpha2: c.isoAlpha2,
-      isoAlpha3: c.isoAlpha3,
-      name: formatCountryName(c.isoAlpha2, language) ?? c.nameEnglish,
-      isManual: false,
-    };
-  }
-  return { isoAlpha2: '', isoAlpha3: '', name: trimmed, isManual: true };
-}
-
-function countryValueToFormString(v: SelectCountryValue | null): string {
-  if (!v) return '';
-  if (v.isManual) return v.name;
-  return v.isoAlpha3;
 }

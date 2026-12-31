@@ -14,6 +14,7 @@ import * as R from 'remeda';
 import { cn, Input, MenuCommand, Modal } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { type z } from 'zod/v4';
+import { groupScreeningQueries } from './group-screening-queries';
 import { MatchResult } from './MatchResult';
 import { ScreeningStatusTag } from './ScreeningStatusTag';
 import { screeningsI18n } from './screenings-i18n';
@@ -272,7 +273,7 @@ function EntitySelect({ name, value, onChange }: EntitySelectProps) {
 function SearchInput({ request }: { request: NonNullable<Screening['request']> }) {
   const { t } = useTranslation(['screenings']);
   const searchInputs = R.pipe(
-    R.values(request.queries),
+    groupScreeningQueries(request.queries),
     R.flatMap((query) => R.values(query.properties)),
     R.flat(),
   );
