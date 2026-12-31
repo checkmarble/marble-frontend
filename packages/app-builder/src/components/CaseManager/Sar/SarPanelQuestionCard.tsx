@@ -54,6 +54,7 @@ export function PanelQuestionCard({
   tableNames,
   knownObjects,
   highlighted,
+  onTyping,
   onAnswered,
   onDismissed,
   onSkip,
@@ -66,6 +67,7 @@ export function PanelQuestionCard({
   tableNames: readonly string[];
   knownObjects: ReadonlyMap<string, SarObjectRef>;
   highlighted: boolean;
+  onTyping: () => void;
   onAnswered: (undo: SarLastAnswerUndo, pendingPaths: string[]) => void;
   onDismissed: () => void;
   onSkip?: () => void;
@@ -111,7 +113,10 @@ export function PanelQuestionCard({
   const currentDraft = draftAnswer && answerablePaths.includes(draftAnswer.path) ? draftAnswer : null;
   const targetPath = currentDraft?.path ?? answerablePaths[0];
   const answer = currentDraft?.value ?? '';
-  const setAnswer = (value: string) => setDraftAnswer(targetPath ? { path: targetPath, value } : null);
+  const setAnswer = (value: string) => {
+    setDraftAnswer(targetPath ? { path: targetPath, value } : null);
+    onTyping();
+  };
   const targetField = targetPath ? sarFieldAtPath(schema, targetPath) : null;
   const textParts = sarQuestionTextParts({ text: question.text, sar, schema, tableNames, knownObjects });
   const plainText = sarPlainText(textParts);
@@ -402,6 +407,8 @@ export function PanelQuestionCard({
             <div className="min-w-0 flex-1">
               {targetField ? (
                 <SarFieldInput
+                  // A dropdown keeps its search text: start each field with a new one.
+                  key={targetPath}
                   id={`sar-question-answer-${question.id}`}
                   field={targetField}
                   value={answer}

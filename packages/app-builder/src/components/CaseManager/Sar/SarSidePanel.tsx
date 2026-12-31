@@ -53,23 +53,21 @@ import { isUndoStale } from './sarCaseAgentUndo';
 
 export type SarSidePanelTab = 'questions' | 'case' | 'audit';
 
-/** After a partial answer the backend may replace the Question with a new id, found by its paths. */
-type ActiveQuestion = { id: string; partialAnswer?: { pendingPaths: string[]; sarVersion: number; nextId?: string } };
+/** The backend may replace a Question with a new id once one of its fields is filled: `paths` find the new one. */
+type ActiveQuestion = { id: string; paths: string[]; partialAnswer?: { sarVersion: number; nextId?: string } };
 
-function isReplacement(question: SarQuestion, active: ActiveQuestion | null): boolean {
-  return (
-    question.id !== active?.id && question.paths.some((path) => active?.partialAnswer?.pendingPaths.includes(path))
-  );
-}
+const toActive = ({ id, paths }: SarQuestion): ActiveQuestion => ({ id, paths });
 
-function findActiveQuestion(questions: SarQuestion[], active: ActiveQuestion | null): SarQuestion | undefined {
-  if (!active) return questions[0];
-  return (
-    questions.find((question) => question.id === active.id) ??
-    questions.find((question) => isReplacement(question, active)) ??
-    questions.find((question) => question.id === active.partialAnswer?.nextId) ??
-    questions[0]
-  );
+/** While one is found, `active` must keep the first id: it keys the card, which holds what is typed. */
+function findReplacement(
+  questions: SarQuestion[],
+  active: ActiveQuestion | null,
+  schema: SarSchema | undefined,
+  sar: Sar,
+): SarQuestion | undefined {
+  if (!active || questions.some((question) => question.id === active.id)) return undefined;
+  const pendingPaths = sarQuestionPendingPaths(schema, sar, active.paths);
+  return questions.find((question) => question.paths.some((path) => pendingPaths.includes(path)));
 }
 
 function questionPriority(question: SarQuestion): number {
@@ -159,10 +157,12 @@ export function SarSidePanel(props: SarSidePanelProps) {
     }
     const element = document.getElementById(sarQuestionDomId(focusedQuestion.id));
     if (!element) {
-      if (active?.id !== target.id) setActive({ id: target.id });
+      if (active?.id !== target.id) setActive(toActive(target));
       return;
     }
-    if (active?.id !== target.id) setActive({ id: target.id });
+    if (active?.id !== target.id && target !== findReplacement(openQuestions, active, schemaQuery.data, sar)) {
+      setActive(toActive(target));
+    }
     setHighlightedId(focusedQuestion.id);
     element.scrollIntoView({ block: 'center', behavior: 'smooth' });
     (element.querySelector<HTMLElement>('button, input, select') ?? element).focus();
@@ -173,7 +173,9 @@ export function SarSidePanel(props: SarSidePanelProps) {
     openQuestions,
     questionsQuery.isPending,
     questionsQuery.isFetching,
-    active?.id,
+    active,
+    schemaQuery.data,
+    sar,
     onFocusedQuestionHandled,
   ]);
 
@@ -326,7 +328,10 @@ function CaseAgentTab({
     [step, schema, sar],
   );
   const orderedQuestions = orderQuestions(questions, draftFields);
-  const activeQuestion = findActiveQuestion(orderedQuestions, active);
+  const findQuestion = (id: string | undefined) => orderedQuestions.find((question) => question.id === id);
+  const replacement = findReplacement(orderedQuestions, active, schema, sar);
+  const activeQuestion =
+    findQuestion(active?.id) ?? replacement ?? findQuestion(active?.partialAnswer?.nextId) ?? orderedQuestions[0];
   const activeIndex = activeQuestion ? orderedQuestions.findIndex((question) => question.id === activeQuestion.id) : 0;
   const visibleQuestions = guided && activeQuestion ? [activeQuestion] : orderedQuestions;
   const hasOpenQuestions = orderedQuestions.length > 0;
@@ -342,8 +347,8 @@ function CaseAgentTab({
 
   useEffect(() => {
     if (!active?.partialAnswer || !activeQuestion) return;
-    if (activeQuestion.id === active.id || isReplacement(activeQuestion, active)) return;
-    onActiveChange({ id: activeQuestion.id });
+    if (activeQuestion.id === active.id || activeQuestion === replacement) return;
+    onActiveChange(toActive(activeQuestion));
     // A later version means an edit in the Draft closed the Question: do not scroll the analyst away from it.
     if (guided && sar.version === active.partialAnswer.sarVersion) guideToQuestionField(activeQuestion);
   });
@@ -356,15 +361,15 @@ function CaseAgentTab({
     const target = activeQuestion ?? orderedQuestions[0];
     onGuidedChange(true);
     if (target) {
-      // Keep following a partly answered Question: its card holds what is typed.
-      if (target.id !== active?.id && !isReplacement(target, active)) onActiveChange({ id: target.id });
+      if (target.id !== active?.id && target !== replacement) onActiveChange(toActive(target));
       guideToQuestionField(target);
     }
   };
 
   const handleSelectQuestion = (nextId: string) => {
-    onActiveChange({ id: nextId });
-    const next = orderedQuestions.find((question) => question.id === nextId);
+    const next = findQuestion(nextId);
+    if (!next) return;
+    onActiveChange(toActive(next));
     guideToQuestionField(next);
   };
 
@@ -372,8 +377,13 @@ function CaseAgentTab({
     if (orderedQuestions.length <= 1) return;
     const next = orderedQuestions[(activeIndex + 1) % orderedQuestions.length];
     if (!next) return;
-    onActiveChange({ id: next.id });
+    onActiveChange(toActive(next));
     guideToQuestionField(next);
+  };
+
+  const handleTyping = (question: SarQuestion) => {
+    if (question.id === active?.id || replacement) return;
+    onActiveChange(toActive(question));
   };
 
   const questionAfter = (questionId: string) => {
@@ -384,19 +394,19 @@ function CaseAgentTab({
 
   const handleQuestionResolved = (resolvedId: string) => {
     const next = questionAfter(resolvedId);
-    onActiveChange(next ? { id: next.id } : null);
+    onActiveChange(next ? toActive(next) : null);
     if (guided) guideToQuestionField(next);
   };
 
-  const handleQuestionAnswered = (questionId: string, pendingPaths: string[], sarVersion: number) => {
+  const handleQuestionAnswered = (question: SarQuestion, pendingPaths: string[], sarVersion: number) => {
     const [nextPath] = pendingPaths;
     if (!nextPath) {
-      handleQuestionResolved(questionId);
+      handleQuestionResolved(question.id);
       return;
     }
     onActiveChange({
-      id: questionId,
-      partialAnswer: { pendingPaths, sarVersion, nextId: questionAfter(questionId)?.id },
+      ...toActive(question),
+      partialAnswer: { sarVersion, nextId: questionAfter(question.id)?.id },
     });
     if (guided && step === 'draft') onJumpToField(nextPath);
   };
@@ -483,16 +493,17 @@ function CaseAgentTab({
           <div className="flex flex-col gap-sm">
             {visibleQuestions.map((question) => (
               <PanelQuestionCard
-                key={active && question === activeQuestion && isReplacement(question, active) ? active.id : question.id}
+                key={active && question === replacement ? active.id : question.id}
                 sar={sar}
                 schema={schema}
                 question={question}
                 tableNames={tableNames}
                 knownObjects={knownObjects}
                 highlighted={highlightedId === question.id}
+                onTyping={() => handleTyping(question)}
                 onAnswered={(undo, pendingPaths) => {
                   onLastAnswerUndoChange(undo);
-                  handleQuestionAnswered(question.id, pendingPaths, undo.afterVersion);
+                  handleQuestionAnswered(question, pendingPaths, undo.afterVersion);
                 }}
                 onDismissed={() => handleQuestionResolved(question.id)}
                 onSkip={guided && orderedQuestions.length > 1 ? handleSkipQuestion : undefined}
