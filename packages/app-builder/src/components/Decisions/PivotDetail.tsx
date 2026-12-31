@@ -30,7 +30,7 @@ export function PivotDetail({ pivotValues, existingPivotDefinition }: PivotDetai
     content = (
       <div className="flex flex-col gap-md">
         <Callout>
-          <span className="whitespace-pre text-balance">
+          <span className="whitespace-pre-line text-balance">
             <Trans
               t={t}
               i18nKey="decisions:pivot_detail.description"
@@ -46,7 +46,7 @@ export function PivotDetail({ pivotValues, existingPivotDefinition }: PivotDetai
   } else if (existingPivotDefinition) {
     content = (
       <Callout>
-        <span className="whitespace-pre text-balance">
+        <span className="whitespace-pre-line text-balance">
           <Trans
             t={t}
             i18nKey="decisions:pivot_detail.no_pivot_description"
@@ -60,7 +60,7 @@ export function PivotDetail({ pivotValues, existingPivotDefinition }: PivotDetai
   } else {
     content = (
       <Callout>
-        <span className="whitespace-pre text-balance">
+        <span className="whitespace-pre-line text-balance">
           <Trans
             t={t}
             i18nKey="decisions:pivot_detail.missing_pivot_definition"

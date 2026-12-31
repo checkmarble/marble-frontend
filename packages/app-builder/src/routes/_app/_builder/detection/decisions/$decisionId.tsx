@@ -217,7 +217,7 @@ function DecisionPage() {
         <Page.Container>
           <Page.Content
             className={cn(
-              'grid grid-areas-[aside,main] xl:grid-areas-[main_aside] grid-cols-1 xl:grid-cols-[3fr_1fr]',
+              'grid grid-areas-[aside,main] xl:grid-areas-[main_aside] grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(20rem,1fr)]',
               pageLayoutGutter.gap,
             )}
           >

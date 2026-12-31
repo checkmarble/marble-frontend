@@ -2,7 +2,7 @@ import { type DataModelField, DataModelObject } from '@app-builder/models';
 import { useDataModel } from '@app-builder/services/data/data-model';
 import { useFormatDateTime } from '@app-builder/utils/format';
 import { parseUnknownData } from '@app-builder/utils/parse';
-import { useMemo, useState } from 'react';
+import { type MouseEvent, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import * as R from 'remeda';
 import { Button, cn } from 'ui-design-system';
@@ -43,6 +43,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
   const dataModel = useDataModel();
   const [showHidden, setShowHidden] = useState(false);
   const [showAllFields, setShowAllFields] = useState(false);
+  const [showRaw, setShowRaw] = useState(false);
   const tableModel = dataModel.find((tbl) => tbl.name === table);
   const { t } = useTranslation(['data']);
 
@@ -113,6 +114,8 @@ export function DataFields({ table, object, preset, customFields, className, opt
 
   const hasMoreFields = visibleFields.length > maxVisibleFields;
   const displayedFields = showAllFields || !hasMoreFields ? visibleFields : visibleFields.slice(0, maxVisibleFields);
+  const hiddenCount = fields.filter((field) => field?.hidden).length;
+  const canShowHidden = hiddenCount > 0 && options?.withOptionalHidden;
 
   return (
     <DataVisualisationProvider value={contextValue}>
@@ -120,7 +123,7 @@ export function DataFields({ table, object, preset, customFields, className, opt
       <div className={options?.layout === '2-columns' || options?.layout === '3-columns' ? '@container' : undefined}>
         <div
           className={cn(
-            'grid auto-rows-[minmax(2rem,auto)] items-stretch gap-x-md gap-y-sm break-all',
+            'text-xs grid gap-x-md gap-y-sm wrap-anywhere',
             'grid-cols-[fit-content(20ch)_minmax(0,1fr)]',
             options?.layout === '2-columns' && '@[700px]:grid-cols-[repeat(2,fit-content(20ch)_minmax(0,1fr))]',
             options?.layout === '3-columns' && '@[700px]:grid-cols-[repeat(3,fit-content(20ch)_minmax(0,1fr))]',
@@ -136,37 +139,42 @@ export function DataFields({ table, object, preset, customFields, className, opt
               <DataField
                 key={field.id}
                 field={field}
-                value={formatValue(object.data?.[field.name])}
+                value={object.data?.[field.name]}
+                raw={showRaw}
                 linkedTo={linkedTo}
                 metaData={metaDataValue}
                 currency={fieldCurrency}
               />
             );
           })}
-          {hasMoreFields && displayExpandButton ? (
-            <div className="col-span-full flex justify-start">
-              <Button
-                variant="secondary"
-                size="small"
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setShowAllFields(!showAllFields);
-                }}
-              >
-                {showAllFields
-                  ? t('data:fields_show_less')
-                  : t('data:fields_show_more', { count: visibleFields.length - maxVisibleFields })}
-              </Button>
-            </div>
-          ) : null}
-          {fields.some((field) => field?.hidden) && options?.withOptionalHidden ? (
-            <div className="col-span-full flex justify-start">
-              <Button variant="secondary" size="small" onClick={() => setShowHidden(!showHidden)}>
-                {showHidden
-                  ? t('data:hide_hidden_fields')
-                  : t('data:show_hidden_fields', { count: fields.filter((field) => field?.hidden).length })}
-              </Button>
+          {displayedFields.length > 0 || canShowHidden ? (
+            <div className="col-span-full flex flex-wrap justify-start gap-sm">
+              {hasMoreFields && displayExpandButton ? (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  onClick={withoutBubbling(() => setShowAllFields(!showAllFields))}
+                >
+                  {showAllFields
+                    ? t('data:fields_show_less')
+                    : t('data:fields_show_more', { count: visibleFields.length - maxVisibleFields })}
+                </Button>
+              ) : null}
+              {canShowHidden ? (
+                <Button variant="secondary" size="small" onClick={() => setShowHidden(!showHidden)}>
+                  {showHidden ? t('data:hide_hidden_fields') : t('data:show_hidden_fields', { count: hiddenCount })}
+                </Button>
+              ) : null}
+              {displayedFields.length > 0 ? (
+                <Button
+                  variant="secondary"
+                  size="small"
+                  aria-pressed={showRaw}
+                  onClick={withoutBubbling(() => setShowRaw(!showRaw))}
+                >
+                  {showRaw ? t('data:show_formatted_values') : t('data:show_raw_values')}
+                </Button>
+              ) : null}
             </div>
           ) : null}
         </div>
@@ -208,12 +216,13 @@ export function resolveFieldCurrency(
   return typeof raw === 'string' && raw.length > 0 ? raw : undefined;
 }
 
-function formatValue(value: unknown): string | number | boolean | undefined {
-  if (value === null || value === undefined) return undefined;
-  if (typeof value === 'string') return value;
-  if (typeof value === 'number') return value;
-  if (typeof value === 'boolean') return value;
-  return undefined;
+/** The fields can sit inside a clickable card or a form: their buttons must not trigger it. */
+function withoutBubbling(action: () => void) {
+  return (e: MouseEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    action();
+  };
 }
 
 function DataFieldsHeader({ object }: { object: DataModelObject }) {

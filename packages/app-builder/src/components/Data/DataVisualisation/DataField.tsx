@@ -11,14 +11,14 @@ import { isEnumField } from '@app-builder/models/enum-values';
 import { useObjectDetailsQuery } from '@app-builder/queries/data/get-object-details';
 import { formatAge, formatNumber, useFormatDateTime, useFormatLanguage } from '@app-builder/utils/format';
 import { tryCatch } from '@app-builder/utils/tryCatch';
+import { useGetCopyToClipboard } from '@app-builder/utils/use-get-copy-to-clipboard';
 import CountryFlag from 'country-flag-emojis';
 import cc from 'currency-codes';
 import parsePhoneNumber from 'libphonenumber-js/min';
 import { type ComponentType, Fragment, lazy, ReactNode, Suspense, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { isNonNullish } from 'remeda';
 import { match, P } from 'ts-pattern';
-import { cn, formatCountryName, Switch } from 'ui-design-system';
+import { Checkbox, cn, formatCountryName } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import z from 'zod';
 import { EnumTag } from '../EnumTag';
@@ -44,10 +44,13 @@ const subClassName = 'grid gap-xs px-xs py-2xs border border-grey-border bg-grey
 
 type DataFieldProps = {
   field?: DataModelField;
-  value?: string | number | boolean;
+  /** The value as ingested; non-primitive values render as empty unless `raw` is set. */
+  value?: unknown;
   linkedTo?: string;
   metaData?: MetadataType;
   currency?: string;
+  /** Show the value as ingested, without formatting. */
+  raw?: boolean;
 };
 
 const FIELD_TYPE_COMPONENTS: Record<VALID_DATA_TYPE, ComponentType> = {
@@ -99,8 +102,9 @@ function RenderFieldComponent({
   );
 }
 
-export function DataField({ field, value, linkedTo, metaData, currency }: DataFieldProps) {
+export function DataField({ field, value: ingested, linkedTo, metaData, currency, raw = false }: DataFieldProps) {
   const options = useOptions();
+  const value = toPrimitive(ingested);
   const fieldType = adaptFieldType(
     field?.dataType,
     field?.name,
@@ -124,11 +128,7 @@ export function DataField({ field, value, linkedTo, metaData, currency }: DataFi
           {field?.name}
         </label>
         <div id={field?.id} className="min-w-0">
-          {isNonNullish(value) ? (
-            <>{linkedTo ? <LinkToValue value={`${value}`} linkedTo={linkedTo} /> : <FieldRenderer />}</>
-          ) : (
-            <EmptyValue />
-          )}
+          {raw ? <RawValue value={ingested} /> : <FormattedValue linkedTo={linkedTo} />}
         </div>
       </div>
     </DataFieldProvider>
@@ -136,7 +136,12 @@ export function DataField({ field, value, linkedTo, metaData, currency }: DataFi
 }
 
 /** The value of a field without its label, for layouts that bring their own (a table cell). */
-export function DataFieldValue({ field, value, currency }: Pick<DataFieldProps, 'field' | 'value' | 'currency'>) {
+export function DataFieldValue({
+  field,
+  value: ingested,
+  currency,
+}: Pick<DataFieldProps, 'field' | 'value' | 'currency'>) {
+  const value = toPrimitive(ingested);
   const fieldType = adaptFieldType(
     field?.dataType,
     field?.name,
@@ -152,7 +157,7 @@ export function DataFieldValue({ field, value, currency }: Pick<DataFieldProps, 
 
   return (
     <DataFieldProvider value={contextValue}>
-      {isNonNullish(value) ? <FieldRenderer /> : <EmptyValue />}
+      {value === undefined ? <EmptyValue /> : <FieldRenderer />}
     </DataFieldProvider>
   );
 }
@@ -160,7 +165,7 @@ export function DataFieldValue({ field, value, currency }: Pick<DataFieldProps, 
 function FieldRenderer() {
   const { fieldType, field, value } = useDataField();
   if (field && isEnumField(field) && (typeof value === 'string' || typeof value === 'number'))
-    return <EnumTag field={field} value={value} />;
+    return <EnumTag field={field} value={value} size="xs" />;
   const Comp = FIELD_TYPE_COMPONENTS[fieldType];
   return <Comp />;
 }
@@ -265,8 +270,48 @@ function useBooleanValue(): boolean | undefined {
   return typeof value === 'boolean' ? value : value === 'true';
 }
 
-function EmptyValue({ className }: { className?: string }) {
-  return <span className={className}>{'-'}</span>;
+function FormattedValue({ linkedTo }: { linkedTo?: string }) {
+  const value = useFieldValue();
+  if (value === undefined) return <EmptyValue />;
+  if (linkedTo) return <LinkToValue value={`${value}`} linkedTo={linkedTo} />;
+  return <FieldRenderer />;
+}
+
+function toPrimitive(value: unknown): string | number | boolean | undefined {
+  return typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean' ? value : undefined;
+}
+
+function EmptyValue() {
+  return <span>{'-'}</span>;
+}
+
+/** The value as ingested: no formatting, whitespace kept and highlighted so leading or trailing spaces show. */
+function RawValue({ value }: { value: unknown }) {
+  if (value === undefined) return <EmptyValue />;
+  if (value === null) return <span className="text-grey-secondary font-mono">null</span>;
+  if (value === '') return <span className="text-grey-secondary font-mono">""</span>;
+  return (
+    <span className="bg-grey-background-light font-mono whitespace-pre-wrap">
+      {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+    </span>
+  );
+}
+
+/** A value with a copy button that shows on hover or focus, so it keeps the height of a text line. */
+function CopyableValue({ value, children }: { value: string; children?: ReactNode }) {
+  const getCopyToClipboardProps = useGetCopyToClipboard();
+  return (
+    <span className="group/copy inline-flex max-w-full items-baseline gap-2xs">
+      <span className="min-w-0 wrap-anywhere">{children ?? value}</span>
+      <button
+        type="button"
+        className="text-grey-secondary hover:text-grey-primary shrink-0 self-center opacity-0 group-hover/copy:opacity-100 focus-visible:opacity-100"
+        {...getCopyToClipboardProps(value)}
+      >
+        <Icon icon="copy" className="size-3.5" />
+      </button>
+    </span>
+  );
 }
 
 function StringMain() {
@@ -282,7 +327,7 @@ export function StringMainComponent({ value }: { value: string }) {
 function StringCode() {
   const value = useStringValue();
   if (!value) return <EmptyValue />;
-  return StringCodeComponent({ value });
+  return <span className="font-mono">{value}</span>;
 }
 
 export function StringCodeComponent({
@@ -396,21 +441,20 @@ function StringVpn() {
   const { t } = useTranslation(['data']);
   const value = useStringValue();
   if (!value) return <span>{t('data:no_vpn')}</span>;
-  return (
-    <span className={codeClassName('flex gap-sm items-center')}>
-      <span>{t('data:vpn')}</span>
-      <span>{'-'}</span>
-      <span>{value}</span>
-    </span>
-  );
+  return <span>{`${t('data:vpn')} - ${value}`}</span>;
 }
 
 function StringId() {
   const value = useStringValue();
-  if (!value) return <EmptyValue className={codeClassName()} />;
+  if (!value) return <EmptyValue />;
+  return <IdChip value={value} />;
+}
+
+/** An identifier in the design system's small copy chip, one line tall. */
+export function IdChip({ value }: { value: string }) {
   return (
-    <CopyToClipboardButton toCopy={value}>
-      <span className="truncate">{value}</span>
+    <CopyToClipboardButton toCopy={value} size="sm" className="bg-surface-card font-mono text-2xs" title={value}>
+      <span className="line-clamp-1">{value}</span>
     </CopyToClipboardButton>
   );
 }
@@ -420,12 +464,12 @@ function StringForeignKey() {
   const value = useStringValue();
   if (!value) return <EmptyValue />;
   return (
-    <CopyToClipboardButton toCopy={value}>
-      <span className="inline-flex items-center gap-xs" title={value}>
-        <Icon icon="arrow-forward" className="size-4 text-purple-primary" />
-        <span>{field?.foreignkeyTable ?? value ?? '-'}</span>
+    <CopyableValue value={value}>
+      <span className="inline-flex items-baseline gap-2xs" title={value}>
+        <Icon icon="arrow-forward" className="text-purple-primary size-3.5 shrink-0 self-center" />
+        <span>{field?.foreignkeyTable ?? value}</span>
       </span>
-    </CopyToClipboardButton>
+    </CopyableValue>
   );
 }
 
@@ -435,23 +479,34 @@ function StringFree() {
   return <span>{value}</span>;
 }
 
+function useFormatBirthdate() {
+  const formatDateTime = useFormatDateTime();
+  const language = useFormatLanguage();
+  return (value: string) => {
+    const date = new Date(value);
+    return { date: formatDateTime(date, { dateStyle: 'short', fullYear: true }), age: formatAge(date, language) };
+  };
+}
+
 function DateBirthdate() {
   const value = useStringValue();
+  const formatBirthdate = useFormatBirthdate();
   if (!value) return <EmptyValue />;
-  return <DateBirthdateComponent value={value} />;
+  const { date, age } = formatBirthdate(value);
+  return (
+    <span>
+      {date}
+      <span className="text-grey-secondary">{` (${age})`}</span>
+    </span>
+  );
 }
 
 export function DateBirthdateComponent({ value, compact = false }: { value: string; compact?: boolean }) {
-  const formatDateTime = useFormatDateTime();
-  const language = useFormatLanguage();
-  const date = new Date(value);
-  const age = formatAge(date, language);
+  const { date, age } = useFormatBirthdate()(value);
   return (
     <span className="inline-flex items-center gap-xs">
       <span className="text-grey-secondary text-xs">{age}</span>
-      <span className={codeClassName(`text-sm ${compact ? 'py-0' : ''}`)}>
-        {formatDateTime(date, { dateStyle: 'short', fullYear: true })}
-      </span>
+      <span className={codeClassName(`text-sm ${compact ? 'py-0' : ''}`)}>{date}</span>
     </span>
   );
 }
@@ -461,7 +516,7 @@ function StringIban() {
   if (!value) return <EmptyValue />;
   // Format the IBAN in groups of 4 characters separated by a space
   const strIban = value.replace(/(.{4})/g, '$1 ').trim();
-  return <span className={codeClassName()}>{strIban}</span>;
+  return <span className="font-mono">{strIban}</span>;
 }
 
 function StringCurrency() {
@@ -469,13 +524,7 @@ function StringCurrency() {
   if (!value) return <EmptyValue />;
   const currency = cc.code(value);
   if (!currency) return <span>{value}</span>;
-  return (
-    <span className={codeClassName('inline-flex items-center gap-xs')}>
-      <span>{currency?.code}</span>
-      <span>{'-'}</span>
-      <span>{currency?.currency}</span>
-    </span>
-  );
+  return <span>{`${currency.code} - ${currency.currency}`}</span>;
 }
 
 function DateDatetime() {
@@ -511,15 +560,13 @@ function DataGpsCoords() {
   const options = useOptions();
   const mapHeight = options?.mapHeight ?? MAP_HEIGHT;
 
-  if (!value || !opts) return <span className={codeClassName()}>-</span>;
+  if (!value || !opts) return <EmptyValue />;
 
   return (
     <div className="grid gap-sm">
-      <CopyToClipboardButton toCopy={`${opts.latitude},${opts.longitude}`} className="w-fit">
-        <span className="text-s line-clamp-1 font-semibold">
-          {opts.latitude}, {opts.longitude}
-        </span>
-      </CopyToClipboardButton>
+      <CopyableValue
+        value={`${opts.latitude},${opts.longitude}`}
+      >{`${opts.latitude}, ${opts.longitude}`}</CopyableValue>
 
       <Suspense
         fallback={
@@ -578,10 +625,8 @@ function NumberCurrency() {
 
   if (value === undefined || isNaN(value)) return <EmptyValue />;
   return (
-    <span className="inline-flex items-baseline gap-sm">
-      {currency ? (
-        <span className="text-xs text-grey-secondary border border-grey-border rounded-sm">{currency}</span>
-      ) : null}
+    <span className="inline-flex items-baseline gap-xs">
+      {currency ? <span className="text-grey-secondary">{currency}</span> : null}
       <span>
         {formatNumber(value / 10 ** currencyExponent, {
           language,
@@ -603,7 +648,11 @@ function NumberPercentile() {
 
 function BooleanCheckbox() {
   const value = useBooleanValue();
-  return <Switch checked={value === true} disabled />;
+  return (
+    <span className="flex h-[1lh] items-center">
+      <Checkbox size="small" checked={value === true} disabled />
+    </span>
+  );
 }
 
 function BooleanYesNo() {
@@ -615,26 +664,22 @@ function BooleanYesNo() {
 
 function EnumValues() {
   const value = useStringValue();
-  if (!value) return <EmptyValue className={codeClassName()} />;
-  return <span className={codeClassName()}>{value}</span>;
+  if (!value) return <EmptyValue />;
+  return <span>{value}</span>;
 }
 
 function DataIpAddress() {
   const value = useStringValue();
   const metaData = useFieldMetaData();
   const [isOpen, setIsOpen] = useState(false);
-  if (!value) return <EmptyValue className={codeClassName()} />;
-  if (!metaData) return <span className={codeClassName()}>{value}</span>;
+  if (!value) return <EmptyValue />;
+  if (!metaData) return <span>{value}</span>;
 
   return (
     <div className="grid gap-xs">
-      <button
-        className={codeClassName('w-fit flex gap-sm items-center cursor-pointer')}
-        onClick={() => setIsOpen(!isOpen)}
-      >
-        <span>{value}</span>
-        <Icon icon="caret-down" className={cn('size-4 transition-transform duration-200', isOpen && 'rotate-180')} />
-      </button>
+      <ExpandButton isOpen={isOpen} onClick={() => setIsOpen(!isOpen)}>
+        {value}
+      </ExpandButton>
       {isOpen && <MetaData metaData={metaData} />}
     </div>
   );
@@ -678,24 +723,21 @@ function DataDerivedData({ metaData }: { metaData?: Record<string, unknown> }) {
 }
 
 function LinkToValue({ value, linkedTo }: { value?: string; linkedTo?: string }) {
-  const { t } = useTranslation(['data']);
+  const { t } = useTranslation(['data', 'common']);
   const [isOpen, setIsOpen] = useState(false);
   const options = useOptions();
   const objectDetailQuery = useObjectDetailsQuery(linkedTo, value, isOpen);
 
   if (!linkedTo || !value) {
-    return <EmptyValue className={codeClassName()} />;
+    return <EmptyValue />;
   }
 
   return (
     <div className="grid gap-xs">
-      <button
-        className={codeClassName('w-fit flex gap-sm items-center cursor-pointer')}
-        onClick={() => setIsOpen((prev) => !prev)}
-      >
-        <span>{value}</span>
-        <Icon icon="caret-down" className={cn('size-4 transition-transform duration-200', isOpen && 'rotate-180')} />
-      </button>
+      <span className="grid w-fit max-w-full grid-cols-[minmax(0,auto)_auto] items-center gap-2xs">
+        <IdChip value={value} />
+        <ExpandButton isOpen={isOpen} onClick={() => setIsOpen((prev) => !prev)} aria-label={t('common:expand')} />
+      </span>
       {isOpen && (
         <div className={subClassName}>
           {match(objectDetailQuery)
@@ -716,5 +758,33 @@ function LinkToValue({ value, linkedTo }: { value?: string; linkedTo?: string })
         </div>
       )}
     </div>
+  );
+}
+
+function ExpandButton({
+  isOpen,
+  onClick,
+  children,
+  'aria-label': ariaLabel,
+}: {
+  isOpen: boolean;
+  onClick: () => void;
+  children?: ReactNode;
+  'aria-label'?: string;
+}) {
+  return (
+    <button
+      type="button"
+      aria-expanded={isOpen}
+      aria-label={ariaLabel}
+      className="hover:text-purple-primary inline-flex w-fit cursor-pointer items-baseline gap-2xs text-start wrap-anywhere"
+      onClick={onClick}
+    >
+      {children ? <span>{children}</span> : null}
+      <Icon
+        icon="caret-down"
+        className={cn('size-3.5 shrink-0 self-center transition-transform duration-200', isOpen && 'rotate-180')}
+      />
+    </button>
   );
 }

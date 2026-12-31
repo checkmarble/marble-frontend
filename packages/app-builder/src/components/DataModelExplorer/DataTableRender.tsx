@@ -23,8 +23,7 @@ import type { MarbleTableFeatures } from 'ui-design-system';
 import { Button, cn, MenuCommand, marbleTableFeatures, Popover } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { Callout } from '../Callout';
-import { CopyToClipboardButton } from '../CopyToClipboardButton';
-import { DataFieldValue } from '../Data/DataVisualisation/DataField';
+import { DataFieldValue, IdChip } from '../Data/DataVisualisation/DataField';
 import { resolveFieldCurrency } from '../Data/DataVisualisation/DataFields';
 import { FormatData } from '../FormatData';
 import { Spinner } from '../Spinner';
@@ -197,13 +196,9 @@ function DataTableCell({ field, value, currency }: { field: DataModelField; valu
   if (value === null || value === undefined || value === '') {
     return <span className="text-grey-secondary">-</span>;
   }
-  // A row has no room for the full-size id button, and a foreign key must show its value.
+  // A foreign key must show its value, not the table it points to.
   if (typeof value === 'string' && isIdField(field)) {
-    return (
-      <CopyToClipboardButton toCopy={value} size="sm" className="bg-surface-card font-mono text-2xs">
-        <span className="line-clamp-1">{value}</span>
-      </CopyToClipboardButton>
-    );
+    return <IdChip value={value} />;
   }
   // DataFieldValue draws a full map for coordinates and only takes primitive values.
   const isPrimitive = typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean';
