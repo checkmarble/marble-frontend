@@ -1,4 +1,5 @@
 export * from './ActionBar/ActionBar';
+export * from './AgentCompanion/AgentCompanion';
 export * from './AIText/AIText';
 export * from './AIText/useWritingText';
 export * from './Avatar/Avatar';
