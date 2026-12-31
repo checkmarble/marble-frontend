@@ -306,6 +306,13 @@ export type ScreeningQueryDto = {
     properties: {
         [key: string]: string[];
     };
+    /** Each inner list is alternatives, and every list must match */
+    filters?: {
+        [key: string]: string[][];
+    } | null;
+    params?: {
+        include_datasets?: string[] | null;
+    } | null;
 };
 export type ContinuousScreeningRequestDto = {
     search_input: {

@@ -1,4 +1,5 @@
 import { decisionsI18n } from '@app-builder/components';
+import { groupScreeningQueries } from '@app-builder/components/Screenings/group-screening-queries';
 import { DataModelField, SemanticTypeField, TableModel } from '@app-builder/models';
 import { DataType } from '@app-builder/models/data-model';
 import { isScreeningError, type Screening } from '@app-builder/models/screening';
@@ -78,7 +79,7 @@ const SearchInput = ({
   const { t } = useTranslation(decisionsI18n);
 
   const searchInputList: SearchInputItem[] = R.pipe(
-    R.values(request.queries),
+    groupScreeningQueries(request.queries),
     R.flatMap((query) =>
       R.pipe(
         R.entries(query.properties),

@@ -1154,6 +1154,25 @@ components:
             type: array
             items:
               type: string
+        filters:
+          description: Each inner list is alternatives, and every list must match
+          type: object
+          nullable: true
+          additionalProperties:
+            type: array
+            items:
+              type: array
+              items:
+                type: string
+        params:
+          type: object
+          nullable: true
+          properties:
+            include_datasets:
+              type: array
+              nullable: true
+              items:
+                type: string
     ScreeningRequestDto:
       type: object
       required:

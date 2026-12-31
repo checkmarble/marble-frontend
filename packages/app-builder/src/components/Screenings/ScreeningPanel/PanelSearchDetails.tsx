@@ -1,17 +1,14 @@
 import { SearchableSchema } from '@app-builder/constants/screening-entity';
 import { useEntityName } from '@app-builder/hooks/useEntityName';
-import {
-  isScreeningReviewCompleted,
-  type Screening,
-  type ScreeningMatchPayload,
-  type ScreeningQuery,
-} from '@app-builder/models/screening';
+import { isScreeningReviewCompleted, type Screening, type ScreeningMatchPayload } from '@app-builder/models/screening';
 import { type RefineSearchInput } from '@app-builder/server-fns/screenings';
 import { useOrganizationDetails } from '@app-builder/services/organization/organization-detail';
 import { canReviewScreeningMatch } from '@app-builder/services/permissions';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button, Tag } from 'ui-design-system';
+import { DatasetTag } from '../DatasetTag';
+import { groupScreeningQueries, type ScreeningQueryGroup } from '../group-screening-queries';
 import { screeningsI18n } from '../screenings-i18n';
 import { InlineRefineSearch } from './InlineRefineSearch';
 
@@ -30,7 +27,7 @@ export function PanelSearchDetails({
   const isRefinable = !isScreeningReviewCompleted(screening) && canReviewScreeningMatch(currentUser);
 
   const request = screening.request;
-  const queries = request ? Object.values(request.queries) : [];
+  const queryGroups = request ? groupScreeningQueries(request.queries) : [];
 
   if (isRefining) {
     return (
@@ -53,8 +50,8 @@ export function PanelSearchDetails({
 
             {/* Query properties */}
             <div className="flex flex-col gap-sm">
-              {queries.map((query, idx) => (
-                <QueryProperties key={idx} query={query} />
+              {queryGroups.map((group, idx) => (
+                <QueryProperties key={idx} group={group} />
               ))}
             </div>
           </div>
@@ -95,14 +92,14 @@ function SearchDetailRow({ label, children }: { label: string; children: React.R
   );
 }
 
-function QueryProperties({ query }: { query: ScreeningQuery }) {
+function QueryProperties({ group }: { group: ScreeningQueryGroup }) {
   const { getEntityName } = useEntityName();
   const { t } = useTranslation(['screenings']);
-  const entityTypeLabel = getEntityName(query.schema as SearchableSchema);
+  const entityTypeLabel = getEntityName(group.schema as SearchableSchema);
 
   return (
     <>
-      {Object.entries(query.properties).map(([key, values]) => (
+      {Object.entries(group.properties).map(([key, values]) => (
         <SearchDetailRow key={key} label={key}>
           <span>{values.join(', ')}</span>
         </SearchDetailRow>
@@ -110,6 +107,15 @@ function QueryProperties({ query }: { query: ScreeningQuery }) {
       <SearchDetailRow label={t('screenings:search_entity_type')}>
         <Tag color="grey">{entityTypeLabel}</Tag>
       </SearchDetailRow>
+      {group.categories.length > 0 ? (
+        <SearchDetailRow label={t('screenings:panel.categories')}>
+          <div className="flex flex-wrap gap-xs">
+            {group.categories.map((category) => (
+              <DatasetTag key={category} category={category} />
+            ))}
+          </div>
+        </SearchDetailRow>
+      ) : null}
     </>
   );
 }
