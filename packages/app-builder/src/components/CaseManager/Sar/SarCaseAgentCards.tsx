@@ -16,7 +16,7 @@ import { useSarCapabilities } from '@app-builder/services/sar-capabilities';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Button, Card, Tag } from 'ui-design-system';
+import { AgentCompanion, Button, Card, Tag } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 import { ExpandableText } from './SarExpandableText';
 import { SarGenerateBlockers } from './SarGenerateBlockers';
@@ -95,7 +95,7 @@ export function WorkingJobCard({ sar, jobId }: { sar: Sar; jobId: string }) {
     <Card color="purple" role="status" className="flex flex-col gap-sm p-2.5 text-xs">
       <div className="flex items-center justify-between gap-xs">
         <span className="text-2xs text-purple-primary flex items-center gap-xs font-semibold uppercase">
-          <Spinner className="size-3.5" />
+          <AgentCompanion working />
           {t(
             isPrefill
               ? 'sar:panel.agent.working.prefill_title'
