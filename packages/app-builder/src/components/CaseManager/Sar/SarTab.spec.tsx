@@ -1723,6 +1723,52 @@ describe('Side panel, Questions, Re-check, and Review & file', () => {
       expect(typedIn(await findQuestionCard(replacement.id))).toBe('Payee 2');
     });
 
+    it.each([
+      { name: 'selected', open: openPayees },
+      {
+        name: 'shown first',
+        open: async () => {
+          vi.mocked(listSarQuestionsFn).mockResolvedValue([payees]);
+          renderTab({ sar: draft, step: 'draft' });
+          return findQuestionCard(payees.id);
+        },
+      },
+      {
+        name: 'typed in after Show all',
+        open: async () => {
+          vi.mocked(listSarQuestionsFn).mockResolvedValue([earlier, payees]);
+          renderTab({ sar: draft, step: 'draft' });
+          fireEvent.click(await screen.findByTestId('sar-questions-guided-toggle'));
+          return findQuestionCard(payees.id);
+        },
+      },
+    ])('keeps a typed answer when a Draft edit replaces the Question $name', async ({ open }) => {
+      const card = await open();
+      const replacement = ask('5a700000-0000-4000-8000-0000000000a2', 'Who received the other two payments?', [
+        payeeOf(1),
+        payeeOf(2),
+      ]);
+      type(card, 'Payee 1');
+      const sar = written(draft, { [payeeOf(3)]: { value: 'Payee 3', humanValue: true } });
+      vi.mocked(updateSarFieldsFn).mockResolvedValueOnce({ sar });
+      vi.mocked(listSarQuestionsFn).mockResolvedValue([earlier, replacement]);
+      const input = within(rowOf(payeeOf(3))).getByTestId('sar-field-input');
+      fireEvent.change(input, { target: { value: 'Payee 3' } });
+      fireEvent.blur(input);
+
+      const followed = await findQuestionCard(replacement.id);
+      expect(typedIn(followed)).toBe('Payee 1');
+      vi.mocked(answerSarQuestionFn).mockResolvedValueOnce({
+        sar: written(sar, { [payeeOf(1)]: { value: 'Payee 1', humanValue: true } }),
+      });
+      submit(followed);
+      await waitFor(() =>
+        expect(answerSarQuestionFn).toHaveBeenLastCalledWith({
+          data: { questionId: replacement.id, version: sar.version, value: 'Payee 1', path: payeeOf(1) },
+        }),
+      );
+    });
+
     it('keeps a typed answer with its field when others change in the Draft', async () => {
       const card = await openPayees();
       type(card, 'Payee 1');
