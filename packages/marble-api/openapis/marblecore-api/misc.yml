@@ -153,7 +153,6 @@ components:
               type: object
               required:
                 - is_emulator
-                - emulator_host
                 - project_id
                 - api_key
                 - auth_domain
@@ -164,10 +163,13 @@ components:
                   type: string
                 project_id:
                   type: string
+                  nullable: true
                 api_key:
                   type: string
+                  nullable: true
                 auth_domain:
                   type: string
+                  nullable: true
             oidc:
               type: object
               required:

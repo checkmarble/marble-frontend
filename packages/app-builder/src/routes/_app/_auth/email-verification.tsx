@@ -1,4 +1,5 @@
 import { SendEmailVerification } from '@app-builder/components/Auth/SendEmailVerification';
+import { appConfigMiddleware } from '@app-builder/middlewares/app-config-middleware';
 import { isAuthenticated } from '@app-builder/server/auth';
 import { useFirebaseAuthClient } from '@app-builder/services/auth/firebase-auth-client';
 import { ClientOnly, createFileRoute, Link, redirect } from '@tanstack/react-router';
@@ -8,11 +9,18 @@ import { useTranslation } from 'react-i18next';
 import { Typo } from 'ui-design-system';
 import { Icon } from 'ui-icons';
 
-const emailVerificationLoader = createServerFn().handler(async function emailVerificationLoader() {
-  const request = getRequest();
-  if (await isAuthenticated(request)) throw redirect({ to: '/app-router' });
-  return null;
-});
+const emailVerificationLoader = createServerFn()
+  .middleware([appConfigMiddleware])
+  .handler(async function emailVerificationLoader({ context }) {
+    const request = getRequest();
+    if (await isAuthenticated(request)) throw redirect({ to: '/app-router' });
+
+    if (context.appConfig && !context.appConfig.auth.providers.includes('firebase')) {
+      throw redirect({ to: '/sign-in' });
+    }
+
+    return null;
+  });
 
 export const Route = createFileRoute('/_app/_auth/email-verification')({
   staticData: {
