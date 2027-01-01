@@ -10,13 +10,13 @@
     "generate-icons": "tsx scripts/generate.ts && biome check --write ./src/generated"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
-    "@types/react": "19.3.3",
+    "@types/node": "26.6.12",
+    "@types/react": "19.3.4",
     "@types/svg-sprite": "^0.0.39",
     "ora": "^9.4.1",
     "react": "^19.3.1",
     "svg-sprite": "^2.0.4",
-    "tsx": "^4.22.4"
+    "tsx": "^4.23.16"
   },
   "author": "",
   "license": "ISC",
